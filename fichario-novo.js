@@ -1119,8 +1119,63 @@ sl.forEach(function (s) {
   function cbSections(cards) {
     var order = SET_CATALOG.map(function (s) { return s.id; }), seen = {};
     cards.forEach(function (c) { seen[c._set] = 1; });
-    return Object.keys(seen).sort(function (a, b) { var x = order.indexOf(a), y = order.indexOf(b); return (x < 0 ? 999 : x) - (y < 0 ? 999 : y); })
-      .map(function (sid) { return { lbl: setLabelOf(sid), filter: function (c) { return c._set === sid; } }; });
+
+    var sids = Object.keys(seen).sort(function (a, b) {
+      var x = order.indexOf(a), y = order.indexOf(b);
+      return (x < 0 ? 999 : x) - (y < 0 ? 999 : y);
+    });
+
+    var multiSet = sids.length > 1;
+    var out = [];
+
+    sids.forEach(function (sid) {
+      var setLabel = setLabelOf(sid);
+      var setCode = setLabel.split('—')[0].trim();
+      var sd = setData(sid);
+      var nativeSecs = (sd && Array.isArray(sd.sections)) ? sd.sections : [];
+
+      if (nativeSecs.length > 0) {
+        var matchedMap = new Set();
+
+        nativeSecs.forEach(function (sec) {
+          var subTitle = secKey(sec.lbl);
+          var lbl = multiSet
+            ? (setCode + ' · ' + (subTitle || setLabel))
+            : (subTitle || setLabel);
+
+          out.push({
+            lbl: lbl,
+            filter: function (c) {
+              if (c._set !== sid) return false;
+              try {
+                var ok = !!sec.filter(c);
+                if (ok) matchedMap.add(c);
+                return ok;
+              } catch (e) {
+                return false;
+              }
+            }
+          });
+        });
+
+        // Garante que nenhuma carta da coleção fique de fora caso não caia em nenhuma seção nativa
+        out.push({
+          lbl: multiSet ? (setCode + ' · Outras') : 'Outras',
+          filter: function (c) {
+            return c._set === sid && !matchedMap.has(c);
+          }
+        });
+      } else {
+        out.push({
+          lbl: setLabel,
+          filter: function (c) {
+            return c._set === sid;
+          }
+        });
+      }
+    });
+
+    return out;
   }
  function loadCb() {
     var b = cbBinder(st.set); CUR = 'R$';
