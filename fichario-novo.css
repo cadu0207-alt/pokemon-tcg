@@ -1241,3 +1241,56 @@ button.fn-pocket.is-empty:hover {
   margin-bottom: 4px;
   opacity: 0.78;
 }
+
+/* ── Cores personalizadas dos fichários (cor da gaveta + cor do nome) ── */
+.fn-set.has-custom-color {
+  border-left: 4px solid var(--fn-c1, var(--border));
+  background: color-mix(in srgb, var(--fn-c1, transparent) 10%, transparent);
+  margin-bottom: 3px;
+}
+.fn-set.has-custom-color:hover {
+  background: color-mix(in srgb, var(--fn-c1, transparent) 18%, var(--surface2));
+}
+.fn-set.has-custom-color.is-cur {
+  background: color-mix(in srgb, var(--fn-c1, var(--accent)) 22%, transparent);
+  box-shadow: inset 3px 0 0 var(--fn-c1, var(--accent));
+}
+.fn-set.has-custom-color .tx b,
+.fn-set.has-custom-color .em .ico {
+  color: var(--fn-c2, var(--text));
+}
+
+/* Cards na tela inicial (Meus fichários) */
+.fn-hcard.has-custom-color {
+  border-color: color-mix(in srgb, var(--fn-c1, var(--border)) 55%, var(--border));
+  border-left: 5px solid var(--fn-c1, var(--border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fn-c1, transparent) 14%, var(--surface)),
+    var(--surface) 75%
+  );
+}
+.fn-hcard.has-custom-color:hover {
+  border-color: var(--fn-c1, var(--accent));
+}
+.fn-hcard.has-custom-color .tx b,
+.fn-hcard.has-custom-color .em .ico {
+  color: var(--fn-c2, var(--text));
+}
+.fn-hcard.has-custom-color .em:has(.ico) {
+  background: color-mix(in srgb, var(--fn-c1, var(--surface2)) 18%, var(--surface2));
+}
+
+/* Cabeçalho (Hero) quando o fichário está aberto */
+.fn-hero.has-custom-color {
+  border-top: 4px solid var(--fn-c1, var(--border));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--fn-c1, transparent) 14%, var(--surface)),
+    var(--surface) 65%
+  );
+}
+.fn-hero.has-custom-color h1,
+.fn-hero.has-custom-color h1 .h-ico {
+  color: var(--fn-c2, var(--text));
+}
