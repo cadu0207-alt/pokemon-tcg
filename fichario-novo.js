@@ -1472,22 +1472,17 @@ function cbTreeHtml() {
   }
   var cbPickBid = null;
  function openCbAdd() {
-  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-  if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
-  var b = cur.binder; if (!b || cbType(b) !== 'manual') return;
-  cbPickBid = String(b.id);
-  openSheet(
-    '<div class="fn-form">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-        '<label style="flex:1;min-width:180px">Buscar carta<input id="fn-cp-q" type="search" placeholder="nome, número ou coleção…" autocomplete="off"></label>' +
-        '<button type="button" class="fn-btn is-alt" style="width:auto" data-act="cbbatch" data-bid="' + esc(b.id) + '">' + I('layers', 14) + ' Adicionar cartas em lote</button>' +
-      '</div>' +
-    '</div><div class="fn-dp" id="fn-cp"></div>',
-    'Adicionar a ' + plainName(b.name),
-    function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
-  );
-  renderCbAdd('');
-}
+    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
+    var b = cur.binder; if (!b || cbType(b) !== 'manual') return;
+    cbPickBid = String(b.id);
+    openSheet(
+      '<div class="fn-form"><label>Buscar carta<input id="fn-cp-q" type="search" placeholder="nome, número ou coleção…" autocomplete="off"></label></div><div class="fn-dp" id="fn-cp"></div>',
+      'Adicionar a ' + plainName(b.name),
+      function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
+    );
+    renderCbAdd('');
+  }
   function renderCbAdd(q) {
     var box = $('#fn-cp'), b = cbById(cbPickBid); if (!box || !b) return;
     var words = normTxt(q).split(/\s+/).filter(Boolean);
@@ -1499,214 +1494,16 @@ function cbTreeHtml() {
       return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="cbpick" data-set="' + esc(x.set) + '" data-cn="' + esc(x.c.n) + '"><img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', c)) + '"><span class="tx"><b>' + esc(i18n(c, '').name) + (on ? ' ✓' : '') + '</b><small>' + esc(setLabelOf(x.set).split('—')[0].trim()) + ' · #' + esc(x.c.n) + ' · ' + esc(rareLabel(x.c.rare)) + '</small></span><span class="pr">' + esc(on ? 'tirar' : '+ guardar') + '</span></button>';
     }).join('') + (items.length > 60 ? '<div class="fn-empty">Mostrando 60 de ' + items.length + '. Refine a busca.</div>' : '');
   }
-  // Coleta cartas por coleção principal (respeitando idioma da coleção quando aplicável)
-function batchCardsBySet(sid) {
-  if (!sid || !SET_CARDS_MAP || !SET_CARDS_MAP[sid]) return [];
-  var cs = [];
-  try { cs = SET_CARDS_MAP[sid]() || []; } catch (e) { return []; }
-  var out = [], seen = {};
-  cs.forEach(function (c) {
-    if (!c || c.n == null) return;
-    var nStr = String(c.n);
-    if (seen[nStr]) return;
-    seen[nStr] = true;
-    out.push({ set: sid, n: nStr, c: c });
-  });
-  return out;
-}
-
-// Coleta todas as cartas de um Pokémon pelo nome (normalizado, sem acentos)
-function batchCardsByPokemonName(pokemonQuery) {
-  var qNorm = normTxt(pokemonQuery).trim();
-  if (!qNorm) return [];
-  var words = qNorm.split(/\s+/).filter(Boolean);
-  var out = [], seen = {};
-  try {
-    Object.keys(SET_CARDS_MAP).forEach(function (sid) {
-      if (isLangCopy(sid)) return; // evita duplicar cópias JP/CN na busca geral por nome
-      var cs = [];
-      try { cs = SET_CARDS_MAP[sid]() || []; } catch (e) { return; }
-      cs.forEach(function (c) {
-        if (!c || c.n == null) return;
-        var hay = normTxt((c.name || '') + ' ' + (c.nameEn || ''));
-        var matches = words.every(function (w) { return hay.indexOf(w) >= 0; });
-        if (!matches) return;
-        var key = sid + ':' + String(c.n);
-        if (seen[key]) return;
-        seen[key] = true;
-        out.push({ set: sid, n: String(c.n), c: c });
-      });
-    });
-  } catch (e) { }
-  return out;
-}
-
-// Salva em lote no fichário manual sem duplicar cartas já existentes
-async function cbBatchAddRefs(bid, candidateRefs) {
-  var b = cbById(bid);
-  if (!b || cbType(b) !== 'manual') return null;
-  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return null; }
-  if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return null; }
-  if (cbBusy) return null;
-
-  var existing = Array.isArray(b.card_ids) ? b.card_ids.slice() : [];
-  var added = 0;
-
-  candidateRefs.forEach(function (item) {
-    var sid = item.set, nStr = String(item.n);
-    var alreadyInList = existing.some(function (r) { return r.set === sid && String(r.n) === nStr; });
-    if (!alreadyInList && !hasRef(b, sid, nStr)) {
-      existing.push({ set: sid, n: nStr });
-      added++;
-    }
-  });
-
-  if (!added) {
-    toast('Todas essas cartas já estão neste fichário.');
-    return { added: 0, binder: b };
+  async function cbPick(sid, n) {
+    var b = cbById(cbPickBid); if (!b || cbBusy) return; cbBusy = true;
+    try {
+      var res = await cbToggleRef(b, sid, n); if (!res) { toast('Não consegui salvar. Tente de novo.'); return; }
+      dropMultiProg(); var q = ($('#fn-cp-q') || {}).value || '';
+      if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) { loadCur(); renderHero(); renderControls(); renderBody(); renderSide(); } else renderSide();
+      renderCbAdd(q);
+    } finally { cbBusy = false; }
   }
 
-  cbBusy = true;
-  try {
-    var updatedBinder = Object.assign({}, b, { card_ids: existing });
-    var saved = await cbSave(updatedBinder);
-    if (!saved) {
-      toast('Não foi possível salvar o lote. Tente de novo.');
-      return null;
-    }
-    var finalBinder = Object.assign({}, updatedBinder, saved);
-    if (!DEMO && Array.isArray(customBinders)) {
-      var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
-      if (idx >= 0) customBinders[idx] = finalBinder;
-    }
-    if (cur.binder && String(cur.binder.id) === String(b.id)) {
-      cur.binder = finalBinder;
-    }
-    dropMultiProg();
-    if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
-      loadCur(); renderHero(); renderControls(); renderBody(); renderSide();
-    } else {
-      renderSide();
-    }
-    toast(added + ' carta' + (added === 1 ? '' : 's') + ' adicionada' + (added === 1 ? '' : 's') + ' a “' + plainName(b.name) + '”.');
-    return { added: added, binder: finalBinder };
-  } finally {
-    cbBusy = false;
-  }
-}
-
-//Adicionar cartas em lote por coleção ou pokémon
-  function openCbBatchAdd(bid) {
-  var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
-  var b = cbById(targetBid);
-  if (!b || cbType(b) !== 'manual') return;
-  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-  if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
-
-  cbPickBid = String(b.id);
-  var setOptions = (SET_CATALOG || [])
-    .filter(function (s) { return !isLangCopy(s.id); })
-    .map(function (s) {
-      return '<option value="' + esc(s.id) + '">' + esc(s.label || s.id) + '</option>';
-    }).join('');
-
-  var html =
-    '<div class="fn-form">' +
-      '<div class="fn-seg" role="group" aria-label="Modo de lote" id="fn-batch-mode-seg">' +
-        '<button type="button" class="is-on" data-batchmode="set">Coleção principal</button>' +
-        '<button type="button" data-batchmode="pokemon">Nome de Pokémon</button>' +
-      '</div>' +
-      '<div id="fn-batch-set-box">' +
-        '<label>Escolha a coleção principal' +
-          '<select id="fn-batch-set">' + setOptions + '</select>' +
-        '</label>' +
-      '</div>' +
-      '<div id="fn-batch-pk-box" hidden>' +
-        '<label>Nome do Pokémon' +
-          '<input id="fn-batch-pk-q" type="search" placeholder="Ex.: Pikachu, Charizard, Eevee…" autocomplete="off">' +
-        '</label>' +
-      '</div>' +
-      '<div class="fn-warn" id="fn-batch-preview">Selecione uma coleção ou digite o nome de um Pokémon.</div>' +
-      '<button type="button" class="fn-btn" id="fn-batch-go" data-act="cbbatchrun">Adicionar cartas em lote</button>' +
-      '<button type="button" class="fn-btn is-alt" data-act="cbadd">Voltar para busca avulsa</button>' +
-    '</div>';
-
-  openSheet(html, 'Adicionar em lote · ' + plainName(b.name), function (ov) {
-    var sh = ov.querySelector('.fn-sheet');
-    if (sh) sh.classList.add('fn-sheet-wide');
-  });
-
-  function currentBatchCandidates() {
-    var activeBtn = $('#fn-batch-mode-seg button.is-on');
-    var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
-    if (mode === 'pokemon') {
-      var qVal = (($('#fn-batch-pk-q') || {}).value || '').trim();
-      return batchCardsByPokemonName(qVal);
-    }
-    var sid = (($('#fn-batch-set') || {}).value || '');
-    return batchCardsBySet(sid);
-  }
-
-  function refreshBatchPreview() {
-    var curBinder = cbById(cbPickBid);
-    var prevEl = $('#fn-batch-preview');
-    var goBtn = $('#fn-batch-go');
-    if (!curBinder || !prevEl || !goBtn) return;
-
-    var list = currentBatchCandidates();
-    var newCount = list.filter(function (item) {
-      return !hasRef(curBinder, item.set, item.n);
-    }).length;
-
-    if (!list.length) {
-      prevEl.innerHTML = 'Nenhuma carta encontrada para essa seleção.';
-      goBtn.disabled = true;
-      return;
-    }
-
-    prevEl.innerHTML =
-      'Encontradas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') +
-      ' (<b>' + newCount + '</b> nova' + (newCount === 1 ? '' : 's') + ' para adicionar a <b>' + esc(plainName(curBinder.name)) + '</b>).';
-    goBtn.disabled = newCount === 0;
-  }
-
-  $('#fn-batch-mode-seg').addEventListener('click', function (e) {
-    var btn = e.target.closest('button[data-batchmode]');
-    if (!btn) return;
-    $$('#fn-batch-mode-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
-    var isPkMode = btn.dataset.batchmode === 'pokemon';
-    $('#fn-batch-set-box').hidden = isPkMode;
-    $('#fn-batch-pk-box').hidden = !isPkMode;
-    refreshBatchPreview();
-  });
-
-  $('#fn-batch-set').addEventListener('change', refreshBatchPreview);
-  $('#fn-batch-pk-q').addEventListener('input', refreshBatchPreview);
-  refreshBatchPreview();
-}
-
-async function runCbBatchAdd() {
-  var b = cbById(cbPickBid);
-  if (!b) return;
-  var activeBtn = $('#fn-batch-mode-seg button.is-on');
-  var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
-  var list = mode === 'pokemon'
-    ? batchCardsByPokemonName((($('#fn-batch-pk-q') || {}).value || '').trim())
-    : batchCardsBySet((($('#fn-batch-set') || {}).value || ''));
-
-  var goBtn = $('#fn-batch-go');
-  if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Adicionando…'; }
-
-  var res = await cbBatchAddRefs(b.id, list);
-  if (res) {
-    closeSheet();
-    if ($('#fn-cp')) renderCbAdd((($('#fn-cp-q') || {}).value || ''));
-  } else if (goBtn) {
-    goBtn.disabled = false;
-    goBtn.textContent = 'Adicionar cartas em lote';
-  }
-}
-  
   // ── Meus artistas ──
   function artistStats() {
     var by = {};
@@ -2886,18 +2683,14 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
  return;
  }
  if (isCb(st.set)) {
-    var batchAddToolBtn = (cur.binder && cbType(cur.binder) === 'manual')
-      ? '<button type="button" class="fn-act" data-act="cbbatch" data-bid="' + esc(cur.binder.id) + '"><span class="em">' + I('plus', 20) + '</span><span><b>Adicionar cartas em lote</b><small>Adiciona todas as cartas de uma coleção principal ou por nome de Pokémon</small></span></button>'
-      : '';
-    openSheet('<div class="fn-acts">' +
-      batchAddToolBtn +
-      '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
-      '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
-      '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Marca como coletadas as cartas visíveis deste fichário</small></span></button>' +
-      bulkCondBtn +
-      '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar fichário</b><small>Nome, cor ou excluir</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
-    return;
-  }
+ openSheet('<div class="fn-acts">' +
+ '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
+ '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
+ '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Marca como coletadas as cartas visíveis deste fichário</small></span></button>' +
+ bulkCondBtn +
+ '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar fichário</b><small>Nome, cor ou excluir</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
+ return;
+ }
  openSheet('<div class="fn-acts">' +
  '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar coleção</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
  '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
@@ -3990,8 +3783,6 @@ document.addEventListener('input', function (e) {
      return;
    }
    if (e.target && e.target.classList && e.target.classList.contains('fn-tsearch')) applyTreeFilter(e.target.closest('.fn-drawer') || $('#fn-side'));
-   else if (a === 'cbbatch') openCbBatchAdd(t.dataset.bid);
-  else if (a === 'cbbatchrun') runCbBatchAdd();
    else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value);
    else if (e.target && e.target.id === 'fn-cp-q') renderCbAdd(e.target.value);
    else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value);
