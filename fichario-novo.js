@@ -451,7 +451,7 @@ function manualSlotKey(sid, n, ver) {
 function keyOf(id, c, ver) {
   var sid = sidOf(id, c);
   if (isDex(id)) {
-    var bid = (cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared';
+    var bid = String(id || '').replace(/^dex:/, '') || (cur.binder && cur.binder.id) || 'shared';
     var resolved = resolveDexKey(bid, sid, String(c.n), ver);
     return resolved || dexSlotKey(bid, sid, String(c.n), ver);
   }
@@ -693,7 +693,7 @@ sl.forEach(function (s) {
     var check = function (s) {
       return hasDexSlot(bid, sid, c.n, s.ver) || has(keyOf(st.set, c, s.ver));
     };
-    return st.progMode === 'cards' ? sl.some(check) : sl.every(check);
+    return getProgMode(st.set) === 'cards' ? sl.some(check) : sl.every(check);
   }
   function dexVisible() {
     var words = normTxt(st.q).split(/\s+/).filter(Boolean), out = [];
@@ -1129,28 +1129,36 @@ sl.forEach(function (s) {
   function dropMultiProg() { Object.keys(progCache).forEach(function (k) { if (/^(dex|cb|pk):/.test(k)) delete progCache[k]; }); }
   function cbKind(b) { return cbIsFav(b) ? 'Favoritas de todas as coleções' : cbType(b) === 'preset' ? 'Sugestão temática' : cbType(b) === 'artist' ? 'Fichário por artista' : 'Fichário personalizado'; }
 
-  function cbTreeHtml() {
+function cbTreeHtml() {
     var bs = cbSorted();
     var pks = pkBinders();
-    var isCurCb = isCb(st.set) && cur.binder && cbType(cur.binder) !== 'artist';
-    var isOpen = openBlocks().indexOf('__cb') >= 0 || isCurCb || isPk(st.set);
+    var isOpen = openBlocks().indexOf('__cb') >= 0 || (isCb(st.set) && (!cur.binder || cbType(cur.binder) !== 'artist')) || isPk(st.set);
     var rows = bs.map(function (b) {
       var p = cbProg(b), nm = plainName(b.name) || 'Sem nome';
-      return '<button type="button" class="fn-set has-custom-color' + ('cb:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="cb:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' personalizados meus fichários favoritos')) + '"><span class="em">' + bIco(b, 18) + '</span><span class="tx"><b>' + esc(nm) + '</b><small>' + p.cards + ' carta' + (p.cards === 1 ? '' : 's') + (cbIsFav(b) ? ' · favoritas' : cbType(b) === 'preset' ? ' · temático' : '') + '</small>' +
-        '<div class="mini"><i style="width:' + p.pct + '%"></i></div></span><span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
+      var isManual = cbType(b) === 'manual';
+      return '<button type="button" class="fn-set has-custom-color' + (isManual ? ' is-manual-color' : '') + ('cb:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="cb:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' ' + cbKind(b))) + '">' +
+        '<span class="em">' + bIco(b, 18) + '</span>' +
+        '<span class="tx"><b>' + esc(nm) + '</b><small>' + p.cards + ' carta' + (p.cards === 1 ? '' : 's') + (cbIsFav(b) ? ' · favoritas' : '') + '</small>' +
+        '<div class="mini"><i style="width:' + p.pct + '%"></i></div></span>' +
+        '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
     }).join('');
     rows += pks.map(function (b) {
       var p = pkProg(b), nm = plainName(b.name) || 'Sem nome';
-      return '<button type="button" class="fn-set has-custom-color' + ('pk:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="pk:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' pokemon fichario personalizados ' + ((b.filter_config || {}).name || ''))) + '"><span class="em">' + pkIco(b, 18) + '</span><span class="tx"><b>' + esc(nm) + '</b><small>' + p.filled + ' carta' + (p.filled === 1 ? '' : 's') + ' · Pokémon</small><div class="mini"><i style="width:' + p.pct + '%"></i></div></span><span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
+      return '<button type="button" class="fn-set has-custom-color' + ('pk:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="pk:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' pokemon fichario')) + '">' +
+        '<span class="em">' + pkIco(b, 18) + '</span>' +
+        '<span class="tx"><b>' + esc(nm) + '</b><small>' + p.filled + ' carta' + (p.filled === 1 ? '' : 's') + ' · Pokémon</small>' +
+        '<div class="mini"><i style="width:' + p.pct + '%"></i></div></span>' +
+        '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
     }).join('');
-    rows += '<button type="button" class="fn-set" data-act="cbnew" data-find="novo fichário criar personalizado"><span class="em">' + MD_ICO('plus', { size: 18 }) + '</span><span class="tx"><b>Novo fichário</b><small>Personalizado ou sugestão temática</small></span></button>';
+    rows += '<button type="button" class="fn-set" data-act="cbnew" data-find="novo fichario personalizado criar"><span class="em">' + MD_ICO('plus', { size: 18 }) + '</span><span class="tx"><b>Novo fichário</b><small>Escolher cartas</small></span></button>';
+    rows += '<button type="button" class="fn-set" data-act="pknew" data-find="fichario pokemon criar pagina"><span class="em">' + MD_ICO('pokeball', { size: 18 }) + '</span><span class="tx"><b>Fichário de Pokémon</b><small>Com páginas como o real</small></span></button>';
+    var totCount = bs.length + pks.length;
     return '<section class="fn-blk' + (isOpen ? ' is-open' : '') + '" data-blk-id="__cb">' +
       '<button type="button" class="fn-blk-h" data-blk="__cb" aria-expanded="' + isOpen + '">' +
       '<span class="ch">▸</span><span class="t">Personalizados</span>' +
-      '<span class="n">' + (bs.length + pks.length) + '</span>' +
+      '<span class="n">' + totCount + '</span>' +
       '</button><div class="fn-blk-b">' + rows + '</div></section>';
   }
-
   function artTreeHtml() {
     var bs = artBinders();
     var isCurArt = isCb(st.set) && cur.binder && cbType(cur.binder) === 'artist';
@@ -1198,7 +1206,7 @@ sl.forEach(function (s) {
   }
   function homeTile(pick, em, title, sub, pct, b) {
     var cAttr = b ? binderColors(b) : '';
-    var cCls = b ? ' has-custom-color' : '';
+    var cCls = b ? (' has-custom-color' + (cbType(b) === 'manual' ? ' is-manual-color' : '')) : '';
     return '<button type="button" class="fn-hcard' + cCls + '"' + cAttr + ' data-pick="' + esc(pick) + '"><span class="em' + (isIcoHtml(em) ? ' has-ico' : '') + '">' + (isIcoHtml(em) ? em : esc(em)) + '</span><span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>' +
       '<span class="pc' + (pct ? '' : ' z') + '">' + pct + '%</span><div class="mini"><i style="width:' + pct + '%"></i></div></button>';
   }
@@ -2178,10 +2186,11 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
       var rawC2 = (b.filter_config && b.filter_config.cover_color_2) || '';
       var c2 = /^#[0-9a-f]{6}$/i.test(rawC2) ? rawC2 : '';
       hero.classList.toggle('has-custom-color', !!(c1 || c2));
+      hero.classList.toggle('is-manual-color', isCb(st.set) && cbType(b) === 'manual'); 
       if (c1) hero.style.setProperty('--fn-c1', c1); else hero.style.removeProperty('--fn-c1');
       if (c2) hero.style.setProperty('--fn-c2', c2); else hero.style.removeProperty('--fn-c2');
     } else {
-      hero.classList.remove('has-custom-color');
+      hero.classList.remove('has-custom-color', 'is-manual-color'); 
       hero.style.removeProperty('--fn-c1');
       hero.style.removeProperty('--fn-c2');
     }
@@ -3324,7 +3333,7 @@ function openBlocks() {
   function toggleBlock(k) {
     var open = openBlocks().slice(), i = open.indexOf(k); if (i >= 0) open.splice(i, 1); else open.push(k);
     LS.set('open', open);
-    $$('.fn-blk[data-blk-id="' + k + '"]').forEach(function (b) { b.classList.toggle('is-open', i < 0); var h = $('.fn-blk-h', b); if (h) h.setAttribute('aria-expanded', String(i < 0)); });
+    $$('.fn-blk[data-blk-id="' + CSS.escape(String(k)) + '"]').forEach(function (b) { b.classList.toggle('is-open', i < 0); var h = $('.fn-blk-h', b); if (h) h.setAttribute('aria-expanded', String(i < 0)); });
   }
   function openDrawer() {
     var ov = $('#fn-overlay'); ov.hidden = false; ov.dataset.detail = ''; ov.classList.add('is-drawer');
