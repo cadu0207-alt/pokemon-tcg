@@ -9,22 +9,75 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
+  
+  var cbDexCache = new WeakMap();
+  function cbDominantDex(b) {
+    if (!b || !Array.isArray(b.card_ids) || !b.card_ids.length) return null;
+    if (cbDexCache.has(b)) return cbDexCache.get(b);
+
+    var counts = {};
+    var totalPokemonCards = 0;
+
+    b.card_ids.forEach(function (r) {
+      if (!r || !r.set || r.n == null) return;
+      var card = null;
+      try {
+        var list = (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP[r.set]) ? (SET_CARDS_MAP[r.set]() || []) : [];
+        card = list.filter(function (x) { return String(x.n) === String(r.n); })[0];
+      } catch (e) { }
+      if (!card) return;
+
+      var d = dexOf(card);
+      if (d != null && d > 0) {
+        counts[d] = (counts[d] || 0) + 1;
+        totalPokemonCards++;
+      }
+    });
+
+    var bestDex = null;
+    var bestCount = 0;
+    Object.keys(counts).forEach(function (dKey) {
+      if (counts[dKey] > bestCount) {
+        bestCount = counts[dKey];
+        bestDex = Number(dKey);
+      }
+    });
+
+    // Maioria estrita (> 50% das cartas de Pokémon do fichário)
+    var result = (totalPokemonCards > 0 && bestCount > totalPokemonCards / 2) ? bestDex : null;
+    cbDexCache.set(b, result);
+    return result;
+  }
+
+  function renderDexSprite(d, size) {
+    var s = Math.round((size || 20) * 1.3);
+    return '<img class="ico pk-ico" width="' + s + '" height="' + s + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(dexArt(d)) + '"' + (d > 151 ? ' onerror="__fnArtFb(this,' + d + ')"' : '') + '>';
+  }
+
   function bIco(b, size, tipo) {
+    var sz = size || 20;
     var t = tipo || (typeof cbType === 'function' ? cbType(b) : ''), n;
+
     if (b && b.filter_config && b.filter_config.favorites === true) n = 'star';
     else if (t === 'artist') n = 'palette';
     else if (t === 'pokemon') n = 'pokeball';
     else if (t === 'masterdex') n = 'pokedex';
     else if (t === 'preset') n = 'crown';
-    else n = 'book';
-    return MD_ICO(n, { size: size || 20 });
+    else {
+      // Se for fichário personalizado manual e a maioria das cartas for do mesmo Pokémon:
+      var domDex = cbDominantDex(b);
+      if (domDex) return renderDexSprite(domDex, sz);
+      n = 'book';
+    }
+    return MD_ICO(n, { size: sz });
   }
+
   function pkIco(b, size) {
     var d = b && b.filter_config && b.filter_config.dex;
     if (!d) return MD_ICO('pokeball', { size: size });
-    var s = Math.round(size * 1.3);
-    return '<img class="ico pk-ico" width="' + s + '" height="' + s + '" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(dexArt(d)) + '"' + (d > 151 ? ' onerror="__fnArtFb(this,' + d + ')"' : '') + '>';
+    return renderDexSprite(d, size);
   }
+  
   var I = function (n, sz, o) { return MD_ICO(n, Object.assign({ size: sz || 16 }, o || {})); };
   var isIcoHtml = function (x) { return /^<(img|svg)/.test(x); };
   function setIco(id, fallback) {
