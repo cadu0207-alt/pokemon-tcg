@@ -1195,7 +1195,6 @@ function cbTreeHtml() {
         '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
     }).join('');
     rows += '<button type="button" class="fn-set" data-act="cbnew" data-find="novo fichario personalizado criar"><span class="em">' + MD_ICO('plus', { size: 18 }) + '</span><span class="tx"><b>Novo fichário</b><small>Escolher cartas</small></span></button>';
-    rows += '<button type="button" class="fn-set" data-act="pknew" data-find="fichario pokemon criar pagina"><span class="em">' + MD_ICO('pokeball', { size: 18 }) + '</span><span class="tx"><b>Fichário de Pokémon</b><small>Com páginas como o real</small></span></button>';
     var totCount = bs.length + pks.length;
     return '<section class="fn-blk' + (isOpen ? ' is-open' : '') + '" data-blk-id="__cb">' +
       '<button type="button" class="fn-blk-h" data-blk="__cb" aria-expanded="' + isOpen + '">' +
@@ -4026,7 +4025,6 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbbatchrun') runCbBatchAdd();
         else if (a === 'artists') openArtists();
         else if (a === 'artbinder') artistBinder(t.dataset.artist);
-        else if (a === 'pknew') openPkNew();
         else if (a === 'pksize') { $$('#fn-pk-size button').forEach(function (b) { b.classList.toggle('is-on', b === t); }); }
         else if (a === 'pkcreate') pkCreate();
         else if (a === 'pkedit') { pkEdit = !pkEdit; closeSheet(); renderHero(); renderBody(); }
