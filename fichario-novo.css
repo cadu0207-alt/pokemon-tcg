@@ -1353,3 +1353,95 @@ button.fn-pocket.is-empty:hover {
 .fn-hcard.has-custom-color.is-manual-color .mini i {
   background: var(--fn-c2, var(--teal));
 }
+
+/* ── Lista visual e pesquisável de coleções (Adicionar em lote) ── */
+#fn-batch-set-box {
+  display: grid;
+  gap: 10px;
+}
+
+.fn-batch-set-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  scrollbar-width: thin;
+}
+
+.fn-batch-set-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+}
+
+.fn-batch-set-card:hover {
+  border-color: var(--border2);
+  background: var(--surface2);
+}
+
+.fn-batch-set-card.is-selected {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.fn-batch-set-card .em {
+  width: 36px;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-batch-set-card .tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.fn-batch-set-card .tx b {
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-batch-set-card .tx small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.fn-batch-chk {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+@media (max-width: 520px) {
+  .fn-batch-set-grid {
+    grid-template-columns: 1fr;
+    max-height: 240px;
+  }
+}
