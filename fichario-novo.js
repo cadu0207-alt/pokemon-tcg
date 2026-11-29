@@ -618,8 +618,31 @@ function keyOf(id, c, ver) {
     } catch (e) { return []; }
   }
   function dexBinder(id) { return dexBinders().filter(function (b) { return 'dex:' + b.id === String(id); })[0] || null; }
-  function dexRange(b) { var f = b.filter_config || {}; return { from: f.dexFrom || 1, to: f.dexTo || (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL.length : 1025) }; }
-  function dexResolve(b) {
+var DEX_GEN_FALLBACK = [
+    { gen: 1, label: 'Geração I (Kanto)', from: 1, to: 151 },
+    { gen: 2, label: 'Geração II (Johto)', from: 152, to: 251 },
+    { gen: 3, label: 'Geração III (Hoenn)', from: 252, to: 386 },
+    { gen: 4, label: 'Geração IV (Sinnoh)', from: 387, to: 493 },
+    { gen: 5, label: 'Geração V (Unova)', from: 494, to: 649 },
+    { gen: 6, label: 'Geração VI (Kalos)', from: 650, to: 721 },
+    { gen: 7, label: 'Geração VII (Alola)', from: 722, to: 809 },
+    { gen: 8, label: 'Geração VIII (Galar & Hisui)', from: 810, to: 905 },
+    { gen: 9, label: 'Geração IX (Paldea)', from: 906, to: 1025 }
+  ];
+  function dexGenRanges() {
+    return (typeof POKEDEX_GEN_RANGES !== 'undefined' && Array.isArray(POKEDEX_GEN_RANGES) && POKEDEX_GEN_RANGES.length)
+      ? POKEDEX_GEN_RANGES
+      : DEX_GEN_FALLBACK;
+  }
+  function dexSections(vis) {
+    var ranges = dexGenRanges();
+    return ranges.map(function (g) {
+      var items = vis.filter(function (x) { return x.sp.dex >= g.from && x.sp.dex <= g.to; });
+      var title = 'Geração ' + g.gen + ' · ' + g.label + ' (#' + g.from + '–#' + g.to + ')';
+      return { gen: g.gen, title: title, items: items };
+    }).filter(function (s) { return s.items.length > 0; });
+  }
+  function dexRange(b) { var f = b.filter_config || {}; return { from: f.dexFrom || 1, to: f.dexTo || (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL.length : 1025) }; }  function dexResolve(b) {
     var memo = {}, cards = [], byDex = {}, miss = 0;
     (b.card_ids || []).forEach(function (r) {
       if (!(r.set in memo)) { try { memo[r.set] = SET_CARDS_MAP[r.set]() || []; } catch (e) { memo[r.set] = []; } }
@@ -721,6 +744,27 @@ sl.forEach(function (s) {
     var vis = dexVisible(); if (!vis.length) return '<div class="fn-empty">Nenhuma espécie com esse filtro.</div>';
     if (st.view === 'binder') return renderBinder(vis);
     if (st.view === 'table') return renderTable(vis);
+
+    if (!isRegionalDexBinder(cur.binder)) {
+      var secs = dexSections(vis);
+      return secs.map(function (s) {
+        var isCollapsed = !!(st.collapsedSecs && st.collapsedSecs[s.title]);
+        var got = 0, tot = s.items.length;
+        s.items.forEach(function (x) { if (x.c && dexOwned(x.c)) got++; });
+        var headHtml =
+          '<div class="fn-sec' + (isCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(s.title) + '" aria-expanded="' + (!isCollapsed) + '">' +
+          '<span class="fn-sec-ch" aria-hidden="true">' + (isCollapsed ? '▸' : '▾') + '</span>' +
+          '<h2>' + esc(s.title) + '</h2>' +
+          '<span>' + got + '/' + tot + ' espécies</span>' +
+          '<i></i>' +
+          '</div>';
+        var gridHtml = isCollapsed
+          ? ''
+          : '<div class="fn-grid">' + s.items.map(dexTile).join('') + '</div>';
+        return headHtml + gridHtml;
+      }).join('');
+    }
+
     var shown = vis.slice(0, dexLimit);
     return '<div class="fn-grid">' + shown.map(dexTile).join('') + '</div>' +
       (vis.length > shown.length ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="dexmore">Mostrar mais (' + (vis.length - shown.length) + ' espécies)</button></div>' : '');
@@ -2323,6 +2367,17 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
         if (bdgHtml) el.insertAdjacentHTML('beforeend', bdgHtml);
       }
     });
+    if (isDex(st.set) && st.view === 'grid' && !isRegionalDexBinder(cur.binder)) {
+      var cardEl = $('.fn-card[data-n="' + CSS.escape(String(kId)) + '"]', $('#fn-body'));
+      var gridEl = cardEl && cardEl.closest('.fn-grid');
+      var secEl = gridEl && gridEl.previousElementSibling;
+      if (secEl && secEl.classList.contains('fn-sec')) {
+        var totSec = $$('.fn-card', gridEl).length;
+        var gotSec = $$('.fn-card.is-have, .fn-card.is-part', gridEl).length;
+        var spanSec = $('span:not(.fn-sec-ch)', secEl);
+        if (spanSec) spanSec.textContent = gotSec + '/' + totSec + ' espécies';
+      }
+    }
     renderHero(); delete progCache[st.set]; dropMultiProg(); renderSide();
     var ov = $('#fn-overlay'); if (!ov.hidden && ov.dataset.detail === String(kId)) openDetail(kId, true);
   }
