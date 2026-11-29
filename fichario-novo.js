@@ -1291,15 +1291,19 @@ sl.forEach(function (s) {
   }
 
  // ── criar / editar / excluir ──
+  function cbColorRowHtml(c1, c2, isDefault) {
+    return '<div class="fn-row fn-color-row">' +
+      '<label>Cor da gaveta<input type="color" id="fn-cb-color" value="' + esc(c1) + '"></label>' +
+      '<label>Cor do nome<input type="color" id="fn-cb-color-2" value="' + esc(c2) + '"></label>' +
+      '<button type="button" class="fn-btn is-alt fn-color-reset" data-act="cbcolorreset" data-reset="' + (isDefault ? '1' : '0') + '" title="Voltar para as cores padrão">' + I('undo', 14) + ' Padrão</button>' +
+    '</div>';
+  }
   function openCbNew(withN) {
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para criar fichários.'); return; }
     openSheet(
       '<div class="fn-form">' +
         '<label>Nome<input type="text" id="fn-cb-name" maxlength="40" placeholder="Ex.: Meus Pikachus" autocomplete="off"></label>' +
-        '<div class="fn-row">' +
-          '<label>Cor da gaveta<input type="color" id="fn-cb-color" value="#a855f7"></label>' +
-          '<label>Cor do nome<input type="color" id="fn-cb-color-2" value="#06d6a0"></label>' +
-        '</div>' +
+        cbColorRowHtml('#a855f7', '#06d6a0', true) +
         '<button type="button" class="fn-btn" style="background:var(--teal, #06d6a0);border-color:var(--teal, #06d6a0);color:#0a0b10" data-act="cbcreate"' + (withN ? ' data-withn="' + esc(withN) + '"' : '') + '>Criar fichário</button>' +
       '</div>',
       'Novo fichário'
@@ -1307,8 +1311,9 @@ sl.forEach(function (s) {
   }
   async function cbCreate(withN) {
     var name = (($('#fn-cb-name') || {}).value || '').trim(); if (!name) { toast('Dê um nome ao fichário.'); return; }
-    var color1 = ($('#fn-cb-color') || {}).value || '#a855f7';
-    var color2 = ($('#fn-cb-color-2') || {}).value || '#06d6a0';
+    var isReset = (($('#fn-overlay [data-act="cbcolorreset"]') || {}).dataset || {}).reset === '1';
+    var color1 = isReset ? '' : (($('#fn-cb-color') || {}).value || '');
+    var color2 = isReset ? '' : (($('#fn-cb-color-2') || {}).value || '');
     var payload = {
       name: name,
       emoji: '📚',
@@ -1332,6 +1337,7 @@ sl.forEach(function (s) {
       closeSheet(); dropMultiProg(); pickSet('cb:' + saved.id);
     } finally { cbBusy = false; }
   }
+  
   function openCbEdit() {
     var b = cur.binder; if (!b || !(isCb(st.set) || isPk(st.set) || isDex(st.set))) return;
     var c1 = /^#[0-9a-f]{6}$/i.test(b.cover_color || '') ? b.cover_color : '#a855f7';
@@ -3654,6 +3660,13 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbcreate') cbCreate(t.dataset.withn);
         else if (a === 'cbpreset') cbPreset(t.dataset.key);
         else if (a === 'cbedit') openCbEdit();
+        else if (a === 'cbcolorreset') {
+          var inp1 = $('#fn-cb-color'), inp2 = $('#fn-cb-color-2');
+          if (inp1) inp1.value = '#a855f7';
+          if (inp2) inp2.value = '#06d6a0';
+          t.dataset.reset = '1';
+          toast('Cores redefinidas para o padrão. Clique em Salvar.');
+        }
         else if (a === 'cbsave') cbSaveEdit();
         else if (a === 'cbaskdelete') askCbDelete();
         else if (a === 'cbdelete') cbDelete();
@@ -3693,8 +3706,18 @@ if (t.dataset.progmode != null) {
  }
  });
  document.addEventListener('input', function (e) { if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) e.target.dataset.typed = '1'; });
- document.addEventListener('input', function (e) { if (e.target && e.target.classList && e.target.classList.contains('fn-tsearch')) applyTreeFilter(e.target.closest('.fn-drawer') || $('#fn-side')); else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value); else if (e.target && e.target.id === 'fn-cp-q') renderCbAdd(e.target.value); else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value); else if (e.target && e.target.id === 'fn-pks-q') renderPkSpecies(e.target.value); });
- document.addEventListener('keydown', function (e) {
+document.addEventListener('input', function (e) {
+   if (e.target && (e.target.id === 'fn-cb-color' || e.target.id === 'fn-cb-color-2')) {
+     var rst = $('#fn-overlay [data-act="cbcolorreset"]');
+     if (rst) rst.dataset.reset = '0';
+     return;
+   }
+   if (e.target && e.target.classList && e.target.classList.contains('fn-tsearch')) applyTreeFilter(e.target.closest('.fn-drawer') || $('#fn-side'));
+   else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value);
+   else if (e.target && e.target.id === 'fn-cp-q') renderCbAdd(e.target.value);
+   else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value);
+   else if (e.target && e.target.id === 'fn-pks-q') renderPkSpecies(e.target.value);
+ }); document.addEventListener('keydown', function (e) {
 if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[data-sec-toggle]')) {
         e.preventDefault();
         toggleSec(e.target.dataset.secToggle);
