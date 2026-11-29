@@ -1294,3 +1294,33 @@ button.fn-pocket.is-empty:hover {
 .fn-hero.has-custom-color h1 .h-ico {
   color: var(--fn-c2, var(--text));
 }
+
+/* Linha de cores com botão de redefinir ao lado de "Cor do nome" */
+.fn-color-row {
+  align-items: flex-end;
+  gap: 8px;
+}
+.fn-color-row > label {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.fn-color-reset {
+  flex: 0 0 auto;
+  width: auto;
+  height: 40px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .fn-color-row {
+    flex-wrap: wrap;
+  }
+  .fn-color-reset {
+    width: 100%;
+  }
+}
