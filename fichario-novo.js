@@ -1294,8 +1294,8 @@ sl.forEach(function (s) {
   function cbColorRowHtml(c1, c2, isDefault) {
     return '<div class="fn-row fn-color-row">' +
       '<label>Cor da gaveta<input type="color" id="fn-cb-color" value="' + esc(c1) + '"></label>' +
-      '<label>Cor do nome<input type="color" id="fn-cb-color-2" value="' + esc(c2) + '"></label>' +
       '<button type="button" class="fn-btn is-alt fn-color-reset" data-act="cbcolorreset" data-reset="' + (isDefault ? '1' : '0') + '" title="Voltar para as cores padrão">' + I('undo', 14) + ' Padrão</button>' +
+      '<label>Cor do nome<input type="color" id="fn-cb-color-2" value="' + esc(c2) + '"></label>' +
     '</div>';
   }
   function openCbNew(withN) {
