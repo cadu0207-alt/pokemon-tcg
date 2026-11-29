@@ -1221,3 +1221,23 @@ button.fn-pocket.is-empty {
 button.fn-pocket.is-empty:hover {
   border-color: var(--accent);
 }
+
+.fn-sec {
+  cursor: pointer;
+  user-select: none;
+  align-items: center;
+}
+.fn-sec:hover h2 {
+  color: var(--accent);
+}
+.fn-sec-ch {
+  display: inline-block;
+  width: 14px;
+  font-size: 13px;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.fn-sec.is-collapsed {
+  margin-bottom: 4px;
+  opacity: 0.78;
+}
