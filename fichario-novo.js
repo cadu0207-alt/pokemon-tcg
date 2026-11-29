@@ -765,7 +765,7 @@ sl.forEach(function (s) {
         var pNat = dexProg(nb);
         var nmNat = nb.name.replace(/^[^\wÀ-ú(]+/, '') || 'Master Set Nacional (#1–1025)';
         var subNat = 'Nacional · 1025 espécies' + (natBinders.length > 1 ? ' · ' + binderCardCount(nb) + ' cartas' : '');
-        rows.push('<button type="button" class="fn-set has-custom-color' + ('dex:' + nb.id === st.set ? ' is-cur' : '') + '"' + binderColors(nb) +
+        rows.push('<button type="button" class="fn-set has-custom-color is-manual-color' + ('dex:' + nb.id === st.set ? ' is-cur' : '') + '"' + binderColors(nb) +
           ' data-pick="dex:' + esc(nb.id) + '" data-find="' + esc(normTxt(nmNat + ' nacional 1025 pokedex master set ' + (idx + 1))) + '">' +
           '<span class="em">' + bIco(nb, 18, 'masterdex') + '</span>' +
           '<span class="tx"><b>' + esc(nmNat) + '</b><small>' + esc(subNat) + '</small>' +
@@ -784,7 +784,7 @@ sl.forEach(function (s) {
       var p = dexProg(b);
       var nm = b.name.replace(/^[^\wÀ-ú(]+/, '') || (g ? 'Master Set ' + g.label : 'Pokédex regional');
       var sub = g ? (g.label + ' · ' + (g.to - g.from + 1) + ' espécies') : ('#' + rg.from + '–#' + rg.to);
-      rows.push('<button type="button" class="fn-set has-custom-color' + ('dex:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) +
+      rows.push('<button type="button" class="fn-set has-custom-color is-manual-color' + ('dex:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) +
         ' data-pick="dex:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' ' + sub + ' pokedex master set')) + '">' +
         '<span class="em">' + bIco(b, 18, 'masterdex') + '</span>' +
         '<span class="tx"><b>' + esc(nm) + '</b><small>' + esc(sub) + '</small>' +
@@ -1013,7 +1013,7 @@ sl.forEach(function (s) {
     if (!b) return '';
     var c1 = /^#[0-9a-f]{6}$/i.test(b.cover_color || '') ? b.cover_color : '';
     var rawC2 = (b.filter_config && b.filter_config.cover_color_2) || '';
-    var c2 = /^#[0-9a-f]{6}$/i.test(rawC2) ? rawC2 : '';
+    var c2 = /^#[0-9a-f]{6}$/i.test(rawC2) ? rawC2 : c1;
     var styles = [];
     if (c1) styles.push('--fn-c1:' + c1);
     if (c2) styles.push('--fn-c2:' + c2);
@@ -1144,7 +1144,7 @@ function cbTreeHtml() {
     }).join('');
     rows += pks.map(function (b) {
       var p = pkProg(b), nm = plainName(b.name) || 'Sem nome';
-      return '<button type="button" class="fn-set has-custom-color' + ('pk:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="pk:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' pokemon fichario')) + '">' +
+      return '<button type="button" class="fn-set has-custom-color is-manual-color' + ('pk:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="pk:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' pokemon fichario')) + '">' +
         '<span class="em">' + pkIco(b, 18) + '</span>' +
         '<span class="tx"><b>' + esc(nm) + '</b><small>' + p.filled + ' carta' + (p.filled === 1 ? '' : 's') + ' · Pokémon</small>' +
         '<div class="mini"><i style="width:' + p.pct + '%"></i></div></span>' +
@@ -1159,13 +1159,14 @@ function cbTreeHtml() {
       '<span class="n">' + totCount + '</span>' +
       '</button><div class="fn-blk-b">' + rows + '</div></section>';
   }
+
   function artTreeHtml() {
     var bs = artBinders();
     var isCurArt = isCb(st.set) && cur.binder && cbType(cur.binder) === 'artist';
     var isOpen = openBlocks().indexOf('__art') >= 0 || isCurArt;
     var rows = bs.map(function (b) {
       var p = cbProg(b), nm = plainName(b.name) || (b.filter_config && b.filter_config.artist) || 'Artista';
-      return '<button type="button" class="fn-set has-custom-color' + ('cb:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="cb:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' artista ilustrador')) + '"><span class="em">' + bIco(b, 18, 'artist') + '</span><span class="tx"><b>' + esc(nm) + '</b><small>' + p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · ilustrador</small>' +
+      return '<button type="button" class="fn-set has-custom-color is-manual-color' + ('cb:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="cb:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' artista ilustrador')) + '"><span class="em">' + bIco(b, 18, 'artist') + '</span><span class="tx"><b>' + esc(nm) + '</b><small>' + p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · ilustrador</small>' +
         '<div class="mini"><i style="width:' + p.pct + '%"></i></div></span><span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
     }).join('');
     rows += '<button type="button" class="fn-set" data-act="artists" data-find="adicionar artista ilustrador meus artistas"><span class="em">' + MD_ICO('plus', { size: 18 }) + '</span><span class="tx"><b>Adicionar artista</b><small>Escolher ilustrador</small></span></button>';
@@ -1206,7 +1207,8 @@ function cbTreeHtml() {
   }
   function homeTile(pick, em, title, sub, pct, b) {
     var cAttr = b ? binderColors(b) : '';
-    var cCls = b ? (' has-custom-color' + (cbType(b) === 'manual' ? ' is-manual-color' : '')) : '';
+    var hasColor = !!(b && (/^#[0-9a-f]{6}$/i.test(b.cover_color || '') || /^#[0-9a-f]{6}$/i.test((b.filter_config && b.filter_config.cover_color_2) || '')));
+    var cCls = hasColor ? ' has-custom-color is-manual-color' : '';
     return '<button type="button" class="fn-hcard' + cCls + '"' + cAttr + ' data-pick="' + esc(pick) + '"><span class="em' + (isIcoHtml(em) ? ' has-ico' : '') + '">' + (isIcoHtml(em) ? em : esc(em)) + '</span><span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>' +
       '<span class="pc' + (pct ? '' : ' z') + '">' + pct + '%</span><div class="mini"><i style="width:' + pct + '%"></i></div></button>';
   }
@@ -2184,13 +2186,14 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
     if (b && (isCb(st.set) || isPk(st.set) || isDex(st.set))) {
       var c1 = /^#[0-9a-f]{6}$/i.test(b.cover_color || '') ? b.cover_color : '';
       var rawC2 = (b.filter_config && b.filter_config.cover_color_2) || '';
-      var c2 = /^#[0-9a-f]{6}$/i.test(rawC2) ? rawC2 : '';
-      hero.classList.toggle('has-custom-color', !!(c1 || c2));
-      hero.classList.toggle('is-manual-color', isCb(st.set) && cbType(b) === 'manual'); 
+      var c2 = /^#[0-9a-f]{6}$/i.test(rawC2) ? rawC2 : c1;
+      var hasColor = !!(c1 || c2);
+      hero.classList.toggle('has-custom-color', hasColor);
+      hero.classList.toggle('is-manual-color', hasColor);
       if (c1) hero.style.setProperty('--fn-c1', c1); else hero.style.removeProperty('--fn-c1');
       if (c2) hero.style.setProperty('--fn-c2', c2); else hero.style.removeProperty('--fn-c2');
     } else {
-      hero.classList.remove('has-custom-color', 'is-manual-color'); 
+      hero.classList.remove('has-custom-color', 'is-manual-color');
       hero.style.removeProperty('--fn-c1');
       hero.style.removeProperty('--fn-c2');
     }
