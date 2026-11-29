@@ -255,19 +255,24 @@
   // ── estado ─────────────────────────────────────────────────
   var defCols = innerWidth < 480 ? 3 : innerWidth < 800 ? 4 : innerWidth < 1200 ? 6 : 7;
   var st = {
-    set: (location.hash || '').replace('#', '') || 'home',
-    q: '', status: 'all', sort: 'num',
-    view: LS.get('view', 'grid'),
-    cols: LS.get('cols', defCols),
-    lang: LS.get('lang', 'pt'),
-    progMode: LS.get('progMode', 'slots'),
-    progModes: LS.get('progModes', {}),
-    pocket: (function () { var p = String(LS.get('pocket', '9')); return p === '20a' ? '20b' : p; })(),
-    focus: false,
-    tableFocus: LS.get('tableFocus', false),
-    artist: '',
-    bpage: 0
-  };
+  set: (location.hash || '').replace('#', '') || 'home',
+  q: '', status: 'all', sort: 'num',
+  view: LS.get('view', 'grid'),
+  cols: LS.get('cols', defCols),
+  lang: LS.get('lang', 'pt'),
+  progMode: LS.get('progMode', 'slots'),
+  progModes: LS.get('progModes', {}),
+  pocket: (function () { var p = String(LS.get('pocket', '9')); return p === '20a' ? '20b' : p; })(),
+  focus: false,
+  tableFocus: LS.get('tableFocus', false),
+  artist: '',
+  bpage: 0,
+  collapsedSecs: {}
+};
+
+function secKey(lbl) {
+  return String(lbl || '').replace(/^[^\wÀ-ú]+/, '').trim();
+}
   var POCKETS = [{ id: '4', cols: 2, per: 4, label: '2×2' }, { id: '9', cols: 3, per: 9, label: '3×3' }, { id: '12', cols: 4, per: 12, label: '4×3' },
     { id: '16', cols: 4, per: 16, label: '4×4' }, { id: '20b', cols: 5, per: 20, label: '5×4' }];
   function pocketCfg() { return POCKETS.filter(function (p) { return p.id === String(st.pocket); })[0] || POCKETS[1]; }
@@ -1793,15 +1798,27 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
     }).filter(function (s) { return s.items.length; });
   }
   function renderGrid() {
-    var secs = sections(), grouped = st.sort === 'num' && secs.length > 1;
-    if (!cur.view.length) return emptyMsg();
-    if (!grouped) return '<div class="fn-grid">' + cur.view.map(cardHtml).join('') + '</div>';
-    return secs.map(function (s) {
-      var got = 0, tot = s.items.length; s.items.forEach(function (c) { if (stateOf(st.set, c).st === 'have') got++; });
-      return '<div class="fn-sec"><h2>' + esc(s.lbl.replace(/^[^\wÀ-ú]+/, '')) + '</h2><span>' + got + '/' + tot + ' cartas</span><i></i></div>' +
-        '<div class="fn-grid">' + s.items.map(cardHtml).join('') + '</div>';
-    }).join('');
-  }
+  var secs = sections(), grouped = st.sort === 'num' && secs.length > 1;
+  if (!cur.view.length) return emptyMsg();
+  if (!grouped) return '<div class="fn-grid">' + cur.view.map(cardHtml).join('') + '</div>';
+  return secs.map(function (s) {
+    var title = secKey(s.lbl);
+    var isCollapsed = !!(st.collapsedSecs && st.collapsedSecs[title]);
+    var got = 0, tot = s.items.length;
+    s.items.forEach(function (c) { if (stateOf(st.set, c).st === 'have') got++; });
+    var headHtml =
+      '<div class="fn-sec' + (isCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(title) + '" aria-expanded="' + (!isCollapsed) + '">' +
+      '<span class="fn-sec-ch" aria-hidden="true">' + (isCollapsed ? '▸' : '▾') + '</span>' +
+      '<h2>' + esc(title) + '</h2>' +
+      '<span>' + got + '/' + tot + ' cartas</span>' +
+      '<i></i>' +
+      '</div>';
+    var gridHtml = isCollapsed
+      ? ''
+      : '<div class="fn-grid">' + s.items.map(cardHtml).join('') + '</div>';
+    return headHtml + gridHtml;
+  }).join('');
+}
   function verCondsHtml(id, c, ver) {
     var k = keyOf(id, c, ver);
     var e = entryOf(k);
@@ -3270,7 +3287,7 @@ function openBlocks() {
   function pickSet(id) {
     if (!isPk(id) || String(id) !== String(st.set)) pkEdit = false;
     pkSpecies = false;
-    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.bpage = 0; st.artist = ''; if (SET_CATALOG.some(function (x) { return x.id === id; })) LS.set('set', id);
+    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
     try { history.replaceState(null, '', '#' + id); } catch (e) { }
     $('#fn-q').value = '';
     var langs = langsOf(id); if (langs && langs.indexOf(st.lang) < 0) st.lang = 'en';
@@ -3357,17 +3374,22 @@ function openBlocks() {
       var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', n); try { localStorage.setItem('mydeck-theme', n); } catch (e) { }
     });
+    
+      function toggleSec(key) {
+      if (!key) return;
+      if (!st.collapsedSecs) st.collapsedSecs = {};
+      st.collapsedSecs[key] = !st.collapsedSecs[key];
+      renderBody();
+    }
 
     document.addEventListener('click', function (e) {
-      if (!document.body.classList.contains('fn-focus') && !document.body.classList.contains('fn-table-focus')) return;
-      var homeLink = e.target && e.target.closest ? e.target.closest('a[href="./"], a[href="index.html"], a[href="/"], #fn-home, .fn-brand, .fn-logo') : null;
-      if (!homeLink) return;
-      e.preventDefault();
-      e.stopPropagation();
-      exitFocus();
-    }, true);
+      var secBtn = e.target.closest ? e.target.closest('[data-sec-toggle]') : null;
+      if (secBtn) {
+        e.preventDefault();
+        toggleSec(secBtn.dataset.secToggle);
+        return;
+      }
 
-    document.addEventListener('click', function (e) {
       // 1. Tratamento do dropdown customizado de origem
       var origTrigger = e.target.closest ? e.target.closest('.origem-trigger') : null;
       var origOpcao = e.target.closest ? e.target.closest('.origem-opcao') : null;
@@ -3392,23 +3414,21 @@ function openBlocks() {
         e.preventDefault();
         e.stopPropagation();
         var boxOp = origOpcao.closest('.origem-control');
-        var menuOp = boxOp ? boxOp.querySelector('.origem-menu') : null;
-        var trigOp = boxOp ? boxOp.querySelector('.origem-trigger') : null;
-        var chosenVal = origOpcao.dataset.value != null ? origOpcao.dataset.value : '';
-        var chosenLabel = (origOpcao.textContent || '').trim() || '— origem (sem origem) —';
-
-        if (menuOp) menuOp.hidden = true;
-        if (trigOp) {
-          trigOp.setAttribute('aria-expanded', 'false');
-          var lblEl = trigOp.querySelector('.origem-valor');
-          if (lblEl) lblEl.textContent = chosenLabel;
+        if (boxOp) {
+          var valSpan = boxOp.querySelector('.origem-valor');
+          if (valSpan) valSpan.textContent = origOpcao.textContent;
+          $$('.origem-opcao', boxOp).forEach(function (li) {
+            var sel = li === origOpcao;
+            li.classList.toggle('is-selected', sel);
+            li.setAttribute('aria-selected', sel ? 'true' : 'false');
+          });
         }
-
-        applyOriginValue(origOpcao.dataset, chosenVal);
+        closeAllOriginMenus();
+        applyOriginValue(origOpcao.dataset, origOpcao.dataset.value);
         return;
       }
 
-      if (!e.target.closest || !e.target.closest('.origem-control')) {
+      if (!e.target.closest || !e.target.closest('[data-origem-select]')) {
         closeAllOriginMenus();
       }
 
@@ -3645,6 +3665,11 @@ if (t.dataset.progmode != null) {
  document.addEventListener('input', function (e) { if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) e.target.dataset.typed = '1'; });
  document.addEventListener('input', function (e) { if (e.target && e.target.classList && e.target.classList.contains('fn-tsearch')) applyTreeFilter(e.target.closest('.fn-drawer') || $('#fn-side')); else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value); else if (e.target && e.target.id === 'fn-cp-q') renderCbAdd(e.target.value); else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value); else if (e.target && e.target.id === 'fn-pks-q') renderPkSpecies(e.target.value); });
  document.addEventListener('keydown', function (e) {
+if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[data-sec-toggle]')) {
+        e.preventDefault();
+        toggleSec(e.target.dataset.secToggle);
+        return;
+      }
  if (e.key === 'Escape' && $('#fn-zoom')) { e.preventDefault(); closeZoom(true); return; } // fecha só a carta ampliada
  if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) {
  if (e.key === 'Enter') {
