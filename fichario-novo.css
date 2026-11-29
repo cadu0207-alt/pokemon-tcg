@@ -1331,3 +1331,25 @@ button.fn-pocket.is-empty:hover {
     width: 100%;
   }
 }
+
+/* ── Progresso e porcentagem acompanhando a cor do nome nos fichários manuais ── */
+.fn-hero.has-custom-color.is-manual-color .fn-pct {
+  color: var(--fn-c2, var(--teal));
+}
+.fn-hero.has-custom-color.is-manual-color .fn-progress > i {
+  background: var(--fn-c2, linear-gradient(90deg, var(--teal), #4fd1b0));
+}
+
+.fn-set.has-custom-color.is-manual-color .pc:not(.z) {
+  color: var(--fn-c2, var(--teal));
+}
+.fn-set.has-custom-color.is-manual-color .mini i {
+  background: var(--fn-c2, var(--teal));
+}
+
+.fn-hcard.has-custom-color.is-manual-color .pc:not(.z) {
+  color: var(--fn-c2, var(--teal));
+}
+.fn-hcard.has-custom-color.is-manual-color .mini i {
+  background: var(--fn-c2, var(--teal));
+}
