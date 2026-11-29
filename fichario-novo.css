@@ -1445,3 +1445,21 @@ button.fn-pocket.is-empty:hover {
     max-height: 240px;
   }
 }
+
+/* Ajuste fino para sprites de Pokémon em fichários personalizados */
+.fn-set .em img.pk-ico {
+  width: 24px;
+  height: 24px;
+  margin: 0 auto;
+}
+
+.fn-hcard .em img.pk-ico {
+  width: 32px;
+  height: 32px;
+}
+
+.fn-hero h1 .h-ico img.pk-ico {
+  width: 34px;
+  height: 34px;
+  margin-top: -4px;
+}
