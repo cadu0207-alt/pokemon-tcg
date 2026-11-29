@@ -1340,25 +1340,36 @@ sl.forEach(function (s) {
   
   function openCbEdit() {
     var b = cur.binder; if (!b || !(isCb(st.set) || isPk(st.set) || isDex(st.set))) return;
-    var c1 = /^#[0-9a-f]{6}$/i.test(b.cover_color || '') ? b.cover_color : '#a855f7';
+    var hasCustomC1 = /^#[0-9a-f]{6}$/i.test(b.cover_color || '');
     var rawC2 = (b.filter_config && b.filter_config.cover_color_2) || '';
-    var c2 = /^#[0-9a-f]{6}$/i.test(rawC2) ? rawC2 : '#06d6a0';
-    openSheet('<div class="fn-form"><label>Nome<input type="text" id="fn-cb-name" maxlength="40" value="' + esc(plainName(b.name)) + '" autocomplete="off"></label>' +
-      '<div class="fn-row">' +
-        '<label>Cor da gaveta<input type="color" id="fn-cb-color" value="' + esc(c1) + '"></label>' +
-        '<label>Cor do nome<input type="color" id="fn-cb-color-2" value="' + esc(c2) + '"></label>' +
-      '</div>' +
-      (cbIsFav(b) ? '<p class="fn-note">⭐ Favoritos junta as favoritas de todas as coleções. Você pode renomear à vontade.</p>' : '') +
-      '<button type="button" class="fn-btn" data-act="cbsave">Salvar</button><button type="button" class="fn-btn is-alt" data-act="cbaskdelete">' + I('trash', 14) + ' Excluir fichário</button></div>', 'Editar fichário');
+    var hasCustomC2 = /^#[0-9a-f]{6}$/i.test(rawC2);
+    var c1 = hasCustomC1 ? b.cover_color : '#a855f7';
+    var c2 = hasCustomC2 ? rawC2 : '#06d6a0';
+    var isDefault = !hasCustomC1 && !hasCustomC2;
+
+    openSheet(
+      '<div class="fn-form">' +
+        '<label>Nome<input type="text" id="fn-cb-name" maxlength="40" value="' + esc(plainName(b.name)) + '" autocomplete="off"></label>' +
+        cbColorRowHtml(c1, c2, isDefault) +
+        (cbIsFav(b) ? '<p class="fn-note">⭐ Favoritos junta as favoritas de todas as coleções. Você pode renomear à vontade.</p>' : '') +
+        '<button type="button" class="fn-btn" data-act="cbsave">Salvar</button>' +
+        '<button type="button" class="fn-btn is-alt" data-act="cbaskdelete">' + I('trash', 14) + ' Excluir fichário</button>' +
+      '</div>',
+      'Editar fichário'
+    );
   }
+
   async function cbSaveEdit() {
     var b = cur.binder; if (!b || cbBusy) return;
     var name = (($('#fn-cb-name') || {}).value || '').trim(); if (!name) { toast('Dê um nome ao fichário.'); return; }
     var emMatch = String(b.name || '').match(/^[^\wÀ-ú(]+/);
     var prefix = emMatch ? emMatch[0].trim() + ' ' : '';
-    var nextColor1 = ($('#fn-cb-color') || {}).value || b.cover_color;
-    var nextColor2 = ($('#fn-cb-color-2') || {}).value || (b.filter_config && b.filter_config.cover_color_2) || '#06d6a0';
+
+    var isReset = (($('#fn-overlay [data-act="cbcolorreset"]') || {}).dataset || {}).reset === '1';
+    var nextColor1 = isReset ? '' : (($('#fn-cb-color') || {}).value || '');
+    var nextColor2 = isReset ? '' : (($('#fn-cb-color-2') || {}).value || '');
     var nextCfg = Object.assign({}, b.filter_config || {}, { cover_color_2: nextColor2 });
+
     cbBusy = true;
     try {
       var saved = await cbSave(Object.assign({}, b, { name: prefix + name, cover_color: nextColor1, filter_config: nextCfg }));
@@ -1366,6 +1377,7 @@ sl.forEach(function (s) {
       closeSheet(); refreshAfterCb(); toast('Fichário atualizado.');
     } finally { cbBusy = false; }
   }
+  
   function askCbDelete() {
     var b = cur.binder; if (!b || cbBusy) return;
     openDeleteConfirm({
@@ -3665,7 +3677,7 @@ if (t.dataset.progmode != null) {
           if (inp1) inp1.value = '#a855f7';
           if (inp2) inp2.value = '#06d6a0';
           t.dataset.reset = '1';
-          toast('Cores redefinidas para o padrão. Clique em Salvar.');
+          toast('Cores redefinidas para o padrão.');
         }
         else if (a === 'cbsave') cbSaveEdit();
         else if (a === 'cbaskdelete') askCbDelete();
