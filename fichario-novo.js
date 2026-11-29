@@ -1616,8 +1616,11 @@ async function cbBatchAddRefs(bid, candidateRefs) {
   }
 }
 
-//Adicionar cartas em lote por coleção ou pokémon
-  function openCbBatchAdd(bid) {
+// Guarda a coleção selecionada na janela de lote
+var batchSelectedSetId = '';
+
+// Adicionar cartas em lote por coleção ou pokémon
+function openCbBatchAdd(bid) {
   var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
   var b = cbById(targetBid);
   if (!b || cbType(b) !== 'manual') return;
@@ -1625,11 +1628,10 @@ async function cbBatchAddRefs(bid, candidateRefs) {
   if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
 
   cbPickBid = String(b.id);
-  var setOptions = (SET_CATALOG || [])
-    .filter(function (s) { return !isLangCopy(s.id); })
-    .map(function (s) {
-      return '<option value="' + esc(s.id) + '">' + esc(s.label || s.id) + '</option>';
-    }).join('');
+  var allSets = (SET_CATALOG || []).filter(function (s) { return !isLangCopy(s.id); });
+  if (!batchSelectedSetId || !allSets.some(function (s) { return s.id === batchSelectedSetId; })) {
+    batchSelectedSetId = allSets[0] ? allSets[0].id : '';
+  }
 
   var html =
     '<div class="fn-form">' +
@@ -1638,9 +1640,10 @@ async function cbBatchAddRefs(bid, candidateRefs) {
         '<button type="button" data-batchmode="pokemon">Nome de Pokémon</button>' +
       '</div>' +
       '<div id="fn-batch-set-box">' +
-        '<label>Escolha a coleção principal' +
-          '<select id="fn-batch-set">' + setOptions + '</select>' +
+        '<label>Pesquisar coleção' +
+          '<input id="fn-batch-set-q" type="search" placeholder="Digite o nome ou sigla (ex.: SV10, Fogo, 30 Anos)…" autocomplete="off">' +
         '</label>' +
+        '<div class="fn-batch-set-grid" id="fn-batch-set-list" role="listbox" aria-label="Coleções disponíveis"></div>' +
       '</div>' +
       '<div id="fn-batch-pk-box" hidden>' +
         '<label>Nome do Pokémon' +
@@ -1648,14 +1651,51 @@ async function cbBatchAddRefs(bid, candidateRefs) {
         '</label>' +
       '</div>' +
       '<div class="fn-warn" id="fn-batch-preview">Selecione uma coleção ou digite o nome de um Pokémon.</div>' +
-      '<button type="button" class="fn-btn" id="fn-batch-go" data-act="cbbatchrun">Adicionar cartas em lote</button>' +
-      '<button type="button" class="fn-btn is-alt" data-act="cbadd">Voltar para busca avulsa</button>' +
+      '<div class="fn-row">' +
+        '<button type="button" class="fn-btn is-alt" data-act="cbadd">Voltar</button>' +
+        '<button type="button" class="fn-btn" id="fn-batch-go" data-act="cbbatchrun">Adicionar cartas em lote</button>' +
+      '</div>' +
     '</div>';
 
   openSheet(html, 'Adicionar em lote · ' + plainName(b.name), function (ov) {
     var sh = ov.querySelector('.fn-sheet');
     if (sh) sh.classList.add('fn-sheet-wide');
   });
+
+  function renderBatchSetList(filterText) {
+    var listEl = $('#fn-batch-set-list');
+    if (!listEl) return;
+    var words = normTxt(filterText).split(/\s+/).filter(Boolean);
+
+    var filtered = allSets.filter(function (s) {
+      if (!words.length) return true;
+      var hay = normTxt((s.label || '') + ' ' + s.id + ' ' + blockTitle(s.series || ''));
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="fn-empty" style="grid-column:1/-1;padding:24px 10px">Nenhuma coleção encontrada para essa busca.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(function (s) {
+      var rawLabel = s.label || s.id;
+      var parts = rawLabel.split('—');
+      var code = parts[0].trim();
+      var name = parts.length > 1 ? parts.slice(1).join('—').trim() : rawLabel;
+      var isSel = s.id === batchSelectedSetId;
+      var totalCards = batchCardsBySet(s.id).length;
+
+      return '<button type="button" class="fn-batch-set-card' + (isSel ? ' is-selected' : '') + '" data-batch-setid="' + esc(s.id) + '" role="option" aria-selected="' + isSel + '">' +
+        '<span class="em has-ico">' + setIco(s.id, s.emoji) + '</span>' +
+        '<span class="tx">' +
+          '<b>' + esc(name) + '</b>' +
+          '<small>' + esc(code) + (totalCards ? ' · ' + totalCards + ' cartas' : '') + '</small>' +
+        '</span>' +
+        (isSel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') +
+      '</button>';
+    }).join('');
+  }
 
   function currentBatchCandidates() {
     var activeBtn = $('#fn-batch-mode-seg button.is-on');
@@ -1664,8 +1704,7 @@ async function cbBatchAddRefs(bid, candidateRefs) {
       var qVal = (($('#fn-batch-pk-q') || {}).value || '').trim();
       return batchCardsByPokemonName(qVal);
     }
-    var sid = (($('#fn-batch-set') || {}).value || '');
-    return batchCardsBySet(sid);
+    return batchCardsBySet(batchSelectedSetId);
   }
 
   function refreshBatchPreview() {
@@ -1701,8 +1740,21 @@ async function cbBatchAddRefs(bid, candidateRefs) {
     refreshBatchPreview();
   });
 
-  $('#fn-batch-set').addEventListener('change', refreshBatchPreview);
+  $('#fn-batch-set-list').addEventListener('click', function (e) {
+    var card = e.target.closest('[data-batch-setid]');
+    if (!card) return;
+    batchSelectedSetId = card.dataset.batchSetid;
+    renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
+    refreshBatchPreview();
+  });
+
+  $('#fn-batch-set-q').addEventListener('input', function (e) {
+    renderBatchSetList(e.target.value);
+  });
+
   $('#fn-batch-pk-q').addEventListener('input', refreshBatchPreview);
+
+  renderBatchSetList('');
   refreshBatchPreview();
 }
 
@@ -1713,7 +1765,7 @@ async function runCbBatchAdd() {
   var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
   var list = mode === 'pokemon'
     ? batchCardsByPokemonName((($('#fn-batch-pk-q') || {}).value || '').trim())
-    : batchCardsBySet((($('#fn-batch-set') || {}).value || ''));
+    : batchCardsBySet(batchSelectedSetId);
 
   var goBtn = $('#fn-batch-go');
   if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Adicionando…'; }
