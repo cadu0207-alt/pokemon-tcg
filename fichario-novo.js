@@ -1477,15 +1477,15 @@ function cbTreeHtml() {
   var b = cur.binder; if (!b || cbType(b) !== 'manual') return;
   cbPickBid = String(b.id);
   openSheet(
-    '<div class="fn-form">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
-        '<label style="flex:1;min-width:180px">Buscar carta<input id="fn-cp-q" type="search" placeholder="nome, número ou coleção…" autocomplete="off"></label>' +
-        '<button type="button" class="fn-btn is-alt" style="width:auto" data-act="cbbatch" data-bid="' + esc(b.id) + '">' + I('layers', 14) + ' Adicionar cartas em lote</button>' +
-      '</div>' +
-    '</div><div class="fn-dp" id="fn-cp"></div>',
-    'Adicionar a ' + plainName(b.name),
-    function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
-  );
+  '<div class="fn-form">' +
+    '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap">' +
+      '<label style="flex:1;min-width:180px;margin:0">Buscar carta<input id="fn-cp-q" type="search" placeholder="nome, número ou coleção…" autocomplete="off" style="margin-top:6px"></label>' +
+      '<button type="button" class="fn-btn is-alt" style="width:auto;margin:0;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" data-act="cbbatch" data-bid="' + esc(b.id) + '">' + I('layers', 14) + ' Adicionar cartas em lote</button>' +
+    '</div>' +
+  '</div><div class="fn-dp" id="fn-cp"></div>',
+  'Adicionar a ' + plainName(b.name),
+  function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
+);
   renderCbAdd('');
 }
   function renderCbAdd(q) {
