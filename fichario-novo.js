@@ -2389,12 +2389,14 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
   }
   function cardHtml(c) {
     var id = st.set, s = stateOf(id, c), r = rareCls(c.rare), nm = i18n(c, id).name, kId = ck(c);
-    return '<article class="fn-card is-' + s.st + '" data-n="' + esc(kId) + '">' +
+    var isCardMode = getProgMode(id) === 'cards';
+    var cardSt = (isCardMode && s.have > 0) ? 'have' : s.st;
+    return '<article class="fn-card is-' + cardSt + '" data-n="' + esc(kId) + '">' +
       '<button type="button" class="fn-img" data-open="' + esc(kId) + '" aria-label="Ver ' + esc(nm) + '">' +
       (c._dex ? '<span class="fn-dexn">#' + c._dex + '</span>' : '') +
       '<img loading="lazy" decoding="async" alt="' + esc(nm) + '" src="' + esc(imgSrc(cur.d, id, c)) + '">' +
       (isFav(c) ? '<span class="fn-fav" title="Nos seus Favoritos" aria-hidden="true">' + I('star', 12, { fill: true }) + '</span>' : '') +
-      '<span class="fn-tick" aria-hidden="true">' + (s.st === 'part' ? '½' : '✓') + '</span>' +
+      '<span class="fn-tick" aria-hidden="true">' + (cardSt === 'part' ? '½' : '✓') + '</span>' +
       cardCondBadge(id, c) + '</button>' +
       '<div class="fn-meta"><span class="fn-name" title="' + esc(nm) + '">' + esc(nm) + '</span><span class="fn-price">' + esc(priceFmt(c, id)) + '</span></div>' +
       '<div class="fn-sub"><span>#' + esc(c.n) + '</span><span class="fn-rare ' + r + '">' + esc(rareLabel(c.rare)) + '</span></div>' +
@@ -2410,13 +2412,17 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
   }
   function renderGrid() {
   var secs = sections(), grouped = st.sort === 'num' && secs.length > 1;
+  var isCardMode = getProgMode(st.set) === 'cards';
   if (!cur.view.length) return emptyMsg();
   if (!grouped) return '<div class="fn-grid">' + cur.view.map(cardHtml).join('') + '</div>';
   return secs.map(function (s) {
     var title = secKey(s.lbl);
     var isCollapsed = !!(st.collapsedSecs && st.collapsedSecs[title]);
     var got = 0, tot = s.items.length;
-    s.items.forEach(function (c) { if (stateOf(st.set, c).st === 'have') got++; });
+    s.items.forEach(function (c) {
+      var stC = stateOf(st.set, c);
+      if (isCardMode ? stC.have > 0 : stC.st === 'have') got++;
+    });
     var headHtml =
       '<div class="fn-sec' + (isCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(title) + '" aria-expanded="' + (!isCollapsed) + '">' +
       '<span class="fn-sec-ch" aria-hidden="true">' + (isCollapsed ? '▸' : '▾') + '</span>' +
@@ -2894,15 +2900,22 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
         if (bdgHtml) el.insertAdjacentHTML('beforeend', bdgHtml);
       }
     });
-    if (isDex(st.set) && st.view === 'grid' && !isRegionalDexBinder(cur.binder)) {
+    if (st.view === 'grid') {
       var cardEl = $('.fn-card[data-n="' + CSS.escape(String(kId)) + '"]', $('#fn-body'));
       var gridEl = cardEl && cardEl.closest('.fn-grid');
       var secEl = gridEl && gridEl.previousElementSibling;
       if (secEl && secEl.classList.contains('fn-sec')) {
         var totSec = $$('.fn-card', gridEl).length;
-        var gotSec = $$('.fn-card.is-have, .fn-card.is-part', gridEl).length;
         var spanSec = $('span:not(.fn-sec-ch)', secEl);
-        if (spanSec) spanSec.textContent = gotSec + '/' + totSec + ' espécies';
+        if (spanSec) {
+          if (isDex(st.set) && !isRegionalDexBinder(cur.binder)) {
+            var gotDexSec = $$('.fn-card.is-have, .fn-card.is-part', gridEl).length;
+            spanSec.textContent = gotDexSec + '/' + totSec + ' espécies';
+          } else {
+            var gotCardSec = $$('.fn-card.is-have', gridEl).length;
+            spanSec.textContent = gotCardSec + '/' + totSec + ' cartas';
+          }
+        }
       }
     }
     renderHero(); delete progCache[st.set]; dropMultiProg(); renderSide();
@@ -4108,9 +4121,9 @@ if (t.dataset.progmode != null) {
         progCache = {};
         renderHero();
         renderSide();
-        if (isHome(st.set) || st.status !== 'all') renderBody();
+        renderBody();
         return;
-      }  
+      } 
       if (t.dataset.mark != null) { e.preventDefault(); mark(t.dataset.mark, t.dataset.ver); }
       else if (t.dataset.open != null) openDetail(t.dataset.open);
       else if (t.dataset.dexpick != null) { if (!SHARE) openDexPicker(Number(t.dataset.dexpick)); }
