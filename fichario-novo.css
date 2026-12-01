@@ -621,8 +621,9 @@ img.pk-ico{object-fit:contain;color:transparent}
   opacity: 0.9;
 }
 
-/* Mensagens de aviso/vazio ocupando todas as colunas */
-#fn-cp .fn-empty {
+/* Mensagens de aviso/vazio e botão "Mostrar mais" ocupando todas as colunas */
+#fn-cp .fn-empty,
+#fn-cp .fn-more {
   grid-column: 1 / -1;
 }
 
