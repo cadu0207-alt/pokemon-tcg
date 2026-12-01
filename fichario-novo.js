@@ -403,9 +403,12 @@ function manualEntryByKey(b, key) {
   return { qty: q, origins: Array.isArray(raw.origins) ? raw.origins.slice() : [] };
 }
 
+var manualSaveQueues = {};
+
 function applyManualBinderLocal(b, nextMap) {
-  var cfg = Object.assign({}, (b && b.filter_config) || {}, { manual_owned: nextMap });
-  var nb = Object.assign({}, b, { filter_config: cfg });
+  var latest = cbById(b.id) || b;
+  var cfg = Object.assign({}, (latest && latest.filter_config) || {}, { manual_owned: nextMap });
+  var nb = Object.assign({}, latest, { filter_config: cfg });
   if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
     var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
     if (idx >= 0) customBinders[idx] = nb;
@@ -416,34 +419,84 @@ function applyManualBinderLocal(b, nextMap) {
   return nb;
 }
 
-async function saveManualEntry(b, key, qty, origins) {
-  if (!b || SHARE) return false;
-  var prevMap = Object.assign({}, manualMapOf(b));
-  var nextMap = Object.assign({}, prevMap);
+function flushManualBinderQueue(bid) {
+  var q = manualSaveQueues[bid];
+  if (!q || q.inFlight) return;
+
+  q.inFlight = true;
+  q.dirty = false;
+
+  var target = cbById(bid);
+  if (!target) {
+    q.inFlight = false;
+    return;
+  }
+
+  // Envia sempre o estado mais recente acumulado em memória
+  var snapshotMap = Object.assign({}, manualMapOf(target));
+  var payload = Object.assign({}, target, {
+    filter_config: Object.assign({}, target.filter_config || {}, { manual_owned: snapshotMap })
+  });
+
+  cbSave(payload).then(function (saved) {
+    if (saved) {
+      // Mantém o manual_owned mais atual caso o usuário tenha clicado enquanto salvava
+      var freshest = cbById(bid) || payload;
+      var freshestMap = Object.assign({}, manualMapOf(freshest));
+      var merged = Object.assign({}, freshest, saved, {
+        filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
+      });
+      if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
+        var idx = customBinders.findIndex(function (x) { return String(x.id) === String(bid); });
+        if (idx >= 0) customBinders[idx] = merged;
+      }
+      if (cur.binder && String(cur.binder.id) === String(bid)) {
+        cur.binder = merged;
+      }
+      q.lastConfirmedMap = freshestMap;
+    } else {
+      // Só reverte se não houver novos cliques pendentes
+      if (!q.dirty && q.lastConfirmedMap) {
+        applyManualBinderLocal(target, Object.assign({}, q.lastConfirmedMap));
+        if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(bid)) {
+          renderHero();
+          renderBody();
+          renderSide();
+        }
+      }
+      toast('Não foi possível salvar. Tente de novo.');
+    }
+  }).finally(function () {
+    q.inFlight = false;
+    if (q.dirty) {
+      flushManualBinderQueue(bid);
+    }
+  });
+}
+
+function enqueueManualEntry(b, key, qty, origins) {
+  if (!b || SHARE) return;
+  var bid = String(b.id);
+  var latest = cbById(bid) || b;
+
+  if (!manualSaveQueues[bid]) {
+    manualSaveQueues[bid] = {
+      inFlight: false,
+      dirty: false,
+      lastConfirmedMap: Object.assign({}, manualMapOf(latest))
+    };
+  }
+
+  var nextMap = Object.assign({}, manualMapOf(latest));
   if (qty <= 0) {
     delete nextMap[key];
   } else {
     nextMap[key] = { qty: Number(qty) || 1, origins: Array.isArray(origins) ? origins.slice() : [] };
   }
 
-  var nb = applyManualBinderLocal(b, nextMap);
-  var saved = await cbSave(nb);
-  if (!saved) {
-    applyManualBinderLocal(b, prevMap);
-    return false;
-  }
-
-  var merged = Object.assign({}, nb, saved, {
-    filter_config: Object.assign({}, nb.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: nextMap })
-  });
-  if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-    var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
-    if (idx >= 0) customBinders[idx] = merged;
-  }
-  if (cur.binder && String(cur.binder.id) === String(b.id)) {
-    cur.binder = merged;
-  }
-  return true;
+  applyManualBinderLocal(latest, nextMap);
+  manualSaveQueues[bid].dirty = true;
+  flushManualBinderQueue(bid);
 }
 
 function has(key) {
@@ -2800,22 +2853,9 @@ function mark(n, ver) {
   var mb = activeManualBinder(st.set);
   if (mb) {
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); return; }
-    if (busy[key]) return; busy[key] = true;
     var nextQty = has(key) ? 0 : 1;
-    var prevMapMark = Object.assign({}, manualMapOf(mb));
-    var optMap = Object.assign({}, prevMapMark);
-    if (nextQty <= 0) delete optMap[key];
-    else optMap[key] = { qty: nextQty, origins: [] };
-    applyManualBinderLocal(mb, optMap);
+    enqueueManualEntry(mb, key, nextQty, []);
     patchOne(kId);
-
-    saveManualEntry(mb, key, nextQty, []).then(function (ok) {
-      if (!ok) {
-        applyManualBinderLocal(mb, prevMapMark);
-        toast('Não foi possível salvar. Tente de novo.');
-        patchOne(kId);
-      }
-    }).finally(function () { busy[key] = false; });
     return;
   }
 
@@ -2839,11 +2879,8 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
     var mb = cbById(parts[1]);
     if (!mb) return;
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); return; }
-    if (busy[key]) return; busy[key] = true;
-    saveManualEntry(mb, key, qty, origins || []).then(function (ok) {
-      if (!ok) { toast('Não foi possível salvar. Tente de novo.'); return; }
-      if (kIdOpt) patchOne(kIdOpt);
-    }).finally(function () { busy[key] = false; });
+    enqueueManualEntry(mb, key, qty, origins || []);
+    if (kIdOpt) patchOne(kIdOpt);
     return;
   }
   if (DEMO) {
@@ -4465,7 +4502,10 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
     }
 
     function hasActiveBusy() {
-      return !!(cbBusy || dexBusy || Object.keys(busy).some(function (k) { return !!busy[k]; }));
+      var manualInFlight = Object.keys(manualSaveQueues).some(function (bid) {
+        return manualSaveQueues[bid] && (manualSaveQueues[bid].inFlight || manualSaveQueues[bid].dirty);
+      });
+      return !!(cbBusy || dexBusy || manualInFlight || Object.keys(busy).some(function (k) { return !!busy[k]; }));
     }
 
     function syncTick() {
