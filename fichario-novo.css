@@ -290,13 +290,36 @@ button{cursor:pointer}
 @keyframes fn-in{from{transform:translateX(-30px);opacity:.6}to{transform:none;opacity:1}}
 .fn-drawer .fn-sheet-h{background:var(--surface);border-bottom:1px solid var(--border)}
 .fn-drawer .fn-sheet-b{padding:12px}
+.fn-side-toggle{display:none}
+
 @media (min-width:1000px){
   .fn-layout{display:grid;grid-template-columns:310px minmax(0,1fr);align-items:start}
   .fn-side{display:block;position:sticky;top:calc(var(--top-h) + 14px);max-height:calc(100vh - var(--top-h) - 28px);overflow:auto;margin:20px 0 0 22px;padding-right:4px;scrollbar-width:thin}
   .fn-layout .fn-main{max-width:none;margin:0}
   .fn-setbtn{display:none}
-  .fn-top{justify-content:space-between}
+  .fn-top{justify-content:flex-start}
+  .fn-top-right{margin-left:auto}
+
+  /* Botão recolher/expandir na barra superior */
+  .fn-side-toggle{
+    display:inline-flex;align-items:center;gap:6px;
+    height:34px;padding:0 12px;
+    border:1px solid var(--border);border-radius:var(--r-sm);
+    background:var(--surface);color:var(--text2);
+    font-size:13px;font-weight:700;white-space:nowrap;
+  }
+  .fn-side-toggle:hover{border-color:var(--border2);background:var(--surface2);color:var(--text)}
+
+  /* Estado recolhido */
+  body.fn-side-collapsed .fn-layout{grid-template-columns:minmax(0,1fr)}
+  body.fn-side-collapsed .fn-side{display:none}
+  body.fn-side-collapsed .fn-side-toggle{border-color:var(--accent);color:var(--accent)}
 }
+
+/* Esconde o botão no link compartilhado e nos modos foco */
+body.fn-share .fn-side-toggle,
+body.fn-focus .fn-side-toggle,
+body.fn-table-focus .fn-side-toggle{display:none!important}
 .fn-drawer .fn-sheet-b{flex:1;min-height:0;position:relative}
 
 /* ── Fase A: importante, idioma, quantidade e origem ── */
