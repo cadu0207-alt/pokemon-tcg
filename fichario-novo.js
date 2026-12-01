@@ -318,6 +318,7 @@
   pocket: (function () { var p = String(LS.get('pocket', '9')); return p === '20a' ? '20b' : p; })(),
   focus: false,
   tableFocus: LS.get('tableFocus', false),
+  sideCollapsed: LS.get('sideCollapsed', false),
   artist: '',
   bpage: 0,
   collapsedSecs: {}
@@ -3861,8 +3862,43 @@ function openBlocks() {
     var homeRow = '<button type="button" class="fn-set fn-home-row' + (isHome(st.set) ? ' is-cur' : '') + '" data-pick="home" data-find="meus fichários personalizados início home"><span class="em">' + MD_ICO('home', { size: 18 }) + '</span><span class="tx"><b>Meus fichários</b><small>Visão geral</small></span></button>';
     return homeRow + cbTreeHtml() + dexTreeHtml() + artTreeHtml() + (html || '<div class="fn-tree-empty">Nenhuma coleção encontrada.</div>');
   }
+  function ensureSideToggle() {
+    if (SHARE || $('#fn-side-toggle')) return;
+    var top = $('.fn-top');
+    if (!top) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'fn-side-toggle';
+    btn.className = 'fn-side-toggle';
+    btn.dataset.act = 'sidetoggle';
+    var back = $('.fn-back', top);
+    if (back && back.nextSibling) top.insertBefore(btn, back.nextSibling);
+    else top.prepend(btn);
+  }
+
+  function applySideCollapsed() {
+    ensureSideToggle();
+    var collapsed = !!st.sideCollapsed;
+    document.body.classList.toggle('fn-side-collapsed', collapsed);
+    var btn = $('#fn-side-toggle');
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(!collapsed));
+      btn.setAttribute('aria-label', collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral');
+      btn.title = collapsed ? 'Mostrar coleções e fichários' : 'Recolher barra lateral';
+      btn.innerHTML = (collapsed ? I('panel-left-open', 16) || '▸' : I('panel-left-close', 16) || '◂') +
+        '<span>' + (collapsed ? 'Coleções' : 'Recolher') + '</span>';
+    }
+  }
+
+  function toggleSideCollapsed() {
+    st.sideCollapsed = !st.sideCollapsed;
+    LS.set('sideCollapsed', st.sideCollapsed);
+    applySideCollapsed();
+  }
+
   function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar coleção…" autocomplete="off" aria-label="Buscar coleção"><div class="fn-tree">' + treeHtml() + '</div>'; }
   function renderSide() {
+    applySideCollapsed();
     var side = $('#fn-side'); if (!side) return;
     if (!$('.fn-tsearch', side)) side.innerHTML = sideHtml(); else $('.fn-tree', side).innerHTML = treeHtml();
     applyTreeFilter(side);
@@ -4254,6 +4290,7 @@ if (t.dataset.progmode != null) {
         else if (a === 'pkspecies') openPkSpecies();
         else if (a === 'pkspecpick') pkPickSpecies(Number(t.dataset.dex), t.dataset.name);
         else if (a === 'pkplace') pkPlace(t.dataset.set, t.dataset.cn, t.dataset.ver);
+        else if (a === 'sidetoggle') toggleSideCollapsed();
       }
       else if (t.dataset.pick != null) pickSet(t.dataset.pick);
       else if (t.dataset.blk != null) toggleBlock(t.dataset.blk);
