@@ -67,15 +67,19 @@
 
   function bIco(b, size, tipo) {
     var sz = size || 20;
+    var cfg = (b && b.filter_config) || {};
+    var customDex = Number(cfg.custom_dex);
+    if (customDex > 0) return renderDexSprite(customDex, sz);
+
     var t = tipo || (typeof cbType === 'function' ? cbType(b) : ''), n;
 
-    if (b && b.filter_config && b.filter_config.favorites === true) n = 'star';
+    if (cfg.favorites === true) n = 'star';
     else if (t === 'artist') n = 'palette';
     else if (t === 'pokemon') n = 'pokeball';
     else if (t === 'masterdex') n = 'pokedex';
     else if (t === 'preset') n = 'crown';
     else {
-      // Se for fichário personalizado manual e a maioria das cartas for do mesmo Pokémon:
+      // Fallback: se não escolheu ícone manual, usa o Pokémon dominante (>50%)
       var domDex = cbDominantDex(b);
       if (domDex) return renderDexSprite(domDex, sz);
       n = 'book';
@@ -84,7 +88,8 @@
   }
 
   function pkIco(b, size) {
-    var d = b && b.filter_config && b.filter_config.dex;
+    var cfg = (b && b.filter_config) || {};
+    var d = Number(cfg.custom_dex) || Number(cfg.dex);
     if (!d) return MD_ICO('pokeball', { size: size });
     return renderDexSprite(d, size);
   }
@@ -1661,11 +1666,85 @@ function cbTreeHtml() {
       '<label>Cor do nome<input type="color" id="fn-cb-color-2" value="' + esc(c2) + '"></label>' +
     '</div>';
   }
+
+  function cbDexSpeciesName(d) {
+    var dex = Number(d);
+    if (!dex) return '';
+    var list = (typeof POKEDEX_NACIONAL !== 'undefined' && Array.isArray(POKEDEX_NACIONAL)) ? POKEDEX_NACIONAL : [];
+    var hit = list.filter(function (x) { return Number(x.dex) === dex; })[0];
+    return hit ? hit.name : ('#' + dex);
+  }
+
+  function cbIconPickerHtml(selectedDex) {
+    var d = Number(selectedDex) > 0 ? Number(selectedDex) : 0;
+    var preview = d
+      ? renderDexSprite(d, 26) + '<span><b>#' + d + ' ' + esc(cbDexSpeciesName(d)) + '</b><small>Ícone personalizado</small></span>'
+      : MD_ICO('book', { size: 22 }) + '<span><b>Automático / Padrão</b><small>Usa o Pokémon majoritário (&gt;50%) ou ícone padrão</small></span>';
+
+    return '<div class="fn-ico-field">' +
+      '<span class="fn-ico-lbl">Ícone do fichário (opcional)</span>' +
+      '<input type="hidden" id="fn-cb-dex" value="' + (d || '') + '">' +
+      '<div class="fn-ico-preview" id="fn-cb-dex-prev">' + preview +
+        (d ? '<button type="button" class="fn-ver" data-act="cbdexclear" style="flex:0 0 auto;padding:0 10px" title="Voltar para automático">Automático</button>' : '') +
+      '</div>' +
+      '<input type="search" id="fn-cb-dex-q" placeholder="Buscar Pokémon para o ícone (ex.: Cyndaquil, 155)…" autocomplete="off">' +
+      '<div class="fn-ico-results" id="fn-cb-dex-list" hidden></div>' +
+    '</div>';
+  }
+
+  function renderCbIconResults(q) {
+    var box = $('#fn-cb-dex-list');
+    if (!box) return;
+    var raw = normTxt(q).replace(/^#/, '').trim();
+    if (!raw) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    var list = (typeof POKEDEX_NACIONAL !== 'undefined' && Array.isArray(POKEDEX_NACIONAL)) ? POKEDEX_NACIONAL : [];
+    var words = raw.split(/\s+/).filter(Boolean);
+    var curDex = Number((($('#fn-cb-dex') || {}).value) || 0);
+    var matches = list.filter(function (sp) {
+      var hay = normTxt(sp.name + ' ' + sp.dex);
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    }).slice(0, 24);
+
+    box.hidden = false;
+    if (!matches.length) {
+      box.innerHTML = '<div class="fn-empty" style="padding:12px">Nenhum Pokémon encontrado.</div>';
+      return;
+    }
+    box.innerHTML = matches.map(function (sp) {
+      var isOn = Number(sp.dex) === curDex;
+      return '<button type="button" class="fn-ico-opt' + (isOn ? ' is-on' : '') + '" data-act="cbdexpick" data-dex="' + sp.dex + '">' +
+        renderDexSprite(sp.dex, 24) +
+        '<span>#' + sp.dex + ' ' + esc(sp.name) + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function setCbIconDex(dexVal) {
+    var d = Number(dexVal) > 0 ? Number(dexVal) : 0;
+    var hiddenInp = $('#fn-cb-dex');
+    var prevBox = $('#fn-cb-dex-prev');
+    var listBox = $('#fn-cb-dex-list');
+    var searchInp = $('#fn-cb-dex-q');
+    if (hiddenInp) hiddenInp.value = d ? String(d) : '';
+    if (prevBox) {
+      prevBox.innerHTML = d
+        ? renderDexSprite(d, 26) + '<span><b>#' + d + ' ' + esc(cbDexSpeciesName(d)) + '</b><small>Ícone personalizado</small></span><button type="button" class="fn-ver" data-act="cbdexclear" style="flex:0 0 auto;padding:0 10px" title="Voltar para automático">Automático</button>'
+        : MD_ICO('book', { size: 22 }) + '<span><b>Automático / Padrão</b><small>Usa o Pokémon majoritário (&gt;50%) ou ícone padrão</small></span>';
+    }
+    if (listBox) { listBox.hidden = true; listBox.innerHTML = ''; }
+    if (searchInp) searchInp.value = '';
+  }
+
   function openCbNew(withN) {
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para criar fichários.'); return; }
     openSheet(
       '<div class="fn-form">' +
         '<label>Nome<input type="text" id="fn-cb-name" maxlength="40" placeholder="Ex.: Meus Pikachus" autocomplete="off"></label>' +
+        cbIconPickerHtml(0) +
         cbColorRowHtml('#a855f7', '#06d6a0', true) +
         '<button type="button" class="fn-btn" style="background:var(--teal, #06d6a0);border-color:var(--teal, #06d6a0);color:#0a0b10" data-act="cbcreate"' + (withN ? ' data-withn="' + esc(withN) + '"' : '') + '>Criar fichário</button>' +
       '</div>',
@@ -1677,11 +1756,12 @@ function cbTreeHtml() {
     var isReset = (($('#fn-overlay [data-act="cbcolorreset"]') || {}).dataset || {}).reset === '1';
     var color1 = isReset ? '' : (($('#fn-cb-color') || {}).value || '');
     var color2 = isReset ? '' : (($('#fn-cb-color-2') || {}).value || '');
+    var customDex = Number((($('#fn-cb-dex') || {}).value) || 0) || null;
     var payload = {
       name: name,
       emoji: '📚',
       layout: 3,
-      filter_config: { type: 'manual', cover_color_2: color2 },
+      filter_config: { type: 'manual', cover_color_2: color2, custom_dex: customDex },
       card_ids: [],
       cover_color: color1
     };
@@ -1709,10 +1789,12 @@ function cbTreeHtml() {
     var c1 = hasCustomC1 ? b.cover_color : '#a855f7';
     var c2 = hasCustomC2 ? rawC2 : '#06d6a0';
     var isDefault = !hasCustomC1 && !hasCustomC2;
+    var curCustomDex = (b.filter_config && Number(b.filter_config.custom_dex)) || 0;
 
     openSheet(
       '<div class="fn-form">' +
         '<label>Nome<input type="text" id="fn-cb-name" maxlength="40" value="' + esc(plainName(b.name)) + '" autocomplete="off"></label>' +
+        cbIconPickerHtml(curCustomDex) +
         cbColorRowHtml(c1, c2, isDefault) +
         (cbIsFav(b) ? '<p class="fn-note">⭐ Favoritos junta as favoritas de todas as coleções. Você pode renomear à vontade.</p>' : '') +
         '<button type="button" class="fn-btn" data-act="cbsave">Salvar</button>' +
@@ -1731,7 +1813,11 @@ function cbTreeHtml() {
     var isReset = (($('#fn-overlay [data-act="cbcolorreset"]') || {}).dataset || {}).reset === '1';
     var nextColor1 = isReset ? '' : (($('#fn-cb-color') || {}).value || '');
     var nextColor2 = isReset ? '' : (($('#fn-cb-color-2') || {}).value || '');
-    var nextCfg = Object.assign({}, b.filter_config || {}, { cover_color_2: nextColor2 });
+    var nextCustomDex = Number((($('#fn-cb-dex') || {}).value) || 0) || null;
+    var nextCfg = Object.assign({}, b.filter_config || {}, {
+      cover_color_2: nextColor2,
+      custom_dex: nextCustomDex
+    });
 
     cbBusy = true;
     try {
@@ -4399,6 +4485,8 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbcreate') cbCreate(t.dataset.withn);
         else if (a === 'cbpreset') cbPreset(t.dataset.key);
         else if (a === 'cbedit') openCbEdit();
+        else if (a === 'cbdexpick') setCbIconDex(t.dataset.dex);
+        else if (a === 'cbdexclear') setCbIconDex(0);
         else if (a === 'cbcolorreset') {
           var inp1 = $('#fn-cb-color'), inp2 = $('#fn-cb-color-2');
           if (inp1) inp1.value = '#a855f7';
@@ -4459,6 +4547,7 @@ if (t.dataset.progmode != null) {
         return;
       }
       if (e.target && e.target.classList && e.target.classList.contains('fn-tsearch')) applyTreeFilter(e.target.closest('.fn-drawer') || $('#fn-side'));
+      else if (e.target && e.target.id === 'fn-cb-dex-q') renderCbIconResults(e.target.value);
       else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value);
       else if (e.target && e.target.id === 'fn-cp-q') { cbAddLimit = 60; renderCbAdd(e.target.value); }
       else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value);
