@@ -1761,34 +1761,37 @@ function cbTreeHtml() {
     } catch (e) { }
     return (cbAllIdx = out);
   }
-  var cbPickBid = null;
- function openCbAdd() {
-  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-  if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
-  var b = cur.binder; if (!b || cbType(b) !== 'manual') return;
-  cbPickBid = String(b.id);
-  openSheet(
-  '<div class="fn-form">' +
-    '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap">' +
-      '<label style="flex:1;min-width:180px;margin:0">Buscar carta<input id="fn-cp-q" type="search" placeholder="nome, número ou coleção…" autocomplete="off" style="margin-top:6px"></label>' +
-      '<button type="button" class="fn-btn is-alt" style="width:auto;margin:0;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" data-act="cbbatch" data-bid="' + esc(b.id) + '">' + I('layers', 14) + ' Adicionar cartas em lote</button>' +
-    '</div>' +
-  '</div><div class="fn-dp" id="fn-cp"></div>',
-  'Adicionar a ' + plainName(b.name),
-  function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
-);
-  renderCbAdd('');
-}
+  var cbPickBid = null, cbAddLimit = 60;
+  function openCbAdd() {
+    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
+    var b = cur.binder; if (!b || cbType(b) !== 'manual') return;
+    cbPickBid = String(b.id);
+    cbAddLimit = 60;
+    openSheet(
+      '<div class="fn-form">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap">' +
+          '<label style="flex:1;min-width:180px;margin:0">Buscar carta<input id="fn-cp-q" type="search" placeholder="nome, número ou coleção…" autocomplete="off" style="margin-top:6px"></label>' +
+          '<button type="button" class="fn-btn is-alt" style="width:auto;margin:0;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" data-act="cbbatch" data-bid="' + esc(b.id) + '">' + I('layers', 14) + ' Adicionar cartas em lote</button>' +
+        '</div>' +
+      '</div><div class="fn-dp" id="fn-cp"></div>',
+      'Adicionar a ' + plainName(b.name),
+      function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
+    );
+    renderCbAdd('');
+  }
   function renderCbAdd(q) {
     var box = $('#fn-cp'), b = cbById(cbPickBid); if (!box || !b) return;
     var words = normTxt(q).split(/\s+/).filter(Boolean);
     if (!words.length || normTxt(q).length < 2) { box.innerHTML = '<div class="fn-empty">Digite pelo menos 2 letras (ex.: “pikachu”, “charizard 125” ou “caos”).</div>'; return; }
     var items = cbAll().filter(function (x) { return words.every(function (w) { return x.hay.indexOf(w) >= 0; }); });
     if (!items.length) { box.innerHTML = '<div class="fn-empty">Nenhuma carta com essa busca.</div>'; return; }
-    box.innerHTML = items.slice(0, 60).map(function (x) {
+    var shown = items.slice(0, cbAddLimit);
+    var rem = items.length - shown.length;
+    box.innerHTML = shown.map(function (x) {
       var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n }), on = hasRef(b, x.set, x.c.n);
       return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="cbpick" data-set="' + esc(x.set) + '" data-cn="' + esc(x.c.n) + '"><img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', c)) + '"><span class="tx"><b>' + esc(i18n(c, '').name) + (on ? ' ✓' : '') + '</b><small>' + esc(setLabelOf(x.set).split('—')[0].trim()) + ' · #' + esc(x.c.n) + ' · ' + esc(rareLabel(x.c.rare)) + '</small></span><span class="pr">' + esc(on ? 'tirar' : '+ guardar') + '</span></button>';
-    }).join('') + (items.length > 60 ? '<div class="fn-empty">Mostrando 60 de ' + items.length + '. Refine a busca.</div>' : '');
+    }).join('') + (rem > 0 ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="cbaddmore">Mostrar mais (' + rem + ' ' + (rem === 1 ? 'carta' : 'cartas') + ')</button></div>' : '');
   }
 
   async function cbPick(sid, cn) {
@@ -4314,6 +4317,7 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbaskdelete') askCbDelete();
         else if (a === 'cbdelete') cbDelete();
         else if (a === 'cbadd') openCbAdd();
+        else if (a === 'cbaddmore') { cbAddLimit += 60; renderCbAdd((($('#fn-cp-q') || {}).value || '')); }
         else if (a === 'cbpick') cbPick(t.dataset.set, t.dataset.cn);
         else if (a === 'cbbatch') openCbBatchAdd(t.dataset.bid);
         else if (a === 'cbbatchrun') runCbBatchAdd();
@@ -4363,7 +4367,7 @@ if (t.dataset.progmode != null) {
       }
       if (e.target && e.target.classList && e.target.classList.contains('fn-tsearch')) applyTreeFilter(e.target.closest('.fn-drawer') || $('#fn-side'));
       else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value);
-      else if (e.target && e.target.id === 'fn-cp-q') renderCbAdd(e.target.value);
+      else if (e.target && e.target.id === 'fn-cp-q') { cbAddLimit = 60; renderCbAdd(e.target.value); }
       else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value);
       else if (e.target && e.target.id === 'fn-pks-q') renderPkSpecies(e.target.value);
     });
