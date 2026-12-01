@@ -4457,7 +4457,20 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
       if (engineReady()) { cleanupAndEnsureNatDex(); progCache = {}; loadCur(); renderHero(); renderBody(); renderSide(); }
     }, 60);
   }
-
+ // FAB para criação de fichários ───────────────────────────────
+  function ensureFab() {
+    if (SHARE || $('#fn-fab-new')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'fn-fab-new';
+    btn.className = 'fn-fab';
+    btn.dataset.act = 'cbnew';
+    btn.setAttribute('aria-label', 'Criar novo fichário personalizado');
+    btn.title = 'Novo fichário personalizado';
+    btn.innerHTML = I('plus', 22) + '<span>Novo fichário</span>';
+    document.body.appendChild(btn);
+  }
+  
   // ── arranque ───────────────────────────────────────────────
   function boot() {
     if (!engineReady()) { setTimeout(boot, 50); return; }
@@ -4479,6 +4492,7 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
     }
     if (!SET_CATALOG.some(function (s) { return s.id === setKey(st.set); }) && !isDex(st.set) && !isCb(st.set) && !isPk(st.set) && !isHome(st.set)) st.set = 'home';
 
+    ensureFab();
     bind(); banner(); renderAll();
 
     // 2. Garante o carregamento dos fichários personalizados (via motor ou direto do Supabase)
