@@ -26,6 +26,42 @@ button{cursor:pointer}
 [hidden]{display:none!important}
 .fn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
+/* ── Scrollbars personalizados (verde --teal) ───────── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--teal) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px; /* altura para o scroll horizontal no modo tabela */
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--teal), #4fd1b0);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:horizontal {
+  background: linear-gradient(90deg, var(--teal), #4fd1b0);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  filter: brightness(1.1);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 /* ── topo ─────────────────────────────────────────── */
 .fn-top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;height:var(--top-h);padding:0 14px;
   background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
