@@ -2376,6 +2376,24 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
       });
     }
   }
+  var releaseStampMemo = {};
+  function releaseStampOf(c) {
+    var sid = setKey(sidOf(st.set, c));
+    if (sid in releaseStampMemo) return releaseStampMemo[sid];
+    var meta = (typeof SET_META !== 'undefined' && SET_META && SET_META[sid]) || {};
+    var raw = String(meta.releaseDate || '').trim();
+    var ts = NaN;
+    if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+      ts = Date.parse(raw.slice(0, 10) + 'T12:00:00Z');
+    } else if (/^\d{2}\/\d{2}\/\d{4}$/.test(raw)) {
+      var p = raw.split('/');
+      ts = Date.parse(p[2] + '-' + p[1] + '-' + p[0] + 'T12:00:00Z');
+    }
+    var catIdx = (typeof SET_CATALOG !== 'undefined' ? SET_CATALOG : []).findIndex(function (x) { return x.id === sid; });
+    var out = { ts: isNaN(ts) ? null : ts, idx: catIdx < 0 ? 9999 : catIdx };
+    return (releaseStampMemo[sid] = out);
+  }
+
   function computeView() {
     var q = st.q.trim().toLowerCase(), id = st.set, isCardMode = getProgMode(id) === 'cards';
     var arr = cur.cards.filter(function (c) {
@@ -2394,7 +2412,23 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
       name: function (a, b) { return String(a.name).localeCompare(String(b.name), 'pt') || ((a._dupIdx || 0) - (b._dupIdx || 0)); },
       rare: function (a, b) { return rareRank(b.rare) - rareRank(a.rare) || by.num(a, b); },
       price: function (a, b) { return (b.price || 0) - (a.price || 0) || ((a._dupIdx || 0) - (b._dupIdx || 0)); },
-      dex: function (a, b) { var x = dexOf(a), y = dexOf(b); if (x == null && y == null) return by.num(a, b); if (x == null) return 1; if (y == null) return -1; return x - y || by.num(a, b); }
+      dex: function (a, b) { var x = dexOf(a), y = dexOf(b); if (x == null && y == null) return by.num(a, b); if (x == null) return 1; if (y == null) return -1; return x - y || by.num(a, b); },
+      'date-desc': function (a, b) {
+        var da = releaseStampOf(a), db = releaseStampOf(b);
+        if (da.ts != null && db.ts != null && da.ts !== db.ts) return db.ts - da.ts;
+        if (da.ts != null && db.ts == null) return -1;
+        if (da.ts == null && db.ts != null) return 1;
+        if (da.idx !== db.idx) return da.idx - db.idx;
+        return String(a.n).localeCompare(String(b.n), undefined, { numeric: true }) || ((a._dupIdx || 0) - (b._dupIdx || 0));
+      },
+      'date-asc': function (a, b) {
+        var da = releaseStampOf(a), db = releaseStampOf(b);
+        if (da.ts != null && db.ts != null && da.ts !== db.ts) return da.ts - db.ts;
+        if (da.ts != null && db.ts == null) return -1;
+        if (da.ts == null && db.ts != null) return 1;
+        if (da.idx !== db.idx) return db.idx - da.idx;
+        return String(a.n).localeCompare(String(b.n), undefined, { numeric: true }) || ((a._dupIdx || 0) - (b._dupIdx || 0));
+      }
     };
     var secs = (cur.d && cur.d.sections) || [], idxCache = new Map();
     function secIdx(c) {
@@ -2867,10 +2901,16 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
     var L = langsOf(st.set), lg = $('#fn-lang'); lg.hidden = !L || !!SHARE; $('#fn-lang-grp').hidden = lg.hidden;
     if (L) $$('button', lg).forEach(function (b) { b.hidden = L.indexOf(b.dataset.lang) < 0; b.classList.toggle('is-on', b.dataset.lang === effLang(st.set)); });
     $$('#fn-view button').forEach(function (b) { b.classList.toggle('is-on', b.dataset.view === st.view); });
-    var sw = $('#fn-sort-wrap');
+    var sw = $('#fn-sort-wrap'), sortSel = $('#fn-sort');
+    var isManualCb = isCb(st.set) && cur.binder && cbType(cur.binder) === 'manual';
+    $$('option[value^="date-"]', sortSel).forEach(function (opt) {
+      opt.hidden = !isManualCb;
+      opt.disabled = !isManualCb;
+    });
+    if (!isManualCb && String(st.sort).indexOf('date-') === 0) st.sort = 'num';
     if (sw) sw.hidden = isDex(st.set);
-    $('#fn-sort').value = st.sort;
-    $('#fn-sort').disabled = isDex(st.set);
+    sortSel.value = st.sort;
+    sortSel.disabled = isDex(st.set);
     var arts = []; cur.cards.forEach(function (c) { if (c.artist && arts.indexOf(c.artist) < 0) arts.push(c.artist); });
     arts.sort(function (a, b) { return a.localeCompare(b, 'pt'); });
     var aw = $('#fn-artist-wrap'), as = $('#fn-artist'); aw.hidden = !arts.length;
@@ -3969,7 +4009,7 @@ function openBlocks() {
   function pickSet(id) {
     if (!isPk(id) || String(id) !== String(st.set)) pkEdit = false;
     pkSpecies = false;
-    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
+    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
     try { history.replaceState(null, '', '#' + id); } catch (e) { }
     $('#fn-q').value = '';
     var langs = langsOf(id); if (langs && langs.indexOf(st.lang) < 0) st.lang = 'en';
