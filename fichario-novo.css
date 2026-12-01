@@ -1463,3 +1463,67 @@ button.fn-pocket.is-empty:hover {
   height: 34px;
   margin-top: -4px;
 }
+
+/* ── Balão flutuante (FAB) para criar fichário personalizado ── */
+.fn-fab {
+  position: fixed;
+  right: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fff;
+  font-weight: 800;
+  font-size: 14.5px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(6, 163, 127, 0.35);
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fn-fab:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32), 0 4px 10px rgba(6, 163, 127, 0.42);
+}
+
+.fn-fab:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.fn-fab .ico {
+  color: #fff;
+}
+
+/* No tema escuro, texto escuro dá ainda mais contraste no verde claro (--teal: #22c9a1) */
+[data-theme="dark"] .fn-fab,
+[data-theme="dark"] .fn-fab .ico {
+  color: #0a0b10;
+}
+
+/* Esconde no link compartilhado (somente leitura) e no modo foco */
+body.fn-share .fn-fab,
+body.fn-focus .fn-fab,
+body.fn-table-focus .fn-fab {
+  display: none !important;
+}
+
+/* No celular compacto, vira um balão circular apenas com o ícone "+" */
+@media (max-width: 520px) {
+  .fn-fab {
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    padding: 0;
+  }
+  .fn-fab span {
+    display: none;
+  }
+}
