@@ -11,12 +11,17 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
   
   var cbDexCache = new WeakMap();
+  function resetDexIconCache() {
+    cbDexCache = new WeakMap();
+  }
+
   function cbDominantDex(b) {
     if (!b || !Array.isArray(b.card_ids) || !b.card_ids.length) return null;
     if (cbDexCache.has(b)) return cbDexCache.get(b);
 
     var counts = {};
     var totalPokemonCards = 0;
+    var missingCards = 0;
 
     b.card_ids.forEach(function (r) {
       if (!r || !r.set || r.n == null) return;
@@ -25,7 +30,10 @@
         var list = (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP[r.set]) ? (SET_CARDS_MAP[r.set]() || []) : [];
         card = list.filter(function (x) { return String(x.n) === String(r.n); })[0];
       } catch (e) { }
-      if (!card) return;
+      if (!card) {
+        missingCards++;
+        return;
+      }
 
       var d = dexOf(card);
       if (d != null && d > 0) {
@@ -45,7 +53,10 @@
 
     // Maioria estrita (> 50% das cartas de Pokémon do fichário)
     var result = (totalPokemonCards > 0 && bestCount > totalPokemonCards / 2) ? bestDex : null;
-    cbDexCache.set(b, result);
+    // Só salva em cache definitivo quando todas as cartas do fichário já foram carregadas
+    if (missingCards === 0) {
+      cbDexCache.set(b, result);
+    }
     return result;
   }
 
@@ -649,8 +660,13 @@ function keyOf(id, c, ver) {
   var sid = sidOf(id, c);
   if (isDex(id)) {
     var bid = String(id || '').replace(/^dex:/, '') || (cur.binder && cur.binder.id) || 'shared';
-    var resolved = resolveDexKey(bid, sid, String(c.n), ver);
-    return resolved || dexSlotKey(bid, sid, String(c.n), ver);
+    // Em modo compartilhado (leitura), resolve onde a marcação está salva
+    if (SHARE) {
+      var resolved = resolveDexKey(bid, sid, String(c.n), ver);
+      return resolved || dexSlotKey(bid, sid, String(c.n), ver);
+    }
+    // Em edição/uso normal, grava sempre na chave isolada desta Pokédex
+    return dexSlotKey(bid, sid, String(c.n), ver);
   }
   var mb = activeManualBinder(id);
   if (mb) {
@@ -1423,8 +1439,10 @@ sl.forEach(function (s) {
   if (r.pending) return out;
   return (progCache[key] = out);
 }
-  function dropMultiProg() { Object.keys(progCache).forEach(function (k) { if (/^(dex|cb|pk):/.test(k)) delete progCache[k]; }); }
-  function cbKind(b) { return cbIsFav(b) ? 'Favoritas de todas as coleções' : cbType(b) === 'preset' ? 'Sugestão temática' : cbType(b) === 'artist' ? 'Fichário por artista' : 'Fichário personalizado'; }
+function dropMultiProg() {
+    resetDexIconCache();
+    Object.keys(progCache).forEach(function (k) { if (/^(dex|cb|pk):/.test(k)) delete progCache[k]; });
+  }  function cbKind(b) { return cbIsFav(b) ? 'Favoritas de todas as coleções' : cbType(b) === 'preset' ? 'Sugestão temática' : cbType(b) === 'artist' ? 'Fichário por artista' : 'Fichário personalizado'; }
 
 function cbTreeHtml() {
     var bs = cbSorted();
@@ -2960,7 +2978,7 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
     }
     applyFocus();
   }
-  function renderAll() { loadCur(); renderHero(); renderControls(); renderBody(); renderSide(); }
+  function renderAll() { resetDexIconCache(); loadCur(); renderHero(); renderControls(); renderBody(); renderSide(); }
 
   function patchOne(n) {
     var c = findCard(n); if (!c) return;
@@ -4202,16 +4220,51 @@ function openBlocks() {
           cbBusy = true;
           try {
             var sid = sidOf(id, c);
+            var targetDupIdx = c._dupIdx || 0;
+            var seenCount = 0;
             var nextIds = (b.card_ids || []).filter(function (r) {
-              return !(r.set === sid && String(r.n) === String(c.n));
+              if (r.set === sid && String(r.n) === String(c.n)) {
+                var isTarget = seenCount === targetDupIdx;
+                seenCount++;
+                return !isTarget;
+              }
+              return true;
             });
+
+            // Reindexa as chaves mcb: das cópias restantes dessa carta para manter alinhado com _dupIdx
             var nextOwned = Object.assign({}, manualMapOf(b));
             var basePrefix = 'mcb:' + String(b.id) + ':' + sid + ':' + String(c.n);
+            var oldByDup = {};
             Object.keys(nextOwned).forEach(function (k) {
-              if (k.indexOf(basePrefix + ':') === 0 || k.indexOf(basePrefix + '#d') === 0) {
+              if (k.indexOf(basePrefix + ':') === 0) {
+                var verPart = k.slice((basePrefix + ':').length);
+                (oldByDup[0] = oldByDup[0] || {})[verPart] = nextOwned[k];
+                delete nextOwned[k];
+              } else if (k.indexOf(basePrefix + '#d') === 0) {
+                var rest = k.slice((basePrefix + '#d').length);
+                var colonPos = rest.indexOf(':');
+                if (colonPos > 0) {
+                  var dIdx = Number(rest.slice(0, colonPos));
+                  var verPart2 = rest.slice(colonPos + 1);
+                  (oldByDup[dIdx] = oldByDup[dIdx] || {})[verPart2] = nextOwned[k];
+                }
                 delete nextOwned[k];
               }
             });
+
+            var newIdx = 0;
+            for (var oldIdx = 0; oldIdx < seenCount; oldIdx++) {
+              if (oldIdx === targetDupIdx) continue;
+              var entriesForCopy = oldByDup[oldIdx];
+              if (entriesForCopy) {
+                var dupSuffix = newIdx > 0 ? ('#d' + newIdx) : '';
+                Object.keys(entriesForCopy).forEach(function (verKey) {
+                  nextOwned[basePrefix + dupSuffix + ':' + verKey] = entriesForCopy[verKey];
+                });
+              }
+              newIdx++;
+            }
+
             var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
             var savedCb = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
             if (!savedCb) {
@@ -4574,7 +4627,7 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
       if (cbBusy || dexBusy || hasAnyManualQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; })) return;
       if (Date.now() - lastManualSaveTs < 1500) return;
       banner();
-      if (engineReady()) { cleanupAndEnsureNatDex(); progCache = {}; loadCur(); renderHero(); renderBody(); renderSide(); }
+      if (engineReady()) { cleanupAndEnsureNatDex(); resetDexIconCache(); progCache = {}; loadCur(); renderHero(); renderBody(); renderSide(); }
     }, 60);
   }
  // FAB para criação de fichários ───────────────────────────────
@@ -4675,13 +4728,25 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
       var u = loggedIn() ? uid() : '';
       var colSize = (typeof collected !== 'undefined' && collected) ? collected.size : 0;
       var cbs = (typeof customBinders !== 'undefined' && Array.isArray(customBinders)) ? customBinders : [];
-     var cbSig = cbs.map(function (b) {
+      var cbSig = cbs.map(function (b) {
         var len = Array.isArray(b.card_ids) ? b.card_ids.length : (Array.isArray(b.pages) ? b.pages.length : 0);
         var mLen = (b.filter_config && b.filter_config.manual_owned) ? Object.keys(b.filter_config.manual_owned).length : 0;
         return b.id + ':' + (b.name || '') + ':' + len + ':' + mLen;
       }).join('|');
-      var mapKeys = (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP) ? Object.keys(SET_CARDS_MAP).length : 0;
-      return u + '#' + colSize + '#' + cbs.length + '#' + cbSig + '#' + mapKeys;
+      var mapKeys = 0;
+      var loadedCards = 0;
+      if (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP) {
+        var sids = Object.keys(SET_CARDS_MAP);
+        mapKeys = sids.length;
+        for (var i = 0; i < sids.length; i++) {
+          try {
+            var arr = SET_CARDS_MAP[sids[i]]();
+            if (Array.isArray(arr)) loadedCards += arr.length;
+          } catch (e) { }
+        }
+      }
+      var hasPokedex = (typeof POKEDEX_NACIONAL !== 'undefined' && Array.isArray(POKEDEX_NACIONAL)) ? POKEDEX_NACIONAL.length : 0;
+      return u + '#' + colSize + '#' + cbs.length + '#' + cbSig + '#' + mapKeys + '#' + loadedCards + '#' + hasPokedex;
     }
 
     function hasActiveBusy() {
