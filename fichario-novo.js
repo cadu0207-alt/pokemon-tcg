@@ -403,25 +403,45 @@ function manualEntryByKey(b, key) {
   return { qty: q, origins: Array.isArray(raw.origins) ? raw.origins.slice() : [] };
 }
 
+function applyManualBinderLocal(b, nextMap) {
+  var cfg = Object.assign({}, (b && b.filter_config) || {}, { manual_owned: nextMap });
+  var nb = Object.assign({}, b, { filter_config: cfg });
+  if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
+    var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
+    if (idx >= 0) customBinders[idx] = nb;
+  }
+  if (cur.binder && String(cur.binder.id) === String(b.id)) {
+    cur.binder = nb;
+  }
+  return nb;
+}
+
 async function saveManualEntry(b, key, qty, origins) {
   if (!b || SHARE) return false;
-  var cfg = Object.assign({}, b.filter_config || {});
-  var nextMap = Object.assign({}, manualMapOf(b));
+  var prevMap = Object.assign({}, manualMapOf(b));
+  var nextMap = Object.assign({}, prevMap);
   if (qty <= 0) {
     delete nextMap[key];
   } else {
     nextMap[key] = { qty: Number(qty) || 1, origins: Array.isArray(origins) ? origins.slice() : [] };
   }
-  cfg.manual_owned = nextMap;
-  var nb = Object.assign({}, b, { filter_config: cfg });
+
+  var nb = applyManualBinderLocal(b, nextMap);
   var saved = await cbSave(nb);
-  if (!saved) return false;
-  if (!DEMO && Array.isArray(customBinders)) {
+  if (!saved) {
+    applyManualBinderLocal(b, prevMap);
+    return false;
+  }
+
+  var merged = Object.assign({}, nb, saved, {
+    filter_config: Object.assign({}, nb.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: nextMap })
+  });
+  if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
     var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
-    if (idx >= 0) customBinders[idx] = Object.assign({}, nb, saved);
+    if (idx >= 0) customBinders[idx] = merged;
   }
   if (cur.binder && String(cur.binder.id) === String(b.id)) {
-    cur.binder = Object.assign({}, nb, saved);
+    cur.binder = merged;
   }
   return true;
 }
@@ -497,8 +517,10 @@ function activeManualBinder(id) {
   return isManualStandaloneBinder(b) ? b : null;
 }
 
-function manualSlotKey(sid, n, ver) {
-  return slotKey(sid + ':', String(n), ver);
+function manualSlotKey(sid, c, ver) {
+  var nStr = String(c && c.n != null ? c.n : c);
+  var dupSuffix = (c && c._dupIdx > 0) ? ('#d' + c._dupIdx) : '';
+  return slotKey(sid + ':', nStr + dupSuffix, ver);
 }
 
 function keyOf(id, c, ver) {
@@ -510,7 +532,7 @@ function keyOf(id, c, ver) {
   }
   var mb = activeManualBinder(id);
   if (mb) {
-    return 'mcb:' + String(mb.id) + ':' + manualSlotKey(sid, c.n, ver);
+    return 'mcb:' + String(mb.id) + ':' + manualSlotKey(sid, c, ver);
   }
   // Favoritos (cb:*) e Pokémon (pk:*) continuam usando a chave da coleção principal
   if (isCb(id) || isPk(id)) {
@@ -518,6 +540,7 @@ function keyOf(id, c, ver) {
   }
   return slotKey(sid + (c._k ? '' : langSfx(sid)) + ':', String(c.n), ver);
 }
+  
   function priceOf(id, c, sl) {
     var base = (sl && sl.price != null) ? sl.price : c.price;
     if (c._k || effLang(sidOf(id, c)) === 'pt') return base || 0;
@@ -2779,9 +2802,19 @@ function mark(n, ver) {
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); return; }
     if (busy[key]) return; busy[key] = true;
     var nextQty = has(key) ? 0 : 1;
+    var prevMapMark = Object.assign({}, manualMapOf(mb));
+    var optMap = Object.assign({}, prevMapMark);
+    if (nextQty <= 0) delete optMap[key];
+    else optMap[key] = { qty: nextQty, origins: [] };
+    applyManualBinderLocal(mb, optMap);
+    patchOne(kId);
+
     saveManualEntry(mb, key, nextQty, []).then(function (ok) {
-      if (!ok) toast('Não foi possível salvar. Tente de novo.');
-      patchOne(kId);
+      if (!ok) {
+        applyManualBinderLocal(mb, prevMapMark);
+        toast('Não foi possível salvar. Tente de novo.');
+        patchOne(kId);
+      }
     }).finally(function () { busy[key] = false; });
     return;
   }
@@ -4431,8 +4464,13 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
       return u + '#' + colSize + '#' + cbs.length + '#' + cbSig + '#' + mapKeys;
     }
 
+    function hasActiveBusy() {
+      return !!(cbBusy || dexBusy || Object.keys(busy).some(function (k) { return !!busy[k]; }));
+    }
+
     function syncTick() {
       banner();
+      if (hasActiveBusy()) return;
       if (loggedIn()) {
         ensureCustomBindersLoaded(false);
       }
