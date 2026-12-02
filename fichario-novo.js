@@ -3705,23 +3705,26 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
  var n = cur.view.length;
 var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><span class="em">' + I('tag', 20) + '</span><span><b>Qualidade em lote</b><small>Define M, NM, SP, MP, HP ou D nas cópias visíveis que você já tem (dá para desfazer)</small></span></button>';
 
- if (isDex(st.set)) {
- var nv = dexVisible().length;
- openSheet('<div class="fn-acts">' +
- '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; as vagas que faltam aparecem com a arte do Pokémon</small></span></button>' +
- '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + nv + ' espécie' + (nv === 1 ? '' : 's') + ' como estão na tela, com ✅ e ❌, pronto para colar no WhatsApp</small></span></button>' +
- '<button type="button" class="fn-act" data-act="dexfill"><span class="em">' + I('sparkles', 20) + '</span><span><b>Preencher vagas vazias</b><small>Escolhe uma carta para cada vaga sem carta (a mais valiosa que você tem, ou a mais barata). Não mexe nas que você já escolheu</small></span></button>' +
- bulkCondBtn +
- extraTools() + '</div>', 'Ferramentas');
- return;
- }
- if (isPk(st.set)) {
- openSheet('<div class="fn-acts"><button type="button" class="fn-act" data-act="pkedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar posições</b><small>Escolher, trocar e tirar cartas das vagas, e adicionar páginas</small></span></button>' +
- '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
- '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('settings', 20) + '</span><span><b>Nome / excluir</b><small>Renomear ou excluir este fichário</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
- return;
- }
- if (isCb(st.set)) {
+ var unbulkToolBtn = '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: desmarca as cartas visíveis coletadas (dá para desfazer)</small></span></button>';
+
+  if (isDex(st.set)) {
+    var nv = dexVisible().length;
+    openSheet('<div class="fn-acts">' +
+      '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; as vagas que faltam aparecem com a arte do Pokémon</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + nv + ' espécie' + (nv === 1 ? '' : 's') + ' como estão na tela, com ✅ e ❌, pronto para colar no WhatsApp</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="dexfill"><span class="em">' + I('sparkles', 20) + '</span><span><b>Preencher vagas vazias</b><small>Escolhe uma carta para cada vaga sem carta (a mais valiosa que você tem, ou a mais barata). Não mexe nas que você já escolheu</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Tudo ou uma raridade: desmarca as cartas visíveis coletadas nesta Pokédex (dá para desfazer)</small></span></button>' +
+      bulkCondBtn +
+      extraTools() + '</div>', 'Ferramentas');
+    return;
+  }
+  if (isPk(st.set)) {
+    openSheet('<div class="fn-acts"><button type="button" class="fn-act" data-act="pkedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar posições</b><small>Escolher, trocar e tirar cartas das vagas, e adicionar páginas</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('settings', 20) + '</span><span><b>Nome / excluir</b><small>Renomear ou excluir este fichário</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
+    return;
+  }
+  if (isCb(st.set)) {
     var isManualCbTool = cur.binder && cbType(cur.binder) === 'manual';
     var hasCardsInCb = isManualCbTool && Array.isArray(cur.binder.card_ids) && cur.binder.card_ids.length > 0;
     var batchAddToolBtn = isManualCbTool
@@ -3736,17 +3739,19 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
       '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Marca como coletadas as cartas visíveis deste fichário</small></span></button>' +
+      (!isManualCbTool ? unbulkToolBtn : '') +
       bulkCondBtn +
       '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar fichário</b><small>Nome, cor ou excluir</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
     return;
   }
- openSheet('<div class="fn-acts">' +
- '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar coleção</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
- '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
- '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: marca como coletadas as cartas visíveis (dá para desfazer)</small></span></button>' +
- bulkCondBtn +
- extraTools() +
- '</div>', 'Ferramentas');
+  openSheet('<div class="fn-acts">' +
+    '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar coleção</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
+    '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
+    '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: marca como coletadas as cartas visíveis (dá para desfazer)</small></span></button>' +
+    unbulkToolBtn +
+    bulkCondBtn +
+    extraTools() +
+    '</div>', 'Ferramentas');
  }
  function extraTools() {
  return '';
@@ -3929,6 +3934,194 @@ var shareCards = cbRefs();
     lastBulk = failed ? keys.filter(function (k) { return removed.indexOf(k) < 0; }) : null;
     closeSheet(); progCache = {}; renderAll();
     toast(failed ? 'Desfiz ' + removed.length + ' de ' + keys.length + '. Houve um erro.' : 'Marcação desfeita (' + removed.length + (removed.length === 1 ? ' versão' : ' versões') + ').');
+  }
+
+  function unbulkVisibleCards() {
+    if (isDex(st.set)) {
+      return dexVisible().map(function (x) { return x.c; }).filter(Boolean);
+    }
+    return cur.view || [];
+  }
+
+  function doUnbulk() {
+    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+    var mb = activeManualBinder(st.set);
+    if (mb) return;
+
+    var cardsList = unbulkVisibleCards();
+    if (!cardsList.length) { toast('Nenhuma carta visível para desmarcar.'); return; }
+
+    var rs = {};
+    cardsList.forEach(function (c) { if (c.rare) rs[c.rare] = (rs[c.rare] || 0) + 1; });
+    var keys = Object.keys(rs).sort(function (a, b) { return rareRank(b) - rareRank(a); });
+    var nBase = cardsList.filter(bulkMatch('g:base')).length;
+    var nSec = cardsList.filter(bulkMatch('g:sec')).length;
+    var pl = function (n) { return ' (' + n + ' carta' + (n > 1 ? 's' : '') + ')'; };
+
+    var opts = '';
+    if (!isDex(st.set) && nBase && nSec) {
+      opts += '<option value="g:base">Base set inteiro' + pl(nBase) + '</option>' +
+              '<option value="g:sec">Secretas' + pl(nSec) + '</option>';
+    }
+    opts += '<option value="g:all">Tudo que está na tela' + pl(cardsList.length) + '</option>';
+    if (keys.length) {
+      opts += '<option disabled>— ou por raridade —</option>' +
+        keys.map(function (k) { return '<option value="r:' + esc(k) + '">' + esc(rareLabel(k)) + pl(rs[k]) + '</option>'; }).join('');
+    }
+
+    var body = '<div class="fn-form"><label>O que desmarcar<select id="fn-unbulk-r">' + opts + '</select></label>' +
+      '<div class="fn-warn" id="fn-unbulk-info"></div>' +
+      '<button type="button" class="fn-btn" id="fn-unbulk-go" data-act="unbulkrun">Desmarcar como coletadas</button>' +
+      '<button type="button" class="fn-btn is-alt" data-close>Cancelar</button></div>';
+    openSheet(body, 'Desmarcar várias de uma vez');
+
+    var bid = isDex(st.set) ? ((cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared') : '';
+    var upd = function () {
+      var r = $('#fn-unbulk-r').value, n = 0, cards = 0;
+      cardsList.filter(bulkMatch(r)).forEach(function (c) {
+        var t = 0;
+        var sid = c._set || sidOf(st.set, c);
+        slotsOf(st.set, c).forEach(function (x) {
+          var k = isDex(st.set) ? (resolveDexKey(bid, sid, c.n, x.ver) || keyOf(st.set, c, x.ver)) : keyOf(st.set, c, x.ver);
+          if (has(k)) t++;
+        });
+        if (t) cards++;
+        n += t;
+      });
+      $('#fn-unbulk-info').innerHTML = n
+        ? 'Vai desmarcar <b>' + n + (n > 1 ? ' versões' : ' versão') + '</b> em <b>' + cards + ' carta' + (cards > 1 ? 's' : '') + '</b> coletadas. Só as cartas que estão visíveis agora, respeitando busca e filtros.'
+        : 'Nenhuma carta visível dessa opção está marcada como coletada.';
+      $('#fn-unbulk-go').disabled = !n;
+    };
+    $('#fn-unbulk-r').addEventListener('change', upd);
+    upd();
+  }
+
+  async function runUnbulk() {
+    var sel = $('#fn-unbulk-r'); if (!sel) return;
+    if (activeManualBinder(st.set)) { closeSheet(); return; }
+
+    var rare = sel.value, id = st.set, snapshots = [], seen = {};
+    var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
+
+    unbulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
+      var sid = c._set || sidOf(id, c);
+      slotsOf(id, c).forEach(function (x) {
+        var k = isDex(id) ? (resolveDexKey(bid, sid, c.n, x.ver) || keyOf(id, c, x.ver)) : keyOf(id, c, x.ver);
+        if (seen[k] || !has(k)) return;
+        seen[k] = true;
+        var e = entryOf(k);
+        snapshots.push({
+          key: k,
+          qty: Math.max(1, Number(e.qty) || 1),
+          origins: Array.isArray(e.origins) ? e.origins.slice() : []
+        });
+      });
+    });
+
+    if (!snapshots.length) { toast('Nenhuma carta marcada para desmarcar.'); closeSheet(); return; }
+    var go = $('#fn-unbulk-go'); if (go) { go.disabled = true; go.textContent = 'Desmarcando…'; }
+
+    if (DEMO) {
+      snapshots.forEach(function (it) { demoSet.delete(it.key); demoQty.delete(it.key); });
+      closeSheet(); progCache = {}; renderAll();
+      unbulkDone(snapshots, snapshots.length, false);
+      return;
+    }
+
+    if (!loggedIn()) { toast('Entre no MyDeck para desmarcar suas cartas.'); closeSheet(); return; }
+
+    var done = 0, failed = false, okItems = [];
+    for (var i = 0; i < snapshots.length; i += 50) {
+      var chunk = snapshots.slice(i, i + 50);
+      var chunkKeys = chunk.map(function (it) { return it.key; });
+      var prevChunk = chunk.map(function (it) {
+        return collectedQty.has(it.key)
+          ? Object.assign({}, collectedQty.get(it.key), { origins: (collectedQty.get(it.key).origins || []).slice() })
+          : null;
+      });
+
+      chunkKeys.forEach(function (k) { collected.delete(k); collectedQty.delete(k); });
+
+      var res;
+      try {
+        res = await sbClient.from('collection').delete().eq('user_id', uid()).in('slot_key', chunkKeys);
+      } catch (e) { res = { error: e }; }
+
+      if (res && res.error) {
+        chunk.forEach(function (it, idx) {
+          collected.add(it.key);
+          if (prevChunk[idx]) collectedQty.set(it.key, prevChunk[idx]);
+          else collectedQty.set(it.key, { qty: it.qty, origins: it.origins });
+        });
+        failed = true;
+        console.error(res.error);
+        break;
+      }
+
+      done += chunk.length;
+      okItems = okItems.concat(chunk);
+      if (go) go.textContent = 'Desmarcando… ' + done + '/' + snapshots.length;
+    }
+
+    closeSheet(); progCache = {}; renderAll();
+    unbulkDone(okItems, snapshots.length, failed);
+  }
+
+  var lastUnbulk = null;
+  function unbulkDone(okItems, total, failed) {
+    lastUnbulk = okItems.slice();
+    if (!okItems.length) { toast('Não foi possível desmarcar. Tente de novo.'); return; }
+    openSheet('<div class="fn-form"><p class="fn-note"><b>' + okItems.length + (okItems.length === 1 ? ' versão desmarcada.' : ' versões desmarcadas.') + '</b>' +
+      (failed ? '<br>Houve um erro e só desmarquei ' + okItems.length + ' de ' + total + '. Você pode tentar de novo.' : '') +
+      '<br>Se foi sem querer, dá para desfazer agora e restaurar as marcações (junto com quantidades, qualidades e origens).</p>' +
+      '<button type="button" class="fn-btn is-alt" data-act="unbulkundo">' + I('undo', 14) + ' Desfazer esta desmarcação</button>' +
+      '<button type="button" class="fn-btn" data-close>Fechar</button></div>', 'Desmarcação concluída');
+  }
+
+  async function runUndoUnbulk() {
+    var items = lastUnbulk || [];
+    if (!items.length) { closeSheet(); return; }
+    var btn = $('#fn-overlay [data-act="unbulkundo"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
+
+    if (DEMO) {
+      items.forEach(function (it) {
+        demoSet.add(it.key);
+        demoQty.set(it.key, { qty: it.qty, origins: it.origins });
+      });
+      lastUnbulk = null; closeSheet(); progCache = {}; renderAll();
+      toast('Desmarcação desfeita.');
+      return;
+    }
+
+    if (!loggedIn()) { closeSheet(); return; }
+
+    var restored = [], failed = false;
+    for (var i = 0; i < items.length; i += 50) {
+      var chunk = items.slice(i, i + 50), res;
+      chunk.forEach(function (it) {
+        collected.add(it.key);
+        collectedQty.set(it.key, { qty: it.qty, origins: it.origins });
+      });
+      try {
+        res = await sbClient.from('collection').upsert(chunk.map(function (it) {
+          return { slot_key: it.key, user_id: uid(), quantity: it.qty, origins: it.origins };
+        }), { onConflict: 'user_id,slot_key' });
+      } catch (e) { res = { error: e }; }
+
+      if (res && res.error) {
+        chunk.forEach(function (it) { collected.delete(it.key); collectedQty.delete(it.key); });
+        failed = true;
+        console.error(res.error);
+        break;
+      }
+      restored = restored.concat(chunk);
+    }
+
+    lastUnbulk = failed ? items.filter(function (it) { return !restored.some(function (r) { return r.key === it.key; }); }) : null;
+    closeSheet(); progCache = {}; renderAll();
+    toast(failed ? 'Restaurei ' + restored.length + ' de ' + items.length + '. Houve um erro.' : 'Desmarcação desfeita (' + restored.length + (restored.length === 1 ? ' versão' : ' versões') + ').');
   }
 
   var lastBulkCond = null;
@@ -4798,6 +4991,9 @@ if (t.dataset.progmode != null) {
         else if (a === 'bulk') doBulk();
         else if (a === 'bulkrun') runBulk();
         else if (a === 'bulkundo') runUndoBulk();
+        else if (a === 'unbulk') doUnbulk();
+        else if (a === 'unbulkrun') runUnbulk();
+        else if (a === 'unbulkundo') runUndoUnbulk();
         else if (a === 'bulkcond') doBulkCond();
         else if (a === 'bulkcondrun') runBulkCond();
         else if (a === 'bulkcondundo') runUndoBulkCond();
