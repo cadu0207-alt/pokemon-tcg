@@ -1769,12 +1769,32 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
     } finally { cbBusy = false; }
   }
 
- // ── criar / editar / excluir ──
+ // Helper para validar e formatar hexadecimal (#RRGGBB)
+  function normHex(val) {
+    var s = String(val || '').trim();
+    if (!s) return '';
+    if (s[0] !== '#') s = '#' + s;
+    if (/^#[0-9a-f]{3}$/i.test(s)) {
+      s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+    }
+    return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : '';
+  }
+
   function cbColorRowHtml(c1, c2, isDefault) {
     return '<div class="fn-row fn-color-row">' +
-      '<label>Cor da gaveta<input type="color" id="fn-cb-color" value="' + esc(c1) + '"></label>' +
+      '<label>Cor da gaveta' +
+        '<div class="fn-hex-wrap">' +
+          '<input type="color" id="fn-cb-color" value="' + esc(c1) + '" aria-label="Seletor visual da gaveta">' +
+          '<input type="text" id="fn-cb-color-hex" value="' + esc(c1) + '" maxlength="7" placeholder="#a855f7" spellcheck="false" autocomplete="off">' +
+        '</div>' +
+      '</label>' +
       '<button type="button" class="fn-btn is-alt fn-color-reset" data-act="cbcolorreset" data-reset="' + (isDefault ? '1' : '0') + '" title="Voltar para as cores padrão">' + I('undo', 14) + ' Padrão</button>' +
-      '<label>Cor do nome<input type="color" id="fn-cb-color-2" value="' + esc(c2) + '"></label>' +
+      '<label>Cor do nome' +
+        '<div class="fn-hex-wrap">' +
+          '<input type="color" id="fn-cb-color-2" value="' + esc(c2) + '" aria-label="Seletor visual do nome">' +
+          '<input type="text" id="fn-cb-color-2-hex" value="' + esc(c2) + '" maxlength="7" placeholder="#06d6a0" spellcheck="false" autocomplete="off">' +
+        '</div>' +
+      '</label>' +
     '</div>';
   }
 
@@ -1865,8 +1885,10 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
   async function cbCreate(withN) {
     var name = (($('#fn-cb-name') || {}).value || '').trim(); if (!name) { toast('Dê um nome ao fichário.'); return; }
     var isReset = (($('#fn-overlay [data-act="cbcolorreset"]') || {}).dataset || {}).reset === '1';
-    var color1 = isReset ? '' : (($('#fn-cb-color') || {}).value || '');
-    var color2 = isReset ? '' : (($('#fn-cb-color-2') || {}).value || '');
+    var rawC1 = normHex(($('#fn-cb-color-hex') || {}).value) || (($('#fn-cb-color') || {}).value || '');
+    var rawC2 = normHex(($('#fn-cb-color-2-hex') || {}).value) || (($('#fn-cb-color-2') || {}).value || '');
+    var color1 = isReset ? '' : rawC1;
+    var color2 = isReset ? '' : rawC2;
     var customDex = Number((($('#fn-cb-dex') || {}).value) || 0) || null;
     var payload = {
       name: name,
@@ -1922,8 +1944,10 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
     var prefix = emMatch ? emMatch[0].trim() + ' ' : '';
 
     var isReset = (($('#fn-overlay [data-act="cbcolorreset"]') || {}).dataset || {}).reset === '1';
-    var nextColor1 = isReset ? '' : (($('#fn-cb-color') || {}).value || '');
-    var nextColor2 = isReset ? '' : (($('#fn-cb-color-2') || {}).value || '');
+    var rawC1 = normHex(($('#fn-cb-color-hex') || {}).value) || (($('#fn-cb-color') || {}).value || '');
+    var rawC2 = normHex(($('#fn-cb-color-2-hex') || {}).value) || (($('#fn-cb-color-2') || {}).value || '');
+    var nextColor1 = isReset ? '' : rawC1;
+    var nextColor2 = isReset ? '' : rawC2;
     var nextCustomDex = Number((($('#fn-cb-dex') || {}).value) || 0) || null;
     var nextCfg = Object.assign({}, b.filter_config || {}, {
       cover_color_2: nextColor2,
@@ -5233,8 +5257,11 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbdexclear') setCbIconDex(0);
         else if (a === 'cbcolorreset') {
           var inp1 = $('#fn-cb-color'), inp2 = $('#fn-cb-color-2');
+          var hex1 = $('#fn-cb-color-hex'), hex2 = $('#fn-cb-color-2-hex');
           if (inp1) inp1.value = '#a855f7';
+          if (hex1) hex1.value = '#a855f7';
           if (inp2) inp2.value = '#06d6a0';
+          if (hex2) hex2.value = '#06d6a0';
           t.dataset.reset = '1';
           toast('Cores redefinidas para o padrão.');
         }
@@ -5270,6 +5297,17 @@ if (t.dataset.progmode != null) {
       else if (t.dataset.pocket != null) { st.pocket = t.dataset.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderBody(); }
     });
     document.addEventListener('change', function (e) {
+      if (e.target && (e.target.id === 'fn-cb-color-hex' || e.target.id === 'fn-cb-color-2-hex')) {
+        var fixed = normHex(e.target.value);
+        if (fixed) {
+          e.target.value = fixed;
+        } else {
+          // Se digitou algo inválido, restaura o valor atual do input color
+          var pair = e.target.id === 'fn-cb-color-hex' ? $('#fn-cb-color') : $('#fn-cb-color-2');
+          if (pair) e.target.value = pair.value;
+        }
+        return;
+      }
  if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) {
  commitQtyInput(e.target);
  return;
@@ -5288,9 +5326,28 @@ if (t.dataset.progmode != null) {
         e.target.dataset.typed = '1';
         return;
       }
-      if (e.target && (e.target.id === 'fn-cb-color' || e.target.id === 'fn-cb-color-2')) {
+      if (e.target && (
+        e.target.id === 'fn-cb-color' || e.target.id === 'fn-cb-color-2' ||
+        e.target.id === 'fn-cb-color-hex' || e.target.id === 'fn-cb-color-2-hex'
+      )) {
         var rst = $('#fn-overlay [data-act="cbcolorreset"]');
         if (rst) rst.dataset.reset = '0';
+
+        // Sincroniza Seletor Visual -> Campo Hexadecimal
+        if (e.target.id === 'fn-cb-color' && $('#fn-cb-color-hex')) {
+          $('#fn-cb-color-hex').value = e.target.value;
+        } else if (e.target.id === 'fn-cb-color-2' && $('#fn-cb-color-2-hex')) {
+          $('#fn-cb-color-2-hex').value = e.target.value;
+        }
+
+        // Sincroniza Campo Hexadecimal -> Seletor Visual (se o hex digitado for válido)
+        if (e.target.id === 'fn-cb-color-hex') {
+          var valid1 = normHex(e.target.value);
+          if (valid1 && $('#fn-cb-color')) $('#fn-cb-color').value = valid1;
+        } else if (e.target.id === 'fn-cb-color-2-hex') {
+          var valid2 = normHex(e.target.value);
+          if (valid2 && $('#fn-cb-color-2')) $('#fn-cb-color-2').value = valid2;
+        }
         return;
       }
       if (e.target && e.target.classList && e.target.classList.contains('fn-tsearch')) applyTreeFilter(e.target.closest('.fn-drawer') || $('#fn-side'));
