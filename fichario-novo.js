@@ -3030,9 +3030,17 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
     var canTable = st.view === 'table' && innerWidth >= 700;
     var onBinder = canBinder && st.focus;
     var onTable = canTable && st.tableFocus;
+    var anyFocus = onBinder || onTable;
 
     document.body.classList.toggle('fn-focus', onBinder);
     document.body.classList.toggle('fn-table-focus', onTable);
+
+    var backBtn = $('.fn-back');
+    if (backBtn) {
+      if (!backBtn.dataset.origHtml) backBtn.dataset.origHtml = backBtn.innerHTML;
+      backBtn.innerHTML = anyFocus ? '‹ Meus fichários' : backBtn.dataset.origHtml;
+      backBtn.title = anyFocus ? 'Sair do foco e voltar para Meus fichários' : '';
+    }
 
     var b = $('#fn-focus');
     if (!b) return;
@@ -4209,6 +4217,14 @@ function openBlocks() {
     }
 
     document.addEventListener('click', function (e) {
+      var backBtn = e.target.closest ? e.target.closest('.fn-back') : null;
+      if (backBtn && (document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus'))) {
+        e.preventDefault();
+        exitFocus();
+        pickSet('home');
+        return;
+      }
+
       var secBtn = e.target.closest ? e.target.closest('[data-sec-toggle]') : null;
       if (secBtn) {
         e.preventDefault();
