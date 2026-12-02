@@ -184,17 +184,31 @@
   function lotsOf(baseKey) {
     var e = entryOf(baseKey);
     if (!e || e.qty <= 0) return [];
-    return parseOriginsMeta(e.origins).lots;
+    return parseOriginsMeta(e.origins).lots.map(function (l) {
+      return {
+        qty: Math.max(1, Math.floor(Number(l.qty) || 1)),
+        cond: isValidCond(l.cond) ? l.cond : '',
+        origins: Array.isArray(l.origins) ? l.origins.slice() : []
+      };
+    });
   }
 
-  function saveLots(baseKey, list) {
-    if (SHARE) return;
+  function saveLots(baseKey, list, kIdOpt) {
+    if (guardWrite()) return;
     var e = entryOf(baseKey);
     if (!e || e.qty <= 0) return;
     var meta = parseOriginsMeta(e.origins);
-    var cleanLots = (list || []).filter(function (it) { return (Number(it.qty) || 0) > 0; });
+    var cleanLots = (list || [])
+      .map(function (it) {
+        return {
+          qty: Math.max(0, Math.floor(Number(it.qty) || 0)),
+          cond: isValidCond(it.cond) ? it.cond : '',
+          origins: Array.isArray(it.origins) ? it.origins.filter(function (x) { return x && !isMetaOrigin(x); }) : []
+        };
+      })
+      .filter(function (it) { return it.qty > 0; });
     var nextOrigins = buildOriginsMeta(meta.plain, meta.cond, cleanLots);
-    setEntryByKey(baseKey, e.qty, nextOrigins);
+    setEntryByKey(baseKey, e.qty, nextOrigins, kIdOpt);
   }
 
   function totalQtyOf(baseKey) {
@@ -205,10 +219,15 @@
     return baseQty + extraQty;
   }
 
-  function condOf(key) {
+  function condOf(key, lotIdx) {
     var e = entryOf(key);
     if (!e || e.qty <= 0) return '';
-    return parseOriginsMeta(e.origins).cond;
+    var meta = parseOriginsMeta(e.origins);
+    if (lotIdx != null && lotIdx !== '') {
+      var lot = meta.lots[Number(lotIdx)];
+      return (lot && isValidCond(lot.cond)) ? lot.cond : '';
+    }
+    return meta.cond;
   }
 
   function condLabel(code) {
@@ -216,14 +235,24 @@
     return hit ? (hit.code + ' · ' + hit.label) : '';
   }
 
-  function setCondSync(n, ver, code) {
-    var c = findCard(n); if (!c || SHARE) return;
+  function setCondSync(n, ver, code, lotIdx) {
+    if (guardWrite()) return;
+    var c = findCard(n); if (!c) return;
     var key = keyOf(st.set, c, ver);
     var e = entryOf(key);
     if (e.qty <= 0) return;
 
+    if (lotIdx != null && lotIdx !== '') {
+      var list = lotsOf(key);
+      var idx = Number(lotIdx);
+      if (!list[idx]) return;
+      list[idx].cond = (!code || list[idx].cond === code) ? '' : (isValidCond(code) ? code : '');
+      saveLots(key, list, ck(c));
+      return;
+    }
+
     var meta = parseOriginsMeta(e.origins);
-    var nextCode = (!code || meta.cond === code) ? '' : code;
+    var nextCode = (!code || meta.cond === code) ? '' : (isValidCond(code) ? code : '');
     var nextOrigins = buildOriginsMeta(meta.plain, nextCode, meta.lots);
     setEntry(n, ver, e.qty, nextOrigins);
   }
@@ -409,6 +438,66 @@ function secKey(lbl) {
   var manualOwnedMemory = {};
 var manualSaveQueues = {};
 var lastManualSaveTs = 0;
+var syncState = { pending: 0, error: null, hideTimer: null, retryFns: [] };
+
+function setSyncStatus(state, text, retryFn) {
+  var el = $('#fn-sync-status');
+  if (!el) return;
+  clearTimeout(syncState.hideTimer);
+
+  if (SHARE) {
+    el.hidden = false;
+    el.dataset.state = 'readonly';
+    el.innerHTML = I('eye', 13) + ' <span>Somente leitura</span>';
+    el.disabled = true;
+    return;
+  }
+  if (DEMO || !loggedIn()) {
+    el.hidden = true;
+    return;
+  }
+
+  if (state === 'saving') {
+    syncState.pending++;
+    syncState.error = null;
+    el.hidden = false;
+    el.disabled = true;
+    el.dataset.state = 'saving';
+    el.innerHTML = '<span class="fn-spin" aria-hidden="true"></span><span>' + esc(text || 'Salvando…') + '</span>';
+    return;
+  }
+
+  if (state === 'saved') {
+    syncState.pending = Math.max(0, syncState.pending - 1);
+    if (syncState.pending > 0 || syncState.error) return;
+    el.hidden = false;
+    el.disabled = true;
+    el.dataset.state = 'saved';
+    el.innerHTML = I('check', 13) + ' <span>' + esc(text || 'Sincronizado') + '</span>';
+    syncState.hideTimer = setTimeout(function () {
+      if (syncState.pending === 0 && !syncState.error) el.hidden = true;
+    }, 2400);
+    return;
+  }
+
+  if (state === 'error') {
+    syncState.pending = Math.max(0, syncState.pending - 1);
+    syncState.error = text || 'Erro ao salvar';
+    if (typeof retryFn === 'function') syncState.retryFns.push(retryFn);
+    el.hidden = false;
+    el.disabled = syncState.retryFns.length === 0;
+    el.dataset.state = 'error';
+    el.title = syncState.retryFns.length ? 'Toque para tentar salvar novamente' : syncState.error;
+    el.innerHTML = I('alert-triangle', 13) + ' <span>' + esc(syncState.retryFns.length ? 'Falha ao salvar · Tentar de novo' : syncState.error) + '</span>';
+  }
+}
+
+function retryPendingSync() {
+  var fns = syncState.retryFns.splice(0, syncState.retryFns.length);
+  syncState.error = null;
+  if (!fns.length) return;
+  fns.forEach(function (fn) { try { fn(); } catch (e) { } });
+}
 
 function manualMapOf(b) {
   if (!b) return {};
@@ -481,6 +570,7 @@ function flushManualBinderQueue(bid) {
 
   var snapshotMap = Object.assign({}, manualMapOf(target));
   var nextCfg = Object.assign({}, target.filter_config || {}, { manual_owned: snapshotMap });
+  setSyncStatus('saving', 'Salvando fichário…');
 
   persistManualFilterConfig(target, nextCfg).then(function (saved) {
     lastManualSaveTs = Date.now();
@@ -500,22 +590,18 @@ function flushManualBinderQueue(bid) {
         cur.binder = merged;
       }
       q.lastConfirmedMap = Object.assign({}, snapshotMap);
+      setSyncStatus('saved', 'Sincronizado');
     } else {
-      if (!q.dirty && q.lastConfirmedMap) {
-        applyManualBinderLocal(target, Object.assign({}, q.lastConfirmedMap));
-        if (isCb(st.set) && cur.binder && String(cur.binder.id) === bid) {
-          progCache = {};
-          renderHero();
-          renderBody();
-          renderSide();
-        }
-      }
-      toast('Não foi possível salvar. Tente de novo.');
+      q.dirty = true;
+      setSyncStatus('error', 'Erro ao salvar fichário', function () {
+        flushManualBinderQueue(bid);
+      });
+      toast('Falha de conexão ao salvar. Suas alterações continuam na tela — toque no aviso do topo para reenviar.');
     }
   }).finally(function () {
     q.inFlight = false;
     lastManualSaveTs = Date.now();
-    if (q.dirty) {
+    if (q.dirty && !syncState.error) {
       flushManualBinderQueue(bid);
     }
   });
@@ -1236,6 +1322,7 @@ sl.forEach(function (s) {
   }
   var dexBusy = false;
   async function dexAssign(d, set, n) {
+    if (guardWrite()) return;
     var b = cur.binder; if (!b || dexBusy) return;
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
     dexBusy = true;
@@ -1623,6 +1710,7 @@ function cbTreeHtml() {
   }
   function refreshAfterCb() { progCache = {}; loadCur(); renderHero(); renderControls(); renderBody(); renderSide(); }
   async function toggleFav(n) {
+    if (guardWrite()) return;
     var c = findCard(n); if (!c || cbBusy) return;
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para favoritar suas cartas.'); return; }
     cbBusy = true;
@@ -1637,6 +1725,7 @@ function cbTreeHtml() {
     finally { cbBusy = false; }
   }
   function openCbMember(n) {
+    if (guardWrite()) return;
     var c = findCard(n); if (!c) return;
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para guardar cartas em fichários.'); return; }
     var sid = sidOf(st.set, c), list = cbSorted().filter(function (b) { return cbType(b) === 'manual'; });
@@ -1648,6 +1737,7 @@ function cbTreeHtml() {
     openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · #' + esc(c.n) + '</p><div class="fn-dp">' + rows + '</div>', 'Guardar em fichário');
   }
   async function cbToggleFromSheet(bid, n) {
+    if (guardWrite()) return;
     var b = cbById(bid), c = findCard(n); if (!b || !c || cbBusy) return; cbBusy = true;
     try {
       var res = await cbToggleRef(b, sidOf(st.set, c), c.n);
@@ -1740,6 +1830,7 @@ function cbTreeHtml() {
   }
 
   function openCbNew(withN) {
+    if (guardWrite()) return;
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para criar fichários.'); return; }
     openSheet(
       '<div class="fn-form">' +
@@ -1782,6 +1873,7 @@ function cbTreeHtml() {
   }
 
   function openCbEdit() {
+    if (guardWrite()) return;
     var b = cur.binder; if (!b || !(isCb(st.set) || isPk(st.set) || isDex(st.set))) return;
     var hasCustomC1 = /^#[0-9a-f]{6}$/i.test(b.cover_color || '');
     var rawC2 = (b.filter_config && b.filter_config.cover_color_2) || '';
@@ -2576,6 +2668,7 @@ async function runUndoBatchRemove() {
   }
 
   async function dexAutoFill() {
+    if (guardWrite()) return;
     var b = cur.binder; if (!b || !isDex(st.set) || dexBusy) return;
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
     var bid = (b && b.id) || String(st.set).replace(/^dex:/, '') || 'shared';
@@ -2701,6 +2794,7 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
   }
   function pkRefresh() { dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide(); }
   async function pkAddPage() {
+    if (guardWrite()) return;
     var b = cur.binder; if (!b) return; var pages = pkPages(b), n = pages[0].length; pages.push(Array(n).fill(null));
     if (await pkSavePages(pages)) { st.bpage = pages.length - 1; pkRefresh(); }
   }
@@ -2749,14 +2843,17 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
     openPkPicker();
   }
   async function pkPlace(set, n, ver) {
+    if (guardWrite()) return;
     var b = cur.binder; if (!b || !pkTarget) return; var pages = pkPages(b); pages[pkTarget.page][pkTarget.slot] = { set: set, n: String(n), ver: ver };
     if (await pkSavePages(pages)) { closeSheet(); pkRefresh(); toast('Carta colocada.'); }
   }
   async function pkRemove() {
+    if (guardWrite()) return;
     var b = cur.binder; if (!b || !pkTarget) return; var pages = pkPages(b); pages[pkTarget.page][pkTarget.slot] = null;
     if (await pkSavePages(pages)) { closeSheet(); pkRefresh(); toast('Vaga esvaziada.'); }
   }
   function openPkNew() {
+    if (guardWrite()) return;
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para criar fichários.'); return; }
     var sizes = (window.BINDER_SIZES || [2, 3, 4, 5, 6]);
     openSheet('<div class="fn-form"><label>Nome do fichário<input type="text" id="fn-pk-name" maxlength="40" placeholder="Ex.: Charizard" autocomplete="off"></label>' +
@@ -3453,9 +3550,23 @@ function mark(n, ver) {
   }
   if (!loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); return; }
   if (busy[key]) return; busy[key] = true;
-  var p; try { p = toggleSlot(key); } catch (e) { busy[key] = false; toast('Não foi possível marcar. Tente de novo.'); return; }
+  setSyncStatus('saving');
+  var p;
+  try { p = toggleSlot(key); } catch (e) {
+    busy[key] = false;
+    setSyncStatus('error', 'Erro ao salvar', function () { mark(n, ver); });
+    toast('Não foi possível marcar. Tente de novo.');
+    return;
+  }
   patchOne(kId);
-  Promise.resolve(p).then(function () { patchOne(kId); }, function () { toast('Não foi possível salvar. Tente de novo.'); patchOne(kId); }).then(function () { busy[key] = false; });
+  Promise.resolve(p).then(function () {
+    setSyncStatus('saved');
+    patchOne(kId);
+  }, function () {
+    setSyncStatus('error', 'Erro ao salvar', function () { mark(n, ver); });
+    toast('Não foi possível salvar no servidor. Tente de novo.');
+    patchOne(kId);
+  }).then(function () { busy[key] = false; });
 }
 
 function setEntryByKey(key, qty, origins, kIdOpt) {
@@ -3478,9 +3589,12 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
   if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); return; }
   if (typeof saveSlot !== 'function') { toast('Não foi possível salvar agora. Recarregue a página.'); return; }
   if (busy[key]) return; busy[key] = true;
+  setSyncStatus('saving');
   Promise.resolve(saveSlot(key, qty, origins || [])).then(function () {
+    setSyncStatus('saved');
     if (kIdOpt) patchOne(kIdOpt);
   }, function () {
+    setSyncStatus('error', 'Erro ao salvar', function () { setEntryByKey(key, qty, origins, kIdOpt); });
     toast('Não foi possível salvar. Tente de novo.');
   }).then(function () { busy[key] = false; });
 }
@@ -3591,97 +3705,100 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
 
   function verBlocks(id, c) {
     var kId = ck(c);
-    var addCopyStyle = 'padding:4px 8px;font-size:11px;line-height:1.2;width:auto;display:inline-flex;align-items:center;gap:4px;margin-top:8px';
     return '<div class="fn-vblocks">' + slotsOf(id, c).map(function (s) {
       var key = keyOf(id, c, s.ver), e = entryOf(key), lots = lotsOf(key);
+      var totQ = totalQtyOf(key);
       var on = e.qty > 0 || lots.length > 0;
       var at = ' data-n="' + esc(kId) + '" data-ver="' + esc(s.ver) + '"';
       var curCond = condOf(key);
       var condBar = on ? renderCondBar(curCond, at) : '';
       var origBar = on ? renderOriginBar(e.origins, at) : '';
+      var totalBadge = (on && lots.length > 0)
+        ? ' <span class="fn-vb-tot">(' + totQ + ' no total)</span>'
+        : '';
 
       function qtyInputHtml(kind, val, extraAttrs, ariaLbl) {
- var safeVal = Math.max(0, parseInt(val, 10) || 0);
- return '<input type="number" class="fn-qty-input" inputmode="numeric" min="0" step="1" value="' + safeVal + '" data-qty-input="' + esc(kind) + '"' + extraAttrs + ' aria-label="' + esc(ariaLbl || 'Quantidade de cópias') + '">';
- }
+        var safeVal = Math.max(0, Math.floor(Number(val) || 0));
+        return '<input type="number" class="fn-qty-input" inputmode="numeric" min="0" step="1" value="' + safeVal + '" data-qty-input="' + esc(kind) + '"' + extraAttrs + ' aria-label="' + esc(ariaLbl || 'Quantidade de cópias') + '">';
+      }
 
- var extraHtml = lots.map(function (lot, idx) {
- var lotAt = at + ' data-lot="' + idx + '"';
- return '<div class="fn-vb-sub" style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.14)">' +
- '<div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b> (outra condição #' + (idx + 2) + ')</span>' +
- '<span class="fn-q">' +
- '<button type="button" data-lotqty="-1"' + lotAt + ' aria-label="Menos uma cópia">−</button>' +
- qtyInputHtml('lot', lot.qty, lotAt, 'Quantidade da condição #' + (idx + 2) + ' de ' + s.ver) +
- '<button type="button" data-lotqty="1"' + lotAt + ' aria-label="Mais uma cópia">+</button>' +
- '<button type="button" data-dellot="1"' + lotAt + ' aria-label="Remover esta condição">×</button>' +
- '</span></div>' +
- renderCondBar(lot.cond, lotAt) +
- renderOriginBar(lot.origins, lotAt) +
- '</div>';
- }).join('');
+      var extraHtml = lots.map(function (lot, idx) {
+        var lotAt = at + ' data-lot="' + idx + '"';
+        return '<div class="fn-vb-sub">' +
+          '<div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b> Lote #' + (idx + 2) + '</span>' +
+          '<span class="fn-q">' +
+          '<button type="button" data-lotqty="-1"' + lotAt + ' aria-label="Menos uma cópia">−</button>' +
+          qtyInputHtml('lot', lot.qty, lotAt, 'Quantidade do lote #' + (idx + 2) + ' de ' + s.ver) +
+          '<button type="button" data-lotqty="1"' + lotAt + ' aria-label="Mais uma cópia">+</button>' +
+          '<button type="button" class="fn-vb-del" data-dellot="1"' + lotAt + ' title="Remover este lote" aria-label="Remover este lote">×</button>' +
+          '</span></div>' +
+          renderCondBar(lot.cond, lotAt) +
+          renderOriginBar(lot.origins, lotAt) +
+          '</div>';
+      }).join('');
 
- var addLotBtn = on
- ? '<button type="button" class="fn-btn is-alt" data-act="addlot"' + at + ' style="' + addCopyStyle + '">+1 cópia</button>'
- : '';
+      var addLotBtn = on
+        ? '<div class="fn-vb-foot"><button type="button" class="fn-btn is-alt fn-vb-addlot" data-act="addlot"' + at + '>' + I('plus', 13) + ' Adicionar lote (outra qualidade/origem)</button></div>'
+        : '';
 
- return '<div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>' + esc(VERSION_NAME[s.ver] || s.ver) + '</span>' +
- '<span class="fn-q"><button type="button" data-qty="-1"' + at + ' aria-label="Menos uma cópia">−</button>' +
- qtyInputHtml('base', e.qty, at, 'Quantidade de ' + (VERSION_NAME[s.ver] || s.ver)) +
- '<button type="button" data-qty="1"' + at + ' aria-label="Mais uma cópia">+</button></span></div>' +
- condBar +
- origBar +
- extraHtml +
- addLotBtn +
- '</div>';
+      return '<div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>' + esc(VERSION_NAME[s.ver] || s.ver) + totalBadge + '</span>' +
+        '<span class="fn-q"><button type="button" data-qty="-1"' + at + (e.qty <= 0 ? ' disabled' : '') + ' aria-label="Menos uma cópia">−</button>' +
+        qtyInputHtml('base', e.qty, at, 'Quantidade de ' + (VERSION_NAME[s.ver] || s.ver)) +
+        '<button type="button" data-qty="1"' + at + ' aria-label="Mais uma cópia">+</button></span></div>' +
+        condBar +
+        origBar +
+        extraHtml +
+        addLotBtn +
+        '</div>';
     }).join('') + '</div>';
   }
 
-// Adiciona a opção de editar a quantidade de cartas
-  // Enter, change e focusout chegam juntos (e de novo quando a tela é redesenhada):
-  // cada digitação é aplicada uma única vez, e sair do campo sem digitar não grava nada.
-  function commitQtyInput(el) {
-    if (!el.dataset.typed) return;
-    delete el.dataset.typed;
-    applyTypedQty(el.dataset, el.value);
+  function applyTypedQty(dataset, rawValue) {
+    if (!dataset || guardWrite()) return;
+    var c = findCard(dataset.n);
+    if (!c) return;
+    var kId = ck(c);
+
+    var cleaned = String(rawValue == null ? '' : rawValue).trim();
+    var parsed = parseInt(cleaned.replace(/[^\d-]/g, ''), 10);
+    var q = isNaN(parsed) ? 0 : Math.max(0, Math.floor(parsed));
+
+    if (dataset.qtyInput === 'lot') {
+      var kLot = keyOf(st.set, c, dataset.ver);
+      var list = lotsOf(kLot);
+      var idx = Number(dataset.lot);
+      if (!list[idx]) { patchOne(kId); return; }
+      if (q <= 0) {
+        list.splice(idx, 1);
+      } else {
+        list[idx].qty = q;
+      }
+      saveLots(kLot, list, kId);
+      return;
+    }
+
+    var kQty = keyOf(st.set, c, dataset.ver);
+    var ee = entryOf(kQty);
+    var metaQ = parseOriginsMeta(ee.origins);
+
+    if (q === 0 && metaQ.lots.length > 0) {
+      var promoted = metaQ.lots.shift();
+      var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots);
+      setEntry(dataset.n, dataset.ver, promoted.qty, nextOrig);
+    } else if (q === ee.qty) {
+      patchOne(kId);
+    } else {
+      var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots) : [];
+      setEntry(dataset.n, dataset.ver, q, nextOrigQ);
+    }
   }
 
-  function applyTypedQty(dataset, rawValue) {
- if (!dataset) return;
- var c = findCard(dataset.n);
- if (!c) return;
-
- var parsed = parseInt(String(rawValue == null ? '' : rawValue).replace(/[^\d-]/g, ''), 10);
- var q = isNaN(parsed) ? 0 : Math.max(0, parsed);
-
- if (dataset.qtyInput === 'lot') {
- var kLot = keyOf(st.set, c, dataset.ver);
- var list = lotsOf(kLot);
- var idx = Number(dataset.lot);
- if (!list[idx]) return;
- if (q <= 0) {
- list.splice(idx, 1);
- } else {
- list[idx].qty = q;
- }
- saveLots(kLot, list);
- patchOne(ck(c));
- return;
- }
-
- var kQty = keyOf(st.set, c, dataset.ver);
- var ee = entryOf(kQty);
- var metaQ = parseOriginsMeta(ee.origins);
-
- if (q === 0 && metaQ.lots.length > 0) {
- var promoted = metaQ.lots.shift();
- var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots);
- setEntry(dataset.n, dataset.ver, promoted.qty, nextOrig);
- } else {
- var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots) : [];
- setEntry(dataset.n, dataset.ver, q, nextOrigQ);
- }
- }
-
+function commitQtyInput(inp) {
+    if (!inp || !inp.dataset || inp.dataset.typed !== '1') return;
+    delete inp.dataset.typed;
+    applyTypedQty(inp.dataset, inp.value);
+  }
+  
   function filterLabel() { return st.status === 'have' ? '✅ Só coletadas' : st.status === 'miss' ? '🔍 Só faltantes' : '📚 Todas'; }
   function listText() {
     var id = st.set, cat = SET_CATALOG.filter(function (x) { return x.id === setKey(id); })[0] || {}, label = isCb(id) && cur.binder ? cur.binder.name : (cat.label || id), multi = isCb(id);
@@ -4454,9 +4571,27 @@ function openBlocks() {
   // ── avisos ─────────────────────────────────────────────────
   var toastT;
   function toast(msg) { var t = $('#fn-toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
+  function isReadOnly() {
+    return !!SHARE;
+  }
+
+  function guardWrite(msg) {
+    if (!isReadOnly()) return false;
+    toast(msg || 'Modo somente leitura: você está vendo uma coleção compartilhada.');
+    return true;
+  }
+
   function banner() {
     var b = $('#fn-banner');
-    if (SHARE) { b.hidden = false; b.innerHTML = '<b>Coleção compartilhada</b> — somente leitura. Mostra o que a pessoa tinha quando gerou o link. <a href="./">Entrar no MyDeck</a>'; return; }
+    if (SHARE) {
+      var kindLbl = SHARE.dex ? 'Pokédex compartilhada' : (SHARE.binder ? 'Fichário compartilhado' : 'Coleção compartilhada');
+      b.hidden = false;
+      b.classList.add('is-share');
+      b.innerHTML = I('eye', 14) + ' <span><b>' + kindLbl + '</b> · modo somente leitura (alterações desativadas).</span> <a href="./">Criar minha coleção no MyDeck</a>';
+      setSyncStatus('readonly');
+      return;
+    }
+    b.classList.remove('is-share');
     if (DEMO) { b.hidden = false; b.innerHTML = '<b>Modo demonstração</b> — coleção fictícia só nesta tela. Nada é salvo.'; return; }
     if (!loggedIn()) { b.hidden = false; b.innerHTML = 'Você ainda não entrou. <a href="./">Entre no MyDeck</a> e volte aqui para ver e marcar a sua coleção.'; }
     else b.hidden = true;
@@ -4593,6 +4728,7 @@ function openBlocks() {
       }
 
       async function removeFromCurrentBinder(n, dexNum) {
+        if (guardWrite()) return;
         var c = findCard(n);
         if (!c || !cur.binder || cbBusy || dexBusy) return;
         if (!DEMO && !loggedIn()) {
@@ -4996,21 +5132,27 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
           sharedManualOwned['mcb:shared:' + suffix] = metaItem.owned[k];
         });
       }
-      var binder = hasCards ? {
+      var isPkShare = Array.isArray(row.pages) && row.pages.length > 0;
+      var binder = (hasCards || isPkShare) ? {
         id: 'shared',
-        name: row.binder_name || (isDexShare ? 'Pokédex compartilhada' : 'Fichário compartilhado'),
-        emoji: isDexShare ? '🌐' : '📚',
+        name: row.binder_name || (isDexShare ? 'Pokédex compartilhada' : isPkShare ? 'Fichário de Pokémon compartilhado' : 'Fichário compartilhado'),
+        emoji: isDexShare ? '🌐' : isPkShare ? '📍' : '📚',
+        layout: row.layout || 3,
+        pages: isPkShare ? row.pages : undefined,
         filter_config: isDexShare
           ? { type: 'masterdex', dexFrom: ids[0].dex, dexTo: ids[ids.length - 1].dex }
-          : { type: 'manual', manual_owned: sharedManualOwned },
-        card_ids: ids.filter(function (x) { return x && !x.empty && !x._manual_meta && x.set; })
+          : isPkShare
+            ? { type: 'pokemon' }
+            : { type: 'manual', manual_owned: sharedManualOwned },
+        card_ids: hasCards ? ids.filter(function (x) { return x && !x.empty && !x._manual_meta && x.set; }) : []
       } : null;
 
-      SHARE = { keys: keys, entries: entries, dexAnyKeys: dexAnyKeys, dex: isDexShare, binder: binder };
+      SHARE = { keys: keys, entries: entries, dexAnyKeys: dexAnyKeys, dex: isDexShare, pk: isPkShare, binder: binder };
       if (binder) {
-        st.set = (isDexShare ? 'dex:' : 'cb:') + 'shared';
-        st.view = 'grid';
-      } else {
+        st.set = (isDexShare ? 'dex:' : isPkShare ? 'pk:' : 'cb:') + 'shared';
+        st.view = isPkShare ? 'binder' : 'grid';
+      }
+      else {
         var m = raw.match(/^(.*?)(?:-(en|jp|cn))?$/);
         var base = (m && m[1]) || 'me04';
         var lang = (m && m[2]) || 'pt';
