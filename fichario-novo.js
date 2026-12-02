@@ -1513,9 +1513,8 @@ function cbTreeHtml() {
       '</div></div></div>' +
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fn-stats">' + (t.slots ? '<span' + (!isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.got + '</b>/' + t.slots + ' slots</span><span' + (isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.cardsAny + '</b>/' + t.cards + ' cartas</span>' + ((isCardMode ? t.cardsAny >= t.cards : t.got >= t.slots) ? '<span><b style="color:var(--teal)">Fichário completo</b></span>' : '<span><b>' + (isCardMode ? (t.cards - t.cardsAny) + '</b> cartas restantes' : (t.slots - t.got) + '</b> slots restantes') + '</span>')
-        : '<span>' + (manual ? (cur.pending ? 'Carregando as cartas…' : 'Este fichário ainda não tem cartas. Use “Adicionar cartas” ou o botão “Guardar em fichário” de qualquer carta.') : 'Nenhuma carta nas suas coleções ativas para esta sugestão.') + '</span>') + condCountsHtml({ kind: 'set', id: st.set, cards: cur.cards }) + '</div>' +
-(!SHARE ? '<div class="fn-hero-links">' + (manual ? '<a href="#" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</a>' : '') + '<a href="#" data-act="cbedit">' + I('pencil', 14) + ' Editar fichário</a></div>' : '');    $('#fn-setbtn-emoji').innerHTML = bIco(b, 22); $('#fn-setbtn-code').textContent = cbIsFav(b) ? 'Favoritos' : isArtistBinder ? 'Artista' : 'Personalizado'; $('#fn-setbtn-name').textContent = nm;
-  }
+      : '<span>' + (manual ? (cur.pending ? 'Carregando as cartas…' : 'Este fichário ainda não tem cartas. Use “Adicionar cartas” ou o botão “Guardar em fichário” de qualquer carta.') : 'Nenhuma carta nas suas coleções ativas para esta sugestão.') + '</span>') + condCountsHtml({ kind: 'set', id: st.set, cards: cur.cards }) + '</div>' +
+      (!SHARE ? '<div class="fn-hero-links">' + (manual ? (t.cards > 0 ? '<a href="#" data-act="cbeditcards">' + I('pencil', 14) + ' Editar cartas</a>' : '<a href="#" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</a>') : '') + '<a href="#" data-act="cbedit">' + I('pencil', 14) + ' Editar fichário</a></div>' : ''); $('#fn-setbtn-emoji').innerHTML = bIco(b, 22); $('#fn-setbtn-code').textContent = cbIsFav(b) ? 'Favoritos' : isArtistBinder ? 'Artista' : 'Personalizado'; $('#fn-setbtn-name').textContent = nm;  }
 
   // ── Personalizados (tela inicial) ──
   function renderHomeHero() {
@@ -1917,7 +1916,151 @@ function cbTreeHtml() {
       cbBusy = false;
     }
   }
-  
+
+  // ── editar cartas já existentes dentro do fichário manual ──
+  var cbEditLimit = 80;
+  function openCbEditCards() {
+    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para editar as cartas.'); return; }
+    var b = cur.binder;
+    if (!b || cbType(b) !== 'manual') return;
+    cbPickBid = String(b.id);
+    cbEditLimit = 80;
+
+    openSheet(
+      '<div class="fn-form">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap">' +
+          '<label style="flex:1;min-width:180px;margin:0">Filtrar cartas no fichário<input id="fn-ce-q" type="search" placeholder="nome, número ou coleção…" autocomplete="off" style="margin-top:6px"></label>' +
+          '<button type="button" class="fn-btn" style="width:auto;margin:0;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</button>' +
+        '</div>' +
+      '</div><div class="fn-dp" id="fn-ce"></div>',
+      'Editar cartas · ' + plainName(b.name),
+      function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
+    );
+    renderCbEditCards('');
+  }
+
+  function renderCbEditCards(q) {
+    var box = $('#fn-ce'), b = cbById(cbPickBid);
+    if (!box || !b) return;
+    var cards = (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id))
+      ? cur.cards
+      : cbResolve(b).cards;
+
+    if (!cards.length) {
+      box.innerHTML = '<div class="fn-empty">Este fichário não tem mais cartas. Toque em <b>+ Adicionar cartas</b> acima para incluir novas.</div>';
+      return;
+    }
+
+    var words = normTxt(q).split(/\s+/).filter(Boolean);
+    var items = cards.filter(function (c) {
+      if (!words.length) return true;
+      var hay = normTxt(c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + (c._set || '') + ' ' + setLabelOf(c._set) + ' ' + (c.rare || ''));
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+
+    if (!items.length) {
+      box.innerHTML = '<div class="fn-empty">Nenhuma carta no fichário com esse filtro.</div>';
+      return;
+    }
+
+    var shown = items.slice(0, cbEditLimit);
+    var rem = items.length - shown.length;
+
+    box.innerHTML = shown.map(function (c) {
+      var sid = sidOf(st.set, c);
+      var dupIdx = c._dupIdx || 0;
+      var dupTag = dupIdx > 0 ? ' (cópia #' + (dupIdx + 1) + ')' : '';
+      return '<div class="fn-dp-item is-on" style="cursor:default">' +
+        '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', c)) + '">' +
+        '<span class="tx">' +
+          '<b>' + esc(i18n(c, '').name + dupTag) + '</b>' +
+          '<small>' + esc(setLabelOf(sid).split('—')[0].trim()) + ' · #' + esc(c.n) + ' · ' + esc(rareLabel(c.rare)) + '</small>' +
+        '</span>' +
+        '<button type="button" class="fn-ver" style="flex:0 0 auto;border-color:var(--accent);color:var(--accent);margin-top:auto" data-act="cbeditremove" data-set="' + esc(sid) + '" data-cn="' + esc(c.n) + '" data-dup="' + dupIdx + '">' + I('trash', 13) + ' Remover</button>' +
+      '</div>';
+    }).join('') + (rem > 0 ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="cbeditmore">Mostrar mais (' + rem + ' ' + (rem === 1 ? 'carta' : 'cartas') + ')</button></div>' : '');
+  }
+
+  async function cbRemoveCardEntry(sid, cn, dupIdx) {
+    var b = cbById(cbPickBid) || cur.binder;
+    if (!b || cbType(b) !== 'manual' || cbBusy) return;
+    cbBusy = true;
+    try {
+      var targetDupIdx = Number(dupIdx) || 0;
+      var seenCount = 0;
+      var nextIds = (b.card_ids || []).filter(function (r) {
+        if (r.set === sid && String(r.n) === String(cn)) {
+          var isTarget = seenCount === targetDupIdx;
+          seenCount++;
+          return !isTarget;
+        }
+        return true;
+      });
+
+      // Reindexa as chaves mcb: das cópias restantes dessa carta para manter alinhado com _dupIdx
+      var nextOwned = Object.assign({}, manualMapOf(b));
+      var basePrefix = 'mcb:' + String(b.id) + ':' + sid + ':' + String(cn);
+      var oldByDup = {};
+      Object.keys(nextOwned).forEach(function (k) {
+        if (k.indexOf(basePrefix + ':') === 0) {
+          var verPart = k.slice((basePrefix + ':').length);
+          (oldByDup[0] = oldByDup[0] || {})[verPart] = nextOwned[k];
+          delete nextOwned[k];
+        } else if (k.indexOf(basePrefix + '#d') === 0) {
+          var rest = k.slice((basePrefix + '#d').length);
+          var colonPos = rest.indexOf(':');
+          if (colonPos > 0) {
+            var dIdx = Number(rest.slice(0, colonPos));
+            var verPart2 = rest.slice(colonPos + 1);
+            (oldByDup[dIdx] = oldByDup[dIdx] || {})[verPart2] = nextOwned[k];
+          }
+          delete nextOwned[k];
+        }
+      });
+
+      var newIdx = 0;
+      for (var oldIdx = 0; oldIdx < seenCount; oldIdx++) {
+        if (oldIdx === targetDupIdx) continue;
+        var entriesForCopy = oldByDup[oldIdx];
+        if (entriesForCopy) {
+          var dupSuffix = newIdx > 0 ? ('#d' + newIdx) : '';
+          Object.keys(entriesForCopy).forEach(function (verKey) {
+            nextOwned[basePrefix + dupSuffix + ':' + verKey] = entriesForCopy[verKey];
+          });
+        }
+        newIdx++;
+      }
+
+      var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
+      var savedCb = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
+      if (!savedCb) {
+        toast('Não foi possível remover. Tente de novo.');
+        return;
+      }
+
+      manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
+      lastManualSaveTs = Date.now();
+      dropMultiProg();
+
+      if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
+        progCache = {};
+        loadCur();
+        renderHero();
+        renderControls();
+        renderBody();
+        renderSide();
+      } else {
+        renderSide();
+      }
+
+      renderCbEditCards((($('#fn-ce-q') || {}).value || ''));
+      toast('Carta removida de “' + plainName(b.name) + '”.');
+    } finally {
+      cbBusy = false;
+    }
+  }
+
   // Coleta cartas por coleção principal (respeitando idioma da coleção quando aplicável)
 function batchCardsBySet(sid) {
   if (!sid || !SET_CARDS_MAP || !SET_CARDS_MAP[sid]) return [];
@@ -4510,6 +4653,9 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbadd') openCbAdd();
         else if (a === 'cbaddmore') { cbAddLimit += 60; renderCbAdd((($('#fn-cp-q') || {}).value || '')); }
         else if (a === 'cbpick') cbPick(t.dataset.set, t.dataset.cn);
+        else if (a === 'cbeditcards') openCbEditCards();
+        else if (a === 'cbeditmore') { cbEditLimit += 80; renderCbEditCards((($('#fn-ce-q') || {}).value || '')); }
+        else if (a === 'cbeditremove') cbRemoveCardEntry(t.dataset.set, t.dataset.cn, t.dataset.dup);
         else if (a === 'cbbatch') openCbBatchAdd(t.dataset.bid);
         else if (a === 'cbbatchrun') runCbBatchAdd();
         else if (a === 'artists') openArtists();
@@ -4560,6 +4706,7 @@ if (t.dataset.progmode != null) {
       else if (e.target && e.target.id === 'fn-cb-dex-q') renderCbIconResults(e.target.value);
       else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value);
       else if (e.target && e.target.id === 'fn-cp-q') { cbAddLimit = 60; renderCbAdd(e.target.value); }
+      else if (e.target && e.target.id === 'fn-ce-q') { cbEditLimit = 80; renderCbEditCards(e.target.value); }
       else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value);
       else if (e.target && e.target.id === 'fn-pks-q') renderPkSpecies(e.target.value);
     });
