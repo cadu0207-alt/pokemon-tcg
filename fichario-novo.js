@@ -9,7 +9,7 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]; }); };
-  
+
   var cbDexCache = new WeakMap();
   function resetDexIconCache() {
     cbDexCache = new WeakMap();
@@ -93,7 +93,7 @@
     if (!d) return MD_ICO('pokeball', { size: size });
     return renderDexSprite(d, size);
   }
-  
+
   var I = function (n, sz, o) { return MD_ICO(n, Object.assign({ size: sz || 16 }, o || {})); };
   var isIcoHtml = function (x) { return /^<(img|svg)/.test(x); };
   function setIco(id, fallback) {
@@ -594,7 +594,7 @@ async function saveManualMapBatch(b, nextMap) {
     return null;
   }
 }
-  
+
 function entryOf(key) {
   if (String(key).indexOf('mcb:') === 0) {
     var parts = String(key).split(':');
@@ -683,7 +683,7 @@ function keyOf(id, c, ver) {
   }
   return slotKey(sid + (c._k ? '' : langSfx(sid)) + ':', String(c.n), ver);
 }
-  
+
   function priceOf(id, c, sl) {
     var base = (sl && sl.price != null) ? sl.price : c.price;
     if (c._k || effLang(sidOf(id, c)) === 'pt') return base || 0;
@@ -1513,8 +1513,9 @@ function cbTreeHtml() {
       '</div></div></div>' +
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fn-stats">' + (t.slots ? '<span' + (!isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.got + '</b>/' + t.slots + ' slots</span><span' + (isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.cardsAny + '</b>/' + t.cards + ' cartas</span>' + ((isCardMode ? t.cardsAny >= t.cards : t.got >= t.slots) ? '<span><b style="color:var(--teal)">Fichário completo</b></span>' : '<span><b>' + (isCardMode ? (t.cards - t.cardsAny) + '</b> cartas restantes' : (t.slots - t.got) + '</b> slots restantes') + '</span>')
-      : '<span>' + (manual ? (cur.pending ? 'Carregando as cartas…' : 'Este fichário ainda não tem cartas. Use “Adicionar cartas” ou o botão “Guardar em fichário” de qualquer carta.') : 'Nenhuma carta nas suas coleções ativas para esta sugestão.') + '</span>') + condCountsHtml({ kind: 'set', id: st.set, cards: cur.cards }) + '</div>' +
-      (!SHARE ? '<div class="fn-hero-links">' + (manual ? (t.cards > 0 ? '<a href="#" data-act="cbeditcards">' + I('pencil', 14) + ' Editar cartas</a>' : '<a href="#" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</a>') : '') + '<a href="#" data-act="cbedit">' + I('pencil', 14) + ' Editar fichário</a></div>' : ''); $('#fn-setbtn-emoji').innerHTML = bIco(b, 22); $('#fn-setbtn-code').textContent = cbIsFav(b) ? 'Favoritos' : isArtistBinder ? 'Artista' : 'Personalizado'; $('#fn-setbtn-name').textContent = nm;  }
+        : '<span>' + (manual ? (cur.pending ? 'Carregando as cartas…' : 'Este fichário ainda não tem cartas. Use “Adicionar cartas” ou o botão “Guardar em fichário” de qualquer carta.') : 'Nenhuma carta nas suas coleções ativas para esta sugestão.') + '</span>') + condCountsHtml({ kind: 'set', id: st.set, cards: cur.cards }) + '</div>' +
+(!SHARE ? '<div class="fn-hero-links">' + (manual ? '<a href="#" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</a>' : '') + '<a href="#" data-act="cbedit">' + I('pencil', 14) + ' Editar fichário</a></div>' : '');    $('#fn-setbtn-emoji').innerHTML = bIco(b, 22); $('#fn-setbtn-code').textContent = cbIsFav(b) ? 'Favoritos' : isArtistBinder ? 'Artista' : 'Personalizado'; $('#fn-setbtn-name').textContent = nm;
+  }
 
   // ── Personalizados (tela inicial) ──
   function renderHomeHero() {
@@ -1779,7 +1780,7 @@ function cbTreeHtml() {
       closeSheet(); dropMultiProg(); pickSet('cb:' + saved.id);
     } finally { cbBusy = false; }
   }
-  
+
   function openCbEdit() {
     var b = cur.binder; if (!b || !(isCb(st.set) || isPk(st.set) || isDex(st.set))) return;
     var hasCustomC1 = /^#[0-9a-f]{6}$/i.test(b.cover_color || '');
@@ -1825,7 +1826,7 @@ function cbTreeHtml() {
       closeSheet(); refreshAfterCb(); toast('Fichário atualizado.');
     } finally { cbBusy = false; }
   }
-  
+
   function askCbDelete() {
     var b = cur.binder; if (!b || cbBusy) return;
     openDeleteConfirm({
@@ -1912,150 +1913,6 @@ function cbTreeHtml() {
       } else {
         renderSide();
       }
-    } finally {
-      cbBusy = false;
-    }
-  }
-
-  // ── editar cartas já existentes dentro do fichário manual ──
-  var cbEditLimit = 80;
-  function openCbEditCards() {
-    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para editar as cartas.'); return; }
-    var b = cur.binder;
-    if (!b || cbType(b) !== 'manual') return;
-    cbPickBid = String(b.id);
-    cbEditLimit = 80;
-
-    openSheet(
-      '<div class="fn-form">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap">' +
-          '<label style="flex:1;min-width:180px;margin:0">Filtrar cartas no fichário<input id="fn-ce-q" type="search" placeholder="nome, número ou coleção…" autocomplete="off" style="margin-top:6px"></label>' +
-          '<button type="button" class="fn-btn" style="width:auto;margin:0;display:inline-flex;align-items:center;gap:6px;white-space:nowrap" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</button>' +
-        '</div>' +
-      '</div><div class="fn-dp" id="fn-ce"></div>',
-      'Editar cartas · ' + plainName(b.name),
-      function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
-    );
-    renderCbEditCards('');
-  }
-
-  function renderCbEditCards(q) {
-    var box = $('#fn-ce'), b = cbById(cbPickBid);
-    if (!box || !b) return;
-    var cards = (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id))
-      ? cur.cards
-      : cbResolve(b).cards;
-
-    if (!cards.length) {
-      box.innerHTML = '<div class="fn-empty">Este fichário não tem mais cartas. Toque em <b>+ Adicionar cartas</b> acima para incluir novas.</div>';
-      return;
-    }
-
-    var words = normTxt(q).split(/\s+/).filter(Boolean);
-    var items = cards.filter(function (c) {
-      if (!words.length) return true;
-      var hay = normTxt(c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + (c._set || '') + ' ' + setLabelOf(c._set) + ' ' + (c.rare || ''));
-      return words.every(function (w) { return hay.indexOf(w) >= 0; });
-    });
-
-    if (!items.length) {
-      box.innerHTML = '<div class="fn-empty">Nenhuma carta no fichário com esse filtro.</div>';
-      return;
-    }
-
-    var shown = items.slice(0, cbEditLimit);
-    var rem = items.length - shown.length;
-
-    box.innerHTML = shown.map(function (c) {
-      var sid = sidOf(st.set, c);
-      var dupIdx = c._dupIdx || 0;
-      var dupTag = dupIdx > 0 ? ' (cópia #' + (dupIdx + 1) + ')' : '';
-      return '<div class="fn-dp-item is-on" style="cursor:default">' +
-        '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', c)) + '">' +
-        '<span class="tx">' +
-          '<b>' + esc(i18n(c, '').name + dupTag) + '</b>' +
-          '<small>' + esc(setLabelOf(sid).split('—')[0].trim()) + ' · #' + esc(c.n) + ' · ' + esc(rareLabel(c.rare)) + '</small>' +
-        '</span>' +
-        '<button type="button" class="fn-ver" style="flex:0 0 auto;border-color:var(--accent);color:var(--accent);margin-top:auto" data-act="cbeditremove" data-set="' + esc(sid) + '" data-cn="' + esc(c.n) + '" data-dup="' + dupIdx + '">' + I('trash', 13) + ' Remover</button>' +
-      '</div>';
-    }).join('') + (rem > 0 ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="cbeditmore">Mostrar mais (' + rem + ' ' + (rem === 1 ? 'carta' : 'cartas') + ')</button></div>' : '');
-  }
-
-  async function cbRemoveCardEntry(sid, cn, dupIdx) {
-    var b = cbById(cbPickBid) || cur.binder;
-    if (!b || cbType(b) !== 'manual' || cbBusy) return;
-    cbBusy = true;
-    try {
-      var targetDupIdx = Number(dupIdx) || 0;
-      var seenCount = 0;
-      var nextIds = (b.card_ids || []).filter(function (r) {
-        if (r.set === sid && String(r.n) === String(cn)) {
-          var isTarget = seenCount === targetDupIdx;
-          seenCount++;
-          return !isTarget;
-        }
-        return true;
-      });
-
-      // Reindexa as chaves mcb: das cópias restantes dessa carta para manter alinhado com _dupIdx
-      var nextOwned = Object.assign({}, manualMapOf(b));
-      var basePrefix = 'mcb:' + String(b.id) + ':' + sid + ':' + String(cn);
-      var oldByDup = {};
-      Object.keys(nextOwned).forEach(function (k) {
-        if (k.indexOf(basePrefix + ':') === 0) {
-          var verPart = k.slice((basePrefix + ':').length);
-          (oldByDup[0] = oldByDup[0] || {})[verPart] = nextOwned[k];
-          delete nextOwned[k];
-        } else if (k.indexOf(basePrefix + '#d') === 0) {
-          var rest = k.slice((basePrefix + '#d').length);
-          var colonPos = rest.indexOf(':');
-          if (colonPos > 0) {
-            var dIdx = Number(rest.slice(0, colonPos));
-            var verPart2 = rest.slice(colonPos + 1);
-            (oldByDup[dIdx] = oldByDup[dIdx] || {})[verPart2] = nextOwned[k];
-          }
-          delete nextOwned[k];
-        }
-      });
-
-      var newIdx = 0;
-      for (var oldIdx = 0; oldIdx < seenCount; oldIdx++) {
-        if (oldIdx === targetDupIdx) continue;
-        var entriesForCopy = oldByDup[oldIdx];
-        if (entriesForCopy) {
-          var dupSuffix = newIdx > 0 ? ('#d' + newIdx) : '';
-          Object.keys(entriesForCopy).forEach(function (verKey) {
-            nextOwned[basePrefix + dupSuffix + ':' + verKey] = entriesForCopy[verKey];
-          });
-        }
-        newIdx++;
-      }
-
-      var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
-      var savedCb = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
-      if (!savedCb) {
-        toast('Não foi possível remover. Tente de novo.');
-        return;
-      }
-
-      manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
-      lastManualSaveTs = Date.now();
-      dropMultiProg();
-
-      if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
-        progCache = {};
-        loadCur();
-        renderHero();
-        renderControls();
-        renderBody();
-        renderSide();
-      } else {
-        renderSide();
-      }
-
-      renderCbEditCards((($('#fn-ce-q') || {}).value || ''));
-      toast('Carta removida de “' + plainName(b.name) + '”.');
     } finally {
       cbBusy = false;
     }
@@ -2320,7 +2177,7 @@ async function runCbBatchAdd() {
     goBtn.textContent = 'Adicionar cartas em lote';
   }
 }
-  
+
   // ── Meus artistas ──
   function artistStats() {
     var by = {};
@@ -3506,7 +3363,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
  setEntry(dataset.n, dataset.ver, q, nextOrigQ);
  }
  }
-  
+
   function filterLabel() { return st.status === 'have' ? '✅ Só coletadas' : st.status === 'miss' ? '🔍 Só faltantes' : '📚 Todas'; }
   function listText() {
     var id = st.set, cat = SET_CATALOG.filter(function (x) { return x.id === setKey(id); })[0] || {}, label = isCb(id) && cur.binder ? cur.binder.name : (cat.label || id), multi = isCb(id);
@@ -4343,7 +4200,7 @@ function openBlocks() {
       var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', n); try { localStorage.setItem('mydeck-theme', n); } catch (e) { }
     });
-    
+
       function toggleSec(key) {
       if (!key) return;
       if (!st.collapsedSecs) st.collapsedSecs = {};
@@ -4653,9 +4510,6 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbadd') openCbAdd();
         else if (a === 'cbaddmore') { cbAddLimit += 60; renderCbAdd((($('#fn-cp-q') || {}).value || '')); }
         else if (a === 'cbpick') cbPick(t.dataset.set, t.dataset.cn);
-        else if (a === 'cbeditcards') openCbEditCards();
-        else if (a === 'cbeditmore') { cbEditLimit += 80; renderCbEditCards((($('#fn-ce-q') || {}).value || '')); }
-        else if (a === 'cbeditremove') cbRemoveCardEntry(t.dataset.set, t.dataset.cn, t.dataset.dup);
         else if (a === 'cbbatch') openCbBatchAdd(t.dataset.bid);
         else if (a === 'cbbatchrun') runCbBatchAdd();
         else if (a === 'artists') openArtists();
@@ -4691,7 +4545,7 @@ if (t.dataset.progmode != null) {
  commitQtyInput(e.target);
  }
  });
-    
+
  document.addEventListener('input', function (e) {
       if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) {
         e.target.dataset.typed = '1';
@@ -4706,11 +4560,10 @@ if (t.dataset.progmode != null) {
       else if (e.target && e.target.id === 'fn-cb-dex-q') renderCbIconResults(e.target.value);
       else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value);
       else if (e.target && e.target.id === 'fn-cp-q') { cbAddLimit = 60; renderCbAdd(e.target.value); }
-      else if (e.target && e.target.id === 'fn-ce-q') { cbEditLimit = 80; renderCbEditCards(e.target.value); }
       else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value);
       else if (e.target && e.target.id === 'fn-pks-q') renderPkSpecies(e.target.value);
     });
-    
+
     document.addEventListener('keydown', function (e) {
 if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[data-sec-toggle]')) {
         e.preventDefault();
@@ -4889,7 +4742,7 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
     btn.innerHTML = I('plus', 22) + '<span>Novo fichário</span>';
     document.body.appendChild(btn);
   }
-  
+
   // ── arranque ───────────────────────────────────────────────
   function boot() {
     if (!engineReady()) { setTimeout(boot, 50); return; }
@@ -5039,3 +4892,1667 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
 
   boot();
 })();
+
+/* Fichário (beta) — MyDeck. Folha própria: não depende do style.css do site principal. */
+:root{
+  --bg:#f1f2f6; --surface:#fff; --surface2:#f6f7fb; --border:#dfe2ec; --border2:#c9cddd;
+  --text:#1c1f2e; --text2:#454b63; --muted:#6a7088;
+  --accent:#e63946; --accent-soft:rgba(230,57,70,.10); --teal:#06a37f; --teal-soft:rgba(6,163,127,.12);
+  --gold:#b98508; --gold-soft:rgba(200,150,10,.14); --blue:#0e7898;
+  --r-sm:8px; --r-md:12px; --r-lg:16px;
+  --shadow:0 1px 2px rgba(20,24,40,.06),0 4px 14px rgba(20,24,40,.06);
+  --cols:3; --top-h:52px;
+  --f-body:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --f-head:'Fraunces',Georgia,serif;
+}
+[data-theme="dark"]{
+  --bg:#0d0f18; --surface:#161a2b; --surface2:#1c2135; --border:#262c45; --border2:#343b5c;
+  --text:#eceef7; --text2:#b7bdd6; --muted:#8e96b6;
+  --accent:#ff5a67; --accent-soft:rgba(255,90,103,.14); --teal:#22c9a1; --teal-soft:rgba(34,201,161,.14);
+  --gold:#ffc83d; --gold-soft:rgba(255,200,61,.14); --blue:#4cc3e6;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-body);font-size:15px;line-height:1.4;min-height:100vh;
+  padding-bottom:env(safe-area-inset-bottom)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+.fn-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+/* ── Scrollbars personalizados (verde --teal) ───────── */
+- {
+  scrollbar-width: thin;
+  scrollbar-color: var(--teal) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px; /* altura para o scroll horizontal no modo tabela */
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--teal), #4fd1b0);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:horizontal {
+  background: linear-gradient(90deg, var(--teal), #4fd1b0);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  filter: brightness(1.1);
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ── topo ─────────────────────────────────────────── */
+.fn-top{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:10px;height:var(--top-h);padding:0 14px;
+  background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.fn-back{color:var(--text2);text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;padding:6px 8px;margin-left:-6px;border-radius:var(--r-sm)}
+.fn-back:hover{background:var(--surface2)}
+.fn-setbtn{display:flex;align-items:center;gap:10px;min-width:0;flex:1;max-width:460px;margin:0 auto 0 0;padding:6px 12px;border:1px solid var(--border);
+  background:var(--surface);border-radius:999px;text-align:left}
+.fn-setbtn:hover{border-color:var(--border2)}
+.fn-setbtn-emoji{font-size:20px;line-height:1}
+.fn-setbtn-txt{display:flex;flex-direction:column;min-width:0;line-height:1.1}
+.fn-setbtn-txt small{font-size:10.5px;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.fn-setbtn-txt b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-caret{margin-left:auto;color:var(--muted)}
+.fn-top-right{display:flex;align-items:center;gap:8px}
+.fn-user{font-size:13px;color:var(--text2);max-width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-ico{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);font-size:16px}
+.fn-banner{background:var(--gold-soft);color:var(--text);border-bottom:1px solid var(--border);padding:10px 14px;font-size:14px;text-align:center}
+.fn-banner a{color:var(--accent);font-weight:700}
+
+/* ── layout ───────────────────────────────────────── */
+.fn-main{max-width:1280px;margin:0 auto;padding:14px 14px 90px}
+
+/* ── hero ─────────────────────────────────────────── */
+.fn-hero{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;box-shadow:var(--shadow)}
+.fn-hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.fn-hero h1{margin:0;font-family:var(--f-head);font-size:22px;line-height:1.15;font-weight:800}
+.fn-hero-sub{margin:4px 0 0;color:var(--muted);font-size:13px}
+.fn-pct{font-family:var(--f-head);font-weight:800;font-size:30px;line-height:1;color:var(--teal)}
+.fn-pct small{font-size:14px}
+.fn-progress{height:10px;background:var(--surface2);border:1px solid var(--border);border-radius:999px;overflow:hidden;margin:14px 0 10px}
+.fn-progress>i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#4fd1b0);border-radius:99px;transition:width .35s}
+.fn-stats{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--text2)}
+.fn-stats b{color:var(--text);font-weight:700}
+.fn-stats .fn-miss{color:var(--accent)}
+.fn-hero-links{margin-top:10px;display:flex;gap:14px;flex-wrap:wrap;font-size:13px}
+.fn-hero-links a{color:var(--blue);font-weight:600;text-decoration:none}
+.fn-hero-links a:hover{text-decoration:underline}
+
+/* ── barra de controles (2 linhas, espaçamento e busca comprida) ───── */
+.fn-bar{position:sticky;top:var(--top-h);z-index:30;margin:12px -14px 0;padding:12px 16px;display:flex;flex-direction:column;gap:12px;
+  background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:transform .22s ease}
+.fn-bar.is-stuck{border-bottom-color:var(--border)}
+
+.fn-bar-top,
+.fn-bar-bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;width:100%}
+
+/* Linha 1: Barra de busca mais comprida para a direita */
+.fn-bar-top .fn-search{flex:2 1 300px;min-width:240px}
+.fn-bar-top .fn-chips{flex:1 1 auto;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.fn-bar-top .fn-chips::-webkit-scrollbar{display:none}
+
+.fn-search input{width:100%;height:42px;padding:0 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);outline:none}
+.fn-search input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+.fn-chip{flex:0 0 auto;height:34px;padding:0 14px;border:1px solid var(--border);background:var(--surface);border-radius:999px;font-weight:600;font-size:13.5px;color:var(--text2)}  
+.fn-chip.is-on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Linha 2: Ferramentas e visualizações à esquerda, resto empurrado para a direita com espaçamento */
+.fn-bar-left-tools{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap}
+.fn-bar-right{margin-left:auto;display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap}
+
+/* Grupos rotulados: itens do mesmo grupo ficam juntos (8px); entre grupos há mais espaço (20px). Rótulo = texto pequeno em caixa-alta. */
+.fn-grp{display:flex;align-items:center;gap:8px;min-width:0}
+.fn-lbl,.fn-sel span{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.fn-grp[hidden]{display:none}
+.fn-sel{flex:0 0 auto;display:flex;align-items:center;gap:8px}
+.fn-sel select{height:36px;padding:0 8px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text)}
+
+.fn-seg{display:inline-flex;border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden;background:var(--surface)}
+.fn-seg button{height:36px;padding:0 10px;border:0;background:transparent;font-weight:600;font-size:13px;color:var(--text2)}
+.fn-seg button.is-on{background:var(--accent);color:#fff}
+
+.fn-step{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);overflow:hidden}
+.fn-step button{width:34px;height:36px;border:0;background:transparent;font-size:18px;font-weight:700}
+.fn-step span{min-width:26px;text-align:center;font-size:13px;font-weight:700;color:var(--text2)}
+
+/* Botão de engrenagem */
+#fn-more.fn-gear{width:36px;height:36px;padding:0;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--surface);color:var(--text2);display:inline-flex;align-items:center;justify-content:center}
+#fn-more.fn-gear:hover{border-color:var(--border2);color:var(--text)}
+
+/* ── seções e grade ───────────────────────────────── */
+.fn-body{margin-top:12px}
+.fn-sec{display:flex;align-items:baseline;gap:10px;margin:22px 2px 10px}
+.fn-sec h2{margin:0;font-family:var(--f-head);font-size:17px;font-weight:800}
+.fn-sec span{font-size:12.5px;color:var(--muted)}
+.fn-sec i{flex:1;height:1px;background:var(--border)}
+.fn-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:14px 10px}
+.fn-card{display:flex;flex-direction:column;min-width:0}
+.fn-img{position:relative;display:block;width:100%;aspect-ratio:63/88;border:0;padding:0;background:var(--surface2);border-radius:7px;overflow:hidden;box-shadow:var(--shadow)}
+.fn-img img{display:block;width:100%;height:100%;object-fit:cover;transition:filter .2s,opacity .2s}
+.fn-card.is-miss .fn-img img{filter:grayscale(.9) brightness(.92);opacity:.5}
+.fn-card.is-part .fn-img img{filter:grayscale(.35);opacity:.85}
+.fn-tick{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.fn-card.is-part .fn-tick{background:var(--gold)}
+.fn-card.is-miss .fn-tick{display:none}
+.fn-meta{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:7px;min-width:0}
+.fn-name{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-price{font-size:12.5px;font-weight:700;color:var(--teal);white-space:nowrap}
+.fn-sub{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted);min-width:0}
+.fn-rare{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-vers{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
+.fn-ver{flex:1 1 0;min-width:34px;height:32px;border-radius:var(--r-sm);border:1.5px solid var(--border2);background:var(--surface);font-weight:700;font-size:12px;color:var(--text2);
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;-webkit-tap-highlight-color:transparent}
+.fn-ver.is-on{background:var(--teal);border-color:var(--teal);color:#fff}
+.fn-ver:disabled{opacity:.5}
+.fn-ver:not(.is-on):active{background:var(--teal-soft)}
+.fn-empty{padding:40px 10px;text-align:center;color:var(--muted)}
+
+/* raridades */
+.rr-hyper{color:#b8860b}.rr-sir{color:#c026d3}.rr-ir{color:#2563eb}.rr-ur{color:#d97706}.rr-dr{color:#0d9488}
+[data-theme="dark"] .rr-hyper{color:#facc15}
+[data-theme="dark"] .rr-sir{color:#e879f9}
+[data-theme="dark"] .rr-ir{color:#60a5fa}
+[data-theme="dark"] .rr-ur{color:#fbbf24}
+[data-theme="dark"] .rr-dr{color:#2dd4bf}
+
+/* ── tabela ───────────────────────────────────────── */
+.fn-tablewrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);overflow:auto;box-shadow:var(--shadow)}
+.fn-table{width:100%;border-collapse:collapse;font-size:13.5px}
+.fn-table th{position:sticky;top:0;background:var(--surface2);text-align:left;padding:9px 10px;font-size:12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.fn-table td{padding:7px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.fn-table tr:last-child td{border-bottom:0}
+.fn-table .t-thumb{width:34px}
+.fn-table .t-thumb img{width:34px;border-radius:3px;display:block}
+.fn-table .t-miss img{filter:grayscale(1);opacity:.45}
+
+/* ── fichário (páginas) ───────────────────────────── */
+.fn-binder-nav{display:flex;align-items:center;justify-content:center;gap:12px;margin:6px 0 12px;flex-wrap:wrap}
+.fn-binder-nav button{height:38px;padding:0 16px;border:1px solid var(--border);background:var(--surface);border-radius:var(--r-sm);font-weight:700}
+.fn-binder-nav button:disabled{opacity:.4}
+.fn-binder-nav .fn-seg button{height:34px;padding:0 10px}
+.fn-binder-pg{font-size:13px;color:var(--text2);min-width:150px;text-align:center}
+.fn-spread{display:grid;grid-template-columns:1fr;gap:14px}
+.fn-page{background:linear-gradient(145deg,#2a2d3d,#1c1e2b);border-radius:var(--r-md);padding:12px;box-shadow:var(--shadow)}
+.fn-page-lbl{color:#9aa1bd;font-size:11px;letter-spacing:.1em;margin:0 2px 8px;text-transform:uppercase}
+.fn-pocket-grid{display:grid;gap:8px;grid-template-columns:repeat(var(--pc,3),minmax(0,1fr))}
+.fn-pocket{position:relative;aspect-ratio:63/88;border-radius:6px;overflow:hidden;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.18);padding:0;display:block;width:100%}
+.fn-pocket img{width:100%;height:100%;object-fit:cover;display:block}
+.fn-pocket.is-miss img{filter:grayscale(1) brightness(.8);opacity:.38}
+.fn-pocket .fn-slotn{position:absolute;left:5px;bottom:4px;font-size:10.5px;font-weight:700;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:99px}
+.fn-pocket .fn-slotv{position:absolute;left:5px;top:4px;font-size:10px;font-weight:800;letter-spacing:.3px;color:#fff;background:rgba(0,0,0,.62);padding:1px 6px;border-radius:99px;border:1px solid rgba(255,255,255,.28)}
+.fn-pocket .fn-slotv.v-RH,.fn-pocket .fn-slotv.v-RH2{background:#0a8f6c;border-color:#06d6a0}
+.fn-pocket .fn-slotv.v-F{background:#0e6f94;border-color:#118ab2}
+.fn-pocket .fn-slotv.v-SP{background:#b3470f;border-color:#ff6b35}
+.fn-pocket .fn-tick{width:18px;height:18px;font-size:11px;top:4px;right:4px}
+.fn-pocket.is-miss .fn-tick{display:none}
+.fn-pocket.is-part .fn-tick{background:var(--gold)}
+
+/* ── folha (seletor de coleção / detalhe) ─────────── */
+.fn-overlay{position:fixed;inset:0;z-index:100;background:rgba(10,12,20,.55);display:flex;align-items:flex-end;justify-content:center}
+.fn-sheet{width:100%;max-width:640px;max-height:86vh;background:var(--surface);border-radius:20px 20px 0 0;display:flex;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:fn-up .22s ease}
+@keyframes fn-up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.fn-sheet-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px}
+.fn-sheet-h h3{margin:0;font-family:var(--f-head);font-size:18px}
+.fn-x{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);font-size:18px;line-height:1}
+.fn-sheet-b{overflow:auto;padding:0 12px 18px}
+.fn-detail{padding:4px 16px 20px;display:grid;gap:14px}
+.fn-detail-img{width:min(60%,260px);margin:0 auto;aspect-ratio:63/88;border-radius:10px;overflow:hidden;box-shadow:var(--shadow);background:var(--surface2)}
+.fn-detail-img img{width:100%;height:100%;object-fit:cover;display:block}
+.fn-detail h4{margin:0;font-family:var(--f-head);font-size:20px;text-align:center}
+.fn-detail p{margin:2px 0 0;text-align:center;color:var(--muted);font-size:13px}
+.fn-toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;background:var(--text);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);max-width:92vw}
+
+/* ── telas maiores ────────────────────────────────── */
+@media (min-width:700px){
+  :root{--top-h:58px}
+  .fn-main{padding:20px 22px 80px}
+  .fn-bar{margin:14px -22px 0;padding:14px 22px}
+  .fn-hero{padding:20px 22px}
+  .fn-hero h1{font-size:28px}
+  .fn-pct{font-size:40px}
+  .fn-overlay{align-items:center}
+  .fn-sheet{border-radius:20px}
+  .fn-spread{grid-template-columns:1fr 1fr}
+  .fn-grid{gap:18px 14px}
+}
+@media (max-width:420px){
+  .fn-back span{display:none}
+  .fn-user{display:none}
+  .fn-hero h1{font-size:20px}
+  .fn-ver{height:34px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ── celular: cartas logo na primeira tela ───────── */
+@media (max-width:699px){
+  .fn-main{padding:10px 10px 90px}
+  .fn-banner{padding:6px 10px;font-size:12.5px}
+  .fn-hero{padding:12px 14px;border-radius:14px}
+  .fn-hero h1{font-size:19px}
+  .fn-hero-sub{font-size:12px;margin-top:2px}
+  .fn-pct{font-size:26px}
+  .fn-progress{margin:10px 0 8px;height:8px}
+  .fn-stats{gap:4px 14px;font-size:12.5px}
+  .fn-hero-links{margin-top:6px;font-size:12.5px}
+  .fn-bar{
+    position: static;
+    top: auto;
+    transform: none !important;
+    margin: 8px 0 0;
+    padding: 10px 0;
+    gap: 8px;
+    background: transparent;
+    backdrop-filter: none;
+    border-bottom: 0;
+  }
+  .fn-bar-top .fn-search{flex:1 1 100%}
+  .fn-bar-right{margin-left:0}
+  .fn-search input{height:38px}
+  .fn-chip{height:32px;padding:0 12px;font-size:13px}
+  .fn-sel span,.fn-lbl{display:none}
+  .fn-bar-top,.fn-bar-bottom{gap:8px 14px}
+  .fn-bar-left-tools{gap:8px 14px}
+  .fn-bar-right{gap:8px 14px}
+  .fn-sel select{height:32px;font-size:13px}
+  .fn-seg button{height:34px;padding:0 10px;font-size:12.5px}
+  .fn-step button{height:34px;width:32px}
+  .fn-sec{margin:16px 2px 8px}
+  .fn-grid{gap:12px 8px}
+  .fn-name{font-size:12.5px}
+  .fn-price{font-size:12px}
+  .fn-ver{height:34px;font-size:12px}
+}
+@media (max-width:699px){
+  .fn-binder-nav{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+  .fn-binder-nav>button{height:36px;padding:0 12px}
+  .fn-binder-pg{min-width:0}
+  .fn-binder-nav .fn-seg{grid-column:1 / -1;justify-self:center}
+}
+
+/* ── navegação por blocos (barra lateral / gaveta) ── */
+.fn-layout{max-width:1640px;margin:0 auto}
+.fn-side{display:none}
+.fn-tsearch{width:100%;height:38px;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);outline:none;font-size:14px}
+.fn-tsearch:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.fn-tree{margin-top:10px;display:grid;gap:6px}
+.fn-blk{border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);overflow:hidden}
+.fn-blk-h{display:flex;align-items:center;gap:8px;width:100%;padding:10px 12px;border:0;background:transparent;text-align:left;font-weight:700;font-size:14px}
+.fn-blk-h:hover{background:var(--surface2)}
+.fn-blk-h .ch{display:inline-block;width:14px;color:var(--muted);transition:transform .18s;font-size:12px}
+.fn-blk.is-open>.fn-blk-h .ch{transform:rotate(90deg)}
+.fn-blk-h .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-blk-h .n{font-size:12px;font-weight:700;color:var(--muted)}
+.fn-blk-h .n b{color:var(--teal)}
+.fn-blk-b{display:none;padding:2px 6px 8px}
+.fn-blk.is-open>.fn-blk-b{display:block}
+.fn-set{display:flex;align-items:center;gap:10px;width:100%;padding:8px 8px;border:0;background:transparent;border-radius:var(--r-sm);text-align:left}
+.fn-set:hover{background:var(--surface2)}
+.fn-set.is-cur{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.fn-set .em{width:22px;text-align:center;font-size:17px}
+.fn-set .tx{flex:1;min-width:0;line-height:1.2}
+.fn-set .tx b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-set .tx small{color:var(--muted);font-size:11.5px}
+.fn-set .pc{font-size:12.5px;font-weight:800;color:var(--teal);min-width:36px;text-align:right}
+.fn-set .pc.z{color:var(--muted);font-weight:600}
+.fn-set .mini{height:4px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);overflow:hidden;margin-top:4px}
+.fn-set .mini i{display:block;height:100%;background:var(--teal)}
+.fn-tree-empty{padding:14px;color:var(--muted);font-size:13px;text-align:center}
+/* gaveta (celular/tablet) */
+.fn-overlay.is-drawer{align-items:stretch;justify-content:flex-start}
+.fn-drawer{width:min(88vw,380px);height:100%;background:var(--bg);display:flex;flex-direction:column;box-shadow:10px 0 40px rgba(0,0,0,.35);animation:fn-in .22s ease}
+@keyframes fn-in{from{transform:translateX(-30px);opacity:.6}to{transform:none;opacity:1}}
+.fn-drawer .fn-sheet-h{background:var(--surface);border-bottom:1px solid var(--border)}
+.fn-drawer .fn-sheet-b{padding:12px}
+.fn-side-toggle{display:none}
+
+@media (min-width:1000px){
+  .fn-layout{display:grid;grid-template-columns:310px minmax(0,1fr);align-items:start}
+  .fn-side{display:block;position:sticky;top:calc(var(--top-h) + 14px);max-height:calc(100vh - var(--top-h) - 28px);overflow:auto;margin:20px 0 0 22px;padding-right:4px;scrollbar-width:thin}
+  .fn-layout .fn-main{max-width:none;margin:0}
+  .fn-setbtn{display:none}
+  .fn-top{justify-content:flex-start}
+  .fn-top-right{margin-left:auto}
+
+  /* Botão recolher/expandir na barra superior */
+  .fn-side-toggle{
+    display:inline-flex;align-items:center;gap:6px;
+    height:34px;padding:0 12px;
+    border:1px solid var(--border);border-radius:var(--r-sm);
+    background:var(--surface);color:var(--text2);
+    font-size:13px;font-weight:700;white-space:nowrap;
+  }
+  .fn-side-toggle:hover{border-color:var(--border2);background:var(--surface2);color:var(--text)}
+
+  /* Estado recolhido */
+  body.fn-side-collapsed .fn-layout{grid-template-columns:minmax(0,1fr)}
+  body.fn-side-collapsed .fn-side{display:none}
+  body.fn-side-collapsed .fn-side-toggle{border-color:var(--accent);color:var(--accent)}
+}
+
+/* Esconde o botão no link compartilhado e nos modos foco */
+body.fn-share .fn-side-toggle,
+body.fn-focus .fn-side-toggle,
+body.fn-table-focus .fn-side-toggle{display:none!important}
+.fn-drawer .fn-sheet-b{flex:1;min-height:0;position:relative}
+
+/* ── Fase A: importante, idioma, quantidade e origem ── */
+.fn-ver .fn-x2{font-size:10.5px;opacity:.9}
+.fn-vblocks{display:grid;gap:10px}
+.fn-vb{border:1.5px solid var(--border);border-radius:var(--r-md);padding:10px 12px;background:var(--surface2)}
+.fn-vb.is-on{border-color:var(--teal);background:var(--teal-soft)}
+.fn-vb-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fn-vb-n{font-size:14px;color:var(--text2)}
+.fn-vb-n b{display:inline-block;min-width:30px;padding:2px 7px;margin-right:6px;border-radius:6px;background:var(--text);color:var(--bg);font-size:12px;text-align:center}
+.fn-q{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--border2);border-radius:99px;background:var(--surface);overflow:hidden}
+.fn-q button{width:40px;height:38px;border:0;background:transparent;font-size:20px;font-weight:700;line-height:1}
+.fn-q button:active{background:var(--teal-soft)}
+.fn-q output{min-width:28px;text-align:center;font-weight:800;font-size:16px}
+.fn-q .fn-qty-input{width:46px;height:36px;padding:0 2px;border:0;border-radius:6px;background:transparent;color:var(--text);text-align:center;font-weight:800;font-size:15px;line-height:1;-moz-appearance:textfield;appearance:textfield}
+.fn-q .fn-qty-input::-webkit-outer-spin-button,
+.fn-q .fn-qty-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.fn-q .fn-qty-input:focus{outline:none;background:var(--accent-soft)}
+.fn-vb-sub .fn-q .fn-qty-input{width:40px;height:32px;font-size:14px}
+.fn-orig{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+.fn-detail-top{display:flex;gap:14px;align-items:flex-start}
+.fn-detail-top .fn-detail-img{margin:0;width:min(40%,190px);flex:0 0 auto}
+.fn-detail-top .fn-detail-info{flex:1;min-width:0}
+.fn-detail-top h4,.fn-detail-top p{text-align:left}
+.fn-detail-top h4{font-size:19px;line-height:1.2}
+.fn-detail-top p{font-size:13.5px;line-height:1.6}
+
+/* ── Fase B: dashboard, mais ações, artista ── */
+.fn-more{height:36px;padding:0 12px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);font-weight:700;font-size:13px;color:var(--text2)}
+.fn-more:hover{border-color:var(--border2)}
+.fn-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fn-kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:12px 14px;box-shadow:var(--shadow);min-width:0}
+.fn-kpi small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.fn-kpi b{display:block;font-family:var(--f-head);font-size:22px;line-height:1.2;margin:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-kpi span{display:block;color:var(--text2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fn-kpi.k-teal b{color:var(--teal)}.fn-kpi.k-red b{color:var(--accent)}.fn-kpi.k-gold b{color:var(--gold)}.fn-kpi.k-blue b{color:var(--blue)}
+.fn-dash h3{margin:22px 2px 10px;font-family:var(--f-head);font-size:17px}
+.fn-rrow{display:grid;grid-template-columns:minmax(110px,1.2fr) 3fr auto;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--border);font-size:13px}
+.fn-rrow .bar{height:8px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);overflow:hidden}
+.fn-rrow .bar i{display:block;height:100%;background:var(--teal)}
+.fn-rrow .num{color:var(--text2);white-space:nowrap;font-size:12.5px;text-align:right}
+.fn-toplist{display:grid;gap:6px}
+.fn-topitem{display:flex;align-items:center;gap:10px;width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);text-align:left}
+.fn-topitem img{width:36px;border-radius:3px}
+.fn-topitem .tx{flex:1;min-width:0;line-height:1.25}
+.fn-topitem .tx b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-topitem .tx small{color:var(--muted);font-size:12px}
+.fn-topitem .pr{font-weight:800;color:var(--accent);font-size:13.5px}
+.fn-acts{display:grid;gap:8px}
+.fn-act{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);text-align:left;font-size:14px}
+.fn-act:hover{border-color:var(--border2)}
+.fn-act .em{font-size:20px}.fn-act b{display:block;font-size:14px}.fn-act small{color:var(--muted);font-size:12px}
+.fn-form{display:grid;gap:12px;padding:2px 4px 10px}
+.fn-form label{font-size:13px;color:var(--text2);display:grid;gap:6px}
+.fn-form select,.fn-form textarea{width:100%;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text);padding:10px;font-size:14px}
+.fn-form textarea{min-height:240px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.5}
+.fn-btn{height:44px;border:0;border-radius:var(--r-md);background:var(--accent);color:#fff;font-weight:800;font-size:15px}
+.fn-btn.is-alt{background:var(--surface2);color:var(--text);border:1px solid var(--border2)}
+.fn-btn:disabled{opacity:.55}
+.fn-warn{background:var(--gold-soft);border:1px solid var(--gold);border-radius:var(--r-sm);padding:10px;font-size:13px}
+@media (min-width:700px){.fn-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:699px){.fn-more span{display:none}.fn-rrow{grid-template-columns:1fr 1fr auto}}
+
+/* Compartilhar (modal das Ferramentas) */
+.fn-note{margin:0;font-size:13px;line-height:1.5;color:var(--text2)}
+#fn-share-out{display:grid;gap:10px;justify-items:center}
+#fn-share-out input{width:100%;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text);padding:10px;font-size:13px}
+#fn-share-out .fn-btn{width:100%}
+#fn-share-qr{border-radius:8px;background:#fff}
+
+/* ── Modo foco: fichário inteiro na tela ── */
+@media (min-width:700px){
+  body.fn-focus{--top-h:46px}
+  .fn-focus .fn-banner,.fn-focus .fn-hero,.fn-focus .fn-side,.fn-focus .fn-bar-top,.fn-focus .fn-page-lbl,.fn-focus .fn-user,.fn-focus #fn-cols-grp{display:none}
+  .fn-focus .fn-layout{display:block;max-width:none}
+  .fn-focus .fn-main{padding:6px 14px 10px;max-width:none}
+  .fn-focus .fn-bar{position:static;margin:0 -14px;padding:8px 16px;transform:none}
+  .fn-focus .fn-bar-bottom{justify-content:center}
+  .fn-focus .fn-bar-right{margin-left:0}
+  .fn-focus .fn-binder-nav{margin:2px 0 8px;gap:10px}
+  .fn-focus .fn-binder-nav button{height:32px}
+  .fn-focus .fn-spread{grid-template-columns:repeat(2,max-content);justify-content:center;gap:12px}
+  .fn-focus .fn-page{padding:9px}
+  .fn-focus .fn-pocket-grid{--g:6px;--avh:calc(100vh - 186px);
+    --cw-h:calc((var(--avh) - (var(--pr) - 1) * var(--g)) / var(--pr) * .716);
+    --cw-w:calc(((100vw - 28px - 12px - 36px) / 2 - (var(--pc) - 1) * var(--g)) / var(--pc));
+    --cw:min(var(--cw-h),var(--cw-w));grid-template-columns:repeat(var(--pc),var(--cw));gap:var(--g);justify-content:center}
+  .fn-focus .fn-pocket{width:var(--cw)}
+}
+
+.fn-op{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);text-decoration:none;font-weight:700;font-size:13px;white-space:nowrap}
+.fn-op:hover{border-color:var(--border2)}
+@media (max-width:520px){.fn-op span{display:none}.fn-op{padding:0 10px}}
+.fn-focus .fn-op{display:none}
+
+/* ── Pokédex (vagas por espécie) ─────────────────────────── */
+.fn-dexn{position:absolute;left:6px;top:6px;z-index:2;font-size:10.5px;font-weight:800;color:#fff;background:rgba(0,0,0,.62);padding:1px 6px;border-radius:99px;border:1px solid rgba(255,255,255,.25)}
+.fn-ph .fn-img{border:1px dashed var(--border2);background:var(--surface2);box-shadow:none}
+.fn-ph .fn-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:14% 8% 22%;opacity:.62;filter:grayscale(.45)}
+.fn-pocket.fn-ph img{object-fit:contain;padding:14% 8% 22%;opacity:.62;filter:grayscale(.45)}
+.fn-pocket.fn-ph{cursor:pointer}
+.fn-more{display:flex;justify-content:center;margin:18px 0 8px}
+.fn-more .fn-btn{padding:0 22px}
+.fn-dexact{margin-top:14px;display:grid;gap:8px}
+.fn-dp{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:10px}
+.fn-dp-item{display:flex;flex-direction:column;gap:6px;width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);text-align:left;cursor:pointer;min-width:0}
+.fn-dp-item:hover{border-color:var(--border2);transform:translateY(-2px);transition:transform .12s}
+.fn-dp-item .im{position:relative;display:block;aspect-ratio:5/7;background:var(--surface2);border-radius:6px;overflow:hidden}
+.fn-dp-item img{display:block;width:100%;height:100%;object-fit:contain;flex:none}
+.fn-dp-item .bdg{position:absolute;left:5px;top:5px;display:flex;flex-wrap:wrap;gap:4px}
+.fn-dp-item .bdg em{font-style:normal;font-weight:800;font-size:11.5px;line-height:1;padding:4px 7px;border-radius:999px;color:#fff;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.fn-dp-item .bdg .cur{background:#ef476f}
+.fn-dp-item .bdg .own{background:var(--teal)}
+.fn-dp-item .tx{display:block;min-width:0;line-height:1.25}
+.fn-dp-item .tx b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-dp-item .tx small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-dp-item .pr{font-weight:800;color:var(--accent);font-size:14px}
+.fn-dp-item.is-on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset}
+.fn-dp-sub{margin:4px 2px 8px;color:var(--muted);font-size:13.5px;line-height:1.35}
+.fn-dp-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fn-dp-bar input[type=search]{flex:1 1 220px;min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface2);color:var(--text);font:inherit}
+.fn-dp-bar select{padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface2);color:var(--text);font:inherit}
+.fn-dp-own{display:flex;align-items:center;gap:6px;font-size:13.5px;white-space:nowrap}
+.fn-dp-foot:not(:empty){position:sticky;bottom:-18px;margin:10px -12px -18px;padding:10px 12px 14px;background:var(--surface);border-top:1px solid var(--border)}
+.fn-dp-clear{width:100%;padding:11px;border:1px dashed var(--border2);border-radius:var(--r-md);background:var(--surface);color:#ef476f;font-weight:700;cursor:pointer}
+.fn-dp .fn-empty{grid-column:1/-1}
+@media (max-width:520px){.fn-dp{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fn-dp-item{padding:5px;gap:4px}.fn-dp-item .tx b{font-size:12.5px}.fn-dp-item .tx small{font-size:11px}.fn-dp-item .pr{font-size:12.5px}.fn-dp-item .bdg em{font-size:10px;padding:3px 5px}.fn-dp-bar select{flex:1}}
+.fn-act:disabled{opacity:.5;cursor:default}
+
+/* ── Meus fichários e Favoritos ── */
+.fn-fav{position:absolute;right:6px;bottom:6px;z-index:2;font-size:14px;line-height:1;padding:3px;border-radius:99px;background:rgba(0,0,0,.55);pointer-events:none}
+.fn-form input[type="text"],.fn-form input[type="search"]{width:100%;height:42px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--text);padding:0 12px;font-size:14px;outline:none}
+.fn-form input[type="text"]:focus,.fn-form input[type="search"]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.fn-form input[type="color"]{width:100%;height:42px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);padding:3px}
+.fn-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.fn-sub-h{margin:16px 2px 8px;font-size:13px;color:var(--text2);font-weight:700}
+
+/* ── Link compartilhado (somente leitura) ── */
+body.fn-share .fn-side,body.fn-share #fn-more,body.fn-share #fn-user,body.fn-share .fn-ph .fn-vers{display:none!important}
+body.fn-share .fn-layout{display:block;max-width:none}
+body.fn-share #fn-setbtn{pointer-events:none}
+body.fn-share #fn-setbtn .fn-caret{display:none}
+body.fn-share .fn-ph .fn-img,body.fn-share .fn-pocket.fn-ph{pointer-events:none}
+
+/* ── Fichário de Pokémon (posições fixas) ── */
+/* no fichário de Pokémon só o botão Ferramentas (compartilhar/PDF) fica na barra; busca, filtros, modos e ordem não se aplicam */
+body.fn-pk .fn-bar-top,body.fn-pk .fn-bar-left-tools,body.fn-pk .fn-bar-right>:not(#fn-more){display:none}
+body.fn-pk .fn-bar{padding-top:0;padding-bottom:0;border:0;background:none}
+.fn-pocket.is-empty{background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.18);color:var(--muted);display:grid;place-items:center;aspect-ratio:63/88;cursor:default}.fn-pocket.is-empty.is-edit{cursor:pointer;border-color:var(--accent)}
+.fn-pocket.is-empty .fn-plus{font-size:26px;color:var(--accent);font-weight:800;line-height:1}
+.fn-pocket.is-empty .fn-slotn{position:absolute;left:5px;top:4px}
+
+
+/* ── Meus fichários (tela inicial) ── */
+body.fn-home .fn-bar{display:none}
+.fn-home-h{font-size:16px;font-weight:800;margin:24px 0 6px;color:var(--text);letter-spacing:.02em}
+.fn-home-h:first-child{margin-top:4px}
+.fn-home-subsec{margin:14px 2px 10px}
+.fn-home-subsec h3{margin:0;font-family:var(--f-head);font-size:14.5px;font-weight:700;color:var(--text2)}
+.fn-home-subsec:hover h3{color:var(--accent)}
+.fn-home-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.fn-hcard{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;text-align:left;width:100%;padding:12px 12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);color:var(--text);cursor:pointer;font:inherit}
+.fn-hcard:hover{border-color:var(--accent)}
+.fn-hcard .em{font-size:24px;line-height:1}
+/* selo da coleção (substitui o emoji): altura fixa, largura natural, centralizado numa caixa que alinha com os outros ícones */
+/* ícones SVG (icones.js): herdam a cor do texto */
+.fn-btn:has(>.ico),.fn-ver:has(>.ico),.fn-hero-links a:has(>.ico),.fn-binder-nav button:has(>.ico),.fn-chip:has(>.ico),.fn-dp-clear:has(>.ico){display:inline-flex;align-items:center;justify-content:center;gap:6px}.fn-hero-links a:has(>.ico){gap:5px}
+.fn-act .em .ico{color:var(--text2)}
+.fn-fav .ico{color:#f5b301}
+.fn-top .fn-feedback .ico,a:has(>.ico){vertical-align:middle}
+.ico{display:block;flex:0 0 auto}
+.fn-set .em .ico,.fn-hcard .em .ico,.fn-dp-item .em .ico{margin:0 auto;color:var(--text2)}
+.fn-hcard .em:has(.ico){width:44px;height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:center;border-radius:12px;background:var(--surface2)}
+.fn-setbtn-emoji .ico{color:var(--text2)}
+/* miniatura do Pokémon escolhido (colorida de propósito): cabe na mesma caixa dos outros ícones */
+img.pk-ico{object-fit:contain;color:transparent}
+.fn-hero h1 .h-ico img.pk-ico{margin-top:-6px}
+.fn-hero h1 .h-ico{display:inline-flex;vertical-align:-4px;margin-right:10px;color:var(--text2)}
+.fn-hero h1 .h-ico .ico{display:block}
+.set-ico{display:block;height:24px;width:auto;max-width:44px;object-fit:contain}
+.em.has-ico{display:flex;align-items:center;justify-content:center;width:46px;flex:0 0 46px}
+.fn-set .em.has-ico{width:42px;flex-basis:42px}
+.fn-setbtn-emoji .set-ico{height:20px}
+.fn-setbtn-emoji:has(.set-ico){display:flex;align-items:center}
+.fn-hcard .tx{min-width:0;display:flex;flex-direction:column}
+.fn-hcard .tx b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-hcard .tx small{font-size:11.5px;color:var(--muted);line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.fn-hcard .pc{font-weight:800;font-size:13px;color:var(--teal)}
+.fn-hcard .pc.z{color:var(--muted)}
+.fn-hcard .mini{grid-column:1/-1;height:5px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);overflow:hidden}
+.fn-hcard .mini i{display:block;height:100%;background:var(--teal)}
+.fn-hcard.is-hint{cursor:default;border-style:dashed;grid-template-columns:auto 1fr;opacity:.85}
+.fn-hcard.is-hint:hover{border-color:var(--border)}
+.fn-home-row{margin-bottom:6px}
+
+/* Janela maior para adicionar cartas */
+.fn-sheet.fn-sheet-wide {
+  width: min(1040px, 94vw);
+  max-width: 1040px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.fn-sheet.fn-sheet-wide .fn-sheet-b {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Grade proporcional ao espaço disponível */
+#fn-cp.fn-dp {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  align-content: start;
+}
+
+@media (min-width: 700px) {
+  #fn-cp.fn-dp {
+    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+    gap: 14px;
+  }
+}
+
+/* Cada item em formato de carta proporcional */
+#fn-cp .fn-dp-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  padding: 8px;
+  gap: 6px;
+  height: 100%;
+}
+
+#fn-cp .fn-dp-item img {
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  height: auto;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+#fn-cp .fn-dp-item .tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+#fn-cp .fn-dp-item .tx b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#fn-cp .fn-dp-item .pr {
+  margin-top: auto;
+  font-size: 12px;
+  opacity: 0.9;
+}
+
+/* Mensagens de aviso/vazio e botão "Mostrar mais" ocupando todas as colunas */
+#fn-cp .fn-empty,
+#fn-cp .fn-more {
+  grid-column: 1 / -1;
+}
+
+/* ── Tags de qualidade da carta (canto superior direito) ── */
+.fn-conds {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  pointer-events: none;
+}
+
+.fn-card.is-have .fn-img .fn-conds,
+.fn-card.is-part .fn-img .fn-conds {
+  top: 32px;
+}
+
+.fn-pocket .fn-conds {
+  top: 4px;
+  right: 4px;
+  gap: 2px;
+}
+
+.fn-pocket.is-have .fn-conds,
+.fn-pocket.is-part .fn-conds {
+  top: 25px;
+}
+
+.fn-cond {
+  display: block;
+  width: max-content;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 3px 6px;
+  border-radius: 6px;
+  color: #fff;
+  background: rgba(28, 31, 46, .82);
+  border: 1px solid rgba(255, 255, 255, .25);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+  letter-spacing: .03em;
+}
+
+.fn-pocket .fn-cond {
+  font-size: 9.5px;
+  padding: 2px 5px;
+}
+
+.fn-cond.c-M{background:#059669;border-color:#34d399}
+.fn-cond.c-NM{background:#15803d;border-color:#4ade80}
+.fn-cond.c-SP{background:#a16207;border-color:#facc15}
+.fn-cond.c-MP{background:#c2410c;border-color:#fb923c}
+.fn-cond.c-HP{background:#b91c1c;border-color:#f87171}
+.fn-cond.c-D{background:#450a0a;border-color:#ef4444}
+
+.fn-cond-box {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface2);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.fn-cond-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.fn-cond-btn {
+  width: 100%;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  color: var(--text2);
+  font-size: 12.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.fn-binder-nav button:not(:disabled):hover,
+#fn-focus:not(.is-on):hover {
+  border-color: var(--border2);
+  background: var(--surface2);
+}
+
+.fn-cond-btn.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Janela de detalhe / configuração no mesmo tamanho da seleção de cartas */
+.fn-sheet.fn-sheet-detail {
+  width: min(1140px, 95vw);
+  max-width: 1140px;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.fn-sheet.fn-sheet-detail .fn-sheet-b {
+  overflow: auto;
+}
+
+.fn-detail {
+  padding: 6px 16px 20px;
+  display: grid;
+  gap: 16px;
+}
+
+.fn-detail-img {
+  width: min(72%, 300px);
+  margin: 0 auto;
+  aspect-ratio: 63 / 88;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  background: var(--surface2);
+}
+
+.fn-detail-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Carta em foco: a imagem do detalhe é um botão que a amplia sobre a tela */
+button.fn-detail-img {
+  display: block;
+  border: 0;
+  padding: 0;
+  cursor: zoom-in;
+}
+
+#fn-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 16px 68px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: rgba(5, 7, 14, .93);
+}
+
+#fn-zoom:focus { outline: none; }
+
+#fn-zoom img {
+  display: block;
+  flex: none;
+  height: min(calc(100vh - 96px), 880px, calc((100vw - 32px) * 88 / 63));
+  height: min(calc(100dvh - 96px), 880px, calc((100vw - 32px) * 88 / 63));
+  aspect-ratio: 63 / 88;
+  object-fit: contain;
+  border-radius: 4.5% / 3.3%;
+  cursor: zoom-in;
+  -webkit-user-drag: none;
+}
+
+#fn-zoom.is-in img { cursor: grab; }
+#fn-zoom.is-drag, #fn-zoom.is-drag img { cursor: grabbing; }
+#fn-zoom.is-smooth img { transition: transform .18s ease; }
+
+.fn-zoom-x, .fn-zoom-bar {
+  position: absolute;
+  z-index: 1;
+  border: 1px solid rgba(255, 255, 255, .2);
+  border-radius: 99px;
+  background: rgba(20, 24, 38, .85);
+  color: #fff;
+}
+
+.fn-zoom-x { top: 12px; right: 12px; width: 44px; height: 44px; font-size: 24px; line-height: 1; }
+
+.fn-zoom-bar {
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+}
+
+.fn-zoom-bar button { width: 48px; height: 42px; border: 0; background: transparent; color: #fff; font-size: 22px; font-weight: 700; }
+.fn-zoom-bar output { min-width: 58px; text-align: center; font-size: 13.5px; font-weight: 700; }
+
+.fn-detail-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.fn-detail-top .fn-detail-img {
+  width: min(68%, 280px);
+  max-width: none;
+  margin: 0 auto;
+  flex: 0 0 auto;
+}
+
+.fn-detail-top .fn-detail-info {
+  min-width: 0;
+  width: 100%;
+}
+
+.fn-detail h4,
+.fn-detail-top h4 {
+  margin: 0;
+  font-family: var(--f-head);
+  font-size: 20px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.fn-detail p,
+.fn-detail-top p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+  text-align: center;
+}
+
+.fn-dexact {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+@media (min-width: 820px) {
+  .fn-sheet.fn-sheet-detail .fn-sheet-b {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fn-sheet.fn-sheet-detail .fn-detail {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
+    align-items: start;
+    gap: 22px;
+    padding: 8px 20px 22px;
+  }
+
+  /* Coluna esquerda: imagem maior + descrição/informações da carta */
+  .fn-sheet.fn-sheet-detail .fn-detail-top {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+  }
+
+  .fn-sheet.fn-sheet-detail .fn-detail-top .fn-detail-img {
+    width: 100%;
+    max-width: 340px;
+  }
+
+  .fn-sheet.fn-sheet-detail .fn-detail-top .fn-detail-info {
+    width: 100%;
+  }
+
+  .fn-sheet.fn-sheet-detail .fn-detail-top h4,
+  .fn-sheet.fn-sheet-detail .fn-detail-top p {
+    text-align: center;
+  }
+
+  /* Coluna direita: versões, condições, quantidades e botões */
+  .fn-sheet.fn-sheet-detail > .fn-sheet-b .fn-detail > :not(.fn-detail-top) {
+    min-width: 0;
+    max-height: calc(88vh - 88px);
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+
+  .fn-sheet.fn-sheet-detail .fn-vblocks {
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    align-items: start;
+    gap: 12px;
+  }
+
+  .fn-dexact:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.origem-control {
+  position: relative;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.origem-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 7px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.origem-trigger:hover {
+  border-color: var(--accent);
+}
+
+.origem-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border-radius: 6px;
+  border: 1px solid var(--border2);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.origem-opcao {
+  padding: 7px 11px;
+  font-size: 12.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.origem-opcao:hover {
+  background: var(--accent-soft);
+}
+
+.origem-opcao.is-selected {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.fn-table-lg tbody tr {
+  height: auto;
+}
+
+.fn-table-lg tbody td {
+  vertical-align: middle;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.fn-table-lg .t-thumb img {
+  width: 72px;
+  height: 100px;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+@media (min-width: 900px) {
+  .fn-table-lg .t-thumb img {
+    width: 88px;
+    height: 122px;
+  }
+}
+
+/* Tabela mais compacta para puxar versões para a esquerda e caber mais colunas */
+.fn-table-matrix {
+  width: auto;
+  min-width: 100%;
+  font-size: 13.5px; /* levemente maior que o padrão */
+  border-collapse: collapse;
+}
+
+.fn-table-matrix th,
+.fn-table-matrix td {
+  padding: 6px 7px; /* reduzido para ganhar largura horizontal */
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* Diminui bem a distância entre Nome e Raridade */
+.fn-table-matrix .t-col-name {
+  min-width: 120px;
+  max-width: 175px;
+  padding-right: 10px;
+}
+
+.fn-table-matrix .t-name-btn {
+  all: unset;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.fn-table-matrix .t-col-rare {
+  padding-left: 6px;
+  padding-right: 10px;
+  font-size: 13px;
+}
+
+.fn-table-matrix .t-col-img {
+  width: 48px;
+  padding-left: 8px;
+  padding-right: 6px;
+}
+
+.fn-table-matrix .t-col-num {
+  width: 62px;
+  padding-left: 6px;
+  padding-right: 8px;
+  font-size: 13px;
+}
+
+/* Larguras enxutas por versão (Qualidade | Quantidade | Preço) */
+.fn-table-matrix .t-col-cond {
+  min-width: 66px;
+  text-align: center;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.fn-table-matrix .t-col-qty {
+  min-width: 78px;
+  text-align: center;
+  padding-left: 5px;
+  padding-right: 5px;
+}
+
+.fn-table-matrix .t-col-price {
+  min-width: 66px;
+  text-align: right;
+  padding-left: 5px;
+  padding-right: 8px;
+  font-size: 13px;
+}
+
+/* Qualidade empilhada uma embaixo da outra com quantidade (ex.: SP ×1, NM ×3) */
+.fn-qcond-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.fn-qcond-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.15;
+}
+
+.fn-qcond-x {
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.fn-cond.c-none {
+  opacity: 0.55;
+}
+
+/* Ajuste interno de quantidade e botão da versão */
+.fn-table-matrix .t-qty-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.fn-table-matrix .t-qty-num {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.fn-table-matrix .t-ver-btn {
+  padding: 3px 6px;
+  font-size: 12px;
+}
+
+/* ── Modo foco: tabela na tela ── */
+@media (min-width:700px){
+ body.fn-table-focus{--top-h:46px}
+ .fn-table-focus .fn-banner,
+ .fn-table-focus .fn-hero,
+ .fn-table-focus .fn-side,
+ .fn-table-focus .fn-bar-top,
+ .fn-table-focus .fn-user,
+ .fn-table-focus #fn-cols-grp,
+ .fn-table-focus .fn-op{display:none}
+ .fn-table-focus .fn-layout{display:block;max-width:none}
+ .fn-table-focus .fn-main{padding:6px 14px 10px;max-width:none}
+ .fn-table-focus .fn-bar{position:static;margin:0 -14px;padding:8px 16px;transform:none}
+ .fn-table-focus .fn-bar-bottom{justify-content:center}
+ .fn-table-focus .fn-bar-right{margin-left:0}
+ .fn-table-focus .fn-body{margin-top:8px}
+ .fn-table-focus .fn-tablewrap{max-height:calc(100vh - var(--top-h) - 86px);overflow:auto}
+}
+
+/* ── Ajustes de sincronia com o JS atual ───────────────────────────── */
+
+/* Hero: alinhamento da porcentagem + seletor Slots/Cartas */
+.fn-hero-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.fn-seg-mini button {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+.fn-stats .is-active-metric {
+  color: var(--text);
+}
+
+/* Tabela matricial: cabeçalhos agrupados, divisórias e estados */
+.fn-table-matrix thead tr:first-child th {
+  top: 0;
+  z-index: 3;
+}
+.fn-table-matrix thead tr.t-subhead th {
+  top: 31px; /* evita sobreposição com a 1ª linha sticky do thead */
+  z-index: 2;
+  font-size: 10.5px;
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+.fn-table-matrix .t-grp-th {
+  text-align: center;
+  color: var(--text);
+  background: var(--surface2);
+}
+.fn-table-matrix .t-grp-start {
+  border-left: 1px solid var(--border2);
+}
+.fn-table-matrix .t-dash {
+  color: var(--muted);
+  opacity: 0.55;
+}
+.fn-table-matrix .t-qty-num.is-have {
+  color: var(--teal);
+}
+.fn-table-matrix .t-qty-num.is-zero {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* Detalhe da carta: sub-lotes de condição (+1 cópia) */
+.fn-vb-sub {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border2) !important; /* corrige contraste no tema claro */
+}
+.fn-vb-sub .fn-q button {
+  width: 34px;
+  height: 34px;
+  font-size: 17px;
+}
+.fn-vb-sub .fn-q button[data-dellot] {
+  color: var(--accent);
+  border-left: 1px solid var(--border);
+}
+
+/* Botão Foco ativo */
+#fn-focus.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Célula de versão inexistente na tabela matricial */
+.fn-table-matrix td.t-ver-empty {
+  background: color-mix(in srgb, var(--surface2) 55%, transparent);
+}
+
+/* Preço na tabela matricial */
+.fn-table-matrix td.t-price {
+  font-weight: 700;
+  color: var(--teal);
+}
+
+/* Badges de condição dentro do cabeçalho (.fn-hero) */
+.fn-stats .fn-cond {
+  display: inline-block;
+  vertical-align: baseline;
+  margin-right: 3px;
+  box-shadow: none;
+}
+
+/* Complementos de sincronia */
+.fn-dp-item.is-clear {
+  border-style: dashed;
+  border-color: var(--border2);
+  justify-content: center;
+  text-align: center;
+}
+.fn-dp-item.is-clear:hover {
+  border-color: var(--accent);
+}
+
+.fn-pocket.is-empty.is-placeholder {
+  opacity: 0.55;
+}
+
+.fn-detail p [class^="rr-"] {
+  font-weight: 700;
+}
+
+/* Evita quebra de linha em nomes longos de compras no dropdown de origem */
+.origem-valor {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+.origem-chevron {
+  flex: 0 0 auto;
+  opacity: 0.7;
+}
+
+/* Garante cursor pointer nas vagas vazias clicáveis */
+button.fn-pocket.is-empty {
+  cursor: pointer;
+}
+button.fn-pocket.is-empty:hover {
+  border-color: var(--accent);
+}
+
+.fn-sec {
+  cursor: pointer;
+  user-select: none;
+  align-items: center;
+}
+.fn-sec:hover h2 {
+  color: var(--accent);
+}
+.fn-sec-ch {
+  display: inline-block;
+  width: 14px;
+  font-size: 13px;
+  color: var(--muted);
+  flex: 0 0 auto;
+}
+.fn-sec.is-collapsed {
+  margin-bottom: 4px;
+  opacity: 0.78;
+}
+
+/* ── Cores personalizadas dos fichários (cor da gaveta + cor do nome) ── */
+.fn-set.has-custom-color {
+  border-left: 4px solid var(--fn-c1, var(--border));
+  background: color-mix(in srgb, var(--fn-c1, transparent) 10%, transparent);
+  margin-bottom: 3px;
+}
+.fn-set.has-custom-color:hover {
+  background: color-mix(in srgb, var(--fn-c1, transparent) 18%, var(--surface2));
+}
+.fn-set.has-custom-color.is-cur {
+  background: color-mix(in srgb, var(--fn-c1, var(--accent)) 22%, transparent);
+  box-shadow: inset 3px 0 0 var(--fn-c1, var(--accent));
+}
+.fn-set.has-custom-color .tx b,
+.fn-set.has-custom-color .em .ico {
+  color: var(--fn-c2, var(--text));
+}
+
+/* Cards na tela inicial (Meus fichários) */
+.fn-hcard.has-custom-color {
+  border-color: color-mix(in srgb, var(--fn-c1, var(--border)) 55%, var(--border));
+  border-left: 5px solid var(--fn-c1, var(--border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fn-c1, transparent) 14%, var(--surface)),
+    var(--surface) 75%
+  );
+}
+.fn-hcard.has-custom-color:hover {
+  border-color: var(--fn-c1, var(--accent));
+}
+.fn-hcard.has-custom-color .tx b,
+.fn-hcard.has-custom-color .em .ico {
+  color: var(--fn-c2, var(--text));
+}
+.fn-hcard.has-custom-color .em:has(.ico) {
+  background: color-mix(in srgb, var(--fn-c1, var(--surface2)) 18%, var(--surface2));
+}
+
+/* Cabeçalho (Hero) quando o fichário está aberto */
+.fn-hero.has-custom-color {
+  border-top: 4px solid var(--fn-c1, var(--border));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--fn-c1, transparent) 14%, var(--surface)),
+    var(--surface) 65%
+  );
+}
+.fn-hero.has-custom-color h1,
+.fn-hero.has-custom-color h1 .h-ico {
+  color: var(--fn-c2, var(--text));
+}
+
+/* Linha de cores com botão Padrão centralizado entre as duas barras */
+.fn-color-row {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+.fn-color-row > label {
+  min-width: 0;
+}
+.fn-color-reset {
+  width: auto;
+  height: 42px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+@media (max-width: 440px) {
+  .fn-color-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fn-color-row > label:first-child {
+    order: 1;
+  }
+  .fn-color-row > label:last-child {
+    order: 2;
+  }
+  .fn-color-reset {
+    order: 3;
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+/* ── Progresso e porcentagem acompanhando a cor do nome nos fichários manuais ── */
+.fn-hero.has-custom-color.is-manual-color .fn-pct {
+  color: var(--fn-c2, var(--teal));
+}
+.fn-hero.has-custom-color.is-manual-color .fn-progress > i {
+  background: var(--fn-c2, linear-gradient(90deg, var(--teal), #4fd1b0));
+}
+
+.fn-set.has-custom-color.is-manual-color .pc:not(.z) {
+  color: var(--fn-c2, var(--teal));
+}
+.fn-set.has-custom-color.is-manual-color .mini i {
+  background: var(--fn-c2, var(--teal));
+}
+
+.fn-hcard.has-custom-color.is-manual-color .pc:not(.z) {
+  color: var(--fn-c2, var(--teal));
+}
+.fn-hcard.has-custom-color.is-manual-color .mini i {
+  background: var(--fn-c2, var(--teal));
+}
+
+/* ── Lista visual e pesquisável de coleções (Adicionar em lote) ── */
+#fn-batch-set-box {
+  display: grid;
+  gap: 10px;
+}
+
+.fn-batch-set-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 8px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg);
+  scrollbar-width: thin;
+}
+
+.fn-batch-set-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.1s ease;
+}
+
+.fn-batch-set-card:hover {
+  border-color: var(--border2);
+  background: var(--surface2);
+}
+
+.fn-batch-set-card.is-selected {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.fn-batch-set-card .em {
+  width: 36px;
+  flex: 0 0 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-batch-set-card .tx {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.fn-batch-set-card .tx b {
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-batch-set-card .tx small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.fn-batch-chk {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+@media (max-width: 520px) {
+  .fn-batch-set-grid {
+    grid-template-columns: 1fr;
+    max-height: 240px;
+  }
+}
+
+/* Ajuste fino para sprites de Pokémon em fichários personalizados */
+.fn-set .em img.pk-ico {
+  width: 24px;
+  height: 24px;
+  margin: 0 auto;
+}
+
+.fn-hcard .em img.pk-ico {
+  width: 32px;
+  height: 32px;
+}
+
+.fn-hero h1 .h-ico img.pk-ico {
+  width: 34px;
+  height: 34px;
+  margin-top: -4px;
+}
+
+/* ── Seletor de ícone de Pokémon (Criar / Editar fichário) ── */
+.fn-ico-field {
+  display: grid;
+  gap: 8px;
+}
+.fn-ico-lbl {
+  font-size: 13px;
+  color: var(--text2);
+}
+.fn-ico-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface2);
+}
+.fn-ico-preview > span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.fn-ico-preview > span b {
+  font-size: 13.5px;
+}
+.fn-ico-preview > span small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.fn-ico-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 6px;
+  max-height: 190px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg);
+}
+.fn-ico-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.fn-ico-opt:hover {
+  border-color: var(--border2);
+  background: var(--surface2);
+}
+.fn-ico-opt.is-on {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.fn-ico-opt span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Balão flutuante (FAB) para criar fichário personalizado ── */
+.fn-fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--teal);
+  color: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(6, 163, 127, 0.35);
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Oculta o texto "Novo fichário" em todas as telas, deixando só o "+" */
+.fn-fab span {
+  display: none;
+}
+
+.fn-fab:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32), 0 4px 10px rgba(6, 163, 127, 0.42);
+}
+
+.fn-fab:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.fn-fab .ico {
+  color: #fff;
+  width: 22px;
+  height: 22px;
+}
+
+/* No tema escuro, ícone escuro dá ainda mais contraste no verde claro (--teal: #22c9a1) */
+[data-theme="dark"] .fn-fab,
+[data-theme="dark"] .fn-fab .ico {
+  color: #0a0b10;
+}
+
+/* Esconde no link compartilhado (somente leitura) e no modo foco */
+body.fn-share .fn-fab,
+body.fn-focus .fn-fab,
+body.fn-table-focus .fn-fab {
+  display: none !important;
+}
+
+/* Ajuste de margem no celular compacto */
+@media (max-width: 520px) {
+  .fn-fab {
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    width: 46px;
+    height: 46px;
+  }
+}
