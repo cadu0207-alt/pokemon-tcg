@@ -657,18 +657,190 @@ img.pk-ico{object-fit:contain;color:transparent}
 }
 
 .fn-cond {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: max-content;
   font-size: 10px;
   font-weight: 800;
   line-height: 1;
+  letter-spacing: .03em;
   padding: 3px 6px;
   border-radius: 6px;
   color: #fff;
-  background: rgba(28, 31, 46, .82);
-  border: 1px solid rgba(255, 255, 255, .25);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
-  letter-spacing: .03em;
+  background: rgba(28, 31, 46, .84);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
+}
+
+.fn-cond.c-M  { background: #0d9488; }
+.fn-cond.c-NM { background: #16a34a; }
+.fn-cond.c-SP { background: #2563eb; }
+.fn-cond.c-MP { background: #d97706; }
+.fn-cond.c-HP { background: #ea580c; }
+.fn-cond.c-D  { background: #dc2626; }
+.fn-cond.c-none {
+  background: var(--surface2);
+  color: var(--muted);
+  border: 1px solid var(--border2);
+  box-shadow: none;
+}
+
+/* ── Seletor de qualidade e lotes dentro do detalhe (.fn-vb* / .fn-cond*) ── */
+.fn-cond-box {
+  margin-top: 10px;
+}
+
+.fn-cond-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fn-cond-btn {
+  height: 30px;
+  min-width: 38px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1.5px solid var(--border2);
+  background: var(--surface);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 800;
+  transition: background .15s, border-color .15s, color .15s;
+}
+
+.fn-cond-btn:hover {
+  border-color: var(--text2);
+  color: var(--text);
+}
+
+.fn-cond-btn.is-on {
+  border-color: transparent;
+  color: #fff;
+  background: var(--teal);
+}
+
+.fn-cond-btn.is-on[data-cond="M"]  { background: #0d9488; }
+.fn-cond-btn.is-on[data-cond="NM"] { background: #16a34a; }
+.fn-cond-btn.is-on[data-cond="SP"] { background: #2563eb; }
+.fn-cond-btn.is-on[data-cond="MP"] { background: #d97706; }
+.fn-cond-btn.is-on[data-cond="HP"] { background: #ea580c; }
+.fn-cond-btn.is-on[data-cond="D"]  { background: #dc2626; }
+
+.fn-vb-tot {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fn-vb-sub {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border2);
+}
+
+.fn-vb-del {
+  color: var(--accent);
+  border-left: 1px solid var(--border) !important;
+}
+
+.fn-vb-foot {
+  margin-top: 10px;
+  display: flex;
+}
+
+.fn-vb-addlot {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: var(--r-sm);
+}
+
+/* ── Indicador de sincronização no topo ─────────────────── */
+.fn-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface2);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.fn-sync:disabled {
+  cursor: default;
+}
+
+.fn-sync[data-state="saving"] {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  color: var(--gold);
+}
+
+.fn-sync[data-state="saved"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  color: var(--teal);
+}
+
+.fn-sync[data-state="error"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.fn-sync[data-state="readonly"] {
+  border-color: var(--border2);
+  color: var(--muted);
+}
+
+.fn-spin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: fn-rot .75s linear infinite;
+}
+
+@keyframes fn-rot {
+  to { transform: rotate(360deg); }
+}
+
+/* ── Reforço do modo partilhado (somente leitura) ───────── */
+.fn-banner.is-share {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  background: var(--surface2);
+  border-bottom-color: var(--border2);
+}
+
+body.fn-share.fn-pk .fn-bar {
+  display: none !important;
+}
+
+body.fn-share .fn-pocket.is-empty {
+  pointer-events: none;
+  cursor: default;
+}
+
+@media (max-width: 560px) {
+  .fn-sync span:not(.fn-spin) {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 .fn-pocket .fn-cond {
