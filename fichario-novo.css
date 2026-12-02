@@ -1877,3 +1877,21 @@ body.fn-table-focus .fn-fab {
   outline: none;
   padding: 0;
 }
+
+/* Cabeçalho da seção Personalizados na Home com seletor de ordenação */
+.fn-home-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
+.fn-home-top .fn-home-h {
+  margin: 0;
+}
+
+.fn-home-sort {
+  margin-left: auto;
+}
