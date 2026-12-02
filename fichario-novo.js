@@ -2345,6 +2345,8 @@ function openCbBatchRemove(bid) {
   refreshRemPreview();
 }
 
+var lastBatchRem = null;
+
 async function runCbBatchRemove() {
   var b = cbById(cbPickBid);
   if (!b || cbType(b) !== 'manual' || cbBusy) return;
@@ -2353,10 +2355,20 @@ async function runCbBatchRemove() {
 
   var removeSet = new Set(idxs);
   var rawIds = Array.isArray(b.card_ids) ? b.card_ids : [];
+  var prevIdsSnapshot = rawIds.map(function (r) { return Object.assign({}, r); });
   var nextIds = rawIds.filter(function (_r, i) { return !removeSet.has(i); });
 
+  // Guarda snapshot profundo das marcações manuais (mcb:) para permitir desfazer
+  var prevOwnedRaw = manualMapOf(b);
+  var prevOwned = {};
+  Object.keys(prevOwnedRaw).forEach(function (k) {
+    var entry = prevOwnedRaw[k];
+    prevOwned[k] = entry
+      ? { qty: Number(entry.qty) || 1, origins: Array.isArray(entry.origins) ? entry.origins.slice() : [] }
+      : entry;
+  });
+
   // Limpa marcações manuais (mcb:) das cartas removidas e reindexa duplicadas restantes
-  var prevOwned = Object.assign({}, manualMapOf(b));
   var nextOwned = {};
   var oldDupSeen = {};
   var newDupSeen = {};
@@ -2412,7 +2424,73 @@ async function runCbBatchRemove() {
     } else {
       renderSide();
     }
-    toast(idxs.length + ' carta' + (idxs.length === 1 ? '' : 's') + ' removida' + (idxs.length === 1 ? '' : 's') + ' de “' + plainName(b.name) + '”.');
+    batchRemDone({
+      bid: String(b.id),
+      binderName: plainName(b.name),
+      removedCount: idxs.length,
+      prevIds: prevIdsSnapshot,
+      prevOwned: prevOwned
+    });
+  } finally {
+    cbBusy = false;
+  }
+}
+
+function batchRemDone(snapshot) {
+  lastBatchRem = snapshot;
+  if (!snapshot || !snapshot.removedCount) return;
+  var n = snapshot.removedCount;
+  openSheet(
+    '<div class="fn-form">' +
+      '<p class="fn-note"><b>' + n + ' carta' + (n === 1 ? '' : 's') + ' removida' + (n === 1 ? '' : 's') + ' de “' + esc(snapshot.binderName) + '”.</b>' +
+      '<br>Se foi sem querer, dá para desfazer agora e restaurar as cartas (junto com quantidades, qualidades e origens) neste fichário.</p>' +
+      '<button type="button" class="fn-btn is-alt" data-act="cbbatchremundo">' + I('undo', 14) + ' Desfazer remoção em lote</button>' +
+      '<button type="button" class="fn-btn" data-close>Fechar</button>' +
+    '</div>',
+    'Remoção concluída'
+  );
+}
+
+async function runUndoBatchRemove() {
+  var snap = lastBatchRem;
+  if (!snap) { closeSheet(); return; }
+  var b = cbById(snap.bid);
+  if (!b || cbType(b) !== 'manual' || cbBusy) { closeSheet(); return; }
+
+  var btn = $('#fn-overlay [data-act="cbbatchremundo"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
+
+  cbBusy = true;
+  try {
+    var restoredOwned = Object.assign({}, snap.prevOwned);
+    var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: restoredOwned });
+    var saved = await cbSave(Object.assign({}, b, { card_ids: snap.prevIds, filter_config: nextCfg }));
+    if (!saved) {
+      toast('Não foi possível desfazer. Tente de novo.');
+      if (btn) { btn.disabled = false; btn.innerHTML = I('undo', 14) + ' Desfazer remoção em lote'; }
+      return;
+    }
+
+    manualOwnedMemory[String(b.id)] = Object.assign({}, restoredOwned);
+    lastManualSaveTs = Date.now();
+    var finalBinder = Object.assign({}, b, saved, { card_ids: snap.prevIds, filter_config: nextCfg });
+    if (!DEMO && Array.isArray(customBinders)) {
+      var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
+      if (idx >= 0) customBinders[idx] = finalBinder;
+    }
+    if (cur.binder && String(cur.binder.id) === String(b.id)) {
+      cur.binder = finalBinder;
+    }
+
+    lastBatchRem = null;
+    closeSheet();
+    dropMultiProg();
+    if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
+      loadCur(); renderHero(); renderControls(); renderBody(); renderSide();
+    } else {
+      renderSide();
+    }
+    toast('Remoção desfeita (' + snap.removedCount + ' carta' + (snap.removedCount === 1 ? '' : 's') + ' restaurada' + (snap.removedCount === 1 ? '' : 's') + ').');
   } finally {
     cbBusy = false;
   }
@@ -3644,11 +3722,17 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
  return;
  }
  if (isCb(st.set)) {
-    var batchAddToolBtn = (cur.binder && cbType(cur.binder) === 'manual')
+    var isManualCbTool = cur.binder && cbType(cur.binder) === 'manual';
+    var hasCardsInCb = isManualCbTool && Array.isArray(cur.binder.card_ids) && cur.binder.card_ids.length > 0;
+    var batchAddToolBtn = isManualCbTool
       ? '<button type="button" class="fn-act" data-act="cbbatch" data-bid="' + esc(cur.binder.id) + '"><span class="em">' + I('plus', 20) + '</span><span><b>Adicionar cartas em lote</b><small>Adiciona todas as cartas de uma coleção principal ou por nome de Pokémon</small></span></button>'
+      : '';
+    var batchRemToolBtn = hasCardsInCb
+      ? '<button type="button" class="fn-act" data-act="cbbatchrem" data-bid="' + esc(cur.binder.id) + '"><span class="em">' + I('trash', 20) + '</span><span><b>Remover cartas em lote</b><small>Remove todas as cartas de uma coleção, por nome de Pokémon ou todas do fichário (dá para desfazer)</small></span></button>'
       : '';
     openSheet('<div class="fn-acts">' +
       batchAddToolBtn +
+      batchRemToolBtn +
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
       '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Marca como coletadas as cartas visíveis deste fichário</small></span></button>' +
@@ -4754,6 +4838,7 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbbatchrun') runCbBatchAdd();
         else if (a === 'cbbatchrem') openCbBatchRemove(t.dataset.bid);
         else if (a === 'cbbatchremrun') runCbBatchRemove();
+        else if (a === 'cbbatchremundo') runUndoBatchRemove();
         else if (a === 'artists') openArtists();
         else if (a === 'artbinder') artistBinder(t.dataset.artist);
         else if (a === 'pksize') { $$('#fn-pk-size button').forEach(function (b) { b.classList.toggle('is-on', b === t); }); }
