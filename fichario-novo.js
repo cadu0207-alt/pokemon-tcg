@@ -3740,7 +3740,7 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
       '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Marca como coletadas as cartas visíveis deste fichário</small></span></button>' +
-      (!isManualCbTool ? unbulkToolBtn : '') +
+      unbulkToolBtn +
       bulkCondBtn +
       '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar fichário</b><small>Nome, cor ou excluir</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
     return;
@@ -3978,11 +3978,11 @@ var shareCards = cbRefs();
   }
 
   function doUnbulk() {
-    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-    var mb = activeManualBinder(st.set);
-    if (mb) return;
+  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+  var mb = activeManualBinder(st.set);
+  if (mb && !DEMO && !loggedIn()) { toast('Entre no MyDeck para desmarcar suas cartas.'); return; }
 
-    var cardsList = unbulkVisibleCards();
+  var cardsList = unbulkVisibleCards();
     if (!cardsList.length) { toast('Nenhuma carta visível para desmarcar.'); return; }
 
     var rs = {};
@@ -4032,38 +4032,53 @@ var shareCards = cbRefs();
   }
 
   async function runUnbulk() {
-    var sel = $('#fn-unbulk-r'); if (!sel) return;
-    if (activeManualBinder(st.set)) { closeSheet(); return; }
+  var sel = $('#fn-unbulk-r'); if (!sel) return;
 
-    var rare = sel.value, id = st.set, snapshots = [], seen = {};
-    var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
+  var rare = sel.value, id = st.set, snapshots = [], seen = {};
+  var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
 
-    unbulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
-      var sid = c._set || sidOf(id, c);
-      slotsOf(id, c).forEach(function (x) {
-        var k = isDex(id) ? (resolveDexKey(bid, sid, c.n, x.ver) || keyOf(id, c, x.ver)) : keyOf(id, c, x.ver);
-        if (seen[k] || !has(k)) return;
-        seen[k] = true;
-        var e = entryOf(k);
-        snapshots.push({
-          key: k,
-          qty: Math.max(1, Number(e.qty) || 1),
-          origins: Array.isArray(e.origins) ? e.origins.slice() : []
-        });
+  unbulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
+    var sid = c._set || sidOf(id, c);
+    slotsOf(id, c).forEach(function (x) {
+      var k = isDex(id) ? (resolveDexKey(bid, sid, c.n, x.ver) || keyOf(id, c, x.ver)) : keyOf(id, c, x.ver);
+      if (seen[k] || !has(k)) return;
+      seen[k] = true;
+      var e = entryOf(k);
+      snapshots.push({
+        key: k,
+        qty: Math.max(1, Number(e.qty) || 1),
+        origins: Array.isArray(e.origins) ? e.origins.slice() : []
       });
     });
+  });
 
-    if (!snapshots.length) { toast('Nenhuma carta marcada para desmarcar.'); closeSheet(); return; }
-    var go = $('#fn-unbulk-go'); if (go) { go.disabled = true; go.textContent = 'Desmarcando…'; }
+  if (!snapshots.length) { toast('Nenhuma carta marcada para desmarcar.'); closeSheet(); return; }
+  var go = $('#fn-unbulk-go'); if (go) { go.disabled = true; go.textContent = 'Desmarcando…'; }
 
-    if (DEMO) {
-      snapshots.forEach(function (it) { demoSet.delete(it.key); demoQty.delete(it.key); });
-      closeSheet(); progCache = {}; renderAll();
-      unbulkDone(snapshots, snapshots.length, false);
-      return;
+  if (DEMO) {
+    snapshots.forEach(function (it) { demoSet.delete(it.key); demoQty.delete(it.key); });
+    var mbDemo = activeManualBinder(id);
+    if (mbDemo) {
+      var mapDemo = Object.assign({}, manualMapOf(mbDemo));
+      snapshots.forEach(function (it) { delete mapDemo[it.key]; });
+      applyManualBinderLocal(mbDemo, mapDemo);
     }
+    closeSheet(); progCache = {}; renderAll();
+    unbulkDone(snapshots, snapshots.length, false);
+    return;
+  }
 
-    if (!loggedIn()) { toast('Entre no MyDeck para desmarcar suas cartas.'); closeSheet(); return; }
+  if (!loggedIn()) { toast('Entre no MyDeck para desmarcar suas cartas.'); closeSheet(); return; }
+
+  var mb = activeManualBinder(id);
+  if (mb) {
+    var mapUnbulk = Object.assign({}, manualMapOf(mb));
+    snapshots.forEach(function (it) { delete mapUnbulk[it.key]; });
+    var okUnbulk = await saveManualMapBatch(mb, mapUnbulk);
+    closeSheet(); progCache = {}; renderAll();
+    unbulkDone(okUnbulk ? snapshots : [], snapshots.length, !okUnbulk);
+    return;
+  }
 
     var done = 0, failed = false, okItems = [];
     for (var i = 0; i < snapshots.length; i += 50) {
@@ -4114,22 +4129,63 @@ var shareCards = cbRefs();
   }
 
   async function runUndoUnbulk() {
-    var items = lastUnbulk || [];
-    if (!items.length) { closeSheet(); return; }
-    var btn = $('#fn-overlay [data-act="unbulkundo"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
+  var items = lastUnbulk || [];
+  if (!items.length) { closeSheet(); return; }
+  var btn = $('#fn-overlay [data-act="unbulkundo"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
 
-    if (DEMO) {
-      items.forEach(function (it) {
-        demoSet.add(it.key);
-        demoQty.set(it.key, { qty: it.qty, origins: it.origins });
-      });
-      lastUnbulk = null; closeSheet(); progCache = {}; renderAll();
-      toast('Desmarcação desfeita.');
-      return;
+  if (DEMO) {
+    items.forEach(function (it) {
+      demoSet.add(it.key);
+      demoQty.set(it.key, { qty: it.qty, origins: it.origins });
+    });
+    var firstKeyDemo = String(items[0].key || '');
+    if (firstKeyDemo.indexOf('mcb:') === 0) {
+      var bidDemo = firstKeyDemo.split(':')[1];
+      var mbDemo = cbById(bidDemo);
+      if (mbDemo) {
+        var mapUndoDemo = Object.assign({}, manualMapOf(mbDemo));
+        items.forEach(function (it) {
+          mapUndoDemo[it.key] = {
+            qty: Math.max(1, Number(it.qty) || 1),
+            origins: Array.isArray(it.origins) ? it.origins.slice() : []
+          };
+        });
+        applyManualBinderLocal(mbDemo, mapUndoDemo);
+      }
     }
+    lastUnbulk = null; closeSheet(); progCache = {}; renderAll();
+    toast('Desmarcação desfeita.');
+    return;
+  }
 
-    if (!loggedIn()) { closeSheet(); return; }
+  if (!loggedIn()) { closeSheet(); return; }
+
+  if (String(items[0].key).indexOf('mcb:') === 0) {
+    var bid = String(items[0].key).split(':')[1];
+    var mb = cbById(bid);
+    if (mb) {
+      var mapUndo = Object.assign({}, manualMapOf(mb));
+      items.forEach(function (it) {
+        mapUndo[it.key] = {
+          qty: Math.max(1, Number(it.qty) || 1),
+          origins: Array.isArray(it.origins) ? it.origins.slice() : []
+        };
+      });
+      var savedUndo = await saveManualMapBatch(mb, mapUndo);
+      if (savedUndo) {
+        lastUnbulk = null;
+        closeSheet(); progCache = {}; renderAll();
+        toast('Desmarcação desfeita (' + items.length + (items.length === 1 ? ' versão' : ' versões') + ').');
+      } else {
+        if (btn) { btn.disabled = false; btn.innerHTML = I('undo', 14) + ' Desfazer esta desmarcação'; }
+        toast('Não foi possível desfazer. Tente de novo.');
+      }
+    } else {
+      closeSheet();
+    }
+    return;
+  }
 
     var restored = [], failed = false;
     for (var i = 0; i < items.length; i += 50) {
