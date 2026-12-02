@@ -816,17 +816,17 @@ function keyOf(id, c, ver) {
     var targetNum = null;
     var targetTotal = null;
 
-    // Detecta padrões como "(16/128)", "16/128", "016 / 128", "#016/128" ou "TG01/TG30"
-    var slashMatch = q.match(/\(?\s*#?([a-z0-9]+)\s*\/\s*([a-z0-9]+)\s*\)?/i);
+    // Detecta padrões completos ("16/128", "(016 / 128)") e parciais enquanto digita ("44/", "44 /")
+    var slashMatch = q.match(/\(?\s*#?([a-z0-9]+)\s*\/\s*([a-z0-9]*)\s*\)?/i);
     if (slashMatch) {
       targetNum = normalizeCardNumToken(slashMatch[1]);
-      targetTotal = normalizeCardNumToken(slashMatch[2]);
-      // Remove o trecho "(16/128)" da busca textual para sobrar só o nome (ex.: "slowpoke")
+      targetTotal = slashMatch[2] ? normalizeCardNumToken(slashMatch[2]) : null;
+      // Remove o trecho numérico da busca textual para sobrar só o nome (ex.: "slowpoke")
       q = (q.slice(0, slashMatch.index) + ' ' + q.slice(slashMatch.index + slashMatch[0].length)).trim();
     }
 
     var textWords = q
-      .replace(/[()]/g, ' ')
+      .replace(/[()/]/g, ' ')
       .split(/\s+/)
       .map(function (w) { return w.replace(/^#/, ''); })
       .filter(Boolean);
@@ -857,11 +857,9 @@ function keyOf(id, c, ver) {
 
     if (parsed.targetNum) {
       if (cardNumNorm !== parsed.targetNum) return false;
-      // Se o denominador foi digitado (ex.: /128) e a coleção tem total conhecido, valida quando bater com a base
+      // Só valida o denominador quando ele já foi digitado após a barra (ex.: /128)
       if (parsed.targetTotal && setTotalOpt && /^\d+$/.test(parsed.targetTotal) && /^\d+$/.test(setTotalOpt)) {
-        // Só exige igualdade exata se o número da carta estiver dentro da numeração regular (não secreta)
         if (Number(parsed.targetNum) <= Number(parsed.targetTotal) && Number(setTotalOpt) !== Number(parsed.targetTotal)) {
-          // Mantém tolerância caso SET_CARDS_MAP inclua secretas no length total
           if (Number(setTotalOpt) < Number(parsed.targetTotal)) return false;
         }
       }
@@ -872,7 +870,6 @@ function keyOf(id, c, ver) {
     var hay = normTxt(hayText);
     return parsed.words.every(function (w) {
       if (hay.indexOf(w) >= 0) return true;
-      // Permite buscar "016" mesmo quando card.n é "16" (ou vice-versa)
       var wNum = normalizeCardNumToken(w);
       return !!(wNum && wNum === cardNumNorm);
     });
