@@ -803,6 +803,81 @@ function keyOf(id, c, ver) {
   function binderCardCount(b) { return (b && Array.isArray(b.card_ids)) ? b.card_ids.length : 0; }
   var demoBinders = null, dexIdx = null, picker = null, dexLimit = 300;
   function normTxt(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+  function normalizeCardNumToken(raw) {
+    var s = normTxt(raw).replace(/^#/, '').trim();
+    if (!s) return '';
+    // Ex.: "016" -> "16" | "tg01" -> "tg1" | "sv001" -> "sv1"
+    return s.replace(/^([a-z]*?)0+(\d+[a-z]*)$/, '$1$2');
+  }
+
+  function parseCardNumberQuery(rawQuery) {
+    var q = normTxt(rawQuery).trim();
+    var targetNum = null;
+    var targetTotal = null;
+
+    // Detecta padrões como "(16/128)", "16/128", "016 / 128", "#016/128" ou "TG01/TG30"
+    var slashMatch = q.match(/\(?\s*#?([a-z0-9]+)\s*\/\s*([a-z0-9]+)\s*\)?/i);
+    if (slashMatch) {
+      targetNum = normalizeCardNumToken(slashMatch[1]);
+      targetTotal = normalizeCardNumToken(slashMatch[2]);
+      // Remove o trecho "(16/128)" da busca textual para sobrar só o nome (ex.: "slowpoke")
+      q = (q.slice(0, slashMatch.index) + ' ' + q.slice(slashMatch.index + slashMatch[0].length)).trim();
+    }
+
+    var textWords = q
+      .replace(/[()]/g, ' ')
+      .split(/\s+/)
+      .map(function (w) { return w.replace(/^#/, ''); })
+      .filter(Boolean);
+
+    return {
+      targetNum: targetNum,
+      targetTotal: targetTotal,
+      words: textWords
+    };
+  }
+
+  function setTotalOf(sid) {
+    var key = setKey(sid);
+    var meta = (typeof SET_META !== 'undefined' && SET_META && SET_META[key]) || {};
+    var tot = meta.total || meta.cardCount || meta.baseCount;
+    if (tot != null && tot !== '') return normalizeCardNumToken(tot);
+    try {
+      if (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP[sid]) {
+        var arr = SET_CARDS_MAP[sid]() || [];
+        if (arr.length) return normalizeCardNumToken(arr.length);
+      }
+    } catch (e) { }
+    return '';
+  }
+
+  function matchCardSearch(parsed, hayText, cardNum, setTotalOpt) {
+    var cardNumNorm = normalizeCardNumToken(cardNum);
+
+    if (parsed.targetNum) {
+      if (cardNumNorm !== parsed.targetNum) return false;
+      // Se o denominador foi digitado (ex.: /128) e a coleção tem total conhecido, valida quando bater com a base
+      if (parsed.targetTotal && setTotalOpt && /^\d+$/.test(parsed.targetTotal) && /^\d+$/.test(setTotalOpt)) {
+        // Só exige igualdade exata se o número da carta estiver dentro da numeração regular (não secreta)
+        if (Number(parsed.targetNum) <= Number(parsed.targetTotal) && Number(setTotalOpt) !== Number(parsed.targetTotal)) {
+          // Mantém tolerância caso SET_CARDS_MAP inclua secretas no length total
+          if (Number(setTotalOpt) < Number(parsed.targetTotal)) return false;
+        }
+      }
+    }
+
+    if (!parsed.words.length) return true;
+
+    var hay = normTxt(hayText);
+    return parsed.words.every(function (w) {
+      if (hay.indexOf(w) >= 0) return true;
+      // Permite buscar "016" mesmo quando card.n é "16" (ou vice-versa)
+      var wNum = normalizeCardNumToken(w);
+      return !!(wNum && wNum === cardNumNorm);
+    });
+  }
+
   function setLabelOf(sid) { var s = SET_CATALOG.filter(function (x) { return x.id === sid; })[0]; return s ? (s.label || sid) : sid; }
   function dexIndex() {
     if (dexIdx) return dexIdx;
@@ -938,12 +1013,14 @@ sl.forEach(function (s) {
     return getProgMode(st.set) === 'cards' ? sl.some(check) : sl.every(check);
   }
   function dexVisible() {
-    var words = normTxt(st.q).split(/\s+/).filter(Boolean), out = [];
+    var parsed = parseCardNumberQuery(st.q), hasQuery = !!(parsed.targetNum || parsed.words.length), out = [];
     cur.species.forEach(function (sp) {
       var c = cur.byDex[sp.dex], col = dexCardCollected(c);
-      if (words.length) {
-        var hay = normTxt(sp.name + ' ' + sp.dex + (c ? ' ' + c.name + ' ' + c.n + ' ' + c._set + ' ' + setLabelOf(c._set) : ''));
-        if (!words.every(function (w) { return hay.indexOf(w) >= 0; })) return;
+      if (hasQuery) {
+        if (parsed.targetNum && !c) return;
+        var hay = sp.name + ' ' + sp.dex + (c ? ' ' + c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + c._set + ' ' + setLabelOf(c._set) : '');
+        var setTot = c ? setTotalOf(c._set) : '';
+        if (!matchCardSearch(parsed, hay, c ? c.n : '', setTot)) return;
       }
       if (st.status === 'miss' && col) return;
       if (st.status === 'have' && !col) return;
@@ -1202,13 +1279,21 @@ sl.forEach(function (s) {
   function renderDexPicker(q) {
     var box = $('#fn-dp'); if (!box || !picker) return;
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var words = normTxt(q).split(/\s+/).filter(Boolean), cur0 = cur.byDex[picker.dex];
+    var parsed = parseCardNumberQuery(q), cur0 = cur.byDex[picker.dex];
     var order = {}; SET_CATALOG.forEach(function (x, i) { order[x.id] = i; });
     var rows = picker.list.map(function (x) {
       var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n });
-      return { x: x, c: c, own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }), hay: normTxt(x.c.name + ' ' + x.c.n + ' ' + x.set + ' ' + setLabelOf(x.set) + ' ' + (x.c.rare || '')) };
+      return {
+        x: x,
+        c: c,
+        own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }),
+        hay: normTxt(x.c.name + ' ' + (x.c.nameEn || '') + ' ' + x.c.n + ' ' + x.set + ' ' + setLabelOf(x.set) + ' ' + (x.c.rare || '')),
+        setTot: setTotalOf(x.set)
+      };
     });
-    var items = rows.filter(function (r) { return (!picker.own || r.own) && words.every(function (w) { return r.hay.indexOf(w) >= 0; }); });
+    var items = rows.filter(function (r) {
+      return (!picker.own || r.own) && matchCardSearch(parsed, r.hay, r.x.c.n, r.setTot);
+    });
     var pr = function (r) { var v = Number(r.x.c.price); return isFinite(v) && v > 0 ? v : null; };
     var num = function (r) { var v = parseInt(r.x.c.n, 10); return isFinite(v) ? v : 1e9; };
     var ord = function (r) { return order[r.x.set] == null ? 9999 : order[r.x.set]; };
@@ -1860,7 +1945,16 @@ function cbTreeHtml() {
     try {
       Object.keys(SET_CARDS_MAP).forEach(function (sid) {
         var cs = []; try { cs = SET_CARDS_MAP[sid]() || []; } catch (e) { return; }
-        var lbl = setLabelOf(sid); cs.forEach(function (c) { out.push({ set: sid, c: c, hay: normTxt(c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + sid + ' ' + lbl + ' ' + (c.rare || '')) }); });
+        var lbl = setLabelOf(sid);
+        var setTot = setTotalOf(sid);
+        cs.forEach(function (c) {
+          out.push({
+            set: sid,
+            c: c,
+            setTot: setTot,
+            hay: normTxt(c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + sid + ' ' + lbl + ' ' + (c.rare || ''))
+          });
+        });
       });
     } catch (e) { }
     return (cbAllIdx = out);
@@ -1893,9 +1987,15 @@ function cbTreeHtml() {
   }
   function renderCbAdd(q) {
     var box = $('#fn-cp'), b = cbById(cbPickBid); if (!box || !b) return;
-    var words = normTxt(q).split(/\s+/).filter(Boolean);
-    if (!words.length || normTxt(q).length < 2) { box.innerHTML = '<div class="fn-empty">Digite pelo menos 2 letras (ex.: “pikachu”, “charizard 125” ou “caos”).</div>'; return; }
-    var items = cbAll().filter(function (x) { return words.every(function (w) { return x.hay.indexOf(w) >= 0; }); });
+    var parsed = parseCardNumberQuery(q);
+    var hasQuery = !!(parsed.targetNum || parsed.words.length);
+    if (!hasQuery || (!parsed.targetNum && normTxt(q).trim().length < 2)) {
+      box.innerHTML = '<div class="fn-empty">Digite pelo menos 2 letras ou o número da carta (ex.: “pikachu”, “charizard 125” ou “slowpoke (16/128)”).</div>';
+      return;
+    }
+    var items = cbAll().filter(function (x) {
+      return matchCardSearch(parsed, x.hay, x.c.n, x.setTot);
+    });
     if (!items.length) { box.innerHTML = '<div class="fn-empty">Nenhuma carta com essa busca.</div>'; return; }
     var shown = items.slice(0, cbAddLimit);
     var rem = items.length - shown.length;
@@ -2817,9 +2917,13 @@ closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide
   }
 
   function computeView() {
-    var q = st.q.trim().toLowerCase(), id = st.set, isCardMode = getProgMode(id) === 'cards';
+    var parsed = parseCardNumberQuery(st.q), hasQuery = !!(parsed.targetNum || parsed.words.length), id = st.set, isCardMode = getProgMode(id) === 'cards';
     var arr = cur.cards.filter(function (c) {
-      if (q && (c.name + ' ' + c.n + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || '') + ' ' + (c.type || '') + ' ' + rareLabel(c.rare) + ' ' + (c.rare || '')).toLowerCase().indexOf(q) < 0) return false;
+      if (hasQuery) {
+        var sid = sidOf(id, c);
+        var hay = c.name + ' ' + c.n + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || '') + ' ' + (c.type || '') + ' ' + rareLabel(c.rare) + ' ' + (c.rare || '');
+        if (!matchCardSearch(parsed, hay, c.n, setTotalOf(sid))) return false;
+      }
       if (st.artist && c.artist !== st.artist) return false;
       if (st.status !== 'all') {
         var s = stateOf(id, c);
