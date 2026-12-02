@@ -466,6 +466,18 @@ async function persistManualFilterConfig(target, nextCfg) {
   return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
 }
 
+function getManualQueue(bid, initialMap) {
+  if (!manualSaveQueues[bid]) {
+    manualSaveQueues[bid] = {
+      inFlight: false,
+      dirty: false,
+      chain: Promise.resolve(),
+      lastConfirmedMap: Object.assign({}, initialMap || {})
+    };
+  }
+  return manualSaveQueues[bid];
+}
+
 function flushManualBinderQueue(bid) {
   var q = manualSaveQueues[bid];
   if (!q || q.inFlight) return;
@@ -473,50 +485,50 @@ function flushManualBinderQueue(bid) {
   q.inFlight = true;
   q.dirty = false;
 
-  var target = cbById(bid);
-  if (!target) {
-    q.inFlight = false;
-    return;
-  }
+  q.chain = q.chain.then(async function () {
+    try {
+      var target = cbById(bid);
+      if (!target) return;
 
-  var snapshotMap = Object.assign({}, manualMapOf(target));
-  var nextCfg = Object.assign({}, target.filter_config || {}, { manual_owned: snapshotMap });
+      var snapshotMap = Object.assign({}, manualMapOf(target));
+      var nextCfg = Object.assign({}, target.filter_config || {}, { manual_owned: snapshotMap });
+      var saved = await persistManualFilterConfig(target, nextCfg);
+      lastManualSaveTs = Date.now();
 
-  persistManualFilterConfig(target, nextCfg).then(function (saved) {
-    lastManualSaveTs = Date.now();
-    if (saved) {
-      var freshest = cbById(bid) || target;
-      var freshestMap = Object.assign({}, manualMapOf(freshest));
-      manualOwnedMemory[bid] = freshestMap;
+      if (saved) {
+        var freshest = cbById(bid) || target;
+        var freshestMap = Object.assign({}, manualMapOf(freshest));
+        manualOwnedMemory[bid] = freshestMap;
 
-      var merged = Object.assign({}, freshest, saved, {
-        filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
-      });
-      if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-        var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
-        if (idx >= 0) customBinders[idx] = merged;
-      }
-      if (cur.binder && String(cur.binder.id) === bid) {
-        cur.binder = merged;
-      }
-      q.lastConfirmedMap = Object.assign({}, snapshotMap);
-    } else {
-      if (!q.dirty && q.lastConfirmedMap) {
-        applyManualBinderLocal(target, Object.assign({}, q.lastConfirmedMap));
-        if (isCb(st.set) && cur.binder && String(cur.binder.id) === bid) {
-          progCache = {};
-          renderHero();
-          renderBody();
-          renderSide();
+        var merged = Object.assign({}, freshest, saved, {
+          filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
+        });
+        if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
+          var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
+          if (idx >= 0) customBinders[idx] = merged;
         }
+        if (cur.binder && String(cur.binder.id) === bid) {
+          cur.binder = merged;
+        }
+        q.lastConfirmedMap = Object.assign({}, snapshotMap);
+      } else {
+        if (!q.dirty && q.lastConfirmedMap) {
+          applyManualBinderLocal(target, Object.assign({}, q.lastConfirmedMap));
+          if (isCb(st.set) && cur.binder && String(cur.binder.id) === bid) {
+            progCache = {};
+            renderHero();
+            renderBody();
+            renderSide();
+          }
+        }
+        toast('Não foi possível salvar. Tente de novo.');
       }
-      toast('Não foi possível salvar. Tente de novo.');
-    }
-  }).finally(function () {
-    q.inFlight = false;
-    lastManualSaveTs = Date.now();
-    if (q.dirty) {
-      flushManualBinderQueue(bid);
+    } finally {
+      q.inFlight = false;
+      lastManualSaveTs = Date.now();
+      if (q.dirty) {
+        flushManualBinderQueue(bid);
+      }
     }
   });
 }
@@ -525,14 +537,7 @@ function enqueueManualEntry(b, key, qty, origins) {
   if (!b || SHARE) return;
   var bid = String(b.id);
   var latest = cbById(bid) || b;
-
-  if (!manualSaveQueues[bid]) {
-    manualSaveQueues[bid] = {
-      inFlight: false,
-      dirty: false,
-      lastConfirmedMap: Object.assign({}, manualMapOf(latest))
-    };
-  }
+  var q = getManualQueue(bid, manualMapOf(latest));
 
   var nextMap = Object.assign({}, manualMapOf(latest));
   if (qty <= 0) {
@@ -542,19 +547,8 @@ function enqueueManualEntry(b, key, qty, origins) {
   }
 
   applyManualBinderLocal(latest, nextMap);
-  manualSaveQueues[bid].dirty = true;
+  q.dirty = true;
   flushManualBinderQueue(bid);
-}
-
-function has(key) {
-  if (String(key).indexOf('mcb:') === 0) {
-    var parts = String(key).split(':');
-    var b = cbById(parts[1]);
-    return !!(b && manualEntryByKey(b, key));
-  }
-  if (DEMO) return demoSet.has(key);
-  if (SHARE) return SHARE.keys.has(key);
-  return typeof collected !== 'undefined' && collected.has(key);
 }
 
 async function saveManualMapBatch(b, nextMap) {
@@ -562,37 +556,52 @@ async function saveManualMapBatch(b, nextMap) {
   var bid = String(b.id);
   var latest = cbById(bid) || b;
   var prevMap = Object.assign({}, manualMapOf(latest));
+  var q = getManualQueue(bid, prevMap);
 
-  if (!manualSaveQueues[bid]) {
-    manualSaveQueues[bid] = { inFlight: false, dirty: false, lastConfirmedMap: prevMap };
-  }
-  manualSaveQueues[bid].dirty = false;
-
+  // Atualiza a memória otimisticamente na hora e cancela flush individual pendente
+  q.dirty = false;
   applyManualBinderLocal(latest, nextMap);
-  var nextCfg = Object.assign({}, latest.filter_config || {}, { manual_owned: Object.assign({}, nextMap) });
 
-  var saved = await persistManualFilterConfig(latest, nextCfg);
-  lastManualSaveTs = Date.now();
+  var result = null;
+  // Encadeia na mesma Promise queue para nunca rodar em paralelo com um save individual
+  q.chain = q.chain.then(async function () {
+    q.inFlight = true;
+    try {
+      var freshestBefore = cbById(bid) || latest;
+      var mapToPersist = Object.assign({}, manualMapOf(freshestBefore));
+      var nextCfg = Object.assign({}, freshestBefore.filter_config || {}, { manual_owned: mapToPersist });
 
-  if (saved) {
-    manualSaveQueues[bid].lastConfirmedMap = Object.assign({}, nextMap);
-    var freshest = cbById(bid) || latest;
-    var freshestMap = Object.assign({}, manualMapOf(freshest));
-    var merged = Object.assign({}, freshest, saved, {
-      filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
-    });
-    if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-      var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
-      if (idx >= 0) customBinders[idx] = merged;
+      var saved = await persistManualFilterConfig(freshestBefore, nextCfg);
+      lastManualSaveTs = Date.now();
+
+      if (saved) {
+        q.lastConfirmedMap = Object.assign({}, mapToPersist);
+        var freshest = cbById(bid) || freshestBefore;
+        var freshestMap = Object.assign({}, manualMapOf(freshest));
+        var merged = Object.assign({}, freshest, saved, {
+          filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
+        });
+        if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
+          var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
+          if (idx >= 0) customBinders[idx] = merged;
+        }
+        if (cur.binder && String(cur.binder.id) === bid) {
+          cur.binder = merged;
+        }
+        result = merged;
+      } else {
+        applyManualBinderLocal(freshestBefore, prevMap);
+        result = null;
+      }
+    } finally {
+      q.inFlight = false;
+      lastManualSaveTs = Date.now();
+      if (q.dirty) flushManualBinderQueue(bid);
     }
-    if (cur.binder && String(cur.binder.id) === bid) {
-      cur.binder = merged;
-    }
-    return merged;
-  } else {
-    applyManualBinderLocal(latest, prevMap);
-    return null;
-  }
+  });
+
+  await q.chain;
+  return result;
 }
 
 function entryOf(key) {
@@ -629,12 +638,23 @@ function entryOf(key) {
   }
   function resolveDexKey(dexId, sid, n, ver) {
     var base = slotKey(sid + ':', n, ver);
-    if (dexId && has('dex-' + String(dexId) + ':' + base)) return 'dex-' + String(dexId) + ':' + base;
-    if (has('dex-shared:' + base)) return 'dex-shared:' + base;
-    if (SHARE && SHARE.dexAnyKeys) {
-      var hit = SHARE.dexAnyKeys.get(base);
-      if (hit) return hit;
+    var id = String(dexId || '');
+
+    if (SHARE) {
+      if (SHARE.dexId) {
+        var exactKey = 'dex-' + SHARE.dexId + ':' + base;
+        if (has(exactKey)) return exactKey;
+        return null;
+      }
+      if (SHARE.dexAnyKeys && SHARE.dexAnyKeys.has(base)) {
+        return SHARE.dexAnyKeys.get(base);
+      }
+      if (has(base)) return base;
+      return null;
     }
+
+    var ownKey = 'dex-' + (id || 'shared') + ':' + base;
+    if (has(ownKey)) return ownKey;
     return null;
   }
   function hasDexSlot(dexId, sid, n, ver) {
@@ -828,12 +848,16 @@ function keyOf(id, c, ver) {
     }
     try {
       var list = (customBinders || []).filter(function (b) { return b && b.filter_config && b.filter_config.type === 'masterdex'; });
-      list.sort(function (a, b) {
-        var aNat = !isRegionalDexBinder(a), bNat = !isRegionalDexBinder(b);
-        if (aNat && bNat) return binderCardCount(b) - binderCardCount(a);
-        return 0;
-      });
-      return list;
+list.sort(function (a, b) {
+  var aNat = !isRegionalDexBinder(a), bNat = !isRegionalDexBinder(b);
+  if (aNat !== bNat) return aNat ? -1 : 1; // Nacional sempre primeiro
+  if (aNat && bNat) return binderCardCount(b) - binderCardCount(a);
+  var aFrom = Number((a.filter_config && a.filter_config.dexFrom) || 99999);
+  var bFrom = Number((b.filter_config && b.filter_config.dexFrom) || 99999);
+  if (aFrom !== bFrom) return aFrom - bFrom; // Regiões em ordem de geração (#1, #152, #252...)
+  return String(a.name || '').localeCompare(String(b.name || ''), 'pt');
+});
+return list;
     } catch (e) { return []; }
   }
   function dexBinder(id) { return dexBinders().filter(function (b) { return 'dex:' + b.id === String(id); })[0] || null; }
@@ -3705,12 +3729,15 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
  var n = cur.view.length;
 var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><span class="em">' + I('tag', 20) + '</span><span><b>Qualidade em lote</b><small>Define M, NM, SP, MP, HP ou D nas cópias visíveis que você já tem (dá para desfazer)</small></span></button>';
 
+ var bulkUnmarkBtn = '<button type="button" class="fn-act" data-act="bulkunmark"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: desmarca as cartas visíveis já coletadas (dá para desfazer)</small></span></button>';
+
  if (isDex(st.set)) {
  var nv = dexVisible().length;
  openSheet('<div class="fn-acts">' +
  '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; as vagas que faltam aparecem com a arte do Pokémon</small></span></button>' +
  '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + nv + ' espécie' + (nv === 1 ? '' : 's') + ' como estão na tela, com ✅ e ❌, pronto para colar no WhatsApp</small></span></button>' +
  '<button type="button" class="fn-act" data-act="dexfill"><span class="em">' + I('sparkles', 20) + '</span><span><b>Preencher vagas vazias</b><small>Escolhe uma carta para cada vaga sem carta (a mais valiosa que você tem, ou a mais barata). Não mexe nas que você já escolheu</small></span></button>' +
+ bulkUnmarkBtn +
  bulkCondBtn +
  extraTools() + '</div>', 'Ferramentas');
  return;
@@ -3718,11 +3745,13 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
  if (isPk(st.set)) {
  openSheet('<div class="fn-acts"><button type="button" class="fn-act" data-act="pkedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar posições</b><small>Escolher, trocar e tirar cartas das vagas, e adicionar páginas</small></span></button>' +
  '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
+ bulkUnmarkBtn +
  '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('settings', 20) + '</span><span><b>Nome / excluir</b><small>Renomear ou excluir este fichário</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
  return;
  }
  if (isCb(st.set)) {
     var isManualCbTool = cur.binder && cbType(cur.binder) === 'manual';
+    var isArtistCbTool = cur.binder && cbType(cur.binder) === 'artist';
     var hasCardsInCb = isManualCbTool && Array.isArray(cur.binder.card_ids) && cur.binder.card_ids.length > 0;
     var batchAddToolBtn = isManualCbTool
       ? '<button type="button" class="fn-act" data-act="cbbatch" data-bid="' + esc(cur.binder.id) + '"><span class="em">' + I('plus', 20) + '</span><span><b>Adicionar cartas em lote</b><small>Adiciona todas as cartas de uma coleção principal ou por nome de Pokémon</small></span></button>'
@@ -3736,6 +3765,7 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
       '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Marca como coletadas as cartas visíveis deste fichário</small></span></button>' +
+      (isArtistCbTool ? bulkUnmarkBtn : '') +
       bulkCondBtn +
       '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar fichário</b><small>Nome, cor ou excluir</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
     return;
@@ -3744,6 +3774,7 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
  '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar coleção</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
  '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
  '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: marca como coletadas as cartas visíveis (dá para desfazer)</small></span></button>' +
+ bulkUnmarkBtn +
  bulkCondBtn +
  extraTools() +
  '</div>', 'Ferramentas');
@@ -3779,9 +3810,12 @@ var shareCards = cbRefs();
           shareCards = shareCards.concat([{ _manual_meta: true, bid: String(cur.binder.id), owned: mOwned }]);
         }
       }
+      var dexPayloadRefs = isDex(st.set)
+      ? dexShareRefs().concat([{ _dex_meta: true, dexId: String(cur.binder.id) }])
+      : null;
+      
       var payload = isDex(st.set)
-        ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: dexShareRefs(), binder_name: cur.binder.name }
-        : (isCb(st.set) || isPk(st.set)) ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: shareCards, binder_name: cur.binder.name }
+      ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: dexPayloadRefs, binder_name: cur.binder.name }        : (isCb(st.set) || isPk(st.set)) ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: shareCards, binder_name: cur.binder.name }
           : { user_id: uid(), set_key: setKey(st.set) + langSfx(st.set), view_mode: mode, layout: layout };
       var r = await sbClient.from('binder_shares').insert(payload).select('token').single();
       if (r.error || !r.data) throw new Error('x');
@@ -3929,6 +3963,225 @@ var shareCards = cbRefs();
     lastBulk = failed ? keys.filter(function (k) { return removed.indexOf(k) < 0; }) : null;
     closeSheet(); progCache = {}; renderAll();
     toast(failed ? 'Desfiz ' + removed.length + ' de ' + keys.length + '. Houve um erro.' : 'Marcação desfeita (' + removed.length + (removed.length === 1 ? ' versão' : ' versões') + ').');
+  }
+
+  function bulkUnmarkAllowed() {
+    var id = st.set;
+    if (isHome(id)) return false;
+    if (isDex(id) || isPk(id)) return true;
+    if (isCb(id)) return !!(cur.binder && cbType(cur.binder) === 'artist');
+    return true;
+  }
+
+  function bulkUnmarkScopeCards() {
+    var id = st.set;
+    if (isDex(id)) {
+      return dexVisible().map(function (x) { return x.c; }).filter(Boolean);
+    }
+    if (isPk(id)) {
+      var list = [], seen = {};
+      ((cur.pk && cur.pk.pages) || []).forEach(function (pg) {
+        (pg || []).forEach(function (sl) {
+          if (!sl || !sl.c) return;
+          var kId = ck(sl.c);
+          if (!seen[kId]) { seen[kId] = true; list.push(sl.c); }
+        });
+      });
+      return list;
+    }
+    return cur.view || [];
+  }
+
+  function bulkUnmarkTargetKeys(filterVal) {
+    var id = st.set, keys = [], seen = {};
+    var bid = (cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared';
+
+    function pushIfOwned(k) {
+      if (!k || seen[k] || !has(k)) return;
+      seen[k] = true;
+      keys.push(k);
+    }
+
+    if (isPk(id)) {
+      var allowed = new Set(bulkUnmarkScopeCards().filter(bulkMatch(filterVal)));
+      ((cur.pk && cur.pk.pages) || []).forEach(function (pg) {
+        (pg || []).forEach(function (sl) {
+          if (!sl || !sl.c || !sl.r || !allowed.has(sl.c)) return;
+          pushIfOwned(keyOf('', sl.c, sl.r.ver));
+        });
+      });
+      return keys;
+    }
+
+    bulkUnmarkScopeCards().filter(bulkMatch(filterVal)).forEach(function (c) {
+      var sid = c._set || sidOf(id, c);
+      slotsOf(id, c).forEach(function (x) {
+        if (isDex(id)) {
+          var rk = resolveDexKey(bid, sid, c.n, x.ver);
+          if (rk) pushIfOwned(rk);
+          pushIfOwned(keyOf(id, c, x.ver));
+        } else {
+          pushIfOwned(keyOf(id, c, x.ver));
+        }
+      });
+    });
+
+    return keys;
+  }
+
+  function doBulkUnmark() {
+    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+    if (!bulkUnmarkAllowed()) return;
+    var scopeCards = bulkUnmarkScopeCards();
+    if (!scopeCards.length) { toast('Nenhuma carta visível para desmarcar.'); return; }
+
+    var rs = {};
+    scopeCards.forEach(function (c) { if (c.rare) rs[c.rare] = (rs[c.rare] || 0) + 1; });
+    var keys = Object.keys(rs).sort(function (a, b) { return rareRank(b) - rareRank(a); });
+    var nBase = scopeCards.filter(bulkMatch('g:base')).length;
+    var nSec = scopeCards.filter(bulkMatch('g:sec')).length;
+    var pl = function (n) { return ' (' + n + ' carta' + (n > 1 ? 's' : '') + ')'; };
+
+    var opts = '';
+    if (nBase && nSec) {
+      opts += '<option value="g:base">Base set inteiro' + pl(nBase) + '</option>' +
+              '<option value="g:sec">Secretas' + pl(nSec) + '</option>';
+    }
+    opts += '<option value="g:all">Tudo que está na tela' + pl(scopeCards.length) + '</option>';
+    if (keys.length) {
+      opts += '<option disabled>— ou por raridade —</option>' +
+        keys.map(function (k) { return '<option value="r:' + esc(k) + '">' + esc(rareLabel(k)) + pl(rs[k]) + '</option>'; }).join('');
+    }
+
+    var body = '<div class="fn-form"><label>O que desmarcar<select id="fn-bulkunmark-r">' + opts + '</select></label>' +
+      '<div class="fn-warn" id="fn-bulkunmark-info"></div>' +
+      '<button type="button" class="fn-btn" id="fn-bulkunmark-go" data-act="bulkunmarkrun">Desmarcar cartas</button>' +
+      '<button type="button" class="fn-btn is-alt" data-close>Cancelar</button></div>';
+    openSheet(body, 'Desmarcar várias de uma vez');
+
+    var upd = function () {
+      var r = $('#fn-bulkunmark-r').value;
+      var matchedKeys = bulkUnmarkTargetKeys(r);
+      var totalCopies = matchedKeys.reduce(function (acc, k) { return acc + Math.max(1, totalQtyOf(k)); }, 0);
+      $('#fn-bulkunmark-info').innerHTML = matchedKeys.length
+        ? 'Vai desmarcar <b>' + matchedKeys.length + (matchedKeys.length > 1 ? ' versões' : ' versão') + '</b>' +
+          (totalCopies > matchedKeys.length ? ' (<b>' + totalCopies + '</b> cópias no total)' : '') +
+          ' que estão marcadas agora, respeitando busca e filtros.'
+        : 'Nenhuma carta marcada nessa opção entre as visíveis.';
+      $('#fn-bulkunmark-go').disabled = !matchedKeys.length;
+    };
+    $('#fn-bulkunmark-r').addEventListener('change', upd);
+    upd();
+  }
+
+  var lastBulkUnmark = null;
+
+  async function runBulkUnmark() {
+    var sel = $('#fn-bulkunmark-r'); if (!sel) return;
+    if (!bulkUnmarkAllowed()) { closeSheet(); return; }
+    var rare = sel.value;
+    var keys = bulkUnmarkTargetKeys(rare);
+    if (!keys.length) { toast('Nenhuma carta marcada para desmarcar.'); closeSheet(); return; }
+
+    var snapshots = keys.map(function (k) {
+      var e = entryOf(k);
+      return { key: k, qty: Math.max(1, e.qty || 1), origins: (e.origins || []).slice() };
+    });
+
+    var go = $('#fn-bulkunmark-go'); if (go) { go.disabled = true; go.textContent = 'Desmarcando…'; }
+
+    if (DEMO) {
+      keys.forEach(function (k) { demoSet.delete(k); demoQty.delete(k); });
+      closeSheet(); progCache = {}; renderAll();
+      bulkUnmarkDone(snapshots, snapshots.length, false);
+      return;
+    }
+
+    if (!loggedIn()) { toast('Entre no MyDeck para desmarcar suas cartas.'); closeSheet(); return; }
+
+    var done = 0, failed = false, okSnapshots = [];
+    for (var i = 0; i < snapshots.length; i += 50) {
+      var chunk = snapshots.slice(i, i + 50);
+      var chunkKeys = chunk.map(function (it) { return it.key; });
+      var prevChunk = chunk.map(function (it) {
+        return {
+          hadSet: collected.has(it.key),
+          entry: collectedQty.has(it.key) ? Object.assign({}, collectedQty.get(it.key), { origins: (collectedQty.get(it.key).origins || []).slice() }) : null
+        };
+      });
+
+      chunkKeys.forEach(function (k) { collected.delete(k); collectedQty.delete(k); });
+
+      var res;
+      try {
+        res = await sbClient.from('collection').delete().eq('user_id', uid()).in('slot_key', chunkKeys);
+      } catch (e) { res = { error: e }; }
+
+      if (res && res.error) {
+        chunk.forEach(function (it, idx) {
+          if (prevChunk[idx].hadSet) collected.add(it.key);
+          if (prevChunk[idx].entry) collectedQty.set(it.key, prevChunk[idx].entry);
+        });
+        failed = true;
+        console.error(res.error);
+        break;
+      }
+
+      done += chunk.length;
+      okSnapshots = okSnapshots.concat(chunk);
+      if (go) go.textContent = 'Desmarcando… ' + done + '/' + snapshots.length;
+    }
+
+    closeSheet(); progCache = {}; renderAll();
+    bulkUnmarkDone(okSnapshots, snapshots.length, failed);
+  }
+
+  function bulkUnmarkDone(okSnapshots, total, failed) {
+    lastBulkUnmark = okSnapshots.slice();
+    if (!okSnapshots.length) { toast('Não foi possível desmarcar. Tente de novo.'); return; }
+    openSheet(
+      '<div class="fn-form"><p class="fn-note"><b>' + okSnapshots.length + (okSnapshots.length === 1 ? ' versão desmarcada.' : ' versões desmarcadas.') + '</b>' +
+      (failed ? '<br>Houve um erro e só desmarquei ' + okSnapshots.length + ' de ' + total + '. Você pode tentar de novo.' : '') +
+      '<br>Se foi sem querer, dá para desfazer agora e restaurar as marcações (junto com quantidades, qualidades e origens).</p>' +
+      '<button type="button" class="fn-btn is-alt" data-act="bulkunmarkundo">' + I('undo', 14) + ' Desfazer esta desmarcação</button>' +
+      '<button type="button" class="fn-btn" data-close>Fechar</button></div>',
+      'Desmarcação concluída'
+    );
+  }
+
+  async function runUndoBulkUnmark() {
+    var items = lastBulkUnmark || []; if (!items.length) { closeSheet(); return; }
+    var btn = $('#fn-overlay [data-act="bulkunmarkundo"]'); if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
+
+    if (DEMO) {
+      items.forEach(function (it) { demoSet.add(it.key); demoQty.set(it.key, { qty: it.qty, origins: it.origins }); });
+      lastBulkUnmark = null; closeSheet(); progCache = {}; renderAll();
+      toast('Desmarcação desfeita.');
+      return;
+    }
+
+    if (!loggedIn()) { closeSheet(); return; }
+
+    var restored = [], failed = false;
+    for (var i = 0; i < items.length; i += 50) {
+      var chunk = items.slice(i, i + 50), res;
+      try {
+        res = await sbClient.from('collection').upsert(chunk.map(function (it) {
+          return { slot_key: it.key, user_id: uid(), quantity: it.qty, origins: it.origins };
+        }), { onConflict: 'user_id,slot_key' });
+      } catch (e) { res = { error: e }; }
+
+      if (res && res.error) { failed = true; console.error(res.error); break; }
+      chunk.forEach(function (it) {
+        collected.add(it.key);
+        collectedQty.set(it.key, { qty: it.qty, origins: it.origins });
+      });
+      restored = restored.concat(chunk);
+    }
+
+    lastBulkUnmark = failed ? items.filter(function (it) { return !restored.some(function (r) { return r.key === it.key; }); }) : null;
+    closeSheet(); progCache = {}; renderAll();
+    toast(failed ? 'Restaurei ' + restored.length + ' de ' + items.length + '. Houve um erro.' : 'Desmarcação desfeita (' + restored.length + (restored.length === 1 ? ' versão' : ' versões') + ').');
   }
 
   var lastBulkCond = null;
@@ -4686,17 +4939,36 @@ function openBlocks() {
             }
 
             var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
-            var savedCb = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
-            if (!savedCb) {
-              toast('Não foi possível salvar. Tente de novo.');
-              return;
-            }
-            manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
-            lastManualSaveTs = Date.now();
-            closeSheet();
-            dropMultiProg();
-            refreshAfterCb();
-            toast('Carta tirada de “' + plainName(b.name) + '”.');
+var updatedPayload = Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg });
+var savedCb = await cbSave(updatedPayload);
+if (!savedCb) {
+  toast('Não foi possível salvar. Tente de novo.');
+  return;
+}
+
+var finalBinder = Object.assign({}, updatedPayload, savedCb, {
+  card_ids: nextIds,
+  filter_config: nextCfg
+});
+
+manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
+lastManualSaveTs = Date.now();
+
+if (DEMO && Array.isArray(demoCb)) {
+  var dIdx = demoCb.findIndex(function (x) { return String(x.id) === String(b.id); });
+  if (dIdx >= 0) demoCb[dIdx] = finalBinder;
+} else if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
+  var cIdx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
+  if (cIdx >= 0) customBinders[cIdx] = finalBinder;
+}
+if (cur.binder && String(cur.binder.id) === String(b.id)) {
+  cur.binder = finalBinder;
+}
+
+closeSheet();
+dropMultiProg();
+refreshAfterCb();
+toast('Carta tirada de “' + plainName(b.name) + '”.');
           } finally {
             cbBusy = false;
           }
@@ -4798,6 +5070,9 @@ if (t.dataset.progmode != null) {
         else if (a === 'bulk') doBulk();
         else if (a === 'bulkrun') runBulk();
         else if (a === 'bulkundo') runUndoBulk();
+        else if (a === 'bulkunmark') doBulkUnmark();
+        else if (a === 'bulkunmarkrun') runBulkUnmark();
+        else if (a === 'bulkunmarkundo') runUndoBulkUnmark();
         else if (a === 'bulkcond') doBulkCond();
         else if (a === 'bulkcondrun') runBulkCond();
         else if (a === 'bulkcondundo') runUndoBulkCond();
@@ -4987,26 +5262,51 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
       var raw = row.set_key || '';
       var ids = row.card_ids;
       var hasCards = Array.isArray(ids) && ids.length > 0;
-      var isDexShare = hasCards && ids.some(function (x) { return x && (x.dex != null || x.empty); });
-      var metaItem = hasCards ? ids.filter(function (x) { return x && x._manual_meta; })[0] : null;
+
+      // Extrai marcações manuais embutidas (mcb:) caso seja um fichário personalizado manual
       var sharedManualOwned = {};
-      if (metaItem && metaItem.owned && typeof metaItem.owned === 'object') {
-        Object.keys(metaItem.owned).forEach(function (k) {
-          var suffix = String(k).replace(/^mcb:[^:]+:/, '');
-          sharedManualOwned['mcb:shared:' + suffix] = metaItem.owned[k];
+      if (hasCards) {
+        ids.forEach(function (x) {
+          if (x && x._manual_meta && x.owned && typeof x.owned === 'object') {
+            Object.assign(sharedManualOwned, x.owned);
+          }
         });
       }
+      Object.keys(sharedManualOwned).forEach(function (mk) {
+        var ent = sharedManualOwned[mk];
+        if (ent) registerSlot(mk, ent.qty, ent.origins);
+      });
+
+      var dexMetaItem = hasCards ? ids.filter(function (x) { return x && x._dex_meta; })[0] : null;
+      var sharedDexId = dexMetaItem && dexMetaItem.dexId ? String(dexMetaItem.dexId) : null;
+      var cleanCardIds = hasCards
+        ? ids.filter(function (x) { return x && !x.empty && !x._manual_meta && !x._dex_meta && x.set; })
+        : [];
+      var dexItemsOnly = hasCards ? ids.filter(function (x) { return x && x.dex != null; }) : [];
+      var isDexShare = hasCards && ids.some(function (x) { return x && (x.dex != null || x._dex_meta); });
+
       var binder = hasCards ? {
         id: 'shared',
         name: row.binder_name || (isDexShare ? 'Pokédex compartilhada' : 'Fichário compartilhado'),
         emoji: isDexShare ? '🌐' : '📚',
         filter_config: isDexShare
-          ? { type: 'masterdex', dexFrom: ids[0].dex, dexTo: ids[ids.length - 1].dex }
+          ? {
+              type: 'masterdex',
+              dexFrom: dexItemsOnly.length ? dexItemsOnly[0].dex : 1,
+              dexTo: dexItemsOnly.length ? dexItemsOnly[dexItemsOnly.length - 1].dex : 1025
+            }
           : { type: 'manual', manual_owned: sharedManualOwned },
-        card_ids: ids.filter(function (x) { return x && !x.empty && !x._manual_meta && x.set; })
+        card_ids: cleanCardIds
       } : null;
 
-      SHARE = { keys: keys, entries: entries, dexAnyKeys: dexAnyKeys, dex: isDexShare, binder: binder };
+SHARE = {
+  keys: keys,
+  entries: entries,
+  dexAnyKeys: dexAnyKeys,
+  dexId: sharedDexId,
+  dex: isDexShare,
+  binder: binder
+};
       if (binder) {
         st.set = (isDexShare ? 'dex:' : 'cb:') + 'shared';
         st.view = 'grid';
