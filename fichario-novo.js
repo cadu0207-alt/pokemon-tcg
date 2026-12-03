@@ -326,6 +326,7 @@
   var st = {
   set: (location.hash || '').replace('#', '') || 'home',
   q: '', status: 'all', sort: 'num',
+  homeSort: LS.get('homeSort', 'created-desc'),
   view: LS.get('view', 'grid'),
   cols: LS.get('cols', defCols),
   lang: LS.get('lang', 'pt'),
@@ -1421,12 +1422,14 @@ return (own ? '✅' : '❌') + ' *' + x.sp.dex + '* ' + x.sp.name + (x.c ? ' —
   async function cbSave(p) {
     if (DEMO) {
       var isP = p.filter_config && p.filter_config.type === 'pokemon', arr = isP ? (pkBinders(), demoPk) : demoCb;
-      if (!p.id) { p = Object.assign({}, p, { id: 'demo' + (++demoSeq) }); arr.unshift(p); }
+      if (!p.id) { p = Object.assign({}, p, { id: 'demo' + (++demoSeq), created_at: new Date().toISOString() }); arr.unshift(p); }
       else { var i = arr.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) arr[i] = p; }
       return p;
     }
     if (typeof saveCustomBinder !== 'function') return null;
-    return await saveCustomBinder(p);
+    var res = await saveCustomBinder(p);
+    if (res && !res.created_at) res.created_at = p.created_at || new Date().toISOString();
+    return res;
   }
   function cbResolve(b) {
     var rawCards = [], miss = 0, cfg = b.filter_config || {};
@@ -1657,44 +1660,137 @@ function cbTreeHtml() {
     return content ? (head + '<div class="fn-home-grid">' + content + '</div>') : '';
   }
 
+  function homeBinderCreatedTs(b) {
+    if (!b) return 0;
+    var raw = b.created_at || b.createdAt || (b.filter_config && b.filter_config.created_at);
+    if (raw) {
+      var ts = Date.parse(String(raw));
+      if (!isNaN(ts)) return ts;
+    }
+    var numId = Number(b.id);
+    return isFinite(numId) ? numId : 0;
+  }
+
+  function sortHomeBinders(list, mode, countFn, keepFavFirst) {
+    var sortMode = mode || st.homeSort || 'created-desc';
+    return (list || []).slice().sort(function (a, b) {
+      if (keepFavFirst) {
+        var fa = cbIsFav(a) ? 1 : 0;
+        var fb = cbIsFav(b) ? 1 : 0;
+        if (fa !== fb) return fb - fa;
+      }
+      var na = plainName(a.name) || '';
+      var nb = plainName(b.name) || '';
+      if (sortMode === 'name-asc') {
+        return na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      }
+      if (sortMode === 'name-desc') {
+        return nb.localeCompare(na, 'pt', { sensitivity: 'base' });
+      }
+      if (sortMode === 'cards-desc') {
+        var ca = countFn(a), cb = countFn(b);
+        return (cb - ca) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      }
+      if (sortMode === 'cards-asc') {
+        var ca2 = countFn(a), cb2 = countFn(b);
+        return (ca2 - cb2) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      }
+      var ta = homeBinderCreatedTs(a), tb = homeBinderCreatedTs(b);
+      if (sortMode === 'created-asc') {
+        return (ta - tb) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      }
+      // Padrão: 'created-desc' (mais recentes primeiro)
+      return (tb - ta) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+    });
+  }
+
   function renderHome() {
     var out = '';
     if (!SHARE && !loggedIn() && !DEMO) return '<div class="fn-empty">Entre no MyDeck para ver e montar os seus fichários. <a href="./">Entrar</a></div>';
 
-    var geraisTiles = '', geraisCount = 0, fav = favBinder();
-    cbSorted().forEach(function (b) {
-      var p = cbProg(b), nm = plainName(b.name) || 'Sem nome';
-      geraisTiles += homeTile('cb:' + b.id, bIco(b, 24), nm, p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · ' + cbKind(b), p.pct, b);
-      geraisCount++;
+    // 1. Sub-aba Gerais (mistura fichários personalizados + fichários de Pokémon e ordena juntos)
+    var geraisItems = [];
+    cbOnlyBinders().forEach(function (b) {
+      var p = cbProg(b);
+      geraisItems.push({ kind: 'cb', b: b, p: p, count: p.cards });
     });
     pkBinders().forEach(function (b) {
-      var p = pkProg(b), nm = plainName(b.name) || 'Sem nome';
-      geraisTiles += homeTile('pk:' + b.id, pkIco(b, 24), nm, p.filled + ' carta' + (p.filled === 1 ? '' : 's') + ' · Pokémon', p.pct, b);
-      geraisCount++;
+      var p = pkProg(b);
+      geraisItems.push({ kind: 'pk', b: b, p: p, count: p.filled });
+    });
+
+    var sortedGerais = geraisItems.slice().sort(function (ia, ib) {
+      var a = ia.b, b = ib.b;
+      var fa = (ia.kind === 'cb' && cbIsFav(a)) ? 1 : 0;
+      var fb = (ib.kind === 'cb' && cbIsFav(b)) ? 1 : 0;
+      if (fa !== fb) return fb - fa;
+
+      var sortMode = st.homeSort || 'created-desc';
+      var na = plainName(a.name) || '';
+      var nb = plainName(b.name) || '';
+      if (sortMode === 'name-asc') return na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      if (sortMode === 'name-desc') return nb.localeCompare(na, 'pt', { sensitivity: 'base' });
+      if (sortMode === 'cards-desc') return (ib.count - ia.count) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      if (sortMode === 'cards-asc') return (ia.count - ib.count) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      var ta = homeBinderCreatedTs(a), tb = homeBinderCreatedTs(b);
+      if (sortMode === 'created-asc') return (ta - tb) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      return (tb - ta) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+    });
+
+    var geraisTiles = '', geraisCount = sortedGerais.length, fav = favBinder();
+    sortedGerais.forEach(function (it) {
+      var b = it.b, p = it.p, nm = plainName(b.name) || 'Sem nome';
+      if (it.kind === 'pk') {
+        geraisTiles += homeTile('pk:' + b.id, pkIco(b, 24), nm, p.filled + ' carta' + (p.filled === 1 ? '' : 's') + ' · Pokémon', p.pct, b);
+      } else {
+        geraisTiles += homeTile('cb:' + b.id, bIco(b, 24), nm, p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · ' + cbKind(b), p.pct, b);
+      }
     });
     if (!fav) {
       geraisTiles += '<div class="fn-hcard is-hint"><span class="em">' + I('star', 24) + '</span><span class="tx"><b>Favoritos</b><small>Abra uma carta e toque em “Favoritar”: o fichário Favoritos aparece aqui.</small></span></div>';
     }
 
-    var dexTiles = '', dexList = dexBinders();
+    // 2. Sub-aba Pokédex (ordena pela quantidade de cartas escolhidas nas vagas: p.filled)
+    var dexTiles = '', dexList = sortHomeBinders(dexBinders(), st.homeSort, function (b) { return dexProg(b).filled; }, false);
     dexList.forEach(function (b) {
       var p = dexProg(b), nm = b.name.replace(/^[^\wÀ-ú(]+/, '');
       dexTiles += homeTile('dex:' + b.id, bIco(b, 24, 'masterdex'), nm, 'Pokédex · ' + p.got + '/' + p.tot, p.pct, b);
     });
 
-    var artTiles = '', artList = artBinders();
+    // 3. Sub-aba Artistas (ordena pela quantidade de cartas do ilustrador: p.cards)
+    var artTiles = '', artList = sortHomeBinders(artBinders(), st.homeSort, function (b) { return cbProg(b).cards; }, false);
     artList.forEach(function (b) {
       var p = cbProg(b), nm = plainName(b.name) || 'Artista';
       artTiles += homeTile('cb:' + b.id, bIco(b, 24, 'artist'), nm, p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · Artista', p.pct, b);
     });
 
-    out += '<h2 class="fn-home-h">Personalizados</h2>';
+    var sortOpts = [
+      { v: 'created-desc', l: 'Mais recentes' },
+      { v: 'created-asc', l: 'Mais antigos' },
+      { v: 'name-asc', l: 'Nome (A–Z)' },
+      { v: 'name-desc', l: 'Nome (Z–A)' },
+      { v: 'cards-desc', l: 'Mais cartas' },
+      { v: 'cards-asc', l: 'Menos cartas' }
+    ];
+
+    out += '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+      '<h2 class="fn-home-h" style="margin:0">Personalizados</h2>' +
+      '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">Ordenar:' +
+        '<select id="fn-home-sort" aria-label="Ordenar fichários" style="background:var(--card, #141726);color:var(--text, #fff);border:1px solid var(--line, rgba(255,255,255,.12));border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer">' +
+          sortOpts.map(function (o) {
+            return '<option value="' + o.v + '"' + (st.homeSort === o.v ? ' selected' : '') + '>' + esc(o.l) + '</option>';
+          }).join('') +
+        '</select>' +
+      '</label>' +
+    '</div>';
+
     out += homeSubSection('__home_gerais', 'Gerais', geraisTiles, geraisCount);
     out += homeSubSection('__home_dex', 'Pokédex', dexTiles, dexList.length,
       '<button type="button" class="fn-hcard is-hint" style="cursor:pointer" data-act="dexnew"><span class="em">' + MD_ICO('pokedex', { size: 24 }) + '</span><span class="tx"><b>Criar Pokédex</b><small>Monte seu fichário nacional ou por região.</small></span></button>');
     out += homeSubSection('__home_art', 'Artistas', artTiles, artList.length,
       '<button type="button" class="fn-hcard is-hint" style="cursor:pointer" data-act="artists"><span class="em">' + MD_ICO('palette', { size: 24 }) + '</span><span class="tx"><b>Adicionar artista</b><small>Acompanhe todas as cartas de um ilustrador.</small></span></button>');
 
+    // Coleções em andamento (não são afetadas pelo filtro acima)
     var sets = SET_CATALOG.map(function (x) { return { s: x, p: progOf(x.id) }; }).filter(function (o) { return o.p && o.p.pct > 0; }).sort(function (a, b) { return b.p.pct - a.p.pct; }).slice(0, 9);
     var started = sets.length > 0;
     if (!started) sets = SET_CATALOG.filter(function (x) { return !x.upcoming; }).slice(0, 6).map(function (x) { return { s: x, p: progOf(x.id) || { got: 0, tot: 0, pct: 0 } }; });
@@ -5297,6 +5393,12 @@ if (t.dataset.progmode != null) {
       else if (t.dataset.pocket != null) { st.pocket = t.dataset.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderBody(); }
     });
     document.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'fn-home-sort') {
+        st.homeSort = e.target.value;
+        LS.set('homeSort', st.homeSort);
+        renderBody();
+        return;
+      }
       if (e.target && (e.target.id === 'fn-cb-color-hex' || e.target.id === 'fn-cb-color-2-hex')) {
         var fixed = normHex(e.target.value);
         if (fixed) {
