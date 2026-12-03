@@ -1948,14 +1948,25 @@ function cbTreeHtml() {
   }
 
   // ── favoritos ──
+  // ── favoritos ──
   var favKeyCache = { ref: null, set: null };
   function favKeys() {
     var b = favBinder(); if (!b) return new Set();
     var ids = b.card_ids || [];
-    if (favKeyCache.ref !== ids) favKeyCache = { ref: ids, set: new Set(ids.map(function (r) { return r.set + ':' + r.n; })) };
+    if (favKeyCache.ref !== ids) {
+      favKeyCache = {
+        ref: ids,
+        set: new Set(ids.map(function (r) {
+          return r.set + ':' + r.n + ':' + normCardLang(r.set, r.lang);
+        }))
+      };
+    }
     return favKeyCache.set;
   }
-  function isFav(c) { return favKeys().has(sidOf(st.set, c) + ':' + c.n); }
+  function isFav(c) {
+    var sid = sidOf(st.set, c);
+    return favKeys().has(sid + ':' + c.n + ':' + normCardLang(sid, c._lang));
+  }
   function favPin(b) { try { var id = String(b.id); if (typeof pinnedBinders !== 'undefined' && pinnedBinders.indexOf(id) < 0) { pinnedBinders.push(id); savePinnedBinders(); } localStorage.setItem('fav_autopin', id); } catch (e) { } }
   async function favEnsure() {
     var b = favBinder(); if (b) return b;
@@ -2249,7 +2260,7 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
             set: sid,
             c: c,
             setTot: setTot,
-            hay: normTxt(c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + sid + ' ' + lbl + ' ' + (c.rare || ''))
+            hay: normTxt(c.name + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || '') + ' ' + c.n + ' ' + sid + ' ' + lbl + ' ' + (c.rare || ''))
           });
         });
       });
@@ -2648,129 +2659,6 @@ async function runCbBatchAdd() {
   }
 }
 
-  openSheet(html, 'Adicionar em lote · ' + plainName(b.name), function (ov) {
-    var sh = ov.querySelector('.fn-sheet');
-    if (sh) sh.classList.add('fn-sheet-wide');
-  });
-
-  function renderBatchSetList(filterText) {
-    var listEl = $('#fn-batch-set-list');
-    if (!listEl) return;
-    var words = normTxt(filterText).split(/\s+/).filter(Boolean);
-
-    var filtered = allSets.filter(function (s) {
-      if (!words.length) return true;
-      var hay = normTxt((s.label || '') + ' ' + s.id + ' ' + blockTitle(s.series || ''));
-      return words.every(function (w) { return hay.indexOf(w) >= 0; });
-    });
-
-    if (!filtered.length) {
-      listEl.innerHTML = '<div class="fn-empty" style="grid-column:1/-1;padding:24px 10px">Nenhuma coleção encontrada para essa busca.</div>';
-      return;
-    }
-
-    listEl.innerHTML = filtered.map(function (s) {
-      var rawLabel = s.label || s.id;
-      var parts = rawLabel.split('—');
-      var code = parts[0].trim();
-      var name = parts.length > 1 ? parts.slice(1).join('—').trim() : rawLabel;
-      var isSel = s.id === batchSelectedSetId;
-      var totalCards = batchCardsBySet(s.id).length;
-
-      return '<button type="button" class="fn-batch-set-card' + (isSel ? ' is-selected' : '') + '" data-batch-setid="' + esc(s.id) + '" role="option" aria-selected="' + isSel + '">' +
-        '<span class="em has-ico">' + setIco(s.id, s.emoji) + '</span>' +
-        '<span class="tx">' +
-          '<b>' + esc(name) + '</b>' +
-          '<small>' + esc(code) + (totalCards ? ' · ' + totalCards + ' cartas' : '') + '</small>' +
-        '</span>' +
-        (isSel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') +
-      '</button>';
-    }).join('');
-  }
-
-  function currentBatchCandidates() {
-    var activeBtn = $('#fn-batch-mode-seg button.is-on');
-    var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
-    if (mode === 'pokemon') {
-      var qVal = (($('#fn-batch-pk-q') || {}).value || '').trim();
-      return batchCardsByPokemonName(qVal);
-    }
-    return batchCardsBySet(batchSelectedSetId);
-  }
-
-  function refreshBatchPreview() {
-    var curBinder = cbById(cbPickBid);
-    var prevEl = $('#fn-batch-preview');
-    var goBtn = $('#fn-batch-go');
-    if (!curBinder || !prevEl || !goBtn) return;
-
-    var list = currentBatchCandidates();
-    var newCount = list.filter(function (item) {
-      return !hasRef(curBinder, item.set, item.n);
-    }).length;
-
-    if (!list.length) {
-      prevEl.innerHTML = 'Nenhuma carta encontrada para essa seleção.';
-      goBtn.disabled = true;
-      return;
-    }
-
-    prevEl.innerHTML =
-      'Encontradas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') +
-      ' (<b>' + newCount + '</b> nova' + (newCount === 1 ? '' : 's') + ' para adicionar a <b>' + esc(plainName(curBinder.name)) + '</b>).';
-    goBtn.disabled = newCount === 0;
-  }
-
-  $('#fn-batch-mode-seg').addEventListener('click', function (e) {
-    var btn = e.target.closest('button[data-batchmode]');
-    if (!btn) return;
-    $$('#fn-batch-mode-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
-    var isPkMode = btn.dataset.batchmode === 'pokemon';
-    $('#fn-batch-set-box').hidden = isPkMode;
-    $('#fn-batch-pk-box').hidden = !isPkMode;
-    refreshBatchPreview();
-  });
-
-  $('#fn-batch-set-list').addEventListener('click', function (e) {
-    var card = e.target.closest('[data-batch-setid]');
-    if (!card) return;
-    batchSelectedSetId = card.dataset.batchSetid;
-    renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
-    refreshBatchPreview();
-  });
-
-  $('#fn-batch-set-q').addEventListener('input', function (e) {
-    renderBatchSetList(e.target.value);
-  });
-
-  $('#fn-batch-pk-q').addEventListener('input', refreshBatchPreview);
-
-  renderBatchSetList('');
-  refreshBatchPreview();
-}
-
-async function runCbBatchAdd() {
-  var b = cbById(cbPickBid);
-  if (!b) return;
-  var activeBtn = $('#fn-batch-mode-seg button.is-on');
-  var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
-  var list = mode === 'pokemon'
-    ? batchCardsByPokemonName((($('#fn-batch-pk-q') || {}).value || '').trim())
-    : batchCardsBySet(batchSelectedSetId);
-
-  var goBtn = $('#fn-batch-go');
-  if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Adicionando…'; }
-
-  var res = await cbBatchAddRefs(b.id, list);
-  if (res) {
-    closeSheet();
-    if ($('#fn-cp')) renderCbAdd((($('#fn-cp-q') || {}).value || ''));
-  } else if (goBtn) {
-    goBtn.disabled = false;
-    goBtn.textContent = 'Adicionar cartas em lote';
-  }
-}
-
 var batchRemSelectedSetId = '';
 
 function openCbBatchRemove(bid) {
@@ -2791,11 +2679,15 @@ function openCbBatchRemove(bid) {
   var setCounts = {};
   binderCards.forEach(function (c) {
     var sid = c._set || sidOf('', c);
-    setCounts[sid] = (setCounts[sid] || 0) + 1;
+    var lang = normCardLang(sid, c._lang);
+    var key = sid + ':' + lang;
+    if (!setCounts[key]) setCounts[key] = { key: key, sid: sid, lang: lang, count: 0 };
+    setCounts[key].count++;
   });
 
-  var presentSets = Object.keys(setCounts).map(function (sid) {
-    return { id: sid, label: setLabelOf(sid), count: setCounts[sid] };
+  var presentSets = Object.keys(setCounts).map(function (k) {
+    var it = setCounts[k];
+    return { id: it.key, sid: it.sid, lang: it.lang, label: setLabelOf(it.sid), count: it.count };
   });
 
   if (!batchRemSelectedSetId || !presentSets.some(function (s) { return s.id === batchRemSelectedSetId; })) {
@@ -2833,16 +2725,17 @@ function openCbBatchRemove(bid) {
     var listEl = $('#fn-batchrem-set-list');
     if (!listEl) return;
     listEl.innerHTML = presentSets.map(function (s) {
-      var parts = (s.label || s.id).split('—');
+      var parts = (s.label || s.sid).split('—');
       var code = parts[0].trim();
-      var name = parts.length > 1 ? parts.slice(1).join('—').trim() : (s.label || s.id);
+      var name = parts.length > 1 ? parts.slice(1).join('—').trim() : (s.label || s.sid);
       var isSel = s.id === batchRemSelectedSetId;
-      var catItem = (SET_CATALOG || []).filter(function (x) { return x.id === s.id; })[0] || {};
+      var catItem = (SET_CATALOG || []).filter(function (x) { return x.id === s.sid; })[0] || {};
+      var langTag = s.lang !== 'pt' ? ' · ' + LANG_SHORT[s.lang] : '';
       return '<button type="button" class="fn-batch-set-card' + (isSel ? ' is-selected' : '') + '" data-rem-setid="' + esc(s.id) + '" role="option" aria-selected="' + isSel + '">' +
-        '<span class="em has-ico">' + setIco(s.id, catItem.emoji) + '</span>' +
+        '<span class="em has-ico">' + setIco(s.sid, catItem.emoji) + '</span>' +
         '<span class="tx">' +
           '<b>' + esc(name) + '</b>' +
-          '<small>' + esc(code) + ' · ' + s.count + ' carta' + (s.count === 1 ? '' : 's') + ' no fichário</small>' +
+          '<small>' + esc(code) + esc(langTag) + ' · ' + s.count + ' carta' + (s.count === 1 ? '' : 's') + ' no fichário</small>' +
         '</span>' +
         (isSel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') +
       '</button>';
@@ -2862,7 +2755,10 @@ function openCbBatchRemove(bid) {
 
     if (mode === 'set') {
       for (var j = 0; j < rawIds.length; j++) {
-        if (rawIds[j] && rawIds[j].set === batchRemSelectedSetId) idxs.push(j);
+        var rItem = rawIds[j];
+        if (!rItem || !rItem.set) continue;
+        var rKey = rItem.set + ':' + normCardLang(rItem.set, rItem.lang);
+        if (rKey === batchRemSelectedSetId) idxs.push(j);
       }
       return idxs;
     }
@@ -2961,7 +2857,9 @@ async function runCbBatchRemove() {
 
   rawIds.forEach(function (r, i) {
     if (!r || !r.set || r.n == null) return;
-    var pairKey = r.set + ':' + String(r.n);
+    var rLang = normCardLang(r.set, r.lang);
+    var langPart = rLang !== 'pt' ? ('@' + rLang) : '';
+    var pairKey = r.set + ':' + String(r.n) + langPart;
     var oldIdx = oldDupSeen[pairKey] || 0;
     oldDupSeen[pairKey] = oldIdx + 1;
 
