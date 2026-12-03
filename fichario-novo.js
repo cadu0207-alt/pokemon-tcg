@@ -1671,7 +1671,7 @@ function cbTreeHtml() {
     return isFinite(numId) ? numId : 0;
   }
 
-  function sortHomeBinders(list, mode, countFn, keepFavFirst) {
+  function sortHomeBinders(list, mode, countFn, pctFn, keepFavFirst) {
     var sortMode = mode || st.homeSort || 'created-desc';
     return (list || []).slice().sort(function (a, b) {
       if (keepFavFirst) {
@@ -1686,6 +1686,14 @@ function cbTreeHtml() {
       }
       if (sortMode === 'name-desc') {
         return nb.localeCompare(na, 'pt', { sensitivity: 'base' });
+      }
+      if (sortMode === 'progress-desc') {
+        var pa = pctFn ? pctFn(a) : 0, pb = pctFn ? pctFn(b) : 0;
+        return (pb - pa) || (countFn(b) - countFn(a)) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      }
+      if (sortMode === 'progress-asc') {
+        var pa2 = pctFn ? pctFn(a) : 0, pb2 = pctFn ? pctFn(b) : 0;
+        return (pa2 - pb2) || (countFn(a) - countFn(b)) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
       }
       if (sortMode === 'cards-desc') {
         var ca = countFn(a), cb = countFn(b);
@@ -1712,11 +1720,11 @@ function cbTreeHtml() {
     var geraisItems = [];
     cbOnlyBinders().forEach(function (b) {
       var p = cbProg(b);
-      geraisItems.push({ kind: 'cb', b: b, p: p, count: p.cards });
+      geraisItems.push({ kind: 'cb', b: b, p: p, count: p.cards, pct: p.pct });
     });
     pkBinders().forEach(function (b) {
       var p = pkProg(b);
-      geraisItems.push({ kind: 'pk', b: b, p: p, count: p.filled });
+      geraisItems.push({ kind: 'pk', b: b, p: p, count: p.filled, pct: p.pct });
     });
 
     var sortedGerais = geraisItems.slice().sort(function (ia, ib) {
@@ -1730,6 +1738,8 @@ function cbTreeHtml() {
       var nb = plainName(b.name) || '';
       if (sortMode === 'name-asc') return na.localeCompare(nb, 'pt', { sensitivity: 'base' });
       if (sortMode === 'name-desc') return nb.localeCompare(na, 'pt', { sensitivity: 'base' });
+      if (sortMode === 'progress-desc') return (ib.pct - ia.pct) || (ib.count - ia.count) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
+      if (sortMode === 'progress-asc') return (ia.pct - ib.pct) || (ia.count - ib.count) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
       if (sortMode === 'cards-desc') return (ib.count - ia.count) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
       if (sortMode === 'cards-asc') return (ia.count - ib.count) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
       var ta = homeBinderCreatedTs(a), tb = homeBinderCreatedTs(b);
@@ -1750,15 +1760,27 @@ function cbTreeHtml() {
       geraisTiles += '<div class="fn-hcard is-hint"><span class="em">' + I('star', 24) + '</span><span class="tx"><b>Favoritos</b><small>Abra uma carta e toque em “Favoritar”: o fichário Favoritos aparece aqui.</small></span></div>';
     }
 
-    // 2. Sub-aba Pokédex (ordena pela quantidade de cartas escolhidas nas vagas: p.filled)
-    var dexTiles = '', dexList = sortHomeBinders(dexBinders(), st.homeSort, function (b) { return dexProg(b).filled; }, false);
+    // 2. Sub-aba Pokédex
+    var dexTiles = '', dexList = sortHomeBinders(
+      dexBinders(),
+      st.homeSort,
+      function (b) { return dexProg(b).filled; },
+      function (b) { return dexProg(b).pct; },
+      false
+    );
     dexList.forEach(function (b) {
       var p = dexProg(b), nm = b.name.replace(/^[^\wÀ-ú(]+/, '');
       dexTiles += homeTile('dex:' + b.id, bIco(b, 24, 'masterdex'), nm, 'Pokédex · ' + p.got + '/' + p.tot, p.pct, b);
     });
 
-    // 3. Sub-aba Artistas (ordena pela quantidade de cartas do ilustrador: p.cards)
-    var artTiles = '', artList = sortHomeBinders(artBinders(), st.homeSort, function (b) { return cbProg(b).cards; }, false);
+    // 3. Sub-aba Artistas
+    var artTiles = '', artList = sortHomeBinders(
+      artBinders(),
+      st.homeSort,
+      function (b) { return cbProg(b).cards; },
+      function (b) { return cbProg(b).pct; },
+      false
+    );
     artList.forEach(function (b) {
       var p = cbProg(b), nm = plainName(b.name) || 'Artista';
       artTiles += homeTile('cb:' + b.id, bIco(b, 24, 'artist'), nm, p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · Artista', p.pct, b);
@@ -1767,6 +1789,8 @@ function cbTreeHtml() {
     var sortOpts = [
       { v: 'created-desc', l: 'Mais recentes' },
       { v: 'created-asc', l: 'Mais antigos' },
+      { v: 'progress-desc', l: 'Maior progresso' },
+      { v: 'progress-asc', l: 'Menor progresso' },
       { v: 'name-asc', l: 'Nome (A–Z)' },
       { v: 'name-desc', l: 'Nome (Z–A)' },
       { v: 'cards-desc', l: 'Mais cartas' },
