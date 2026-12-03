@@ -374,12 +374,14 @@ function secKey(lbl) {
   }
 
   function getProgMode(id) {
+    if (isDex(id || st.set)) return 'cards';
     var map = st.progModes || {};
     var k = progScopeId(id);
     return map[k] === 'cards' ? 'cards' : 'slots';
   }
 
   function setProgMode(id, mode) {
+    if (isDex(id || st.set)) return;
     var m = mode === 'cards' ? 'cards' : 'slots';
     var next = Object.assign({}, st.progModes || {});
     next[progScopeId(id)] = m;
@@ -1165,8 +1167,8 @@ var DEX_GEN_FALLBACK = [
       if (gotSlots > 0 && pct === 0) pct = 1;
     }
 
-    var done = isCardMode ? (t > 0 && own >= t) : (effectiveTotSlots > 0 && gotSlots >= effectiveTotSlots);
-    var rem = isCardMode ? (t - own) : (effectiveTotSlots - gotSlots);
+    var done = t > 0 && own >= t;
+    var rem = t - own;
     var name = b ? b.name.replace(/^[^\wÀ-ú(]+/, '') : 'Pokédex';
 
     $('#fn-hero').innerHTML =
@@ -1177,20 +1179,15 @@ var DEX_GEN_FALLBACK = [
         '</div>' +
         '<div class="fn-hero-right">' +
           '<div class="fn-pct">' + pct + '<small>%</small></div>' +
-          '<div class="fn-seg fn-seg-mini" role="group" aria-label="Base do progresso">' +
-            '<button type="button" data-progmode="slots" class="' + (!isCardMode ? 'is-on' : '') + '" title="Contar cada versão (F e RH)">Slots</button>' +
-            '<button type="button" data-progmode="cards" class="' + (isCardMode ? 'is-on' : '') + '" title="Contar 1 por espécie, independente da versão">Cartas</button>' +
-          '</div>' +
         '</div>' +
       '</div>' +
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fn-stats">' +
         (b ? (
-          '<span' + (!isCardMode ? ' class="is-active-metric"' : '') + '><b>' + gotSlots + '</b>/' + effectiveTotSlots + ' slots</span>' +
-          '<span' + (isCardMode ? ' class="is-active-metric"' : '') + '><b>' + own + '</b>/' + t + ' espécies</span>' +
+          '<span class="is-active-metric"><b>' + own + '</b>/' + t + ' espécies</span>' +
           '<span>Com carta escolhida <b>' + chosen + '</b></span>' +
           (empty ? '<span>Vagas sem carta <b>' + empty + '</b></span>' : '') +
-          (done ? '<span><b style="color:var(--teal)">Pokédex completa</b></span>' : '<span><b>' + rem + '</b> ' + (isCardMode ? 'espécies restantes' : 'slots restantes') + '</span>')
+          (done ? '<span><b style="color:var(--teal)">Pokédex completa</b></span>' : '<span><b>' + rem + '</b> espécies restantes</span>')
         ) : '<span>' + (loggedIn() || DEMO ? 'Carregando a sua Pokédex…' : 'Entre no MyDeck para carregar a sua Pokédex.') + '</span>') +
         condCountsHtml({ kind: 'dex', id: st.set, bid: bid, species: cur.species, byDex: cur.byDex }) +
       '</div>' +
