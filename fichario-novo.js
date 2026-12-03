@@ -664,8 +664,9 @@ function activeManualBinder(id) {
 
 function manualSlotKey(sid, c, ver) {
   var nStr = String(c && c.n != null ? c.n : c);
+  var langSuffix = (c && c._lang && c._lang !== 'pt') ? ('@' + c._lang) : '';
   var dupSuffix = (c && c._dupIdx > 0) ? ('#d' + c._dupIdx) : '';
-  return slotKey(sid + ':', nStr + dupSuffix, ver);
+  return slotKey(sid + ':', nStr + langSuffix + dupSuffix, ver);
 }
 
 function keyOf(id, c, ver) {
@@ -686,7 +687,8 @@ function keyOf(id, c, ver) {
   }
   // Favoritos (cb:*) e Pokémon (pk:*) continuam usando a chave da coleção principal
   if (isCb(id) || isPk(id)) {
-    return slotKey(sid + ':', String(c.n), ver);
+    var sfx = (c && c._lang) ? langSfxFor(sid, c._lang) : '';
+    return slotKey(sid + sfx + ':', String(c.n), ver);
   }
   return slotKey(sid + (c._k ? '' : langSfx(sid)) + ':', String(c.n), ver);
 }
@@ -722,7 +724,31 @@ function keyOf(id, c, ver) {
     if (id === 'cel30jp') return 'jp'; if (id === 'cel30cn') return 'cn';
     return l.indexOf(st.lang) >= 0 ? st.lang : 'pt';
   }
-  function lgOf(id, c) { return c && c._k ? 'pt' : effLang(sidOf(id, c)); }
+  var LANG_LABELS = { pt: 'Português', en: 'Inglês', jp: 'Japonês', cn: 'Chinês' };
+  var LANG_SHORT = { pt: 'PT', en: 'EN', jp: 'JP', cn: 'CN' };
+
+  function setAvailLangs(sid) {
+    if (sid === 'cel30jp') return ['jp'];
+    if (sid === 'cel30cn') return ['cn'];
+    var l = langsOf(sid);
+    return (Array.isArray(l) && l.length) ? l.slice() : ['pt'];
+  }
+
+  function normCardLang(sid, lang) {
+    var avail = setAvailLangs(sid);
+    return (lang && avail.indexOf(lang) >= 0) ? lang : avail[0];
+  }
+
+  function langSfxFor(sid, lang) {
+    if (sid === 'cel30jp' || sid === 'cel30cn') return '';
+    var l = normCardLang(sid, lang);
+    return l === 'pt' ? '' : '-' + l;
+  }
+
+  function lgOf(id, c) {
+    if (c && c._lang) return c._lang;
+    return c && c._k ? 'pt' : effLang(sidOf(id, c));
+  }
   function i18n(c, id) { try { return cardI18n(c, lgOf(id, c)); } catch (e) { return { name: c.name, price: c.price, symbol: 'R$' }; } }
   function priceFmt(c, id) {
     var i = i18n(c, id); if (i.price == null || isNaN(i.price)) return '—';
@@ -1502,8 +1528,12 @@ return (own ? '✅' : '❌') + ' *' + x.sp.dex + '* ' + x.sp.name + (x.c ? ' —
   function cbById(id) { return cbBinders().filter(function (b) { return String(b.id) === String(id); })[0] || null; }
   function cbBinder(setId) { return cbById(String(setId).replace(/^cb:/, '')); }
   function favBinder() { return cbOnlyBinders().filter(cbIsFav)[0] || null; }
-  function hasRef(b, sid, n) { return (b.card_ids || []).some(function (r) { return r.set === sid && String(r.n) === String(n); }); }
-  async function cbSave(p) {
+function hasRef(b, sid, n, lang) {
+    var targetLang = normCardLang(sid, lang);
+    return (b.card_ids || []).some(function (r) {
+      return r.set === sid && String(r.n) === String(n) && normCardLang(sid, r.lang) === targetLang;
+    });
+  }  async function cbSave(p) {
     if (DEMO) {
       var isP = p.filter_config && p.filter_config.type === 'pokemon', arr = isP ? (pkBinders(), demoPk) : demoCb;
       if (!p.id) { p = Object.assign({}, p, { id: 'demo' + (++demoSeq), created_at: new Date().toISOString() }); arr.unshift(p); }
@@ -1530,7 +1560,9 @@ return (own ? '✅' : '❌') + ' *' + x.sp.dex + '* ' + x.sp.name + (x.c ? ' —
       if (!(r.set in memo)) { var m = {}; try { (SET_CARDS_MAP[r.set]() || []).forEach(function (x) { m[String(x.n)] = x; }); } catch (e) { m = null; } memo[r.set] = m; }
       var card = memo[r.set] && memo[r.set][String(r.n)];
       if (!card) { miss++; return; }
-      rawCards.push(Object.assign({}, card, { _set: r.set, _setId: r.set, _k: r.set + '~' + card.n }));
+      var cLang = normCardLang(r.set, r.lang);
+      var kBase = r.set + (cLang !== 'pt' ? ':' + cLang : '') + '~' + card.n;
+      rawCards.push(Object.assign({}, card, { _set: r.set, _setId: r.set, _lang: cLang, _k: kBase }));
     });
     return { cards: tagDuplicateCards(rawCards, ''), pending: miss };
   }
@@ -1934,10 +1966,17 @@ function cbTreeHtml() {
     if (created) favPin(created);
     return created;
   }
-  async function cbToggleRef(b, sid, n) {
-    var was = hasRef(b, sid, n);
-    var ids = (b.card_ids || []).filter(function (r) { return !(r.set === sid && String(r.n) === String(n)); });
-    if (!was) ids.push({ set: sid, n: String(n) });
+  async function cbToggleRef(b, sid, n, lang) {
+    var targetLang = normCardLang(sid, lang);
+    var was = hasRef(b, sid, n, targetLang);
+    var ids = (b.card_ids || []).filter(function (r) {
+      return !(r.set === sid && String(r.n) === String(n) && normCardLang(sid, r.lang) === targetLang);
+    });
+    if (!was) {
+      var ref = { set: sid, n: String(n) };
+      if (targetLang !== 'pt') ref.lang = targetLang;
+      ids.push(ref);
+    }
     var saved = await cbSave(Object.assign({}, b, { card_ids: ids }));
     return saved ? (was ? 'removed' : 'added') : null;
   }
@@ -2217,7 +2256,7 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
     } catch (e) { }
     return (cbAllIdx = out);
   }
-  var cbPickBid = null, cbAddLimit = 60;
+  var cbPickBid = null, cbAddLimit = 60, cbAddLang = 'pt';
   function openCbAdd() {
     if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
@@ -2228,6 +2267,10 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
     var removeBatchBtn = hasCards
       ? '<button type="button" class="fn-btn is-alt" style="width:auto;margin:0;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--accent)" data-act="cbbatchrem" data-bid="' + esc(b.id) + '">' + I('trash', 14) + ' Remover cartas em lote</button>'
       : '';
+    var langButtons = ['pt', 'en', 'jp', 'cn'].map(function (l) {
+      return '<button type="button" class="' + (cbAddLang === l ? 'is-on' : '') + '" data-act="cbaddlang" data-lang="' + l + '">' + esc(LANG_SHORT[l]) + ' · ' + esc(LANG_LABELS[l]) + '</button>';
+    }).join('');
+
     openSheet(
       '<div class="fn-form">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:8px;flex-wrap:wrap">' +
@@ -2237,12 +2280,17 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
             removeBatchBtn +
           '</div>' +
         '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+          '<span style="font-size:12px;color:var(--muted)">Idioma da carta:</span>' +
+          '<div class="fn-seg fn-seg-mini" role="group" aria-label="Idioma da carta" id="fn-cp-lang">' + langButtons + '</div>' +
+        '</div>' +
       '</div><div class="fn-dp" id="fn-cp"></div>',
       (hasCards ? 'Editar cartas · ' : 'Adicionar a ') + plainName(b.name),
       function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); }
     );
     renderCbAdd('');
   }
+  
   function renderCbAdd(q) {
     var box = $('#fn-cp'), b = cbById(cbPickBid); if (!box || !b) return;
     var parsed = parseCardNumberQuery(q);
@@ -2252,22 +2300,41 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
       return;
     }
     var items = cbAll().filter(function (x) {
+      if (isLangCopy(x.set)) return false;
+      var avail = setAvailLangs(x.set);
+      // Para celebracoes JP/CN, mapeia automaticamente para cel30jp / cel30cn
+      var targetSid = x.set;
+      if (x.set === 'cel30' && (cbAddLang === 'jp' || cbAddLang === 'cn')) {
+        targetSid = REGION[cbAddLang];
+        avail = setAvailLangs(targetSid);
+      }
+      if (avail.indexOf(cbAddLang) < 0) return false;
       return matchCardSearch(parsed, x.hay, x.c.n, x.setTot);
     });
-    if (!items.length) { box.innerHTML = '<div class="fn-empty">Nenhuma carta com essa busca.</div>'; return; }
+    if (!items.length) {
+      box.innerHTML = '<div class="fn-empty">Nenhuma carta disponível em <b>' + esc(LANG_LABELS[cbAddLang]) + '</b> com essa busca.</div>';
+      return;
+    }
     var shown = items.slice(0, cbAddLimit);
     var rem = items.length - shown.length;
     box.innerHTML = shown.map(function (x) {
-      var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n }), on = hasRef(b, x.set, x.c.n);
-return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="cbpick" data-set="' + esc(x.set) + '" data-cn="' + esc(x.c.n) + '"><img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', c)) + '"><span class="tx"><b>' + esc(i18n(c, '').name) + (on ? ' ✓' : '') + '</b><small>' + esc(setLabelOf(x.set).split('—')[0].trim()) + ' · ' + esc(cardNumFmt(c)) + ' · ' + esc(rareLabel(x.c.rare)) + '</small></span><span class="pr">' + esc(on ? 'tirar' : '+ guardar') + '</span></button>';    }).join('') + (rem > 0 ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="cbaddmore">Mostrar mais (' + rem + ' ' + (rem === 1 ? 'carta' : 'cartas') + ')</button></div>' : '');
+      var targetSid = (x.set === 'cel30' && (cbAddLang === 'jp' || cbAddLang === 'cn')) ? REGION[cbAddLang] : x.set;
+      var c = Object.assign({}, x.c, { _set: targetSid, _lang: cbAddLang, _k: targetSid + ':' + cbAddLang + '~' + x.c.n });
+      var on = hasRef(b, targetSid, x.c.n, cbAddLang);
+      var langTag = cbAddLang !== 'pt' ? ' · ' + LANG_SHORT[cbAddLang] : '';
+      return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="cbpick" data-set="' + esc(targetSid) + '" data-cn="' + esc(x.c.n) + '" data-lang="' + esc(cbAddLang) + '">' +
+        '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', c)) + '">' +
+        '<span class="tx"><b>' + esc(i18n(c, '').name) + (on ? ' ✓' : '') + '</b><small>' + esc(setLabelOf(targetSid).split('—')[0].trim()) + esc(langTag) + ' · ' + esc(cardNumFmt(c)) + ' · ' + esc(rareLabel(x.c.rare)) + '</small></span>' +
+        '<span class="pr">' + esc(on ? 'tirar' : '+ guardar') + '</span></button>';
+    }).join('') + (rem > 0 ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="cbaddmore">Mostrar mais (' + rem + ' ' + (rem === 1 ? 'carta' : 'cartas') + ')</button></div>' : '');
   }
 
-  async function cbPick(sid, cn) {
+  async function cbPick(sid, cn, lang) {
     var b = cbById(cbPickBid);
     if (!b || cbBusy) return;
     cbBusy = true;
     try {
-      var res = await cbToggleRef(b, sid, cn);
+      var res = await cbToggleRef(b, sid, cn, lang || cbAddLang);
       if (!res) { toast('Não foi possível salvar. Tente de novo.'); return; }
       dropMultiProg();
       toast(res === 'removed' ? 'Tirada do fichário.' : 'Guardada no fichário.');
@@ -2282,49 +2349,60 @@ return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" dat
     }
   }
 
-  // Coleta cartas por coleção principal (respeitando idioma da coleção quando aplicável)
-function batchCardsBySet(sid) {
-  if (!sid || !SET_CARDS_MAP || !SET_CARDS_MAP[sid]) return [];
+// Coleta cartas por coleção principal filtrando pelo idioma escolhido
+function batchCardsBySet(sid, lang) {
+  if (!sid) return [];
+  var targetSid = (sid === 'cel30' && (lang === 'jp' || lang === 'cn')) ? REGION[lang] : sid;
+  var avail = setAvailLangs(targetSid);
+  var targetLang = lang || 'pt';
+  if (avail.indexOf(targetLang) < 0) return [];
+  if (!SET_CARDS_MAP || !SET_CARDS_MAP[targetSid]) return [];
+
   var cs = [];
-  try { cs = SET_CARDS_MAP[sid]() || []; } catch (e) { return []; }
+  try { cs = SET_CARDS_MAP[targetSid]() || []; } catch (e) { return []; }
   var out = [], seen = {};
   cs.forEach(function (c) {
     if (!c || c.n == null) return;
     var nStr = String(c.n);
     if (seen[nStr]) return;
     seen[nStr] = true;
-    out.push({ set: sid, n: nStr, c: c });
+    out.push({ set: targetSid, n: nStr, lang: targetLang, c: c });
   });
   return out;
 }
 
-// Coleta todas as cartas de um Pokémon pelo nome (normalizado, sem acentos)
-function batchCardsByPokemonName(pokemonQuery) {
+// Coleta todas as cartas de um Pokémon pelo nome disponíveis no idioma escolhido
+function batchCardsByPokemonName(pokemonQuery, lang) {
   var qNorm = normTxt(pokemonQuery).trim();
   if (!qNorm) return [];
+  var targetLang = lang || 'pt';
   var words = qNorm.split(/\s+/).filter(Boolean);
   var out = [], seen = {};
   try {
     Object.keys(SET_CARDS_MAP).forEach(function (sid) {
-      if (isLangCopy(sid)) return; // evita duplicar cópias JP/CN na busca geral por nome
+      if (isLangCopy(sid)) return;
+      var targetSid = (sid === 'cel30' && (targetLang === 'jp' || targetLang === 'cn')) ? REGION[targetLang] : sid;
+      var avail = setAvailLangs(targetSid);
+      if (avail.indexOf(targetLang) < 0) return;
+
       var cs = [];
-      try { cs = SET_CARDS_MAP[sid]() || []; } catch (e) { return; }
+      try { cs = SET_CARDS_MAP[targetSid]() || []; } catch (e) { return; }
       cs.forEach(function (c) {
         if (!c || c.n == null) return;
-        var hay = normTxt((c.name || '') + ' ' + (c.nameEn || ''));
+        var hay = normTxt((c.name || '') + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || ''));
         var matches = words.every(function (w) { return hay.indexOf(w) >= 0; });
         if (!matches) return;
-        var key = sid + ':' + String(c.n);
+        var key = targetSid + ':' + targetLang + ':' + String(c.n);
         if (seen[key]) return;
         seen[key] = true;
-        out.push({ set: sid, n: String(c.n), c: c });
+        out.push({ set: targetSid, n: String(c.n), lang: targetLang, c: c });
       });
     });
   } catch (e) { }
   return out;
 }
 
-// Salva em lote no fichário manual sem duplicar cartas já existentes
+// Salva em lote no fichário manual sem duplicar cartas já existentes no mesmo idioma
 async function cbBatchAddRefs(bid, candidateRefs) {
   var b = cbById(bid);
   if (!b || cbType(b) !== 'manual') return null;
@@ -2336,10 +2414,14 @@ async function cbBatchAddRefs(bid, candidateRefs) {
   var added = 0;
 
   candidateRefs.forEach(function (item) {
-    var sid = item.set, nStr = String(item.n);
-    var alreadyInList = existing.some(function (r) { return r.set === sid && String(r.n) === nStr; });
-    if (!alreadyInList && !hasRef(b, sid, nStr)) {
-      existing.push({ set: sid, n: nStr });
+    var sid = item.set, nStr = String(item.n), itemLang = normCardLang(sid, item.lang);
+    var alreadyInList = existing.some(function (r) {
+      return r.set === sid && String(r.n) === nStr && normCardLang(sid, r.lang) === itemLang;
+    });
+    if (!alreadyInList && !hasRef(b, sid, nStr, itemLang)) {
+      var ref = { set: sid, n: nStr };
+      if (itemLang !== 'pt') ref.lang = itemLang;
+      existing.push(ref);
       added++;
     }
   });
@@ -2378,10 +2460,9 @@ async function cbBatchAddRefs(bid, candidateRefs) {
   }
 }
 
-// Guarda a coleção selecionada na janela de lote
 var batchSelectedSetId = '';
+var batchSelectedLang = 'pt';
 
-// Adicionar cartas em lote por coleção ou pokémon
 function openCbBatchAdd(bid) {
   var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
   var b = cbById(targetBid);
@@ -2391,15 +2472,20 @@ function openCbBatchAdd(bid) {
 
   cbPickBid = String(b.id);
   var allSets = (SET_CATALOG || []).filter(function (s) { return !isLangCopy(s.id); });
-  if (!batchSelectedSetId || !allSets.some(function (s) { return s.id === batchSelectedSetId; })) {
-    batchSelectedSetId = allSets[0] ? allSets[0].id : '';
-  }
+
+  var langButtons = ['pt', 'en', 'jp', 'cn'].map(function (l) {
+    return '<button type="button" class="' + (batchSelectedLang === l ? 'is-on' : '') + '" data-batchlang="' + l + '">' + esc(LANG_SHORT[l]) + ' · ' + esc(LANG_LABELS[l]) + '</button>';
+  }).join('');
 
   var html =
     '<div class="fn-form">' +
       '<div class="fn-seg" role="group" aria-label="Modo de lote" id="fn-batch-mode-seg">' +
         '<button type="button" class="is-on" data-batchmode="set">Coleção principal</button>' +
         '<button type="button" data-batchmode="pokemon">Nome de Pokémon</button>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<span style="font-size:12px;color:var(--muted)">Idioma das cartas:</span>' +
+        '<div class="fn-seg fn-seg-mini" role="group" aria-label="Idioma das cartas" id="fn-batch-lang-seg">' + langButtons + '</div>' +
       '</div>' +
       '<div id="fn-batch-set-box">' +
         '<label>Pesquisar coleção' +
@@ -2418,6 +2504,149 @@ function openCbBatchAdd(bid) {
         '<button type="button" class="fn-btn" id="fn-batch-go" data-act="cbbatchrun">Adicionar cartas em lote</button>' +
       '</div>' +
     '</div>';
+
+  openSheet(html, 'Adicionar em lote · ' + plainName(b.name), function (ov) {
+    var sh = ov.querySelector('.fn-sheet');
+    if (sh) sh.classList.add('fn-sheet-wide');
+  });
+
+  function setsForLang(lang) {
+    return allSets.filter(function (s) {
+      var targetSid = (s.id === 'cel30' && (lang === 'jp' || lang === 'cn')) ? REGION[lang] : s.id;
+      return setAvailLangs(targetSid).indexOf(lang) >= 0;
+    });
+  }
+
+  function renderBatchSetList(filterText) {
+    var listEl = $('#fn-batch-set-list');
+    if (!listEl) return;
+    var availSets = setsForLang(batchSelectedLang);
+    if (!availSets.some(function (s) { return s.id === batchSelectedSetId; })) {
+      batchSelectedSetId = availSets[0] ? availSets[0].id : '';
+    }
+
+    var words = normTxt(filterText).split(/\s+/).filter(Boolean);
+    var filtered = availSets.filter(function (s) {
+      if (!words.length) return true;
+      var hay = normTxt((s.label || '') + ' ' + s.id + ' ' + blockTitle(s.series || ''));
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
+    });
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="fn-empty" style="grid-column:1/-1;padding:24px 10px">Nenhuma coleção disponível em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> para essa busca.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(function (s) {
+      var rawLabel = s.label || s.id;
+      var parts = rawLabel.split('—');
+      var code = parts[0].trim();
+      var name = parts.length > 1 ? parts.slice(1).join('—').trim() : rawLabel;
+      var isSel = s.id === batchSelectedSetId;
+      var totalCards = batchCardsBySet(s.id, batchSelectedLang).length;
+
+      return '<button type="button" class="fn-batch-set-card' + (isSel ? ' is-selected' : '') + '" data-batch-setid="' + esc(s.id) + '" role="option" aria-selected="' + isSel + '">' +
+        '<span class="em has-ico">' + setIco(s.id, s.emoji) + '</span>' +
+        '<span class="tx">' +
+          '<b>' + esc(name) + '</b>' +
+          '<small>' + esc(code) + ' · ' + esc(LANG_SHORT[batchSelectedLang]) + (totalCards ? ' · ' + totalCards + ' cartas' : '') + '</small>' +
+        '</span>' +
+        (isSel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') +
+      '</button>';
+    }).join('');
+  }
+
+  function currentBatchCandidates() {
+    var activeBtn = $('#fn-batch-mode-seg button.is-on');
+    var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
+    if (mode === 'pokemon') {
+      var qVal = (($('#fn-batch-pk-q') || {}).value || '').trim();
+      return batchCardsByPokemonName(qVal, batchSelectedLang);
+    }
+    return batchCardsBySet(batchSelectedSetId, batchSelectedLang);
+  }
+
+  function refreshBatchPreview() {
+    var curBinder = cbById(cbPickBid);
+    var prevEl = $('#fn-batch-preview');
+    var goBtn = $('#fn-batch-go');
+    if (!curBinder || !prevEl || !goBtn) return;
+
+    var list = currentBatchCandidates();
+    var newCount = list.filter(function (item) {
+      return !hasRef(curBinder, item.set, item.n, item.lang);
+    }).length;
+
+    if (!list.length) {
+      prevEl.innerHTML = 'Nenhuma carta encontrada em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> para essa seleção.';
+      goBtn.disabled = true;
+      return;
+    }
+
+    prevEl.innerHTML =
+      'Encontradas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') +
+      ' em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> (<b>' + newCount + '</b> nova' + (newCount === 1 ? '' : 's') + ' para adicionar a <b>' + esc(plainName(curBinder.name)) + '</b>).';
+    goBtn.disabled = newCount === 0;
+  }
+
+  $('#fn-batch-lang-seg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-batchlang]');
+    if (!btn) return;
+    batchSelectedLang = btn.dataset.batchlang;
+    $$('#fn-batch-lang-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
+    renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
+    refreshBatchPreview();
+  });
+
+  $('#fn-batch-mode-seg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-batchmode]');
+    if (!btn) return;
+    $$('#fn-batch-mode-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
+    var isPkMode = btn.dataset.batchmode === 'pokemon';
+    $('#fn-batch-set-box').hidden = isPkMode;
+    $('#fn-batch-pk-box').hidden = !isPkMode;
+    refreshBatchPreview();
+  });
+
+  $('#fn-batch-set-list').addEventListener('click', function (e) {
+    var card = e.target.closest('[data-batch-setid]');
+    if (!card) return;
+    batchSelectedSetId = card.dataset.batchSetid;
+    renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
+    refreshBatchPreview();
+  });
+
+  $('#fn-batch-set-q').addEventListener('input', function (e) {
+    renderBatchSetList(e.target.value);
+  });
+
+  $('#fn-batch-pk-q').addEventListener('input', refreshBatchPreview);
+
+  renderBatchSetList('');
+  refreshBatchPreview();
+}
+
+async function runCbBatchAdd() {
+  var b = cbById(cbPickBid);
+  if (!b) return;
+  var activeBtn = $('#fn-batch-mode-seg button.is-on');
+  var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
+  var list = mode === 'pokemon'
+    ? batchCardsByPokemonName((($('#fn-batch-pk-q') || {}).value || '').trim(), batchSelectedLang)
+    : batchCardsBySet(batchSelectedSetId, batchSelectedLang);
+
+  var goBtn = $('#fn-batch-go');
+  if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Adicionando…'; }
+
+  var res = await cbBatchAddRefs(b.id, list);
+  if (res) {
+    closeSheet();
+    if ($('#fn-cp')) renderCbAdd((($('#fn-cp-q') || {}).value || ''));
+  } else if (goBtn) {
+    goBtn.disabled = false;
+    goBtn.textContent = 'Adicionar cartas em lote';
+  }
+}
 
   openSheet(html, 'Adicionar em lote · ' + plainName(b.name), function (ov) {
     var sh = ov.querySelector('.fn-sheet');
@@ -3129,7 +3358,13 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     } finally { cbBusy = false; }
   }
 
-  function cbRefs() { return cur.cards.map(function (c) { return { set: c._set, n: c.n }; }); }
+  function cbRefs() {
+    return cur.cards.map(function (c) {
+      var ref = { set: c._set, n: c.n };
+      if (c._lang && c._lang !== 'pt') ref.lang = c._lang;
+      return ref;
+    });
+  }
 
   function fixSetId() {
     if (!isCb(st.set) || cbBinder(st.set)) return; var id = st.set.slice(3);
@@ -5280,10 +5515,11 @@ function openBlocks() {
           cbBusy = true;
           try {
             var sid = sidOf(id, c);
+            var cLang = normCardLang(sid, c._lang);
             var targetDupIdx = c._dupIdx || 0;
             var seenCount = 0;
             var nextIds = (b.card_ids || []).filter(function (r) {
-              if (r.set === sid && String(r.n) === String(c.n)) {
+              if (r.set === sid && String(r.n) === String(c.n) && normCardLang(sid, r.lang) === cLang) {
                 var isTarget = seenCount === targetDupIdx;
                 seenCount++;
                 return !isTarget;
@@ -5478,8 +5714,14 @@ if (t.dataset.progmode != null) {
         else if (a === 'cbaskdelete') askCbDelete();
         else if (a === 'cbdelete') cbDelete();
         else if (a === 'cbadd') openCbAdd();
+        else if (a === 'cbaddlang') {
+          cbAddLang = t.dataset.lang || 'pt';
+          cbAddLimit = 60;
+          $$('#fn-cp-lang button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === t); });
+          renderCbAdd((($('#fn-cp-q') || {}).value || ''));
+        }
         else if (a === 'cbaddmore') { cbAddLimit += 60; renderCbAdd((($('#fn-cp-q') || {}).value || '')); }
-        else if (a === 'cbpick') cbPick(t.dataset.set, t.dataset.cn);
+        else if (a === 'cbpick') cbPick(t.dataset.set, t.dataset.cn, t.dataset.lang);
         else if (a === 'cbbatch') openCbBatchAdd(t.dataset.bid);
         else if (a === 'cbbatchrun') runCbBatchAdd();
         else if (a === 'cbbatchrem') openCbBatchRemove(t.dataset.bid);
