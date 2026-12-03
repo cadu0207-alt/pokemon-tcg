@@ -362,6 +362,10 @@ function secKey(lbl) {
 
   function progScopeId(id) {
     var target = id || st.set;
+    if (isDex(target)) {
+      var db = dexBinder(target);
+      return 'dex:' + String((db && db.id) || String(target).replace(/^dex:/, ''));
+    }
     if (isCb(target)) {
       var b = cbBinder(target);
       return 'cb:' + String((b && b.id) || String(target).replace(/^cb:/, ''));
@@ -995,30 +999,66 @@ var DEX_GEN_FALLBACK = [
     });
   }
   function dexCalc(b) {
-    var r = dexResolve(b), rg = dexRange(b), totSp = rg.to - rg.from + 1, ownSp = 0, filled = 0, gotSlots = 0, totSlots = 0;
+    var r = dexResolve(b), rg = dexRange(b), totSp = rg.to - rg.from + 1;
+    var ownSp = 0, completeSp = 0, filled = 0, gotSlots = 0, totSlots = 0;
+    var bid = b.id || 'shared';
+
     r.cards.forEach(function (c) {
       filled++;
-      var sl = slotsOf('', c), any = false;
-      var bid = b.id || 'shared';
-sl.forEach(function (s) {
-  totSlots++;
-  if (hasDexSlot(bid, c._set, c.n, s.ver) || has(keyOf('dex:' + bid, c, s.ver))) { gotSlots++; any = true; }
-});
+      var sl = slotsOf('', c), any = false, all = sl.length > 0;
+      sl.forEach(function (s) {
+        totSlots++;
+        if (hasDexSlot(bid, c._set, c.n, s.ver) || has(keyOf('dex:' + bid, c, s.ver))) {
+          gotSlots++;
+          any = true;
+        } else {
+          all = false;
+        }
+      });
       if (any) ownSp++;
+      if (all) completeSp++;
     });
+
+    var emptySp = Math.max(0, totSp - filled);
+    var effectiveTotSlots = totSlots + emptySp;
+
+    var mode = getProgMode('dex:' + b.id);
     var pct = 0;
-    if (totSp > 0) {
-      var spFrac = ownSp / totSp;
-      var slotFrac = filled > 0 ? (ownSp / filled) * (filled / totSp) : 0;
-      pct = Math.round(Math.max(spFrac * 100, slotFrac * 100));
+    if (mode === 'cards') {
+      pct = totSp > 0 ? Math.round((ownSp / totSp) * 100) : 0;
       if (ownSp > 0 && pct === 0) pct = 1;
+    } else {
+      pct = effectiveTotSlots > 0 ? Math.round((gotSlots / effectiveTotSlots) * 100) : 0;
+      if (gotSlots > 0 && pct === 0) pct = 1;
     }
-    return { got: ownSp, tot: totSp, filled: filled, gotSlots: gotSlots, totSlots: totSlots, pct: pct, pending: r.pending };
+
+    return {
+      got: ownSp,
+      complete: completeSp,
+      tot: totSp,
+      filled: filled,
+      empty: emptySp,
+      gotSlots: gotSlots,
+      totSlots: effectiveTotSlots,
+      pct: pct,
+      pending: r.pending
+    };
   }
+
   function dexProg(b) {
-    var key = 'dex:' + b.id; if (progCache[key] !== undefined) return progCache[key];
+    var mode = getProgMode('dex:' + b.id);
+    var key = 'dex:' + b.id + ':' + mode;
+    if (progCache[key] !== undefined) return progCache[key];
     var c = dexCalc(b);
-    var out = { got: c.got, tot: c.tot, filled: c.filled, gotSlots: c.gotSlots, totSlots: c.totSlots, pct: c.pct };
+    var out = {
+      got: c.got,
+      complete: c.complete,
+      tot: c.tot,
+      filled: c.filled,
+      gotSlots: c.gotSlots,
+      totSlots: c.totSlots,
+      pct: c.pct
+    };
     if (c.pending) return out;
     return (progCache[key] = out);
   }
@@ -1072,15 +1112,16 @@ sl.forEach(function (s) {
 
     if (!isRegionalDexBinder(cur.binder)) {
       var secs = dexSections(vis);
+      var isCardModeDex = getProgMode(st.set) === 'cards';
       return secs.map(function (s) {
         var isCollapsed = !!(st.collapsedSecs && st.collapsedSecs[s.title]);
         var got = 0, tot = s.items.length;
-        s.items.forEach(function (x) { if (x.c && dexOwned(x.c)) got++; });
+        s.items.forEach(function (x) { if (x.c && dexCardCollected(x.c)) got++; });
         var headHtml =
           '<div class="fn-sec' + (isCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(s.title) + '" aria-expanded="' + (!isCollapsed) + '">' +
           '<span class="fn-sec-ch" aria-hidden="true">' + (isCollapsed ? '▸' : '▾') + '</span>' +
           '<h2>' + esc(s.title) + '</h2>' +
-          '<span>' + got + '/' + tot + ' espécies</span>' +
+          '<span>' + got + '/' + tot + (isCardModeDex ? ' espécies' : ' completas') + '</span>' +
           '<i></i>' +
           '</div>';
         var gridHtml = isCollapsed
@@ -1097,8 +1138,11 @@ sl.forEach(function (s) {
   function renderDexHero() {
     var b = cur.binder, t = cur.species.length, own = 0, empty = 0, gotSlots = 0, totSlots = 0;
     var bid = (b && b.id) || String(st.set).replace(/^dex:/, '') || 'shared';
+    var isCardMode = getProgMode(st.set) === 'cards';
+
     cur.species.forEach(function (sp) {
-      var c = cur.byDex[sp.dex]; if (!c) { empty++; return; }
+      var c = cur.byDex[sp.dex];
+      if (!c) { empty++; return; }
       var sl = slotsOf(st.set, c), any = false;
       sl.forEach(function (s) {
         totSlots++;
@@ -1109,15 +1153,52 @@ sl.forEach(function (s) {
       });
       if (any) own++;
     });
+
     var chosen = t - empty;
-    var pct = t ? Math.round(Math.max((own / t) * 100, chosen > 0 ? (own / chosen) * (chosen / t) * 100 : 0)) : 0;
-    if (own > 0 && pct === 0) pct = 1;
+    var effectiveTotSlots = totSlots + empty;
+    var pct = 0;
+    if (isCardMode) {
+      pct = t ? Math.round((own / t) * 100) : 0;
+      if (own > 0 && pct === 0) pct = 1;
+    } else {
+      pct = effectiveTotSlots ? Math.round((gotSlots / effectiveTotSlots) * 100) : 0;
+      if (gotSlots > 0 && pct === 0) pct = 1;
+    }
+
+    var done = isCardMode ? (t > 0 && own >= t) : (effectiveTotSlots > 0 && gotSlots >= effectiveTotSlots);
+    var rem = isCardMode ? (t - own) : (effectiveTotSlots - gotSlots);
     var name = b ? b.name.replace(/^[^\wÀ-ú(]+/, '') : 'Pokédex';
-    $('#fn-hero').innerHTML = '<div class="fn-hero-top"><div><h1>' + esc(name) + '</h1><p class="fn-hero-sub">Pokédex · ' + t + ' espécies · progresso isolado desta Pokédex</p></div><div class="fn-pct">' + pct + '<small>%</small></div></div>' +
+
+    $('#fn-hero').innerHTML =
+      '<div class="fn-hero-top">' +
+        '<div>' +
+          '<h1>' + esc(name) + '</h1>' +
+          '<p class="fn-hero-sub">Pokédex · ' + t + ' espécies · progresso isolado desta Pokédex</p>' +
+        '</div>' +
+        '<div class="fn-hero-right">' +
+          '<div class="fn-pct">' + pct + '<small>%</small></div>' +
+          '<div class="fn-seg fn-seg-mini" role="group" aria-label="Base do progresso">' +
+            '<button type="button" data-progmode="slots" class="' + (!isCardMode ? 'is-on' : '') + '" title="Contar cada versão (F e RH)">Slots</button>' +
+            '<button type="button" data-progmode="cards" class="' + (isCardMode ? 'is-on' : '') + '" title="Contar 1 por espécie, independente da versão">Cartas</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="fn-stats">' + (b ? '<span><b>' + own + '</b>/' + t + ' espécies</span><span>Com carta escolhida <b>' + chosen + '</b></span>' + (empty ? '<span>Vagas sem carta <b>' + empty + '</b></span>' : '') : '<span>' + (loggedIn() || DEMO ? 'Carregando a sua Pokédex…' : 'Entre no MyDeck para carregar a sua Pokédex.') + '</span>') + condCountsHtml({ kind: 'dex', id: st.set, bid: bid, species: cur.species, byDex: cur.byDex }) + '</div>' +
+      '<div class="fn-stats">' +
+        (b ? (
+          '<span' + (!isCardMode ? ' class="is-active-metric"' : '') + '><b>' + gotSlots + '</b>/' + effectiveTotSlots + ' slots</span>' +
+          '<span' + (isCardMode ? ' class="is-active-metric"' : '') + '><b>' + own + '</b>/' + t + ' espécies</span>' +
+          '<span>Com carta escolhida <b>' + chosen + '</b></span>' +
+          (empty ? '<span>Vagas sem carta <b>' + empty + '</b></span>' : '') +
+          (done ? '<span><b style="color:var(--teal)">Pokédex completa</b></span>' : '<span><b>' + rem + '</b> ' + (isCardMode ? 'espécies restantes' : 'slots restantes') + '</span>')
+        ) : '<span>' + (loggedIn() || DEMO ? 'Carregando a sua Pokédex…' : 'Entre no MyDeck para carregar a sua Pokédex.') + '</span>') +
+        condCountsHtml({ kind: 'dex', id: st.set, bid: bid, species: cur.species, byDex: cur.byDex }) +
+      '</div>' +
       (b && !SHARE ? '<div class="fn-hero-links"><a href="#" data-act="cbedit">' + I('pencil', 14) + ' Editar fichário</a></div>' : '');
-    $('#fn-setbtn-emoji').innerHTML = b ? bIco(b, 22, 'masterdex') : MD_ICO('pokedex', { size: 22 }); $('#fn-setbtn-code').textContent = 'Pokédex'; $('#fn-setbtn-name').textContent = name;
+
+    $('#fn-setbtn-emoji').innerHTML = b ? bIco(b, 22, 'masterdex') : MD_ICO('pokedex', { size: 22 });
+    $('#fn-setbtn-code').textContent = 'Pokédex';
+    $('#fn-setbtn-name').textContent = name;
   }
 
   function dexTreeHtml() {
@@ -1770,7 +1851,11 @@ function cbTreeHtml() {
     );
     dexList.forEach(function (b) {
       var p = dexProg(b), nm = b.name.replace(/^[^\wÀ-ú(]+/, '');
-      dexTiles += homeTile('dex:' + b.id, bIco(b, 24, 'masterdex'), nm, 'Pokédex · ' + p.got + '/' + p.tot, p.pct, b);
+      var isCardDex = getProgMode('dex:' + b.id) === 'cards';
+      var subDex = isCardDex
+        ? ('Pokédex · ' + p.got + '/' + p.tot + ' espécies')
+        : ('Pokédex · ' + p.gotSlots + '/' + p.totSlots + ' slots');
+      dexTiles += homeTile('dex:' + b.id, bIco(b, 24, 'masterdex'), nm, subDex, p.pct, b);
     });
 
     // 3. Sub-aba Artistas
@@ -3683,11 +3768,9 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
         var spanSec = $('span:not(.fn-sec-ch)', secEl);
         if (spanSec) {
           if (isDex(st.set) && !isRegionalDexBinder(cur.binder)) {
-            var gotDexSec = $$('.fn-card.is-have, .fn-card.is-part', gridEl).length;
-            spanSec.textContent = gotDexSec + '/' + totSec + ' espécies';
-          } else {
-            var gotCardSec = $$('.fn-card.is-have', gridEl).length;
-            spanSec.textContent = gotCardSec + '/' + totSec + ' cartas';
+            var isCardModeDex = getProgMode(st.set) === 'cards';
+            var gotDexSec = $$('.fn-card.is-have', gridEl).length;
+            spanSec.textContent = gotDexSec + '/' + totSec + (isCardModeDex ? ' espécies' : ' completas');
           }
         }
       }
