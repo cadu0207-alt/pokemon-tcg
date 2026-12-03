@@ -1454,7 +1454,13 @@ return (own ? '✅' : '❌') + ' *' + x.sp.dex + '* ' + x.sp.name + (x.c ? ' —
   function dexShareRefs() {
     var byDex = {};
     (cur.binder.card_ids || []).forEach(function (r) { byDex[Number(r.dex)] = r; });
-    return cur.species.map(function (sp) { var r = byDex[sp.dex]; return r ? { set: r.set, n: r.n, dex: sp.dex } : { dex: sp.dex, name: sp.name, empty: true }; });
+    var rg = dexRange(cur.binder);
+    var list = cur.species.map(function (sp) {
+      var r = byDex[sp.dex];
+      return r ? { set: r.set, n: r.n, dex: sp.dex } : { dex: sp.dex, name: sp.name, empty: true };
+    });
+    list.push({ _dex_meta: true, dexFrom: rg.from, dexTo: rg.to });
+    return list;
   }
 
   // ── Personalizados e Favoritos ──────────────────────────
@@ -4127,11 +4133,14 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
     var layout = { '4': 2, '9': 3, '12': 7, '16': 4, '20b': 6 }[String(st.pocket)] || 3;
     try {
 var shareCards = cbRefs();
-      if (isCb(st.set) && isManualStandaloneBinder(cur.binder)) {
-        var mOwned = manualMapOf(cur.binder);
-        if (Object.keys(mOwned).length) {
-          shareCards = shareCards.concat([{ _manual_meta: true, bid: String(cur.binder.id), owned: mOwned }]);
-        }
+      if (isCb(st.set)) {
+        var mOwned = isManualStandaloneBinder(cur.binder) ? manualMapOf(cur.binder) : {};
+        shareCards = shareCards.concat([{
+          _manual_meta: true,
+          bid: String(cur.binder.id),
+          owned: mOwned,
+          progMode: getProgMode(st.set)
+        }]);
       }
       var payload = isDex(st.set)
         ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: dexShareRefs(), binder_name: cur.binder.name }
@@ -5660,8 +5669,10 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
       var raw = row.set_key || '';
       var ids = row.card_ids;
       var hasCards = Array.isArray(ids) && ids.length > 0;
-      var isDexShare = hasCards && ids.some(function (x) { return x && (x.dex != null || x.empty); });
+      var isDexShare = hasCards && ids.some(function (x) { return x && (x.dex != null || x.empty || x._dex_meta); });
       var metaItem = hasCards ? ids.filter(function (x) { return x && x._manual_meta; })[0] : null;
+      var dexMetaItem = hasCards ? ids.filter(function (x) { return x && x._dex_meta; })[0] : null;
+
       var sharedManualOwned = {};
       if (metaItem && metaItem.owned && typeof metaItem.owned === 'object') {
         Object.keys(metaItem.owned).forEach(function (k) {
@@ -5669,20 +5680,39 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
           sharedManualOwned['mcb:shared:' + suffix] = metaItem.owned[k];
         });
       }
+
+      var dexFromVal = 1, dexToVal = 1025;
+      if (isDexShare) {
+        if (dexMetaItem && dexMetaItem.dexFrom != null && dexMetaItem.dexTo != null) {
+          dexFromVal = Number(dexMetaItem.dexFrom);
+          dexToVal = Number(dexMetaItem.dexTo);
+        } else {
+          var dexNums = ids.map(function (x) { return x && Number(x.dex); }).filter(function (n) { return isFinite(n) && n > 0; });
+          if (dexNums.length) {
+            dexFromVal = Math.min.apply(null, dexNums);
+            dexToVal = Math.max.apply(null, dexNums);
+          }
+        }
+      }
+
       var binder = hasCards ? {
         id: 'shared',
         name: row.binder_name || (isDexShare ? 'Pokédex compartilhada' : 'Fichário compartilhado'),
         emoji: isDexShare ? '🌐' : '📚',
         filter_config: isDexShare
-          ? { type: 'masterdex', dexFrom: ids[0].dex, dexTo: ids[ids.length - 1].dex }
+          ? { type: 'masterdex', dexFrom: dexFromVal, dexTo: dexToVal }
           : { type: 'manual', manual_owned: sharedManualOwned },
-        card_ids: ids.filter(function (x) { return x && !x.empty && !x._manual_meta && x.set; })
+        card_ids: ids.filter(function (x) { return x && !x.empty && !x._manual_meta && !x._dex_meta && x.set; })
       } : null;
 
       SHARE = { keys: keys, entries: entries, dexAnyKeys: dexAnyKeys, dex: isDexShare, binder: binder };
       if (binder) {
         st.set = (isDexShare ? 'dex:' : 'cb:') + 'shared';
         st.view = 'grid';
+        st.pocket = { 2: '4', 3: '9', 4: '16', 6: '20b', 7: '12' }[row.layout] || '9';
+        if (!isDexShare && metaItem && metaItem.progMode === 'cards') {
+          st.progModes = Object.assign({}, st.progModes || {}, { 'cb:shared': 'cards' });
+        }
       } else {
         var m = raw.match(/^(.*?)(?:-(en|jp|cn))?$/);
         var base = (m && m[1]) || 'me04';
