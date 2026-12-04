@@ -5037,18 +5037,19 @@ async function runUndoBulkCond() {
     var id = st.set, kId = ck(c), info = i18n(c, id), r = rareCls(c.rare), title = info.name + ' · ' + cardNumFmt(c, id);
     var sub = [rareLabel(c.rare), c.type, c.artist ? 'ilustração: ' + c.artist : ''].filter(Boolean).join(' · ');
 
-    var isManualBinder = isCb(id) && cur.binder && cbType(cur.binder) === 'manual';
+    // Só habilita remoção em fichários personalizados (manuais/favoritos) ou Pokédex; nunca em coleções normais
+    var isCustomManualBinder = isCb(id) && cur.binder && cbType(cur.binder) === 'manual';
     var isDexBinder = isDex(id) && cur.binder && c._dex != null;
-    var canRemoveFromBinder = isManualBinder || isDexBinder;
+    var canRemoveFromBinder = !SHARE && (isCustomManualBinder || isDexBinder);
 
     var favBtnHtml = '<button type="button" class="fn-btn is-alt" data-act="favtoggle" data-n="' + esc(kId) + '">' +
       (isFav(c) ? I('star', 14, { fill: true }) + ' Favorita — toque para tirar' : I('star') + ' Favoritar') +
     '</button>';
 
     var secondaryBtnHtml = canRemoveFromBinder
-      ? '<button type="button" class="fn-btn is-alt" data-act="binderremove" data-n="' + esc(kId) + '"' +
+      ? '<button type="button" class="fn-btn is-alt" style="color:var(--accent, #ff5d73)" data-act="binderremove" data-n="' + esc(kId) + '"' +
           (isDexBinder ? ' data-dex="' + esc(c._dex) + '"' : '') + '>' +
-          I('trash', 14) + ' Tirar deste fichário' +
+          I('trash', 14) + ' Remover de “' + esc(plainName(cur.binder.name)) + '”' +
         '</button>'
       : '<button type="button" class="fn-btn is-alt" data-act="cbmember" data-n="' + esc(kId) + '">' +
           I('folder', 14) + ' Guardar em fichário…' +
