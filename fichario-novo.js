@@ -285,11 +285,11 @@
     if (scope && scope.kind === 'dex') {
       var bid = scope.bid || 'shared';
       (scope.species || []).forEach(function (sp) {
-        var c = scope.byDex && scope.byDex[sp.dex];
+        var c = scope.byDex && scope.byDex[dexSlotKeyOf(sp)];
         if (!c) return;
         slotsOf(scope.id, c).forEach(function (s) {
           var sid = c._set || sidOf(scope.id, c);
-          var k = resolveDexKey(bid, sid, c.n, s.ver);
+          var k = resolveDexKey(bid, sid, c.n, s.ver, c._formId);
           if (k) tallyByKey(k);
         });
       });
@@ -332,6 +332,7 @@
   lang: LS.get('lang', 'pt'),
   progMode: LS.get('progMode', 'slots'),
   progModes: LS.get('progModes', {}),
+  dexModes: LS.get('dexModes', {}),
   pocket: (function () { var p = String(LS.get('pocket', '9')); return p === '20a' ? '20b' : p; })(),
   focus: false,
   tableFocus: LS.get('tableFocus', false),
@@ -387,6 +388,20 @@ function secKey(lbl) {
     next[progScopeId(id)] = m;
     st.progModes = next;
     LS.set('progModes', next);
+  }
+
+  function getDexMode(id) {
+    var map = st.dexModes || {};
+    var k = progScopeId(id);
+    return map[k] === 'var' ? 'var' : 'orig';
+  }
+
+  function setDexMode(id, mode) {
+    var m = mode === 'var' ? 'var' : 'orig';
+    var next = Object.assign({}, st.dexModes || {});
+    next[progScopeId(id)] = m;
+    st.dexModes = next;
+    LS.set('dexModes', next);
   }
 
   function tagDuplicateCards(cards, defaultSet) {
@@ -630,12 +645,22 @@ function entryOf(key) {
     if (sid === 'cel30jp' || sid === 'cel30cn') return '';
     var l = effLang(sid); return l === 'pt' ? '' : '-' + l;
   }
-  function dexSlotKey(dexId, sid, n, ver) {
+  function dexSlotKey(dexId, sid, n, ver, formId) {
     var base = slotKey(sid + ':', n, ver);
-    return 'dex-' + String(dexId || 'shared') + ':' + base;
+    var prefix = 'dex-' + String(dexId || 'shared') + (formId ? '@' + String(formId) : '');
+    return prefix + ':' + base;
   }
-  function resolveDexKey(dexId, sid, n, ver) {
+  function resolveDexKey(dexId, sid, n, ver, formId) {
     var base = slotKey(sid + ':', n, ver);
+    if (dexId && formId) {
+      var formKey = 'dex-' + String(dexId) + '@' + String(formId) + ':' + base;
+      if (has(formKey)) return formKey;
+      if (SHARE && SHARE.dexAnyKeys) {
+        var hitForm = SHARE.dexAnyKeys.get(String(formId) + '@' + base);
+        if (hitForm) return hitForm;
+      }
+      return null;
+    }
     if (dexId && has('dex-' + String(dexId) + ':' + base)) return 'dex-' + String(dexId) + ':' + base;
     if (has('dex-shared:' + base)) return 'dex-shared:' + base;
     if (SHARE && SHARE.dexAnyKeys) {
@@ -644,8 +669,8 @@ function entryOf(key) {
     }
     return null;
   }
-  function hasDexSlot(dexId, sid, n, ver) {
-    return !!resolveDexKey(dexId, sid, n, ver);
+  function hasDexSlot(dexId, sid, n, ver, formId) {
+    return !!resolveDexKey(dexId, sid, n, ver, formId);
   }
 function isManualStandaloneBinder(b) {
   if (!b || cbIsFav(b)) return false;
@@ -673,13 +698,14 @@ function keyOf(id, c, ver) {
   var sid = sidOf(id, c);
   if (isDex(id)) {
     var bid = String(id || '').replace(/^dex:/, '') || (cur.binder && cur.binder.id) || 'shared';
+    var fId = (c && c._formId) || null;
     // Em modo compartilhado (leitura), resolve onde a marcação está salva
     if (SHARE) {
-      var resolved = resolveDexKey(bid, sid, String(c.n), ver);
-      return resolved || dexSlotKey(bid, sid, String(c.n), ver);
+      var resolved = resolveDexKey(bid, sid, String(c.n), ver, fId);
+      return resolved || dexSlotKey(bid, sid, String(c.n), ver, fId);
     }
-    // Em edição/uso normal, grava sempre na chave isolada desta Pokédex
-    return dexSlotKey(bid, sid, String(c.n), ver);
+    // Em edição/uso normal, grava sempre na chave isolada desta Pokédex (e da variação, se houver)
+    return dexSlotKey(bid, sid, String(c.n), ver, fId);
   }
   var mb = activeManualBinder(id);
   if (mb) {
@@ -1010,16 +1036,60 @@ var DEX_GEN_FALLBACK = [
     return item && item.formId ? String(item.formId) : String(item && item.dex != null ? item.dex : '');
   }
   function dexRange(b) { var f = b.filter_config || {}; return { from: f.dexFrom || 1, to: f.dexTo || (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL.length : 1025) }; }
+
+  // Monta a lista de vagas de uma Pokédex (Originais ou Originais + Variações)
+  function dexSpeciesForBinder(b) {
+    if (!b) return [];
+    if (isFormasDexBinder(b)) return formasCatalog();
+    if (typeof POKEDEX_NACIONAL === 'undefined') return [];
+
+    var rg = dexRange(b);
+    var baseList = POKEDEX_NACIONAL.filter(function (sp) {
+      return sp.dex >= rg.from && sp.dex <= rg.to;
+    });
+
+    if (getDexMode('dex:' + b.id) !== 'var') {
+      return baseList;
+    }
+
+    // Agrupa as formas alternativas pelo número da Pokédex (sp.dex)
+    var formasByDex = {};
+    formasCatalog().forEach(function (f) {
+      var d = Number(f.dex);
+      if (d >= rg.from && d <= rg.to) {
+        (formasByDex[d] = formasByDex[d] || []).push(f);
+      }
+    });
+
+    // Intercala cada forma logo após seu Pokémon original
+    var merged = [];
+    baseList.forEach(function (sp) {
+      merged.push(sp);
+      var extras = formasByDex[Number(sp.dex)];
+      if (extras && extras.length) {
+        extras.forEach(function (f) { merged.push(f); });
+      }
+    });
+    return merged;
+  }
+
   function dexResolve(b) {
-    var memo = {}, cards = [], byDex = {}, miss = 0, isForm = isFormasDexBinder(b);
+    var memo = {}, cards = [], byDex = {}, miss = 0;
+    var isForm = isFormasDexBinder(b);
+    var includeVars = isForm || getDexMode('dex:' + b.id) === 'var';
+
     (b.card_ids || []).forEach(function (r) {
+      // No modo "Originais", ignora cartas vinculadas a formId para não misturar no total
+      if (!includeVars && r.formId) return;
+
       if (!(r.set in memo)) { try { memo[r.set] = SET_CARDS_MAP[r.set]() || []; } catch (e) { memo[r.set] = []; } }
       var card = memo[r.set].filter(function (x) { return String(x.n) === String(r.n); })[0];
       if (!card) { miss++; return; }
-      var slotKey = isForm && r.formId ? String(r.formId) : String(r.dex);
+
+      var slotKey = r.formId ? String(r.formId) : String(r.dex);
       var c = Object.assign({}, card, {
         _set: r.set,
-        _k: r.set + '~' + card.n + (isForm && r.formId ? '~' + r.formId : ''),
+        _k: r.set + '~' + card.n + (r.formId ? '~' + r.formId : ''),
         _dex: Number(r.dex),
         _formId: r.formId || null
       });
@@ -1028,6 +1098,7 @@ var DEX_GEN_FALLBACK = [
     });
     return { cards: cards, byDex: byDex, pending: miss };
   }
+
   function loadDex() {
     var b = dexBinder(st.set);
     cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.species = [];
@@ -1040,9 +1111,9 @@ var DEX_GEN_FALLBACK = [
       return;
     }
     if (typeof POKEDEX_NACIONAL === 'undefined') { cur.d = null; cur.cards = []; return; }
-    var r = dexResolve(b), rg = dexRange(b);
+    var r = dexResolve(b);
     cur.cards = r.cards; cur.byDex = r.byDex; cur.pending = r.pending;
-    cur.species = POKEDEX_NACIONAL.filter(function (sp) { return sp.dex >= rg.from && sp.dex <= rg.to; });
+    cur.species = dexSpeciesForBinder(b);
     cur.d = { label: b.name, cards: r.cards, sections: [], dex: true };
     if (DEMO && !demoSet.size) cur.cards.forEach(function (c) { slotsOf(st.set, c).forEach(function (s) { if (window.__fnSeed() < 0.45) demoSet.add(keyOf(st.set, c, s.ver)); }); });
   }
@@ -1051,12 +1122,12 @@ var DEX_GEN_FALLBACK = [
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
     var sid = c._set || sidOf(st.set, c);
     return slotsOf('', c).some(function (s) {
-      return hasDexSlot(bid, sid, c.n, s.ver) || has(keyOf(st.set, c, s.ver));
+      return hasDexSlot(bid, sid, c.n, s.ver, c._formId) || has(keyOf(st.set, c, s.ver));
     });
   }
   function dexCalc(b) {
-    var isForm = isFormasDexBinder(b);
-    var r = dexResolve(b), rg = dexRange(b), totSp = isForm ? formasCatalog().length : (rg.to - rg.from + 1);
+    var spList = dexSpeciesForBinder(b);
+    var r = dexResolve(b), totSp = spList.length;
     var ownSp = 0, completeSp = 0, filled = 0, gotSlots = 0, totSlots = 0;
     var bid = b.id || 'shared';
 
@@ -1065,7 +1136,7 @@ var DEX_GEN_FALLBACK = [
       var sl = slotsOf('', c), any = false, all = sl.length > 0;
       sl.forEach(function (s) {
         totSlots++;
-        if (hasDexSlot(bid, c._set, c.n, s.ver) || has(keyOf('dex:' + bid, c, s.ver))) {
+        if (hasDexSlot(bid, c._set, c.n, s.ver, c._formId) || has(keyOf('dex:' + bid, c, s.ver))) {
           gotSlots++;
           any = true;
         } else {
@@ -1104,7 +1175,8 @@ var DEX_GEN_FALLBACK = [
 
   function dexProg(b) {
     var mode = getProgMode('dex:' + b.id);
-    var key = 'dex:' + b.id + ':' + mode;
+    var dMode = getDexMode('dex:' + b.id);
+    var key = 'dex:' + b.id + ':' + mode + ':' + dMode;
     if (progCache[key] !== undefined) return progCache[key];
     var c = dexCalc(b);
     var out = {
@@ -1145,7 +1217,7 @@ var DEX_GEN_FALLBACK = [
     var sl = slotsOf('', c);
     if (!sl.length) return false;
     var check = function (s) {
-      return hasDexSlot(bid, sid, c.n, s.ver) || has(keyOf(st.set, c, s.ver));
+      return hasDexSlot(bid, sid, c.n, s.ver, c._formId) || has(keyOf(st.set, c, s.ver));
     };
     return getProgMode(st.set) === 'cards' ? sl.some(check) : sl.every(check);
   }
@@ -1250,7 +1322,7 @@ var DEX_GEN_FALLBACK = [
       var sl = slotsOf(st.set, c), any = false;
       sl.forEach(function (s) {
         totSlots++;
-        if (hasDexSlot(bid, c._set || sidOf(st.set, c), c.n, s.ver) || has(keyOf(st.set, c, s.ver))) {
+        if (hasDexSlot(bid, c._set || sidOf(st.set, c), c.n, s.ver, c._formId) || has(keyOf(st.set, c, s.ver))) {
           gotSlots++;
           any = true;
         }
@@ -1272,15 +1344,23 @@ var DEX_GEN_FALLBACK = [
     var done = t > 0 && own >= t;
     var rem = t - own;
     var name = b ? b.name.replace(/^[^\wÀ-ú(]+/, '') : 'Pokédex';
+    var isVarMode = !isForm && getDexMode(st.set) === 'var';
+    var modeToggleHtml = (b && !isForm)
+      ? '<div class="fn-seg fn-seg-mini" role="group" aria-label="Exibir espécies">' +
+          '<button type="button" data-dexmode="orig" class="' + (!isVarMode ? 'is-on' : '') + '">Originais</button>' +
+          '<button type="button" data-dexmode="var" class="' + (isVarMode ? 'is-on' : '') + '">Variações</button>' +
+        '</div>'
+      : '';
 
     $('#fn-hero').innerHTML =
       '<div class="fn-hero-top">' +
         '<div>' +
           '<h1>' + esc(name) + '</h1>' +
-          '<p class="fn-hero-sub">' + (isForm ? 'Pokédex de Formas · ' : 'Pokédex · ') + t + ' ' + unitPl + ' · progresso isolado desta Pokédex</p>' +
+          '<p class="fn-hero-sub">' + (isForm ? 'Pokédex de Formas · ' : isVarMode ? 'Pokédex (Originais + Variações) · ' : 'Pokédex · ') + t + ' ' + unitPl + ' · progresso isolado desta Pokédex</p>' +
         '</div>' +
         '<div class="fn-hero-right">' +
           '<div class="fn-pct">' + pct + '<small>%</small></div>' +
+          modeToggleHtml +
         '</div>' +
       '</div>' +
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
@@ -1340,9 +1420,6 @@ var DEX_GEN_FALLBACK = [
           '<div class="mini"><i style="width:' + pForm.pct + '%"></i></div></span>' +
           '<span class="pc' + (pForm.pct ? '' : ' z') + '">' + pForm.pct + '%</span></button>');
       });
-    } else {
-      rows.push('<button type="button" class="fn-set" data-act="dexcreate" data-kind="formas" data-find="pokedex de formas mega alola galar hisui paldea gigantamax">' +
-        '<span class="em">' + MD_ICO('sparkles', { size: 18 }) + '</span><span class="tx"><b>Pokédex de Formas</b><small>Mega, Regionais &amp; Alternativas' + (totalFormas ? ' · ' + totalFormas + ' formas' : '') + '</small></span><span class="pc z">0%</span></button>');
     }
 
     bs.filter(function (b) { return isRegionalDexBinder(b); }).forEach(function (b) {
@@ -1375,11 +1452,8 @@ var DEX_GEN_FALLBACK = [
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para criar a sua Pokédex.'); return; }
     var have = dexBinders();
     var natList = have.filter(function (b) { return !isRegionalDexBinder(b) && !isFormasDexBinder(b); });
-    var formasList = have.filter(isFormasDexBinder);
-    var totalFormas = formasCatalog().length;
     var opts = [
-      { k: 'nat', t: 'Master Set Nacional', s: '1025 vagas (#1–#1025)', done: natList.length > 0, existing: natList[0] || null },
-      { k: 'formas', t: 'Pokédex de Formas', s: (totalFormas ? totalFormas + ' vagas · ' : '') + 'Mega Evoluções, Alola, Galar, Hisui, Paldea e Alternativas', done: formasList.length > 0, existing: formasList[0] || null }
+      { k: 'nat', t: 'Master Set Nacional', s: '1025 espécies (+ variações alternáveis)', done: natList.length > 0, existing: natList[0] || null }
     ];
     (typeof POKEDEX_GEN_RANGES !== 'undefined' ? POKEDEX_GEN_RANGES : []).forEach(function (g) {
       var ex = have.filter(function (b) { return isRegionalDexBinder(b) && b.filter_config.dexFrom === g.from && b.filter_config.dexTo === g.to; })[0] || null;
@@ -1513,6 +1587,8 @@ var DEX_GEN_FALLBACK = [
     })[0] || { dex: d, formId: formId || null, name: '#' + d };
     var list = dexCands(d);
     if (formId) {
+      var formOnly = list.filter(function (x) { return formCardScore(x.c, sp) > 0; });
+      if (formOnly.length) list = formOnly;
       list.sort(function (a, b) {
         var sa = formCardScore(a.c, sp), sb = formCardScore(b.c, sp);
         if (sa !== sb) return sb - sa;
@@ -1610,14 +1686,16 @@ var DEX_GEN_FALLBACK = [
   }
   function dexShareRefs() {
     var isForm = isFormasDexBinder(cur.binder);
+    var isVar = !isForm && getDexMode(st.set) === 'var';
     var byDex = {};
     (cur.binder.card_ids || []).forEach(function (r) {
-      var k = isForm && r.formId ? String(r.formId) : String(r.dex);
+      if (!isForm && !isVar && r.formId) return;
+      var k = r.formId ? String(r.formId) : String(r.dex);
       byDex[k] = r;
     });
     var rg = dexRange(cur.binder);
     var list = cur.species.map(function (sp) {
-      var k = isForm && sp.formId ? String(sp.formId) : String(sp.dex);
+      var k = sp.formId ? String(sp.formId) : String(sp.dex);
       var r = byDex[k];
       if (r) {
         var outRef = { set: r.set, n: r.n, dex: sp.dex };
@@ -1628,7 +1706,7 @@ var DEX_GEN_FALLBACK = [
       if (sp.formId) emptyRef.formId = sp.formId;
       return emptyRef;
     });
-    list.push({ _dex_meta: true, dexFrom: rg.from, dexTo: rg.to, formas: isForm });
+    list.push({ _dex_meta: true, dexFrom: rg.from, dexTo: rg.to, formas: isForm, dexMode: isVar ? 'var' : 'orig' });
     return list;
   }
 
@@ -3207,7 +3285,6 @@ async function runUndoBatchRemove() {
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
     var bid = (b && b.id) || String(st.set).replace(/^dex:/, '') || 'shared';
     var ids = (b.card_ids || []).slice(), added = 0, idx = dexIndex();
-    var isForm = isFormasDexBinder(b);
     cur.species.forEach(function (sp) {
       var slotKey = dexSlotKeyOf(sp);
       if (cur.byDex[slotKey]) return;
@@ -3220,7 +3297,8 @@ async function runUndoBatchRemove() {
           own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); })
         };
       });
-      var cands = isForm ? allCands.filter(function (x) { return x.fScore > 0; }) : allCands;
+      // Se a vaga tem formId (seja na Pokédex de Formas ou no modo Variações), filtra pela forma correspondente
+      var cands = sp.formId ? allCands.filter(function (x) { return x.fScore > 0; }) : allCands;
       if (!cands.length) return;
       var owned = cands.filter(function (x) { return x.own; }), pr = function (x) { return (typeof x.c.price === 'number' && x.c.price > 0) ? x.c.price : Infinity; };
       var pick = owned.length ? owned.reduce(function (m, x) { return pr(x) > pr(m) ? x : m; }, owned[0]) : cands.reduce(function (m, x) { return pr(x) < pr(m) ? x : m; }, cands[0]);
@@ -3540,7 +3618,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     var cardSt = (isCardMode && s.have > 0) ? 'have' : s.st;
     return '<article class="fn-card is-' + cardSt + '" data-n="' + esc(kId) + '">' +
       '<button type="button" class="fn-img" data-open="' + esc(kId) + '" aria-label="Ver ' + esc(nm) + '">' +
-      (c._dex ? '<span class="fn-dexn">#' + c._dex + '</span>' : '') +
+      (c._dex ? '<span class="fn-dexn">#' + c._dex + (c._formId ? ' · ' + esc((cur.species.filter(function (s) { return String(s.formId) === String(c._formId); })[0] || {}).name || 'Forma') : '') + '</span>' : '') +
       '<img loading="lazy" decoding="async" alt="' + esc(nm) + '" src="' + esc(imgSrc(cur.d, id, c)) + '">' +
       (isFav(c) ? '<span class="fn-fav" title="Nos seus Favoritos" aria-hidden="true">' + I('star', 12, { fill: true }) + '</span>' : '') +
       '<span class="fn-tick" aria-hidden="true">' + (cardSt === 'part' ? '½' : '✓') + '</span>' +
@@ -4500,7 +4578,7 @@ var shareCards = cbRefs();
     var sid = c._set || sidOf(id, c);
     return function (ver) {
       if (isDex(id)) {
-        return resolveDexKey(bid, sid, c.n, ver) || keyOf(id, c, ver);
+        return resolveDexKey(bid, sid, c.n, ver, c._formId) || keyOf(id, c, ver);
       }
       return keyOf(id, c, ver);
     };
@@ -4664,7 +4742,7 @@ var shareCards = cbRefs();
         var t = 0;
         var sid = c._set || sidOf(st.set, c);
         slotsOf(st.set, c).forEach(function (x) {
-          var k = isDex(st.set) ? (resolveDexKey(bid, sid, c.n, x.ver) || keyOf(st.set, c, x.ver)) : keyOf(st.set, c, x.ver);
+          var k = isDex(st.set) ? (resolveDexKey(bid, sid, c.n, x.ver, c._formId) || keyOf(st.set, c, x.ver)) : keyOf(st.set, c, x.ver);
           if (has(k)) t++;
         });
         if (t) cards++;
@@ -4688,7 +4766,7 @@ var shareCards = cbRefs();
   unbulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
     var sid = c._set || sidOf(id, c);
     slotsOf(id, c).forEach(function (x) {
-      var k = isDex(id) ? (resolveDexKey(bid, sid, c.n, x.ver) || keyOf(id, c, x.ver)) : keyOf(id, c, x.ver);
+      var k = isDex(id) ? (resolveDexKey(bid, sid, c.n, x.ver, c._formId) || keyOf(id, c, x.ver)) : keyOf(id, c, x.ver);
       if (seen[k] || !has(k)) return;
       seen[k] = true;
       var e = entryOf(k);
@@ -4885,7 +4963,7 @@ function bulkCondTargets() {
       if (!c) return;
       var sid = c._set || sidOf(id, c);
       slotsOf(id, c).forEach(function (s) {
-        var rk = resolveDexKey(bid, sid, c.n, s.ver) || keyOf(id, c, s.ver);
+        var rk = resolveDexKey(bid, sid, c.n, s.ver, c._formId) || keyOf(id, c, s.ver);
         pushTarget(rk, ck(c));
       });
     });
@@ -5637,9 +5715,21 @@ function openBlocks() {
         }
       }
       // 2. Tratamento dos demais controles da interface
-      var t = e.target.closest('[data-mark],[data-open],[data-pick],[data-close],[data-bnav],[data-pocket],[data-blk],[data-qty],[data-act],[data-dexpick],[data-progmode],[data-lotqty],[data-dellot]');
+      var t = e.target.closest('[data-mark],[data-open],[data-pick],[data-close],[data-bnav],[data-pocket],[data-blk],[data-qty],[data-act],[data-dexpick],[data-progmode],[data-dexmode],[data-lotqty],[data-dellot]');
       if (!t) { if (e.target.id === 'fn-overlay') closeSheet(); return; }
-if (t.dataset.progmode != null) {
+      if (t.dataset.dexmode != null) {
+        e.preventDefault();
+        e.stopPropagation();
+        setDexMode(st.set, t.dataset.dexmode);
+        st.bpage = 0;
+        progCache = {};
+        loadCur();
+        renderHero();
+        renderSide();
+        renderBody();
+        return;
+      }
+      if (t.dataset.progmode != null) {
         e.preventDefault();
         e.stopPropagation();
         setProgMode(st.set, t.dataset.progmode);
@@ -5648,7 +5738,7 @@ if (t.dataset.progmode != null) {
         renderSide();
         renderBody();
         return;
-      } 
+      }
       if (t.dataset.mark != null) { e.preventDefault(); mark(t.dataset.mark, t.dataset.ver); }
       else if (t.dataset.open != null) openDetail(t.dataset.open);
       else if (t.dataset.dexpick != null) { if (!SHARE) openDexPicker(Number(t.dataset.dexpick), t.dataset.dexform || null); }
@@ -5942,8 +6032,11 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
         if (k.indexOf('dex-') === 0) {
           var colonIdx = k.indexOf(':');
           if (colonIdx > 0) {
+            var headPart = k.slice(0, colonIdx);
             var basePart = k.slice(colonIdx + 1);
-            if (!dexAnyKeys.has(basePart)) dexAnyKeys.set(basePart, k);
+            var atIdx = headPart.indexOf('@');
+            var mapLookup = atIdx > 0 ? (headPart.slice(atIdx + 1) + '@' + basePart) : basePart;
+            if (!dexAnyKeys.has(mapLookup)) dexAnyKeys.set(mapLookup, k);
           }
         }
       }
@@ -6011,10 +6104,14 @@ var isFormasShare = isDexShare && ((dexMetaItem && dexMetaItem.formas) || ids.so
         st.set = (isDexShare ? 'dex:' : 'cb:') + 'shared';
         st.view = 'grid';
         st.pocket = { 2: '4', 3: '9', 4: '16', 6: '20b', 7: '12' }[row.layout] || '9';
+        if (isDexShare && dexMetaItem && dexMetaItem.dexMode === 'var') {
+          st.dexModes = Object.assign({}, st.dexModes || {}, { 'dex:shared': 'var' });
+        }
         if (!isDexShare && metaItem && metaItem.progMode === 'cards') {
           st.progModes = Object.assign({}, st.progModes || {}, { 'cb:shared': 'cards' });
         }
-      } else {
+      }
+      else {
         var m = raw.match(/^(.*?)(?:-(en|jp|cn))?$/);
         var base = (m && m[1]) || 'me04';
         var lang = (m && m[2]) || 'pt';
