@@ -284,14 +284,12 @@
 
     if (scope && scope.kind === 'dex') {
       var bid = scope.bid || 'shared';
-      var isVar = !!scope.isVar;
       (scope.species || []).forEach(function (sp) {
-        var sKey = dexSlotId(sp);
-        var c = scope.bySlot && scope.bySlot[sKey];
+        var c = scope.byDex && scope.byDex[sp.dex];
         if (!c) return;
         slotsOf(scope.id, c).forEach(function (s) {
           var sid = c._set || sidOf(scope.id, c);
-          var k = resolveDexKey(bid, sid, c.n, s.ver, isVar);
+          var k = resolveDexKey(bid, sid, c.n, s.ver);
           if (k) tallyByKey(k);
         });
       });
@@ -326,27 +324,26 @@
   // ── estado ─────────────────────────────────────────────────
   var defCols = innerWidth < 480 ? 3 : innerWidth < 800 ? 4 : innerWidth < 1200 ? 6 : 7;
   var st = {
-    set: (location.hash || '').replace('#', '') || 'home',
-    q: '', status: 'all', sort: 'num',
-    homeSort: LS.get('homeSort', 'created-desc'),
-    view: LS.get('view', 'grid'),
-    cols: LS.get('cols', defCols),
-    lang: LS.get('lang', 'pt'),
-    progMode: LS.get('progMode', 'slots'),
-    progModes: LS.get('progModes', {}),
-    dexModes: LS.get('dexModes', {}),
-    pocket: (function () { var p = String(LS.get('pocket', '9')); return p === '20a' ? '20b' : p; })(),
-    focus: false,
-    tableFocus: LS.get('tableFocus', false),
-    sideCollapsed: LS.get('sideCollapsed', false),
-    artist: '',
-    bpage: 0,
-    collapsedSecs: {}
-  };
+  set: (location.hash || '').replace('#', '') || 'home',
+  q: '', status: 'all', sort: 'num',
+  homeSort: LS.get('homeSort', 'created-desc'),
+  view: LS.get('view', 'grid'),
+  cols: LS.get('cols', defCols),
+  lang: LS.get('lang', 'pt'),
+  progMode: LS.get('progMode', 'slots'),
+  progModes: LS.get('progModes', {}),
+  pocket: (function () { var p = String(LS.get('pocket', '9')); return p === '20a' ? '20b' : p; })(),
+  focus: false,
+  tableFocus: LS.get('tableFocus', false),
+  sideCollapsed: LS.get('sideCollapsed', false),
+  artist: '',
+  bpage: 0,
+  collapsedSecs: {}
+};
 
-  function secKey(lbl) {
-    return String(lbl || '').replace(/^[^\wÀ-ú]+/, '').trim();
-  }
+function secKey(lbl) {
+  return String(lbl || '').replace(/^[^\wÀ-ú]+/, '').trim();
+}
   var POCKETS = [{ id: '4', cols: 2, per: 4, label: '2×2' }, { id: '9', cols: 3, per: 9, label: '3×3' }, { id: '12', cols: 4, per: 12, label: '4×3' },
     { id: '16', cols: 4, per: 16, label: '4×4' }, { id: '20b', cols: 5, per: 20, label: '5×4' }];
   function pocketCfg() { return POCKETS.filter(function (p) { return p.id === String(st.pocket); })[0] || POCKETS[1]; }
@@ -392,27 +389,6 @@
     LS.set('progModes', next);
   }
 
-  // ── Modo da Pokédex: Espécies (standard) vs Com Variações (variants) ──
-  function getDexMode(id) {
-    var target = id || st.set;
-    if (SHARE && SHARE.dex && SHARE.dexMode) return SHARE.dexMode;
-    var map = st.dexModes || {};
-    var k = progScopeId(target);
-    return map[k] === 'variants' ? 'variants' : 'standard';
-  }
-
-  function setDexMode(id, mode) {
-    var m = mode === 'variants' ? 'variants' : 'standard';
-    var next = Object.assign({}, st.dexModes || {});
-    next[progScopeId(id)] = m;
-    st.dexModes = next;
-    LS.set('dexModes', next);
-  }
-
-  function isDexVariants(id) {
-    return getDexMode(id) === 'variants';
-  }
-
   function tagDuplicateCards(cards, defaultSet) {
     var seen = {};
     return (cards || []).map(function (c) {
@@ -438,177 +414,88 @@
   var SHARE = null;
 
   var manualOwnedMemory = {};
-  var manualSaveQueues = {};
-  var lastManualSaveTs = 0;
+var manualSaveQueues = {};
+var lastManualSaveTs = 0;
 
-  function manualMapOf(b) {
-    if (!b) return {};
-    var bid = String(b.id);
-    if (!SHARE && manualOwnedMemory[bid]) {
-      return manualOwnedMemory[bid];
-    }
-    var cfg = b.filter_config || {};
-    return (cfg.manual_owned && typeof cfg.manual_owned === 'object') ? cfg.manual_owned : {};
+function manualMapOf(b) {
+  if (!b) return {};
+  var bid = String(b.id);
+  if (!SHARE && manualOwnedMemory[bid]) {
+    return manualOwnedMemory[bid];
   }
+  var cfg = b.filter_config || {};
+  return (cfg.manual_owned && typeof cfg.manual_owned === 'object') ? cfg.manual_owned : {};
+}
 
-  function manualEntryByKey(b, key) {
-    var map = manualMapOf(b);
-    var raw = map[key];
-    if (!raw) return null;
-    var q = Number(raw.qty);
-    if (!isFinite(q) || q <= 0) q = 1;
-    return { qty: q, origins: Array.isArray(raw.origins) ? raw.origins.slice() : [] };
+function manualEntryByKey(b, key) {
+  var map = manualMapOf(b);
+  var raw = map[key];
+  if (!raw) return null;
+  var q = Number(raw.qty);
+  if (!isFinite(q) || q <= 0) q = 1;
+  return { qty: q, origins: Array.isArray(raw.origins) ? raw.origins.slice() : [] };
+}
+
+function applyManualBinderLocal(b, nextMap) {
+  var bid = String(b.id);
+  manualOwnedMemory[bid] = Object.assign({}, nextMap);
+
+  var latest = cbById(bid) || b;
+  var cfg = Object.assign({}, (latest && latest.filter_config) || {}, { manual_owned: manualOwnedMemory[bid] });
+  var nb = Object.assign({}, latest, { filter_config: cfg });
+
+  if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
+    var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
+    if (idx >= 0) customBinders[idx] = nb;
   }
-
-  function applyManualBinderLocal(b, nextMap) {
-    var bid = String(b.id);
-    manualOwnedMemory[bid] = Object.assign({}, nextMap);
-
-    var latest = cbById(bid) || b;
-    var cfg = Object.assign({}, (latest && latest.filter_config) || {}, { manual_owned: manualOwnedMemory[bid] });
-    var nb = Object.assign({}, latest, { filter_config: cfg });
-
-    if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-      var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
-      if (idx >= 0) customBinders[idx] = nb;
-    }
-    if (cur.binder && String(cur.binder.id) === bid) {
-      cur.binder = nb;
-    }
-    return nb;
+  if (cur.binder && String(cur.binder.id) === bid) {
+    cur.binder = nb;
   }
+  return nb;
+}
 
-  async function persistManualFilterConfig(target, nextCfg) {
-    if (DEMO) {
-      return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
-    }
-    if (typeof sbClient !== 'undefined' && sbClient && loggedIn()) {
-      var res = await sbClient
-        .from('custom_binders')
-        .update({ filter_config: nextCfg })
-        .eq('id', target.id)
-        .eq('user_id', uid())
-        .select('*')
-        .single();
-      if (!res.error && res.data) {
-        return res.data;
-      }
-    }
+async function persistManualFilterConfig(target, nextCfg) {
+  if (DEMO) {
     return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
   }
-
-  function flushManualBinderQueue(bid) {
-    var q = manualSaveQueues[bid];
-    if (!q || q.inFlight) return;
-
-    q.inFlight = true;
-    q.dirty = false;
-
-    var target = cbById(bid);
-    if (!target) {
-      q.inFlight = false;
-      return;
+  if (typeof sbClient !== 'undefined' && sbClient && loggedIn()) {
+    var res = await sbClient
+      .from('custom_binders')
+      .update({ filter_config: nextCfg })
+      .eq('id', target.id)
+      .eq('user_id', uid())
+      .select('*')
+      .single();
+    if (!res.error && res.data) {
+      return res.data;
     }
+  }
+  return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
+}
 
-    var snapshotMap = Object.assign({}, manualMapOf(target));
-    var nextCfg = Object.assign({}, target.filter_config || {}, { manual_owned: snapshotMap });
+function flushManualBinderQueue(bid) {
+  var q = manualSaveQueues[bid];
+  if (!q || q.inFlight) return;
 
-    persistManualFilterConfig(target, nextCfg).then(function (saved) {
-      lastManualSaveTs = Date.now();
-      if (saved) {
-        var freshest = cbById(bid) || target;
-        var freshestMap = Object.assign({}, manualMapOf(freshest));
-        manualOwnedMemory[bid] = freshestMap;
+  q.inFlight = true;
+  q.dirty = false;
 
-        var merged = Object.assign({}, freshest, saved, {
-          filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
-        });
-        if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-          var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
-          if (idx >= 0) customBinders[idx] = merged;
-        }
-        if (cur.binder && String(cur.binder.id) === bid) {
-          cur.binder = merged;
-        }
-        q.lastConfirmedMap = Object.assign({}, snapshotMap);
-      } else {
-        if (!q.dirty && q.lastConfirmedMap) {
-          applyManualBinderLocal(target, Object.assign({}, q.lastConfirmedMap));
-          if (isCb(st.set) && cur.binder && String(cur.binder.id) === bid) {
-            progCache = {};
-            renderHero();
-            renderBody();
-            renderSide();
-          }
-        }
-        toast('Não foi possível salvar. Tente de novo.');
-      }
-    }).finally(function () {
-      q.inFlight = false;
-      lastManualSaveTs = Date.now();
-      if (q.dirty) {
-        flushManualBinderQueue(bid);
-      }
-    });
+  var target = cbById(bid);
+  if (!target) {
+    q.inFlight = false;
+    return;
   }
 
-  function enqueueManualEntry(b, key, qty, origins) {
-    if (!b || SHARE) return;
-    var bid = String(b.id);
-    var latest = cbById(bid) || b;
+  var snapshotMap = Object.assign({}, manualMapOf(target));
+  var nextCfg = Object.assign({}, target.filter_config || {}, { manual_owned: snapshotMap });
 
-    if (!manualSaveQueues[bid]) {
-      manualSaveQueues[bid] = {
-        inFlight: false,
-        dirty: false,
-        lastConfirmedMap: Object.assign({}, manualMapOf(latest))
-      };
-    }
-
-    var nextMap = Object.assign({}, manualMapOf(latest));
-    if (qty <= 0) {
-      delete nextMap[key];
-    } else {
-      nextMap[key] = { qty: Number(qty) || 1, origins: Array.isArray(origins) ? origins.slice() : [] };
-    }
-
-    applyManualBinderLocal(latest, nextMap);
-    manualSaveQueues[bid].dirty = true;
-    flushManualBinderQueue(bid);
-  }
-
-  function has(key) {
-    if (String(key).indexOf('mcb:') === 0) {
-      var parts = String(key).split(':');
-      var b = cbById(parts[1]);
-      return !!(b && manualEntryByKey(b, key));
-    }
-    if (DEMO) return demoSet.has(key);
-    if (SHARE) return SHARE.keys.has(key);
-    return typeof collected !== 'undefined' && collected.has(key);
-  }
-
-  async function saveManualMapBatch(b, nextMap) {
-    if (!b || SHARE) return null;
-    var bid = String(b.id);
-    var latest = cbById(bid) || b;
-    var prevMap = Object.assign({}, manualMapOf(latest));
-
-    if (!manualSaveQueues[bid]) {
-      manualSaveQueues[bid] = { inFlight: false, dirty: false, lastConfirmedMap: prevMap };
-    }
-    manualSaveQueues[bid].dirty = false;
-
-    applyManualBinderLocal(latest, nextMap);
-    var nextCfg = Object.assign({}, latest.filter_config || {}, { manual_owned: Object.assign({}, nextMap) });
-
-    var saved = await persistManualFilterConfig(latest, nextCfg);
+  persistManualFilterConfig(target, nextCfg).then(function (saved) {
     lastManualSaveTs = Date.now();
-
     if (saved) {
-      manualSaveQueues[bid].lastConfirmedMap = Object.assign({}, nextMap);
-      var freshest = cbById(bid) || latest;
+      var freshest = cbById(bid) || target;
       var freshestMap = Object.assign({}, manualMapOf(freshest));
+      manualOwnedMemory[bid] = freshestMap;
+
       var merged = Object.assign({}, freshest, saved, {
         filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
       });
@@ -619,30 +506,119 @@
       if (cur.binder && String(cur.binder.id) === bid) {
         cur.binder = merged;
       }
-      return merged;
+      q.lastConfirmedMap = Object.assign({}, snapshotMap);
     } else {
-      applyManualBinderLocal(latest, prevMap);
-      return null;
+      if (!q.dirty && q.lastConfirmedMap) {
+        applyManualBinderLocal(target, Object.assign({}, q.lastConfirmedMap));
+        if (isCb(st.set) && cur.binder && String(cur.binder.id) === bid) {
+          progCache = {};
+          renderHero();
+          renderBody();
+          renderSide();
+        }
+      }
+      toast('Não foi possível salvar. Tente de novo.');
     }
+  }).finally(function () {
+    q.inFlight = false;
+    lastManualSaveTs = Date.now();
+    if (q.dirty) {
+      flushManualBinderQueue(bid);
+    }
+  });
+}
+
+function enqueueManualEntry(b, key, qty, origins) {
+  if (!b || SHARE) return;
+  var bid = String(b.id);
+  var latest = cbById(bid) || b;
+
+  if (!manualSaveQueues[bid]) {
+    manualSaveQueues[bid] = {
+      inFlight: false,
+      dirty: false,
+      lastConfirmedMap: Object.assign({}, manualMapOf(latest))
+    };
   }
 
-  function entryOf(key) {
-    if (String(key).indexOf('mcb:') === 0) {
-      var parts = String(key).split(':');
-      var b = cbById(parts[1]);
-      return (b && manualEntryByKey(b, key)) || { qty: 0, origins: [] };
-    }
-    if (SHARE) {
-      if (SHARE.entries && SHARE.entries.has(key)) {
-        var se = SHARE.entries.get(key);
-        return { qty: se.qty || 1, origins: (se.origins || []).slice() };
-      }
-      return { qty: SHARE.keys.has(key) ? 1 : 0, origins: [] };
-    }
-    if (DEMO) return demoSet.has(key) ? (demoQty.get(key) || { qty: 1, origins: [] }) : { qty: 0, origins: [] };
-    if (typeof collectedQty !== 'undefined' && collectedQty.has(key)) { var e = collectedQty.get(key); return { qty: e.qty || 1, origins: (e.origins || []).slice() }; }
-    return { qty: has(key) ? 1 : 0, origins: [] };
+  var nextMap = Object.assign({}, manualMapOf(latest));
+  if (qty <= 0) {
+    delete nextMap[key];
+  } else {
+    nextMap[key] = { qty: Number(qty) || 1, origins: Array.isArray(origins) ? origins.slice() : [] };
   }
+
+  applyManualBinderLocal(latest, nextMap);
+  manualSaveQueues[bid].dirty = true;
+  flushManualBinderQueue(bid);
+}
+
+function has(key) {
+  if (String(key).indexOf('mcb:') === 0) {
+    var parts = String(key).split(':');
+    var b = cbById(parts[1]);
+    return !!(b && manualEntryByKey(b, key));
+  }
+  if (DEMO) return demoSet.has(key);
+  if (SHARE) return SHARE.keys.has(key);
+  return typeof collected !== 'undefined' && collected.has(key);
+}
+
+async function saveManualMapBatch(b, nextMap) {
+  if (!b || SHARE) return null;
+  var bid = String(b.id);
+  var latest = cbById(bid) || b;
+  var prevMap = Object.assign({}, manualMapOf(latest));
+
+  if (!manualSaveQueues[bid]) {
+    manualSaveQueues[bid] = { inFlight: false, dirty: false, lastConfirmedMap: prevMap };
+  }
+  manualSaveQueues[bid].dirty = false;
+
+  applyManualBinderLocal(latest, nextMap);
+  var nextCfg = Object.assign({}, latest.filter_config || {}, { manual_owned: Object.assign({}, nextMap) });
+
+  var saved = await persistManualFilterConfig(latest, nextCfg);
+  lastManualSaveTs = Date.now();
+
+  if (saved) {
+    manualSaveQueues[bid].lastConfirmedMap = Object.assign({}, nextMap);
+    var freshest = cbById(bid) || latest;
+    var freshestMap = Object.assign({}, manualMapOf(freshest));
+    var merged = Object.assign({}, freshest, saved, {
+      filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
+    });
+    if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
+      var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
+      if (idx >= 0) customBinders[idx] = merged;
+    }
+    if (cur.binder && String(cur.binder.id) === bid) {
+      cur.binder = merged;
+    }
+    return merged;
+  } else {
+    applyManualBinderLocal(latest, prevMap);
+    return null;
+  }
+}
+
+function entryOf(key) {
+  if (String(key).indexOf('mcb:') === 0) {
+    var parts = String(key).split(':');
+    var b = cbById(parts[1]);
+    return (b && manualEntryByKey(b, key)) || { qty: 0, origins: [] };
+  }
+  if (SHARE) {
+    if (SHARE.entries && SHARE.entries.has(key)) {
+      var se = SHARE.entries.get(key);
+      return { qty: se.qty || 1, origins: (se.origins || []).slice() };
+    }
+    return { qty: SHARE.keys.has(key) ? 1 : 0, origins: [] };
+  }
+  if (DEMO) return demoSet.has(key) ? (demoQty.get(key) || { qty: 1, origins: [] }) : { qty: 0, origins: [] };
+  if (typeof collectedQty !== 'undefined' && collectedQty.has(key)) { var e = collectedQty.get(key); return { qty: e.qty || 1, origins: (e.origins || []).slice() }; }
+  return { qty: has(key) ? 1 : 0, origins: [] };
+}
   function ck(c) { return c._k || c.n; }
   function sidOf(id, c) { return (c && (c._set || c._setId)) || id; }
   function findCard(k) {
@@ -654,24 +630,12 @@
     if (sid === 'cel30jp' || sid === 'cel30cn') return '';
     var l = effLang(sid); return l === 'pt' ? '' : '-' + l;
   }
-
-  // Chaves isoladas para Pokédex: separa o modo Espécies ('dex-{id}:') do modo Variações ('dexv-{id}:')
-  function dexSlotKey(dexId, sid, n, ver, isVar) {
+  function dexSlotKey(dexId, sid, n, ver) {
     var base = slotKey(sid + ':', n, ver);
-    var prefix = isVar ? 'dexv-' : 'dex-';
-    return prefix + String(dexId || 'shared') + ':' + base;
+    return 'dex-' + String(dexId || 'shared') + ':' + base;
   }
-  function resolveDexKey(dexId, sid, n, ver, isVar) {
+  function resolveDexKey(dexId, sid, n, ver) {
     var base = slotKey(sid + ':', n, ver);
-    if (isVar) {
-      if (dexId && has('dexv-' + String(dexId) + ':' + base)) return 'dexv-' + String(dexId) + ':' + base;
-      if (has('dexv-shared:' + base)) return 'dexv-shared:' + base;
-      if (SHARE && SHARE.dexVarAnyKeys) {
-        var hitV = SHARE.dexVarAnyKeys.get(base);
-        if (hitV) return hitV;
-      }
-      return null;
-    }
     if (dexId && has('dex-' + String(dexId) + ':' + base)) return 'dex-' + String(dexId) + ':' + base;
     if (has('dex-shared:' + base)) return 'dex-shared:' + base;
     if (SHARE && SHARE.dexAnyKeys) {
@@ -680,53 +644,54 @@
     }
     return null;
   }
-  function hasDexSlot(dexId, sid, n, ver, isVar) {
-    return !!resolveDexKey(dexId, sid, n, ver, isVar);
+  function hasDexSlot(dexId, sid, n, ver) {
+    return !!resolveDexKey(dexId, sid, n, ver);
   }
-  function isManualStandaloneBinder(b) {
-    if (!b || cbIsFav(b)) return false;
-    var t = cbType(b);
-    return !t || t === 'manual';
-  }
+function isManualStandaloneBinder(b) {
+  if (!b || cbIsFav(b)) return false;
+  var t = cbType(b);
+  return !t || t === 'manual';
+}
 
-  function activeManualBinder(id) {
-    var targetId = id || st.set;
-    if (!isCb(targetId)) return null;
-    var b = (cur.binder && 'cb:' + String(cur.binder.id) === String(targetId))
-      ? cur.binder
-      : cbBinder(targetId);
-    return isManualStandaloneBinder(b) ? b : null;
-  }
+function activeManualBinder(id) {
+  var targetId = id || st.set;
+  if (!isCb(targetId)) return null;
+  var b = (cur.binder && 'cb:' + String(cur.binder.id) === String(targetId))
+    ? cur.binder
+    : cbBinder(targetId);
+  return isManualStandaloneBinder(b) ? b : null;
+}
 
-  function manualSlotKey(sid, c, ver) {
-    var nStr = String(c && c.n != null ? c.n : c);
-    var langSuffix = (c && c._lang && c._lang !== 'pt') ? ('@' + c._lang) : '';
-    var dupSuffix = (c && c._dupIdx > 0) ? ('#d' + c._dupIdx) : '';
-    return slotKey(sid + ':', nStr + langSuffix + dupSuffix, ver);
-  }
+function manualSlotKey(sid, c, ver) {
+  var nStr = String(c && c.n != null ? c.n : c);
+  var langSuffix = (c && c._lang && c._lang !== 'pt') ? ('@' + c._lang) : '';
+  var dupSuffix = (c && c._dupIdx > 0) ? ('#d' + c._dupIdx) : '';
+  return slotKey(sid + ':', nStr + langSuffix + dupSuffix, ver);
+}
 
-  function keyOf(id, c, ver) {
-    var sid = sidOf(id, c);
-    if (isDex(id)) {
-      var bid = String(id || '').replace(/^dex:/, '') || (cur.binder && cur.binder.id) || 'shared';
-      var isVar = isDexVariants(id);
-      if (SHARE) {
-        var resolved = resolveDexKey(bid, sid, String(c.n), ver, isVar);
-        return resolved || dexSlotKey(bid, sid, String(c.n), ver, isVar);
-      }
-      return dexSlotKey(bid, sid, String(c.n), ver, isVar);
+function keyOf(id, c, ver) {
+  var sid = sidOf(id, c);
+  if (isDex(id)) {
+    var bid = String(id || '').replace(/^dex:/, '') || (cur.binder && cur.binder.id) || 'shared';
+    // Em modo compartilhado (leitura), resolve onde a marcação está salva
+    if (SHARE) {
+      var resolved = resolveDexKey(bid, sid, String(c.n), ver);
+      return resolved || dexSlotKey(bid, sid, String(c.n), ver);
     }
-    var mb = activeManualBinder(id);
-    if (mb) {
-      return 'mcb:' + String(mb.id) + ':' + manualSlotKey(sid, c, ver);
-    }
-    // Favoritos (cb:*) e Pokémon (pk:*) continuam usando a chave da coleção principal
-    if (isCb(id) || isPk(id)) {
-      var sfx = (c && c._lang) ? langSfxFor(sid, c._lang) : '';
-      return slotKey(sid + sfx + ':', String(c.n), ver);
-    }
-    return slotKey(sid + (c._k ? '' : langSfx(sid)) + ':', String(c.n), ver);
+    // Em edição/uso normal, grava sempre na chave isolada desta Pokédex
+    return dexSlotKey(bid, sid, String(c.n), ver);
   }
+  var mb = activeManualBinder(id);
+  if (mb) {
+    return 'mcb:' + String(mb.id) + ':' + manualSlotKey(sid, c, ver);
+  }
+  // Favoritos (cb:*) e Pokémon (pk:*) continuam usando a chave da coleção principal
+  if (isCb(id) || isPk(id)) {
+    var sfx = (c && c._lang) ? langSfxFor(sid, c._lang) : '';
+    return slotKey(sid + sfx + ':', String(c.n), ver);
+  }
+  return slotKey(sid + (c._k ? '' : langSfx(sid)) + ':', String(c.n), ver);
+}
 
   function priceOf(id, c, sl) {
     var base = (sl && sl.price != null) ? sl.price : c.price;
@@ -816,271 +781,6 @@
     } catch (e) { }
     dexMemo.set(c, v); return v;
   }
-
-  // ── Variações Regionais e Formas Alternativas na Pokédex ──────────────
-  // Mapeia formas regionais/alternativas associadas a cada #dex na ordem da Pokédex Nacional
-  var DEX_EXTRA_FORMS = {
-    19: [{ id: 'alola', label: 'Rattata de Alola', artId: 10091 }],
-    20: [{ id: 'alola', label: 'Raticate de Alola', artId: 10092 }],
-    26: [{ id: 'alola', label: 'Raichu de Alola', artId: 10100 }],
-    27: [{ id: 'alola', label: 'Sandshrew de Alola', artId: 10101 }],
-    28: [{ id: 'alola', label: 'Sandslash de Alola', artId: 10102 }],
-    37: [{ id: 'alola', label: 'Vulpix de Alola', artId: 10103 }],
-    38: [{ id: 'alola', label: 'Ninetales de Alola', artId: 10104 }],
-    50: [{ id: 'alola', label: 'Diglett de Alola', artId: 10105 }],
-    51: [{ id: 'alola', label: 'Dugtrio de Alola', artId: 10106 }],
-    52: [
-      { id: 'alola', label: 'Meowth de Alola', artId: 10107 },
-      { id: 'galar', label: 'Meowth de Galar', artId: 10161 }
-    ],
-    53: [{ id: 'alola', label: 'Persian de Alola', artId: 10108 }],
-    58: [{ id: 'hisui', label: 'Growlithe de Hisui', artId: 10229 }],
-    59: [{ id: 'hisui', label: 'Arcanine de Hisui', artId: 10230 }],
-    74: [{ id: 'alola', label: 'Geodude de Alola', artId: 10109 }],
-    75: [{ id: 'alola', label: 'Graveler de Alola', artId: 10110 }],
-    76: [{ id: 'alola', label: 'Golem de Alola', artId: 10111 }],
-    77: [{ id: 'galar', label: 'Ponyta de Galar', artId: 10162 }],
-    78: [{ id: 'galar', label: 'Rapidash de Galar', artId: 10163 }],
-    79: [{ id: 'galar', label: 'Slowpoke de Galar', artId: 10164 }],
-    80: [{ id: 'galar', label: 'Slowbro de Galar', artId: 10165 }],
-    83: [{ id: 'galar', label: "Farfetch'd de Galar", artId: 10166 }],
-    88: [{ id: 'alola', label: 'Grimer de Alola', artId: 10112 }],
-    89: [{ id: 'alola', label: 'Muk de Alola', artId: 10113 }],
-    100: [{ id: 'hisui', label: 'Voltorb de Hisui', artId: 10231 }],
-    101: [{ id: 'hisui', label: 'Electrode de Hisui', artId: 10232 }],
-    103: [{ id: 'alola', label: 'Exeggutor de Alola', artId: 10114 }],
-    105: [{ id: 'alola', label: 'Marowak de Alola', artId: 10115 }],
-    110: [{ id: 'galar', label: 'Weezing de Galar', artId: 10167 }],
-    122: [{ id: 'galar', label: 'Mr. Mime de Galar', artId: 10168 }],
-    128: [
-      { id: 'paldea-combat', label: 'Tauros de Paldea (Combate)', artId: 10250 },
-      { id: 'paldea-blaze', label: 'Tauros de Paldea (Ígneo)', artId: 10251 },
-      { id: 'paldea-aqua', label: 'Tauros de Paldea (Aquático)', artId: 10252 }
-    ],
-    144: [{ id: 'galar', label: 'Articuno de Galar', artId: 10169 }],
-    145: [{ id: 'galar', label: 'Zapdos de Galar', artId: 10170 }],
-    146: [{ id: 'galar', label: 'Moltres de Galar', artId: 10171 }],
-    157: [{ id: 'hisui', label: 'Typhlosion de Hisui', artId: 10233 }],
-    194: [{ id: 'paldea', label: 'Wooper de Paldea', artId: 10253 }],
-    199: [{ id: 'galar', label: 'Slowking de Galar', artId: 10172 }],
-    211: [{ id: 'hisui', label: 'Qwilfish de Hisui', artId: 10234 }],
-    215: [{ id: 'hisui', label: 'Sneasel de Hisui', artId: 10235 }],
-    222: [{ id: 'galar', label: 'Corsola de Galar', artId: 10173 }],
-    263: [{ id: 'galar', label: 'Zigzagoon de Galar', artId: 10174 }],
-    264: [{ id: 'galar', label: 'Linoone de Galar', artId: 10175 }],
-    386: [
-      { id: 'attack', label: 'Deoxys (Forma Ataque)', artId: 10001 },
-      { id: 'defense', label: 'Deoxys (Forma Defesa)', artId: 10002 },
-      { id: 'speed', label: 'Deoxys (Forma Velocidade)', artId: 10003 }
-    ],
-    413: [
-      { id: 'sandy', label: 'Wormadam (Manto Arenoso)', artId: 10004 },
-      { id: 'trash', label: 'Wormadam (Manto Lixo)', artId: 10005 }
-    ],
-    479: [
-      { id: 'heat', label: 'Rotom Calor', artId: 10008 },
-      { id: 'wash', label: 'Rotom Lavagem', artId: 10009 },
-      { id: 'frost', label: 'Rotom Geada', artId: 10010 },
-      { id: 'fan', label: 'Rotom Ventilador', artId: 10011 },
-      { id: 'mow', label: 'Rotom Corte', artId: 10012 }
-    ],
-    483: [{ id: 'origin', label: 'Dialga (Forma Origem)', artId: 10245 }],
-    484: [{ id: 'origin', label: 'Palkia (Forma Origem)', artId: 10246 }],
-    487: [{ id: 'origin', label: 'Giratina (Forma Origem)', artId: 10007 }],
-    492: [{ id: 'sky', label: 'Shaymin (Forma Céu)', artId: 10006 }],
-    503: [{ id: 'hisui', label: 'Samurott de Hisui', artId: 10236 }],
-    549: [{ id: 'hisui', label: 'Lilligant de Hisui', artId: 10237 }],
-    550: [{ id: 'white-striped', label: 'Basculin (Listra Branca)', artId: 10247 }],
-    554: [{ id: 'galar', label: 'Darumaka de Galar', artId: 10176 }],
-    555: [{ id: 'galar', label: 'Darmanitan de Galar', artId: 10177 }],
-    562: [{ id: 'galar', label: 'Yamask de Galar', artId: 10179 }],
-    570: [{ id: 'hisui', label: 'Zorua de Hisui', artId: 10238 }],
-    571: [{ id: 'hisui', label: 'Zoroark de Hisui', artId: 10239 }],
-    618: [{ id: 'galar', label: 'Stunfisk de Galar', artId: 10180 }],
-    628: [{ id: 'hisui', label: 'Braviary de Hisui', artId: 10240 }],
-    641: [{ id: 'therian', label: 'Tornadus (Forma Therian)', artId: 10019 }],
-    642: [{ id: 'therian', label: 'Thundurus (Forma Therian)', artId: 10020 }],
-    645: [{ id: 'therian', label: 'Landorus (Forma Therian)', artId: 10021 }],
-    646: [
-      { id: 'white', label: 'Kyurem Branco', artId: 10023 },
-      { id: 'black', label: 'Kyurem Preto', artId: 10022 }
-    ],
-    658: [{ id: 'ash', label: 'Ash-Greninja', artId: 10117 }],
-    705: [{ id: 'hisui', label: 'Sliggoo de Hisui', artId: 10241 }],
-    706: [{ id: 'hisui', label: 'Goodra de Hisui', artId: 10242 }],
-    713: [{ id: 'hisui', label: 'Avalugg de Hisui', artId: 10243 }],
-    718: [
-      { id: '10', label: 'Zygarde (10%)', artId: 10118 },
-      { id: 'complete', label: 'Zygarde (Forma Completa)', artId: 10120 }
-    ],
-    720: [{ id: 'unbound', label: 'Hoopa Libertado', artId: 10086 }],
-    724: [{ id: 'hisui', label: 'Decidueye de Hisui', artId: 10244 }],
-    741: [
-      { id: 'pom-pom', label: 'Oricorio (Estilo Pom-Pom)', artId: 10123 },
-      { id: 'pau', label: "Oricorio (Estilo Pa'u)", artId: 10124 },
-      { id: 'sensu', label: 'Oricorio (Estilo Sensu)', artId: 10125 }
-    ],
-    745: [
-      { id: 'midnight', label: 'Lycanroc (Forma Meia-Noite)', artId: 10126 },
-      { id: 'dusk', label: 'Lycanroc (Forma Crepúsculo)', artId: 10152 }
-    ],
-    746: [{ id: 'school', label: 'Wishiwashi (Forma Cardume)', artId: 10127 }],
-    800: [
-      { id: 'dusk', label: 'Necrozma (Juba Crepúsculo)', artId: 10155 },
-      { id: 'dawn', label: 'Necrozma (Asas Alvorada)', artId: 10156 },
-      { id: 'ultra', label: 'Ultra Necrozma', artId: 10157 }
-    ],
-    849: [{ id: 'low-key', label: 'Toxtricity (Forma Grave)', artId: 10184 }],
-    892: [{ id: 'rapid-strike', label: 'Urshifu (Estilo Golpe Fluido)', artId: 10191 }],
-    898: [
-      { id: 'ice', label: 'Calyrex Cavaleiro Glacial', artId: 10193 },
-      { id: 'shadow', label: 'Calyrex Cavaleiro Espectral', artId: 10194 }
-    ],
-    901: [{ id: 'bloodmoon', label: 'Ursaluna (Lua Sangrenta)', artId: 10272 }],
-    905: [{ id: 'therian', label: 'Enamorus (Forma Therian)', artId: 10249 }],
-    964: [{ id: 'hero', label: 'Palafin (Forma Herói)', artId: 10256 }],
-    1017: [
-      { id: 'wellspring', label: 'Ogerpon (Máscara Nascente)', artId: 10273 },
-      { id: 'hearthflame', label: 'Ogerpon (Máscara Fornalha)', artId: 10274 },
-      { id: 'cornerstone', label: 'Ogerpon (Máscara Alicerce)', artId: 10275 }
-    ]
-  };
-
-  function detectCardVariantId(c) {
-    if (!c) return null;
-    var raw = normTxt((c.name || '') + ' ' + (c.nameEn || ''));
-    var d = dexOf(c);
-
-    // Formas regionais (Alola, Galar, Hisui, Paldea)
-    if (/\b(alola|alolan)\b/.test(raw)) return 'alola';
-    if (/\b(galar|galarian)\b/.test(raw)) return 'galar';
-    if (/\b(hisui|hisuian)\b/.test(raw)) return 'hisui';
-    if (/\b(paldea|paldean)\b/.test(raw)) {
-      if (d === 128) {
-        if (/\b(blaze|igneo|fogo)\b/.test(raw)) return 'paldea-blaze';
-        if (/\b(aqua|aquatico|agua)\b/.test(raw)) return 'paldea-aqua';
-        return 'paldea-combat';
-      }
-      return 'paldea';
-    }
-
-    // Formas específicas por espécie
-    if (d === 386) {
-      if (/\b(attack|ataque)\b/.test(raw)) return 'attack';
-      if (/\b(defense|defesa)\b/.test(raw)) return 'defense';
-      if (/\b(speed|velocidade)\b/.test(raw)) return 'speed';
-    }
-    if (d === 413) {
-      if (/\b(sandy|arenoso)\b/.test(raw)) return 'sandy';
-      if (/\b(trash|lixo)\b/.test(raw)) return 'trash';
-    }
-    if (d === 479) {
-      if (/\b(heat|calor)\b/.test(raw)) return 'heat';
-      if (/\b(wash|lavagem)\b/.test(raw)) return 'wash';
-      if (/\b(frost|geada)\b/.test(raw)) return 'frost';
-      if (/\b(fan|ventilador)\b/.test(raw)) return 'fan';
-      if (/\b(mow|corte)\b/.test(raw)) return 'mow';
-    }
-    if (d === 483 || d === 484 || d === 487) {
-      if (/\b(origin|origem)\b/.test(raw)) return 'origin';
-    }
-    if (d === 492) {
-      if (/\b(sky|ceu)\b/.test(raw)) return 'sky';
-    }
-    if (d === 550) {
-      if (/\b(white|branca)\b/.test(raw)) return 'white-striped';
-    }
-    if (d === 641 || d === 642 || d === 645 || d === 905) {
-      if (/\btherian\b/.test(raw)) return 'therian';
-    }
-    if (d === 646) {
-      if (/\b(white|branco)\b/.test(raw)) return 'white';
-      if (/\b(black|preto)\b/.test(raw)) return 'black';
-    }
-    if (d === 658) {
-      if (/\bash\b/.test(raw)) return 'ash';
-    }
-    if (d === 718) {
-      if (/\b10%/.test(raw)) return '10';
-      if (/\b(complete|completa)\b/.test(raw)) return 'complete';
-    }
-    if (d === 720) {
-      if (/\b(unbound|libertado)\b/.test(raw)) return 'unbound';
-    }
-    if (d === 741) {
-      if (/\bpom/.test(raw)) return 'pom-pom';
-      if (/\bpa'?u\b/.test(raw)) return 'pau';
-      if (/\bsensu\b/.test(raw)) return 'sensu';
-    }
-    if (d === 745) {
-      if (/\b(midnight|meia-noite|meia noite)\b/.test(raw)) return 'midnight';
-      if (/\b(dusk|crepusculo)\b/.test(raw)) return 'dusk';
-    }
-    if (d === 746) {
-      if (/\b(school|cardume)\b/.test(raw)) return 'school';
-    }
-    if (d === 800) {
-      if (/\bultra\b/.test(raw)) return 'ultra';
-      if (/\b(dusk|crepusculo)\b/.test(raw)) return 'dusk';
-      if (/\b(dawn|alvorada)\b/.test(raw)) return 'dawn';
-    }
-    if (d === 849) {
-      if (/\b(low key|low-key|grave)\b/.test(raw)) return 'low-key';
-    }
-    if (d === 892) {
-      if (/\b(rapid|fluido)\b/.test(raw)) return 'rapid-strike';
-    }
-    if (d === 898) {
-      if (/\b(ice|glacial)\b/.test(raw)) return 'ice';
-      if (/\b(shadow|espectral)\b/.test(raw)) return 'shadow';
-    }
-    if (d === 901) {
-      if (/\b(bloodmoon|lua sangrenta)\b/.test(raw)) return 'bloodmoon';
-    }
-    if (d === 964) {
-      if (/\b(hero|heroi)\b/.test(raw)) return 'hero';
-    }
-    if (d === 1017) {
-      if (/\b(wellspring|nascente)\b/.test(raw)) return 'wellspring';
-      if (/\b(hearthflame|fornalha)\b/.test(raw)) return 'hearthflame';
-      if (/\b(cornerstone|alicerce)\b/.test(raw)) return 'cornerstone';
-    }
-
-    return null;
-  }
-
-  function dexSlotId(sp) {
-    if (!sp) return '';
-    return sp.variant ? (sp.dex + ':' + sp.variant) : String(sp.dex);
-  }
-
-  function buildDexEntries(rg, withVariants) {
-    if (typeof POKEDEX_NACIONAL === 'undefined') return [];
-    var out = [];
-    POKEDEX_NACIONAL.forEach(function (sp) {
-      if (sp.dex < rg.from || sp.dex > rg.to) return;
-      out.push({
-        dex: sp.dex,
-        name: sp.name,
-        slug: sp.slug,
-        variant: null,
-        artId: sp.dex
-      });
-      if (withVariants && DEX_EXTRA_FORMS[sp.dex]) {
-        DEX_EXTRA_FORMS[sp.dex].forEach(function (vf) {
-          out.push({
-            dex: sp.dex,
-            name: vf.label,
-            slug: sp.slug + '-' + vf.id,
-            variant: vf.id,
-            artId: vf.artId || sp.dex
-          });
-        });
-      }
-    });
-    return out;
-  }
-
   function rareCls(r) {
     r = r || '';
     if (/Hiper|Hyper|Mega Attack/i.test(r)) return 'rr-hyper';
@@ -1273,7 +973,7 @@
     } catch (e) { return []; }
   }
   function dexBinder(id) { return dexBinders().filter(function (b) { return 'dex:' + b.id === String(id); })[0] || null; }
-  var DEX_GEN_FALLBACK = [
+var DEX_GEN_FALLBACK = [
     { gen: 1, label: 'Geração I (Kanto)', from: 1, to: 151 },
     { gen: 2, label: 'Geração II (Johto)', from: 152, to: 251 },
     { gen: 3, label: 'Geração III (Hoenn)', from: 252, to: 386 },
@@ -1297,67 +997,37 @@
       return { gen: g.gen, title: title, items: items };
     }).filter(function (s) { return s.items.length > 0; });
   }
-  function dexRange(b) { var f = b.filter_config || {}; return { from: f.dexFrom || 1, to: f.dexTo || (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL.length : 1025) }; }
-
-  // Resolve as cartas da Pokédex separando o modo Espécies (standard) e o modo Com Variações (variants)
-  function dexResolve(b, modeOpt) {
-    var mode = modeOpt || getDexMode('dex:' + b.id);
-    var isVar = mode === 'variants';
-    var memo = {}, cards = [], bySlot = {}, miss = 0;
+  function dexRange(b) { var f = b.filter_config || {}; return { from: f.dexFrom || 1, to: f.dexTo || (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL.length : 1025) }; }  function dexResolve(b) {
+    var memo = {}, cards = [], byDex = {}, miss = 0;
     (b.card_ids || []).forEach(function (r) {
-      if (!r || !r.set || r.n == null) return;
-      var rMode = r.mode || 'standard';
-      if (isVar) {
-        if (rMode !== 'variants') return;
-      } else {
-        if (rMode === 'variants') return;
-      }
       if (!(r.set in memo)) { try { memo[r.set] = SET_CARDS_MAP[r.set]() || []; } catch (e) { memo[r.set] = []; } }
       var card = memo[r.set].filter(function (x) { return String(x.n) === String(r.n); })[0];
       if (!card) { miss++; return; }
-      var vId = isVar ? (r.variant || null) : null;
-      var sKey = vId ? (Number(r.dex) + ':' + vId) : String(Number(r.dex));
-      var kSuffix = vId ? ('~v:' + vId) : '';
-      var c = Object.assign({}, card, {
-        _set: r.set,
-        _k: r.set + '~' + card.n + kSuffix,
-        _dex: Number(r.dex),
-        _variant: vId
-      });
-      cards.push(c);
-      bySlot[sKey] = c;
+      var c = Object.assign({}, card, { _set: r.set, _k: r.set + '~' + card.n, _dex: Number(r.dex) });
+      cards.push(c); byDex[c._dex] = c;
     });
-    return { cards: cards, bySlot: bySlot, byDex: bySlot, pending: miss };
+    return { cards: cards, byDex: byDex, pending: miss };
   }
-
   function loadDex() {
     var b = dexBinder(st.set);
-    cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.bySlot = {}; cur.species = [];
+    cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.species = [];
     if (!b || typeof POKEDEX_NACIONAL === 'undefined') { cur.d = null; cur.cards = []; return; }
-    var isVar = isDexVariants(st.set);
-    var r = dexResolve(b, isVar ? 'variants' : 'standard'), rg = dexRange(b);
-    cur.cards = r.cards; cur.byDex = r.bySlot; cur.bySlot = r.bySlot; cur.pending = r.pending;
-    cur.species = buildDexEntries(rg, isVar);
+    var r = dexResolve(b), rg = dexRange(b);
+    cur.cards = r.cards; cur.byDex = r.byDex; cur.pending = r.pending;
+    cur.species = POKEDEX_NACIONAL.filter(function (sp) { return sp.dex >= rg.from && sp.dex <= rg.to; });
     cur.d = { label: b.name, cards: r.cards, sections: [], dex: true };
     if (DEMO && !demoSet.size) cur.cards.forEach(function (c) { slotsOf(st.set, c).forEach(function (s) { if (window.__fnSeed() < 0.45) demoSet.add(keyOf(st.set, c, s.ver)); }); });
   }
-
   function dexOwned(c) {
     if (!c) return false;
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
     var sid = c._set || sidOf(st.set, c);
-    var isVar = isDexVariants(st.set);
     return slotsOf('', c).some(function (s) {
-      return hasDexSlot(bid, sid, c.n, s.ver, isVar) || has(keyOf(st.set, c, s.ver));
+      return hasDexSlot(bid, sid, c.n, s.ver) || has(keyOf(st.set, c, s.ver));
     });
   }
-
   function dexCalc(b) {
-    var isVar = isDexVariants('dex:' + b.id);
-    var rg = dexRange(b);
-    var entries = buildDexEntries(rg, isVar);
-    var totSp = entries.length;
-    var r = dexResolve(b, isVar ? 'variants' : 'standard');
+    var r = dexResolve(b), rg = dexRange(b), totSp = rg.to - rg.from + 1;
     var ownSp = 0, completeSp = 0, filled = 0, gotSlots = 0, totSlots = 0;
     var bid = b.id || 'shared';
 
@@ -1366,7 +1036,7 @@
       var sl = slotsOf('', c), any = false, all = sl.length > 0;
       sl.forEach(function (s) {
         totSlots++;
-        if (hasDexSlot(bid, c._set, c.n, s.ver, isVar) || has(keyOf('dex:' + bid, c, s.ver))) {
+        if (hasDexSlot(bid, c._set, c.n, s.ver) || has(keyOf('dex:' + bid, c, s.ver))) {
           gotSlots++;
           any = true;
         } else {
@@ -1380,8 +1050,15 @@
     var emptySp = Math.max(0, totSp - filled);
     var effectiveTotSlots = totSlots + emptySp;
 
-    var pct = totSp > 0 ? Math.round((ownSp / totSp) * 100) : 0;
-    if (ownSp > 0 && pct === 0) pct = 1;
+    var mode = getProgMode('dex:' + b.id);
+    var pct = 0;
+    if (mode === 'cards') {
+      pct = totSp > 0 ? Math.round((ownSp / totSp) * 100) : 0;
+      if (ownSp > 0 && pct === 0) pct = 1;
+    } else {
+      pct = effectiveTotSlots > 0 ? Math.round((gotSlots / effectiveTotSlots) * 100) : 0;
+      if (gotSlots > 0 && pct === 0) pct = 1;
+    }
 
     return {
       got: ownSp,
@@ -1392,14 +1069,13 @@
       gotSlots: gotSlots,
       totSlots: effectiveTotSlots,
       pct: pct,
-      pending: r.pending,
-      isVar: isVar
+      pending: r.pending
     };
   }
 
   function dexProg(b) {
-    var dMode = getDexMode('dex:' + b.id);
-    var key = 'dex:' + b.id + ':' + dMode;
+    var mode = getProgMode('dex:' + b.id);
+    var key = 'dex:' + b.id + ':' + mode;
     if (progCache[key] !== undefined) return progCache[key];
     var c = dexCalc(b);
     var out = {
@@ -1409,8 +1085,7 @@
       filled: c.filled,
       gotSlots: c.gotSlots,
       totSlots: c.totSlots,
-      pct: c.pct,
-      isVar: c.isVar
+      pct: c.pct
     };
     if (c.pending) return out;
     return (progCache[key] = out);
@@ -1427,22 +1102,20 @@
     if (!c) return false;
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
     var sid = c._set || sidOf(st.set, c);
-    var isVar = isDexVariants(st.set);
     var sl = slotsOf('', c);
     if (!sl.length) return false;
     var check = function (s) {
-      return hasDexSlot(bid, sid, c.n, s.ver, isVar) || has(keyOf(st.set, c, s.ver));
+      return hasDexSlot(bid, sid, c.n, s.ver) || has(keyOf(st.set, c, s.ver));
     };
-    return sl.some(check);
+    return getProgMode(st.set) === 'cards' ? sl.some(check) : sl.every(check);
   }
   function dexVisible() {
     var parsed = parseCardNumberQuery(st.q), hasQuery = !!(parsed.targetNum || parsed.words.length), out = [];
     cur.species.forEach(function (sp) {
-      var sKey = dexSlotId(sp);
-      var c = cur.bySlot[sKey], col = dexCardCollected(c);
+      var c = cur.byDex[sp.dex], col = dexCardCollected(c);
       if (hasQuery) {
         if (parsed.targetNum && !c) return;
-        var hay = sp.name + ' ' + sp.dex + (sp.variant ? ' ' + sp.variant : '') + (c ? ' ' + c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + c._set + ' ' + setLabelOf(c._set) : '');
+        var hay = sp.name + ' ' + sp.dex + (c ? ' ' + c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + c._set + ' ' + setLabelOf(c._set) : '');
         var setTot = c ? setTotalOf(c._set) : '';
         if (!matchCardSearch(parsed, hay, c ? c.n : '', setTot)) return;
       }
@@ -1455,12 +1128,9 @@
   function dexTile(x) {
     if (x.c) return cardHtml(x.c);
     var sp = x.sp;
-    var pickAttrs = 'data-dexpick="' + sp.dex + '"' + (sp.variant ? ' data-dexvar="' + esc(sp.variant) + '"' : '');
-    var artNum = sp.artId || sp.dex;
-    var badgeLabel = '#' + sp.dex + (sp.variant ? ' · var' : '');
-    return '<article class="fn-card is-miss fn-ph" data-dexph="' + esc(dexSlotId(sp)) + '"><button type="button" class="fn-img" ' + pickAttrs + ' aria-label="Escolher a carta de ' + esc(sp.name) + '">' + artImg(artNum) +
-      '<span class="fn-dexn">' + esc(badgeLabel) + '</span></button><div class="fn-meta"><span class="fn-name">' + esc(sp.name) + '</span></div>' +
-      '<div class="fn-sub"><span>sem carta escolhida</span></div><div class="fn-vers"><button type="button" class="fn-ver" ' + pickAttrs + '>+ Escolher carta</button></div></article>';
+    return '<article class="fn-card is-miss fn-ph" data-dexph="' + sp.dex + '"><button type="button" class="fn-img" data-dexpick="' + sp.dex + '" aria-label="Escolher a carta de ' + esc(sp.name) + '">' + artImg(sp.dex) +
+      '<span class="fn-dexn">#' + sp.dex + '</span></button><div class="fn-meta"><span class="fn-name">' + esc(sp.name) + '</span></div>' +
+      '<div class="fn-sub"><span>sem carta escolhida</span></div><div class="fn-vers"><button type="button" class="fn-ver" data-dexpick="' + sp.dex + '">+ Escolher carta</button></div></article>';
   }
   function renderDex() {
     if (!cur.binder) return '<div class="fn-empty">' + (loggedIn() || DEMO ? 'Carregando a sua Pokédex…' : 'Entre no MyDeck para ver a sua Pokédex.') + '</div>';
@@ -1470,7 +1140,7 @@
 
     if (!isRegionalDexBinder(cur.binder)) {
       var secs = dexSections(vis);
-      var isVar = isDexVariants(st.set);
+      var isCardModeDex = getProgMode(st.set) === 'cards';
       return secs.map(function (s) {
         var isCollapsed = !!(st.collapsedSecs && st.collapsedSecs[s.title]);
         var got = 0, tot = s.items.length;
@@ -1479,7 +1149,7 @@
           '<div class="fn-sec' + (isCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(s.title) + '" aria-expanded="' + (!isCollapsed) + '">' +
           '<span class="fn-sec-ch" aria-hidden="true">' + (isCollapsed ? '▸' : '▾') + '</span>' +
           '<h2>' + esc(s.title) + '</h2>' +
-          '<span>' + got + '/' + tot + (isVar ? ' formas' : ' espécies') + '</span>' +
+          '<span>' + got + '/' + tot + (isCardModeDex ? ' espécies' : ' completas') + '</span>' +
           '<i></i>' +
           '</div>';
         var gridHtml = isCollapsed
@@ -1491,19 +1161,21 @@
 
     var shown = vis.slice(0, dexLimit);
     return '<div class="fn-grid">' + shown.map(dexTile).join('') + '</div>' +
-      (vis.length > shown.length ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="dexmore">Mostrar mais (' + (vis.length - shown.length) + ' ' + (isDexVariants(st.set) ? 'formas' : 'espécies') + ')</button></div>' : '');
+      (vis.length > shown.length ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="dexmore">Mostrar mais (' + (vis.length - shown.length) + ' espécies)</button></div>' : '');
   }
   function renderDexHero() {
-    var b = cur.binder, t = cur.species.length, own = 0, empty = 0;
+    var b = cur.binder, t = cur.species.length, own = 0, empty = 0, gotSlots = 0, totSlots = 0;
     var bid = (b && b.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var isVar = isDexVariants(st.set);
+    var isCardMode = getProgMode(st.set) === 'cards';
 
     cur.species.forEach(function (sp) {
-      var c = cur.bySlot[dexSlotId(sp)];
+      var c = cur.byDex[sp.dex];
       if (!c) { empty++; return; }
       var sl = slotsOf(st.set, c), any = false;
       sl.forEach(function (s) {
-        if (hasDexSlot(bid, c._set || sidOf(st.set, c), c.n, s.ver, isVar) || has(keyOf(st.set, c, s.ver))) {
+        totSlots++;
+        if (hasDexSlot(bid, c._set || sidOf(st.set, c), c.n, s.ver) || has(keyOf(st.set, c, s.ver))) {
+          gotSlots++;
           any = true;
         }
       });
@@ -1511,40 +1183,39 @@
     });
 
     var chosen = t - empty;
-    var pct = t ? Math.round((own / t) * 100) : 0;
-    if (own > 0 && pct === 0) pct = 1;
+    var effectiveTotSlots = totSlots + empty;
+    var pct = 0;
+    if (isCardMode) {
+      pct = t ? Math.round((own / t) * 100) : 0;
+      if (own > 0 && pct === 0) pct = 1;
+    } else {
+      pct = effectiveTotSlots ? Math.round((gotSlots / effectiveTotSlots) * 100) : 0;
+      if (gotSlots > 0 && pct === 0) pct = 1;
+    }
 
     var done = t > 0 && own >= t;
     var rem = t - own;
     var name = b ? b.name.replace(/^[^\wÀ-ú(]+/, '') : 'Pokédex';
-    var unitSing = isVar ? 'forma' : 'espécie';
-    var unitPlur = isVar ? 'formas' : 'espécies';
 
     $('#fn-hero').innerHTML =
       '<div class="fn-hero-top">' +
         '<div>' +
           '<h1>' + esc(name) + '</h1>' +
-          '<p class="fn-hero-sub">Pokédex' + (isVar ? ' com variações' : '') + ' · ' + t + ' ' + unitPlur + ' · progresso isolado deste modo</p>' +
+          '<p class="fn-hero-sub">Pokédex · ' + t + ' espécies · progresso isolado desta Pokédex</p>' +
         '</div>' +
         '<div class="fn-hero-right">' +
           '<div class="fn-pct">' + pct + '<small>%</small></div>' +
-          (!SHARE ? (
-            '<div class="fn-seg fn-seg-mini" role="group" aria-label="Modo da Pokédex">' +
-              '<button type="button" data-dexmode="standard" class="' + (!isVar ? 'is-on' : '') + '" title="Apenas a espécie base (#1–1025)">Espécies</button>' +
-              '<button type="button" data-dexmode="variants" class="' + (isVar ? 'is-on' : '') + '" title="Inclui formas regionais e variações na ordem da Pokédex">Variações</button>' +
-            '</div>'
-          ) : '') +
         '</div>' +
       '</div>' +
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fn-stats">' +
         (b ? (
-          '<span class="is-active-metric"><b>' + own + '</b>/' + t + ' ' + unitPlur + '</span>' +
+          '<span class="is-active-metric"><b>' + own + '</b>/' + t + ' espécies</span>' +
           '<span>Com carta escolhida <b>' + chosen + '</b></span>' +
           (empty ? '<span>Vagas sem carta <b>' + empty + '</b></span>' : '') +
-          (done ? '<span><b style="color:var(--teal)">Pokédex completa</b></span>' : '<span><b>' + rem + '</b> ' + (rem === 1 ? unitSing + ' restante' : unitPlur + ' restantes') + '</span>')
+          (done ? '<span><b style="color:var(--teal)">Pokédex completa</b></span>' : '<span><b>' + rem + '</b> espécies restantes</span>')
         ) : '<span>' + (loggedIn() || DEMO ? 'Carregando a sua Pokédex…' : 'Entre no MyDeck para carregar a sua Pokédex.') + '</span>') +
-        condCountsHtml({ kind: 'dex', id: st.set, bid: bid, species: cur.species, bySlot: cur.bySlot, isVar: isVar }) +
+        condCountsHtml({ kind: 'dex', id: st.set, bid: bid, species: cur.species, byDex: cur.byDex }) +
       '</div>' +
       (b && !SHARE ? '<div class="fn-hero-links"><a href="#" data-act="cbedit">' + I('pencil', 14) + ' Editar fichário</a></div>' : '');
 
@@ -1566,7 +1237,7 @@
       natBinders.forEach(function (nb, idx) {
         var pNat = dexProg(nb);
         var nmNat = nb.name.replace(/^[^\wÀ-ú(]+/, '') || 'Master Set Nacional (#1–1025)';
-        var subNat = 'Nacional · ' + pNat.tot + (pNat.isVar ? ' formas' : ' espécies') + (natBinders.length > 1 ? ' · ' + pNat.filled + ' cartas' : '');
+        var subNat = 'Nacional · 1025 espécies' + (natBinders.length > 1 ? ' · ' + binderCardCount(nb) + ' cartas' : '');
         rows.push('<button type="button" class="fn-set has-custom-color is-manual-color' + ('dex:' + nb.id === st.set ? ' is-cur' : '') + '"' + binderColors(nb) +
           ' data-pick="dex:' + esc(nb.id) + '" data-find="' + esc(normTxt(nmNat + ' nacional 1025 pokedex master set ' + (idx + 1))) + '">' +
           '<span class="em">' + bIco(nb, 18, 'masterdex') + '</span>' +
@@ -1582,9 +1253,10 @@
     bs.filter(function (b) { return !isNat(b); }).forEach(function (b) {
       var rg = dexRange(b);
       var g = genRanges.filter(function (x) { return x.from === rg.from && x.to === rg.to; })[0];
+      var m = (g && REGION_META[g.gen]) || ['🗺️'];
       var p = dexProg(b);
       var nm = b.name.replace(/^[^\wÀ-ú(]+/, '') || (g ? 'Master Set ' + g.label : 'Pokédex regional');
-      var sub = g ? (g.label + ' · ' + p.tot + (p.isVar ? ' formas' : ' espécies')) : ('#' + rg.from + '–#' + rg.to);
+      var sub = g ? (g.label + ' · ' + (g.to - g.from + 1) + ' espécies') : ('#' + rg.from + '–#' + rg.to);
       rows.push('<button type="button" class="fn-set has-custom-color is-manual-color' + ('dex:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) +
         ' data-pick="dex:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' ' + sub + ' pokedex master set')) + '">' +
         '<span class="em">' + bIco(b, 18, 'masterdex') + '</span>' +
@@ -1717,40 +1389,19 @@
     } finally { natCleanBusy = false; }
   }
 
-  function dexCands(d, variantId) {
-    var allList = (dexIndex()[d] || []).slice();
-    var isVar = isDexVariants(st.set);
-    // No modo Variações, filtra as cartas correspondentes à forma (base vs forma regional/alternativa)
-    var list = isVar
-      ? allList.filter(function (x) {
-          var cardVar = detectCardVariantId(x.c);
-          return variantId ? (cardVar === variantId) : (cardVar == null);
-        })
-      : allList;
-    // Se ainda não houver cartas específicas cadastradas para aquela variação, exibe todas da espécie como fallback
-    if (!list.length) list = allList;
-
+  function dexCands(d) {
+    var list = (dexIndex()[d] || []).slice();
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var rank = function (x) {
-      var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n });
-      var own = slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver, isVar); });
-      return own ? 0 : 1;
-    };
-    list.sort(function (a, b) {
-      var ra = rank(a), rb = rank(b);
-      if (ra !== rb) return ra - rb;
-      var pa = a.c.price || 1e9, pb = b.c.price || 1e9;
-      return ra === 0 ? (b.c.price || 0) - (a.c.price || 0) : pa - pb;
-    });
+    var rank = function (x) { var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n }), own = slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }); return own ? 0 : 1; };
+    list.sort(function (a, b) { var ra = rank(a), rb = rank(b); if (ra !== rb) return ra - rb; var pa = a.c.price || 1e9, pb = b.c.price || 1e9; return ra === 0 ? (b.c.price || 0) - (a.c.price || 0) : pa - pb; });
     return list;
   }
-  function openDexPicker(d, variantId) {
+  function openDexPicker(d) {
     if (!cur.binder) return;
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para escolher cartas.'); return; }
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
-    var vId = variantId || null;
-    var sp = cur.species.filter(function (x) { return x.dex === d && (x.variant || null) === vId; })[0] || { dex: d, name: '#' + d, variant: vId };
-    picker = { dex: d, variant: vId, list: dexCands(d, vId), name: sp.name, sort: 'price-asc', own: false };
+    var sp = cur.species.filter(function (x) { return x.dex === d; })[0] || { dex: d, name: '#' + d };
+    picker = { dex: d, list: dexCands(d), name: sp.name, sort: 'price-asc', own: false };
     openSheet('<p class="fn-dp-sub" id="fn-dp-count"></p>' +
       '<div class="fn-dp-bar"><input id="fn-dp-q" type="search" placeholder="Buscar: sv3 125, obf 125, ex…" autocomplete="off" enterkeyhint="search" aria-label="Buscar nesta espécie">' +
       '<select id="fn-dp-sort" aria-label="Ordenar"><option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option><option value="set">Coleção</option><option value="num">Número</option></select>' +
@@ -1761,17 +1412,14 @@
   function renderDexPicker(q) {
     var box = $('#fn-dp'); if (!box || !picker) return;
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var isVar = isDexVariants(st.set);
-    var parsed = parseCardNumberQuery(q);
-    var sKey = picker.variant ? (picker.dex + ':' + picker.variant) : String(picker.dex);
-    var cur0 = cur.bySlot[sKey];
+    var parsed = parseCardNumberQuery(q), cur0 = cur.byDex[picker.dex];
     var order = {}; SET_CATALOG.forEach(function (x, i) { order[x.id] = i; });
     var rows = picker.list.map(function (x) {
       var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n });
       return {
         x: x,
         c: c,
-        own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver, isVar); }),
+        own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }),
         hay: normTxt(x.c.name + ' ' + (x.c.nameEn || '') + ' ' + x.c.n + ' ' + x.set + ' ' + setLabelOf(x.set) + ' ' + (x.c.rare || '')),
         setTot: setTotalOf(x.set)
       };
@@ -1789,48 +1437,29 @@
       return (pr(a) == null ? 1e12 : pr(a)) - (pr(b) == null ? 1e12 : pr(b)) || ord(a) - ord(b);
     });
     var cnt = $('#fn-dp-count');
-    if (cnt) cnt.textContent = (items.length === picker.list.length ? picker.list.length + ' carta(s) encontrada(s) em todas as coleções do site.' : items.length + ' de ' + picker.list.length + ' carta(s) com esse filtro.') + ' Toque na carta para escolher qual ocupa a vaga.';
+    if (cnt) cnt.textContent = (items.length === picker.list.length ? picker.list.length + ' carta(s) desta espécie em todas as coleções do site.' : items.length + ' de ' + picker.list.length + ' carta(s) com esse filtro.') + ' Toque na carta para escolher qual ocupa a vaga.';
     var html = '';
     if (!items.length) html += '<div class="fn-empty">' + (picker.list.length ? 'Nenhuma carta com essa busca. Tente só o código da coleção (ex: <b>sv3</b>) ou só o número.' : 'Ainda não há carta cadastrada dessa espécie.') + '</div>';
-    var varAttr = picker.variant ? ' data-dexvar="' + esc(picker.variant) + '"' : '';
     html += items.slice(0, 120).map(function (r) {
       var x = r.x, c = r.c, on = cur0 && cur0._set === x.set && String(cur0.n) === String(x.c.n);
       var im = ''; try { var raw = imgRaw(null, '', c); im = typeof imgMedium === 'function' ? imgMedium(raw) : raw; } catch (e) { im = imgSrc(null, '', c); }
-      return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="dexchoose" data-dex="' + picker.dex + '"' + varAttr + ' data-dset="' + esc(x.set) + '" data-dn="' + esc(x.c.n) + '" title="' + esc(i18n(c, '').name) + ' — ' + esc(x.set.toUpperCase()) + ' ' + esc(cardNumFmt(c)) + '">' +
+      return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="dexchoose" data-dex="' + picker.dex + '" data-dset="' + esc(x.set) + '" data-dn="' + esc(x.c.n) + '" title="' + esc(i18n(c, '').name) + ' — ' + esc(x.set.toUpperCase()) + ' ' + esc(cardNumFmt(c)) + '">' +
         '<span class="im"><img loading="lazy" decoding="async" alt="' + esc(i18n(c, '').name) + '" src="' + esc(im) + '">' + (on || r.own ? '<span class="bdg">' + (on ? '<em class="cur">atual</em>' : '') + (r.own ? '<em class="own">tenho</em>' : '') + '</span>' : '') + '</span>' +
         '<span class="tx"><b>' + esc(i18n(c, '').name) + '</b><small>' + esc(setLabelOf(x.set).split('—')[0].trim()) + ' · ' + esc(cardNumFmt(c)) + '</small><small>' + esc(rareLabel(x.c.rare)) + '</small></span><span class="pr">' + esc(priceFmt(c, '')) + '</span></button>';
     }).join('');
     if (items.length > 120) html += '<div class="fn-empty">Mostrando 120 de ' + items.length + '. Refine a busca.</div>';
     box.innerHTML = html;
     var foot = $('#fn-dp-foot');
-    if (foot) foot.innerHTML = cur0 ? '<button type="button" class="fn-dp-clear" data-act="dexclear" data-dex="' + picker.dex + '"' + varAttr + '>' + I('trash', 14) + ' deixar esta vaga vazia (volta para a imagem padrão)</button>' : '';
+    if (foot) foot.innerHTML = cur0 ? '<button type="button" class="fn-dp-clear" data-act="dexclear" data-dex="' + picker.dex + '">' + I('trash', 14) + ' deixar esta vaga vazia (volta para a imagem padrão)</button>' : '';
   }
   var dexBusy = false;
-  async function dexAssign(d, set, n, variantId) {
+  async function dexAssign(d, set, n) {
     var b = cur.binder; if (!b || dexBusy) return;
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
-    var isVar = isDexVariants(st.set);
-    var vId = isVar ? (variantId || null) : null;
     dexBusy = true;
     try {
-      var ids = (b.card_ids || []).filter(function (r) {
-        var rMode = r.mode || 'standard';
-        if (isVar) {
-          if (rMode !== 'variants') return true;
-          return !(Number(r.dex) === Number(d) && (r.variant || null) === vId);
-        } else {
-          if (rMode === 'variants') return true;
-          return Number(r.dex) !== Number(d);
-        }
-      });
-      if (set) {
-        var ref = { set: set, n: n, dex: d };
-        if (isVar) {
-          ref.mode = 'variants';
-          if (vId) ref.variant = vId;
-        }
-        ids.push(ref);
-      }
+      var ids = (b.card_ids || []).filter(function (r) { return Number(r.dex) !== Number(d); });
+      if (set) ids.push({ set: set, n: n, dex: d });
       var nb = Object.assign({}, b, { card_ids: ids });
       if (!DEMO) {
         var saved = await saveCustomBinder(nb);
@@ -1842,40 +1471,21 @@
     } finally { dexBusy = false; }
   }
   function dexListText() {
-    var b = cur.binder, vis = dexVisible(), got = 0, isVar = isDexVariants(st.set);
+    var b = cur.binder, vis = dexVisible(), got = 0;
     var rows = vis.map(function (x) {
       var own = dexOwned(x.c); if (own) got++;
-      return (own ? '✅' : '❌') + ' *' + x.sp.dex + '* ' + x.sp.name + (x.c ? ' — ' + i18n(x.c, st.set).name + ' _(' + setLabelOf(x.c._set).split('—')[0].trim() + ' ' + cardNumFmt(x.c) + ')_' : '');
-    });
-    var unit = isVar ? 'Formas' : 'Espécies';
-    return '🎩✨ *' + (b ? b.name : 'Pokédex') + (isVar ? ' (Com Variações)' : '') + '* ✨🎩\n' + filterLabel() + '\n📅 ' + new Date().toLocaleDateString('pt-BR') + '\n━━━━━━━━━━━━━━━━━━\n' + rows.join('\n') + '\n━━━━━━━━━━━━━━━━━━\n📦 ' + unit + ': *' + got + '/' + vis.length + '*';
+return (own ? '✅' : '❌') + ' *' + x.sp.dex + '* ' + x.sp.name + (x.c ? ' — ' + i18n(x.c, st.set).name + ' _(' + setLabelOf(x.c._set).split('—')[0].trim() + ' ' + cardNumFmt(x.c) + ')_' : '');    });
+    return '🎩✨ *' + (b ? b.name : 'Pokédex') + '* ✨🎩\n' + filterLabel() + '\n📅 ' + new Date().toLocaleDateString('pt-BR') + '\n━━━━━━━━━━━━━━━━━━\n' + rows.join('\n') + '\n━━━━━━━━━━━━━━━━━━\n📦 Espécies: *' + got + '/' + vis.length + '*';
   }
   function dexShareRefs() {
-    var isVar = isDexVariants(st.set);
-    var bySlot = {};
-    (cur.binder.card_ids || []).forEach(function (r) {
-      var rMode = r.mode || 'standard';
-      if (isVar && rMode !== 'variants') return;
-      if (!isVar && rMode === 'variants') return;
-      var sKey = (isVar && r.variant) ? (Number(r.dex) + ':' + r.variant) : String(Number(r.dex));
-      bySlot[sKey] = r;
-    });
+    var byDex = {};
+    (cur.binder.card_ids || []).forEach(function (r) { byDex[Number(r.dex)] = r; });
     var rg = dexRange(cur.binder);
     var list = cur.species.map(function (sp) {
-      var r = bySlot[dexSlotId(sp)];
-      if (r) {
-        var obj = { set: r.set, n: r.n, dex: sp.dex };
-        if (isVar) {
-          obj.mode = 'variants';
-          if (sp.variant) obj.variant = sp.variant;
-        }
-        return obj;
-      }
-      var emptyObj = { dex: sp.dex, name: sp.name, empty: true };
-      if (isVar && sp.variant) emptyObj.variant = sp.variant;
-      return emptyObj;
+      var r = byDex[sp.dex];
+      return r ? { set: r.set, n: r.n, dex: sp.dex } : { dex: sp.dex, name: sp.name, empty: true };
     });
-    list.push({ _dex_meta: true, dexFrom: rg.from, dexTo: rg.to, dexMode: isVar ? 'variants' : 'standard' });
+    list.push({ _dex_meta: true, dexFrom: rg.from, dexTo: rg.to });
     return list;
   }
 
@@ -1918,13 +1528,12 @@
   function cbById(id) { return cbBinders().filter(function (b) { return String(b.id) === String(id); })[0] || null; }
   function cbBinder(setId) { return cbById(String(setId).replace(/^cb:/, '')); }
   function favBinder() { return cbOnlyBinders().filter(cbIsFav)[0] || null; }
-  function hasRef(b, sid, n, lang) {
+function hasRef(b, sid, n, lang) {
     var targetLang = normCardLang(sid, lang);
     return (b.card_ids || []).some(function (r) {
       return r.set === sid && String(r.n) === String(n) && normCardLang(sid, r.lang) === targetLang;
     });
-  }
-  async function cbSave(p) {
+  }  async function cbSave(p) {
     if (DEMO) {
       var isP = p.filter_config && p.filter_config.type === 'pokemon', arr = isP ? (pkBinders(), demoPk) : demoCb;
       if (!p.id) { p = Object.assign({}, p, { id: 'demo' + (++demoSeq), created_at: new Date().toISOString() }); arr.unshift(p); }
@@ -2018,9 +1627,9 @@
 
     return out;
   }
-  function loadCb() {
+ function loadCb() {
     var b = cbBinder(st.set); CUR = 'R$';
-    cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.bySlot = {}; cur.species = [];
+    cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.species = [];
     if (!b) { cur.d = null; cur.cards = []; return; }
     var r = cbResolve(b); cur.cards = r.cards; cur.pending = r.pending;
     cur.d = { label: b.name, cards: r.cards, sections: cbSections(r.cards), cb: true };
@@ -2047,7 +1656,7 @@
       }
     }
   }
-  function cbProg(b) {
+ function cbProg(b) {
     var mode = getProgMode('cb:' + b.id);
     var key = 'cb:' + b.id + ':' + mode; if (progCache[key] !== undefined) return progCache[key];
     var r = cbResolve(b), tot = 0, got = 0, cardsAny = 0;
@@ -2062,17 +1671,16 @@
     });
     var num = mode === 'cards' ? cardsAny : got;
     var den = mode === 'cards' ? r.cards.length : tot;
-    var out = { got: got, tot: tot, cards: r.cards.length, cardsAny: cardsAny, pct: den ? Math.round(num / den * 100) : 0 };
-    if (r.pending) return out;
-    return (progCache[key] = out);
-  }
-  function dropMultiProg() {
+  var out = { got: got, tot: tot, cards: r.cards.length, cardsAny: cardsAny, pct: den ? Math.round(num / den * 100) : 0 };
+  if (r.pending) return out;
+  return (progCache[key] = out);
+}
+function dropMultiProg() {
     resetDexIconCache();
     Object.keys(progCache).forEach(function (k) { if (/^(dex|cb|pk):/.test(k)) delete progCache[k]; });
-  }
-  function cbKind(b) { return cbIsFav(b) ? 'Favoritas de todas as coleções' : cbType(b) === 'preset' ? 'Sugestão temática' : cbType(b) === 'artist' ? 'Fichário por artista' : 'Fichário personalizado'; }
+  }  function cbKind(b) { return cbIsFav(b) ? 'Favoritas de todas as coleções' : cbType(b) === 'preset' ? 'Sugestão temática' : cbType(b) === 'artist' ? 'Fichário por artista' : 'Fichário personalizado'; }
 
-  function cbTreeHtml() {
+function cbTreeHtml() {
     var bs = cbSorted();
     var pks = pkBinders();
     var isOpen = openBlocks().indexOf('__cb') >= 0 || (isCb(st.set) && (!cur.binder || cbType(cur.binder) !== 'artist')) || isPk(st.set);
@@ -2137,8 +1745,7 @@
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fn-stats">' + (t.slots ? '<span' + (!isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.got + '</b>/' + t.slots + ' slots</span><span' + (isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.cardsAny + '</b>/' + t.cards + ' cartas</span>' + ((isCardMode ? t.cardsAny >= t.cards : t.got >= t.slots) ? '<span><b style="color:var(--teal)">Fichário completo</b></span>' : '<span><b>' + (isCardMode ? (t.cards - t.cardsAny) + '</b> cartas restantes' : (t.slots - t.got) + '</b> slots restantes') + '</span>')
         : '<span>' + (manual ? (cur.pending ? 'Carregando as cartas…' : 'Este fichário ainda não tem cartas. Use “Adicionar cartas” ou o botão “Guardar em fichário” de qualquer carta.') : 'Nenhuma carta nas suas coleções ativas para esta sugestão.') + '</span>') + condCountsHtml({ kind: 'set', id: st.set, cards: cur.cards }) + '</div>' +
-      (!SHARE ? '<div class="fn-hero-links">' + (manual ? (t.cards > 0 ? '<a href="#" data-act="cbadd">' + I('pencil', 14) + ' Editar cartas</a>' : '<a href="#" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</a>') : '') + '<a href="#" data-act="cbedit">' + I('settings', 14) + ' Editar fichário</a></div>' : '');
-    $('#fn-setbtn-emoji').innerHTML = bIco(b, 22); $('#fn-setbtn-code').textContent = cbIsFav(b) ? 'Favoritos' : isArtistBinder ? 'Artista' : 'Personalizado'; $('#fn-setbtn-name').textContent = nm;
+(!SHARE ? '<div class="fn-hero-links">' + (manual ? (t.cards > 0 ? '<a href="#" data-act="cbadd">' + I('pencil', 14) + ' Editar cartas</a>' : '<a href="#" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</a>') : '') + '<a href="#" data-act="cbedit">' + I('settings', 14) + ' Editar fichário</a></div>' : '');    $('#fn-setbtn-emoji').innerHTML = bIco(b, 22); $('#fn-setbtn-code').textContent = cbIsFav(b) ? 'Favoritos' : isArtistBinder ? 'Artista' : 'Personalizado'; $('#fn-setbtn-name').textContent = nm;
   }
 
   // ── Personalizados (tela inicial) ──
@@ -2279,7 +1886,10 @@
     );
     dexList.forEach(function (b) {
       var p = dexProg(b), nm = b.name.replace(/^[^\wÀ-ú(]+/, '');
-      var subDex = 'Pokédex' + (p.isVar ? ' (variações)' : '') + ' · ' + p.got + '/' + p.tot + (p.isVar ? ' formas' : ' espécies');
+      var isCardDex = getProgMode('dex:' + b.id) === 'cards';
+      var subDex = isCardDex
+        ? ('Pokédex · ' + p.got + '/' + p.tot + ' espécies')
+        : ('Pokédex · ' + p.gotSlots + '/' + p.totSlots + ' slots');
       dexTiles += homeTile('dex:' + b.id, bIco(b, 24, 'masterdex'), nm, subDex, p.pct, b);
     });
 
@@ -2337,6 +1947,7 @@
     return out;
   }
 
+  // ── favoritos ──
   // ── favoritos ──
   var favKeyCache = { ref: null, set: null };
   function favKeys() {
@@ -2404,8 +2015,7 @@
       return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="cbtoggle" data-bid="' + esc(b.id) + '" data-n="' + esc(ck(c)) + '"><span class="em" style="width:30px;text-align:center">' + bIco(b, 22) + '</span><span class="tx"><b>' + esc(plainName(b.name) || 'Sem nome') + (on ? ' ✓' : '') + '</b><small>' + (b.card_ids || []).length + ' carta' + ((b.card_ids || []).length === 1 ? '' : 's') + (on ? ' · toque para tirar' : ' · toque para guardar') + '</small></span></button>';
     }).join('');
     rows += '<button type="button" class="fn-dp-item is-clear" data-act="cbnew" data-withn="' + esc(ck(c)) + '"><span class="tx"><b>' + I('plus', 14) + ' Novo fichário com esta carta</b><small>cria e já guarda</small></span></button>';
-    openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardNumFmt(c, st.set)) + '</p><div class="fn-dp">' + rows + '</div>', 'Guardar em fichário');
-  }
+openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardNumFmt(c, st.set)) + '</p><div class="fn-dp">' + rows + '</div>', 'Guardar em fichário');  }
   async function cbToggleFromSheet(bid, n) {
     var b = cbById(bid), c = findCard(n); if (!b || !c || cbBusy) return; cbBusy = true;
     try {
@@ -2417,7 +2027,7 @@
     } finally { cbBusy = false; }
   }
 
-  // Helper para validar e formatar hexadecimal (#RRGGBB)
+ // Helper para validar e formatar hexadecimal (#RRGGBB)
   function normHex(val) {
     var s = String(val || '').trim();
     if (!s) return '';
@@ -2750,625 +2360,625 @@
     }
   }
 
-  // Coleta cartas por coleção principal filtrando pelo idioma escolhido
-  function batchCardsBySet(sid, lang) {
-    if (!sid) return [];
-    var targetSid = (sid === 'cel30' && (lang === 'jp' || lang === 'cn')) ? REGION[lang] : sid;
-    var avail = setAvailLangs(targetSid);
-    var targetLang = lang || 'pt';
-    if (avail.indexOf(targetLang) < 0) return [];
-    if (!SET_CARDS_MAP || !SET_CARDS_MAP[targetSid]) return [];
+// Coleta cartas por coleção principal filtrando pelo idioma escolhido
+function batchCardsBySet(sid, lang) {
+  if (!sid) return [];
+  var targetSid = (sid === 'cel30' && (lang === 'jp' || lang === 'cn')) ? REGION[lang] : sid;
+  var avail = setAvailLangs(targetSid);
+  var targetLang = lang || 'pt';
+  if (avail.indexOf(targetLang) < 0) return [];
+  if (!SET_CARDS_MAP || !SET_CARDS_MAP[targetSid]) return [];
 
-    var cs = [];
-    try { cs = SET_CARDS_MAP[targetSid]() || []; } catch (e) { return []; }
-    var out = [], seen = {};
-    cs.forEach(function (c) {
-      if (!c || c.n == null) return;
-      var nStr = String(c.n);
-      if (seen[nStr]) return;
-      seen[nStr] = true;
-      out.push({ set: targetSid, n: nStr, lang: targetLang, c: c });
-    });
-    return out;
-  }
+  var cs = [];
+  try { cs = SET_CARDS_MAP[targetSid]() || []; } catch (e) { return []; }
+  var out = [], seen = {};
+  cs.forEach(function (c) {
+    if (!c || c.n == null) return;
+    var nStr = String(c.n);
+    if (seen[nStr]) return;
+    seen[nStr] = true;
+    out.push({ set: targetSid, n: nStr, lang: targetLang, c: c });
+  });
+  return out;
+}
 
-  // Coleta todas as cartas de um Pokémon pelo nome disponíveis no idioma escolhido
-  function batchCardsByPokemonName(pokemonQuery, lang) {
-    var qNorm = normTxt(pokemonQuery).trim();
-    if (!qNorm) return [];
-    var targetLang = lang || 'pt';
-    var words = qNorm.split(/\s+/).filter(Boolean);
-    var out = [], seen = {};
-    try {
-      Object.keys(SET_CARDS_MAP).forEach(function (sid) {
-        if (isLangCopy(sid)) return;
-        var targetSid = (sid === 'cel30' && (targetLang === 'jp' || targetLang === 'cn')) ? REGION[targetLang] : sid;
-        var avail = setAvailLangs(targetSid);
-        if (avail.indexOf(targetLang) < 0) return;
+// Coleta todas as cartas de um Pokémon pelo nome disponíveis no idioma escolhido
+function batchCardsByPokemonName(pokemonQuery, lang) {
+  var qNorm = normTxt(pokemonQuery).trim();
+  if (!qNorm) return [];
+  var targetLang = lang || 'pt';
+  var words = qNorm.split(/\s+/).filter(Boolean);
+  var out = [], seen = {};
+  try {
+    Object.keys(SET_CARDS_MAP).forEach(function (sid) {
+      if (isLangCopy(sid)) return;
+      var targetSid = (sid === 'cel30' && (targetLang === 'jp' || targetLang === 'cn')) ? REGION[targetLang] : sid;
+      var avail = setAvailLangs(targetSid);
+      if (avail.indexOf(targetLang) < 0) return;
 
-        var cs = [];
-        try { cs = SET_CARDS_MAP[targetSid]() || []; } catch (e) { return; }
-        cs.forEach(function (c) {
-          if (!c || c.n == null) return;
-          var hay = normTxt((c.name || '') + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || ''));
-          var matches = words.every(function (w) { return hay.indexOf(w) >= 0; });
-          if (!matches) return;
-          var key = targetSid + ':' + targetLang + ':' + String(c.n);
-          if (seen[key]) return;
-          seen[key] = true;
-          out.push({ set: targetSid, n: String(c.n), lang: targetLang, c: c });
-        });
+      var cs = [];
+      try { cs = SET_CARDS_MAP[targetSid]() || []; } catch (e) { return; }
+      cs.forEach(function (c) {
+        if (!c || c.n == null) return;
+        var hay = normTxt((c.name || '') + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || ''));
+        var matches = words.every(function (w) { return hay.indexOf(w) >= 0; });
+        if (!matches) return;
+        var key = targetSid + ':' + targetLang + ':' + String(c.n);
+        if (seen[key]) return;
+        seen[key] = true;
+        out.push({ set: targetSid, n: String(c.n), lang: targetLang, c: c });
       });
-    } catch (e) { }
-    return out;
+    });
+  } catch (e) { }
+  return out;
+}
+
+// Salva em lote no fichário manual sem duplicar cartas já existentes no mesmo idioma
+async function cbBatchAddRefs(bid, candidateRefs) {
+  var b = cbById(bid);
+  if (!b || cbType(b) !== 'manual') return null;
+  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return null; }
+  if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return null; }
+  if (cbBusy) return null;
+
+  var existing = Array.isArray(b.card_ids) ? b.card_ids.slice() : [];
+  var added = 0;
+
+  candidateRefs.forEach(function (item) {
+    var sid = item.set, nStr = String(item.n), itemLang = normCardLang(sid, item.lang);
+    var alreadyInList = existing.some(function (r) {
+      return r.set === sid && String(r.n) === nStr && normCardLang(sid, r.lang) === itemLang;
+    });
+    if (!alreadyInList && !hasRef(b, sid, nStr, itemLang)) {
+      var ref = { set: sid, n: nStr };
+      if (itemLang !== 'pt') ref.lang = itemLang;
+      existing.push(ref);
+      added++;
+    }
+  });
+
+  if (!added) {
+    toast('Todas essas cartas já estão neste fichário.');
+    return { added: 0, binder: b };
   }
 
-  // Salva em lote no fichário manual sem duplicar cartas já existentes no mesmo idioma
-  async function cbBatchAddRefs(bid, candidateRefs) {
-    var b = cbById(bid);
-    if (!b || cbType(b) !== 'manual') return null;
-    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return null; }
-    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return null; }
-    if (cbBusy) return null;
+  cbBusy = true;
+  try {
+    var updatedBinder = Object.assign({}, b, { card_ids: existing });
+    var saved = await cbSave(updatedBinder);
+    if (!saved) {
+      toast('Não foi possível salvar o lote. Tente de novo.');
+      return null;
+    }
+    var finalBinder = Object.assign({}, updatedBinder, saved);
+    if (!DEMO && Array.isArray(customBinders)) {
+      var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
+      if (idx >= 0) customBinders[idx] = finalBinder;
+    }
+    if (cur.binder && String(cur.binder.id) === String(b.id)) {
+      cur.binder = finalBinder;
+    }
+    dropMultiProg();
+    if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
+      loadCur(); renderHero(); renderControls(); renderBody(); renderSide();
+    } else {
+      renderSide();
+    }
+    toast(added + ' carta' + (added === 1 ? '' : 's') + ' adicionada' + (added === 1 ? '' : 's') + ' a “' + plainName(b.name) + '”.');
+    return { added: added, binder: finalBinder };
+  } finally {
+    cbBusy = false;
+  }
+}
 
-    var existing = Array.isArray(b.card_ids) ? b.card_ids.slice() : [];
-    var added = 0;
+var batchSelectedSetId = '';
+var batchSelectedLang = 'pt';
 
-    candidateRefs.forEach(function (item) {
-      var sid = item.set, nStr = String(item.n), itemLang = normCardLang(sid, item.lang);
-      var alreadyInList = existing.some(function (r) {
-        return r.set === sid && String(r.n) === nStr && normCardLang(sid, r.lang) === itemLang;
-      });
-      if (!alreadyInList && !hasRef(b, sid, nStr, itemLang)) {
-        var ref = { set: sid, n: nStr };
-        if (itemLang !== 'pt') ref.lang = itemLang;
-        existing.push(ref);
-        added++;
-      }
+function openCbBatchAdd(bid) {
+  var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
+  var b = cbById(targetBid);
+  if (!b || cbType(b) !== 'manual') return;
+  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+  if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
+
+  cbPickBid = String(b.id);
+  var allSets = (SET_CATALOG || []).filter(function (s) { return !isLangCopy(s.id); });
+
+  var langButtons = ['pt', 'en', 'jp', 'cn'].map(function (l) {
+    return '<button type="button" class="' + (batchSelectedLang === l ? 'is-on' : '') + '" data-batchlang="' + l + '">' + esc(LANG_SHORT[l]) + ' · ' + esc(LANG_LABELS[l]) + '</button>';
+  }).join('');
+
+  var html =
+    '<div class="fn-form">' +
+      '<div class="fn-seg" role="group" aria-label="Modo de lote" id="fn-batch-mode-seg">' +
+        '<button type="button" class="is-on" data-batchmode="set">Coleção principal</button>' +
+        '<button type="button" data-batchmode="pokemon">Nome de Pokémon</button>' +
+      '</div>' +
+      '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+        '<span style="font-size:12px;color:var(--muted)">Idioma das cartas:</span>' +
+        '<div class="fn-seg fn-seg-mini" role="group" aria-label="Idioma das cartas" id="fn-batch-lang-seg">' + langButtons + '</div>' +
+      '</div>' +
+      '<div id="fn-batch-set-box">' +
+        '<label>Pesquisar coleção' +
+          '<input id="fn-batch-set-q" type="search" placeholder="Digite o nome ou sigla (ex.: SV10, Fogo, 30 Anos)…" autocomplete="off">' +
+        '</label>' +
+        '<div class="fn-batch-set-grid" id="fn-batch-set-list" role="listbox" aria-label="Coleções disponíveis"></div>' +
+      '</div>' +
+      '<div id="fn-batch-pk-box" hidden>' +
+        '<label>Nome do Pokémon' +
+          '<input id="fn-batch-pk-q" type="search" placeholder="Ex.: Pikachu, Charizard, Eevee…" autocomplete="off">' +
+        '</label>' +
+      '</div>' +
+      '<div class="fn-warn" id="fn-batch-preview">Selecione uma coleção ou digite o nome de um Pokémon.</div>' +
+      '<div class="fn-row">' +
+        '<button type="button" class="fn-btn is-alt" data-act="cbadd">Voltar</button>' +
+        '<button type="button" class="fn-btn" id="fn-batch-go" data-act="cbbatchrun">Adicionar cartas em lote</button>' +
+      '</div>' +
+    '</div>';
+
+  openSheet(html, 'Adicionar em lote · ' + plainName(b.name), function (ov) {
+    var sh = ov.querySelector('.fn-sheet');
+    if (sh) sh.classList.add('fn-sheet-wide');
+  });
+
+  function setsForLang(lang) {
+    return allSets.filter(function (s) {
+      var targetSid = (s.id === 'cel30' && (lang === 'jp' || lang === 'cn')) ? REGION[lang] : s.id;
+      return setAvailLangs(targetSid).indexOf(lang) >= 0;
     });
-
-    if (!added) {
-      toast('Todas essas cartas já estão neste fichário.');
-      return { added: 0, binder: b };
-    }
-
-    cbBusy = true;
-    try {
-      var updatedBinder = Object.assign({}, b, { card_ids: existing });
-      var saved = await cbSave(updatedBinder);
-      if (!saved) {
-        toast('Não foi possível salvar o lote. Tente de novo.');
-        return null;
-      }
-      var finalBinder = Object.assign({}, updatedBinder, saved);
-      if (!DEMO && Array.isArray(customBinders)) {
-        var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
-        if (idx >= 0) customBinders[idx] = finalBinder;
-      }
-      if (cur.binder && String(cur.binder.id) === String(b.id)) {
-        cur.binder = finalBinder;
-      }
-      dropMultiProg();
-      if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
-        loadCur(); renderHero(); renderControls(); renderBody(); renderSide();
-      } else {
-        renderSide();
-      }
-      toast(added + ' carta' + (added === 1 ? '' : 's') + ' adicionada' + (added === 1 ? '' : 's') + ' a “' + plainName(b.name) + '”.');
-      return { added: added, binder: finalBinder };
-    } finally {
-      cbBusy = false;
-    }
   }
 
-  var batchSelectedSetId = '';
-  var batchSelectedLang = 'pt';
-
-  function openCbBatchAdd(bid) {
-    var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
-    var b = cbById(targetBid);
-    if (!b || cbType(b) !== 'manual') return;
-    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para adicionar cartas.'); return; }
-
-    cbPickBid = String(b.id);
-    var allSets = (SET_CATALOG || []).filter(function (s) { return !isLangCopy(s.id); });
-
-    var langButtons = ['pt', 'en', 'jp', 'cn'].map(function (l) {
-      return '<button type="button" class="' + (batchSelectedLang === l ? 'is-on' : '') + '" data-batchlang="' + l + '">' + esc(LANG_SHORT[l]) + ' · ' + esc(LANG_LABELS[l]) + '</button>';
-    }).join('');
-
-    var html =
-      '<div class="fn-form">' +
-        '<div class="fn-seg" role="group" aria-label="Modo de lote" id="fn-batch-mode-seg">' +
-          '<button type="button" class="is-on" data-batchmode="set">Coleção principal</button>' +
-          '<button type="button" data-batchmode="pokemon">Nome de Pokémon</button>' +
-        '</div>' +
-        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
-          '<span style="font-size:12px;color:var(--muted)">Idioma das cartas:</span>' +
-          '<div class="fn-seg fn-seg-mini" role="group" aria-label="Idioma das cartas" id="fn-batch-lang-seg">' + langButtons + '</div>' +
-        '</div>' +
-        '<div id="fn-batch-set-box">' +
-          '<label>Pesquisar coleção' +
-            '<input id="fn-batch-set-q" type="search" placeholder="Digite o nome ou sigla (ex.: SV10, Fogo, 30 Anos)…" autocomplete="off">' +
-          '</label>' +
-          '<div class="fn-batch-set-grid" id="fn-batch-set-list" role="listbox" aria-label="Coleções disponíveis"></div>' +
-        '</div>' +
-        '<div id="fn-batch-pk-box" hidden>' +
-          '<label>Nome do Pokémon' +
-            '<input id="fn-batch-pk-q" type="search" placeholder="Ex.: Pikachu, Charizard, Eevee…" autocomplete="off">' +
-          '</label>' +
-        '</div>' +
-        '<div class="fn-warn" id="fn-batch-preview">Selecione uma coleção ou digite o nome de um Pokémon.</div>' +
-        '<div class="fn-row">' +
-          '<button type="button" class="fn-btn is-alt" data-act="cbadd">Voltar</button>' +
-          '<button type="button" class="fn-btn" id="fn-batch-go" data-act="cbbatchrun">Adicionar cartas em lote</button>' +
-        '</div>' +
-      '</div>';
-
-    openSheet(html, 'Adicionar em lote · ' + plainName(b.name), function (ov) {
-      var sh = ov.querySelector('.fn-sheet');
-      if (sh) sh.classList.add('fn-sheet-wide');
-    });
-
-    function setsForLang(lang) {
-      return allSets.filter(function (s) {
-        var targetSid = (s.id === 'cel30' && (lang === 'jp' || lang === 'cn')) ? REGION[lang] : s.id;
-        return setAvailLangs(targetSid).indexOf(lang) >= 0;
-      });
+  function renderBatchSetList(filterText) {
+    var listEl = $('#fn-batch-set-list');
+    if (!listEl) return;
+    var availSets = setsForLang(batchSelectedLang);
+    if (!availSets.some(function (s) { return s.id === batchSelectedSetId; })) {
+      batchSelectedSetId = availSets[0] ? availSets[0].id : '';
     }
 
-    function renderBatchSetList(filterText) {
-      var listEl = $('#fn-batch-set-list');
-      if (!listEl) return;
-      var availSets = setsForLang(batchSelectedLang);
-      if (!availSets.some(function (s) { return s.id === batchSelectedSetId; })) {
-        batchSelectedSetId = availSets[0] ? availSets[0].id : '';
-      }
-
-      var words = normTxt(filterText).split(/\s+/).filter(Boolean);
-      var filtered = availSets.filter(function (s) {
-        if (!words.length) return true;
-        var hay = normTxt((s.label || '') + ' ' + s.id + ' ' + blockTitle(s.series || ''));
-        return words.every(function (w) { return hay.indexOf(w) >= 0; });
-      });
-
-      if (!filtered.length) {
-        listEl.innerHTML = '<div class="fn-empty" style="grid-column:1/-1;padding:24px 10px">Nenhuma coleção disponível em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> para essa busca.</div>';
-        return;
-      }
-
-      listEl.innerHTML = filtered.map(function (s) {
-        var rawLabel = s.label || s.id;
-        var parts = rawLabel.split('—');
-        var code = parts[0].trim();
-        var name = parts.length > 1 ? parts.slice(1).join('—').trim() : rawLabel;
-        var isSel = s.id === batchSelectedSetId;
-        var totalCards = batchCardsBySet(s.id, batchSelectedLang).length;
-
-        return '<button type="button" class="fn-batch-set-card' + (isSel ? ' is-selected' : '') + '" data-batch-setid="' + esc(s.id) + '" role="option" aria-selected="' + isSel + '">' +
-          '<span class="em has-ico">' + setIco(s.id, s.emoji) + '</span>' +
-          '<span class="tx">' +
-            '<b>' + esc(name) + '</b>' +
-            '<small>' + esc(code) + ' · ' + esc(LANG_SHORT[batchSelectedLang]) + (totalCards ? ' · ' + totalCards + ' cartas' : '') + '</small>' +
-          '</span>' +
-          (isSel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') +
-        '</button>';
-      }).join('');
-    }
-
-    function currentBatchCandidates() {
-      var activeBtn = $('#fn-batch-mode-seg button.is-on');
-      var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
-      if (mode === 'pokemon') {
-        var qVal = (($('#fn-batch-pk-q') || {}).value || '').trim();
-        return batchCardsByPokemonName(qVal, batchSelectedLang);
-      }
-      return batchCardsBySet(batchSelectedSetId, batchSelectedLang);
-    }
-
-    function refreshBatchPreview() {
-      var curBinder = cbById(cbPickBid);
-      var prevEl = $('#fn-batch-preview');
-      var goBtn = $('#fn-batch-go');
-      if (!curBinder || !prevEl || !goBtn) return;
-
-      var list = currentBatchCandidates();
-      var newCount = list.filter(function (item) {
-        return !hasRef(curBinder, item.set, item.n, item.lang);
-      }).length;
-
-      if (!list.length) {
-        prevEl.innerHTML = 'Nenhuma carta encontrada em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> para essa seleção.';
-        goBtn.disabled = true;
-        return;
-      }
-
-      prevEl.innerHTML =
-        'Encontradas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') +
-        ' em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> (<b>' + newCount + '</b> nova' + (newCount === 1 ? '' : 's') + ' para adicionar a <b>' + esc(plainName(curBinder.name)) + '</b>).';
-      goBtn.disabled = newCount === 0;
-    }
-
-    $('#fn-batch-lang-seg').addEventListener('click', function (e) {
-      var btn = e.target.closest('button[data-batchlang]');
-      if (!btn) return;
-      batchSelectedLang = btn.dataset.batchlang;
-      $$('#fn-batch-lang-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
-      renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
-      refreshBatchPreview();
+    var words = normTxt(filterText).split(/\s+/).filter(Boolean);
+    var filtered = availSets.filter(function (s) {
+      if (!words.length) return true;
+      var hay = normTxt((s.label || '') + ' ' + s.id + ' ' + blockTitle(s.series || ''));
+      return words.every(function (w) { return hay.indexOf(w) >= 0; });
     });
 
-    $('#fn-batch-mode-seg').addEventListener('click', function (e) {
-      var btn = e.target.closest('button[data-batchmode]');
-      if (!btn) return;
-      $$('#fn-batch-mode-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
-      var isPkMode = btn.dataset.batchmode === 'pokemon';
-      $('#fn-batch-set-box').hidden = isPkMode;
-      $('#fn-batch-pk-box').hidden = !isPkMode;
-      refreshBatchPreview();
-    });
-
-    $('#fn-batch-set-list').addEventListener('click', function (e) {
-      var card = e.target.closest('[data-batch-setid]');
-      if (!card) return;
-      batchSelectedSetId = card.dataset.batchSetid;
-      renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
-      refreshBatchPreview();
-    });
-
-    $('#fn-batch-set-q').addEventListener('input', function (e) {
-      renderBatchSetList(e.target.value);
-    });
-
-    $('#fn-batch-pk-q').addEventListener('input', refreshBatchPreview);
-
-    renderBatchSetList('');
-    refreshBatchPreview();
-  }
-
-  async function runCbBatchAdd() {
-    var b = cbById(cbPickBid);
-    if (!b) return;
-    var activeBtn = $('#fn-batch-mode-seg button.is-on');
-    var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
-    var list = mode === 'pokemon'
-      ? batchCardsByPokemonName((($('#fn-batch-pk-q') || {}).value || '').trim(), batchSelectedLang)
-      : batchCardsBySet(batchSelectedSetId, batchSelectedLang);
-
-    var goBtn = $('#fn-batch-go');
-    if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Adicionando…'; }
-
-    var res = await cbBatchAddRefs(b.id, list);
-    if (res) {
-      closeSheet();
-      if ($('#fn-cp')) renderCbAdd((($('#fn-cp-q') || {}).value || ''));
-    } else if (goBtn) {
-      goBtn.disabled = false;
-      goBtn.textContent = 'Adicionar cartas em lote';
-    }
-  }
-
-  var batchRemSelectedSetId = '';
-
-  function openCbBatchRemove(bid) {
-    var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
-    var b = cbById(targetBid);
-    if (!b || cbType(b) !== 'manual') return;
-    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para remover cartas.'); return; }
-
-    cbPickBid = String(b.id);
-    var resolved = cbResolve(b);
-    var binderCards = resolved.cards || [];
-    if (!binderCards.length) {
-      toast('Este fichário não tem cartas para remover.');
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="fn-empty" style="grid-column:1/-1;padding:24px 10px">Nenhuma coleção disponível em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> para essa busca.</div>';
       return;
     }
 
-    var setCounts = {};
-    binderCards.forEach(function (c) {
-      var sid = c._set || sidOf('', c);
-      var lang = normCardLang(sid, c._lang);
-      var key = sid + ':' + lang;
-      if (!setCounts[key]) setCounts[key] = { key: key, sid: sid, lang: lang, count: 0 };
-      setCounts[key].count++;
-    });
+    listEl.innerHTML = filtered.map(function (s) {
+      var rawLabel = s.label || s.id;
+      var parts = rawLabel.split('—');
+      var code = parts[0].trim();
+      var name = parts.length > 1 ? parts.slice(1).join('—').trim() : rawLabel;
+      var isSel = s.id === batchSelectedSetId;
+      var totalCards = batchCardsBySet(s.id, batchSelectedLang).length;
 
-    var presentSets = Object.keys(setCounts).map(function (k) {
-      var it = setCounts[k];
-      return { id: it.key, sid: it.sid, lang: it.lang, label: setLabelOf(it.sid), count: it.count };
-    });
+      return '<button type="button" class="fn-batch-set-card' + (isSel ? ' is-selected' : '') + '" data-batch-setid="' + esc(s.id) + '" role="option" aria-selected="' + isSel + '">' +
+        '<span class="em has-ico">' + setIco(s.id, s.emoji) + '</span>' +
+        '<span class="tx">' +
+          '<b>' + esc(name) + '</b>' +
+          '<small>' + esc(code) + ' · ' + esc(LANG_SHORT[batchSelectedLang]) + (totalCards ? ' · ' + totalCards + ' cartas' : '') + '</small>' +
+        '</span>' +
+        (isSel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') +
+      '</button>';
+    }).join('');
+  }
 
-    if (!batchRemSelectedSetId || !presentSets.some(function (s) { return s.id === batchRemSelectedSetId; })) {
-      batchRemSelectedSetId = presentSets[0] ? presentSets[0].id : '';
+  function currentBatchCandidates() {
+    var activeBtn = $('#fn-batch-mode-seg button.is-on');
+    var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
+    if (mode === 'pokemon') {
+      var qVal = (($('#fn-batch-pk-q') || {}).value || '').trim();
+      return batchCardsByPokemonName(qVal, batchSelectedLang);
+    }
+    return batchCardsBySet(batchSelectedSetId, batchSelectedLang);
+  }
+
+  function refreshBatchPreview() {
+    var curBinder = cbById(cbPickBid);
+    var prevEl = $('#fn-batch-preview');
+    var goBtn = $('#fn-batch-go');
+    if (!curBinder || !prevEl || !goBtn) return;
+
+    var list = currentBatchCandidates();
+    var newCount = list.filter(function (item) {
+      return !hasRef(curBinder, item.set, item.n, item.lang);
+    }).length;
+
+    if (!list.length) {
+      prevEl.innerHTML = 'Nenhuma carta encontrada em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> para essa seleção.';
+      goBtn.disabled = true;
+      return;
     }
 
-    var html =
-      '<div class="fn-form">' +
-        '<div class="fn-seg" role="group" aria-label="Modo de remoção em lote" id="fn-batchrem-mode-seg">' +
-          '<button type="button" class="is-on" data-remmode="set">Por coleção</button>' +
-          '<button type="button" data-remmode="pokemon">Nome de Pokémon</button>' +
-          '<button type="button" data-remmode="all">Todas (' + binderCards.length + ')</button>' +
-        '</div>' +
-        '<div id="fn-batchrem-set-box">' +
-          '<div class="fn-batch-set-grid" id="fn-batchrem-set-list" role="listbox" aria-label="Coleções no fichário"></div>' +
-        '</div>' +
-        '<div id="fn-batchrem-pk-box" hidden>' +
-          '<label>Nome do Pokémon' +
-            '<input id="fn-batchrem-pk-q" type="search" placeholder="Ex.: Pikachu, Charizard, Eevee…" autocomplete="off">' +
-          '</label>' +
-        '</div>' +
-        '<div class="fn-warn" id="fn-batchrem-preview">Selecione o critério para remover cartas deste fichário.</div>' +
-        '<div class="fn-row">' +
-          '<button type="button" class="fn-btn is-alt" data-act="cbadd">Voltar</button>' +
-          '<button type="button" class="fn-btn" id="fn-batchrem-go" data-act="cbbatchremrun">Remover cartas selecionadas</button>' +
-        '</div>' +
-      '</div>';
+    prevEl.innerHTML =
+      'Encontradas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') +
+      ' em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> (<b>' + newCount + '</b> nova' + (newCount === 1 ? '' : 's') + ' para adicionar a <b>' + esc(plainName(curBinder.name)) + '</b>).';
+    goBtn.disabled = newCount === 0;
+  }
 
-    openSheet(html, 'Remover em lote · ' + plainName(b.name), function (ov) {
-      var sh = ov.querySelector('.fn-sheet');
-      if (sh) sh.classList.add('fn-sheet-wide');
-    });
+  $('#fn-batch-lang-seg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-batchlang]');
+    if (!btn) return;
+    batchSelectedLang = btn.dataset.batchlang;
+    $$('#fn-batch-lang-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
+    renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
+    refreshBatchPreview();
+  });
 
-    function renderBatchRemSetList() {
-      var listEl = $('#fn-batchrem-set-list');
-      if (!listEl) return;
-      listEl.innerHTML = presentSets.map(function (s) {
-        var parts = (s.label || s.sid).split('—');
-        var code = parts[0].trim();
-        var name = parts.length > 1 ? parts.slice(1).join('—').trim() : (s.label || s.sid);
-        var isSel = s.id === batchRemSelectedSetId;
-        var catItem = (SET_CATALOG || []).filter(function (x) { return x.id === s.sid; })[0] || {};
-        var langTag = s.lang !== 'pt' ? ' · ' + LANG_SHORT[s.lang] : '';
-        return '<button type="button" class="fn-batch-set-card' + (isSel ? ' is-selected' : '') + '" data-rem-setid="' + esc(s.id) + '" role="option" aria-selected="' + isSel + '">' +
-          '<span class="em has-ico">' + setIco(s.sid, catItem.emoji) + '</span>' +
-          '<span class="tx">' +
-            '<b>' + esc(name) + '</b>' +
-            '<small>' + esc(code) + esc(langTag) + ' · ' + s.count + ' carta' + (s.count === 1 ? '' : 's') + ' no fichário</small>' +
-          '</span>' +
-          (isSel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') +
-        '</button>';
-      }).join('');
+  $('#fn-batch-mode-seg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-batchmode]');
+    if (!btn) return;
+    $$('#fn-batch-mode-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
+    var isPkMode = btn.dataset.batchmode === 'pokemon';
+    $('#fn-batch-set-box').hidden = isPkMode;
+    $('#fn-batch-pk-box').hidden = !isPkMode;
+    refreshBatchPreview();
+  });
+
+  $('#fn-batch-set-list').addEventListener('click', function (e) {
+    var card = e.target.closest('[data-batch-setid]');
+    if (!card) return;
+    batchSelectedSetId = card.dataset.batchSetid;
+    renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
+    refreshBatchPreview();
+  });
+
+  $('#fn-batch-set-q').addEventListener('input', function (e) {
+    renderBatchSetList(e.target.value);
+  });
+
+  $('#fn-batch-pk-q').addEventListener('input', refreshBatchPreview);
+
+  renderBatchSetList('');
+  refreshBatchPreview();
+}
+
+async function runCbBatchAdd() {
+  var b = cbById(cbPickBid);
+  if (!b) return;
+  var activeBtn = $('#fn-batch-mode-seg button.is-on');
+  var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
+  var list = mode === 'pokemon'
+    ? batchCardsByPokemonName((($('#fn-batch-pk-q') || {}).value || '').trim(), batchSelectedLang)
+    : batchCardsBySet(batchSelectedSetId, batchSelectedLang);
+
+  var goBtn = $('#fn-batch-go');
+  if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Adicionando…'; }
+
+  var res = await cbBatchAddRefs(b.id, list);
+  if (res) {
+    closeSheet();
+    if ($('#fn-cp')) renderCbAdd((($('#fn-cp-q') || {}).value || ''));
+  } else if (goBtn) {
+    goBtn.disabled = false;
+    goBtn.textContent = 'Adicionar cartas em lote';
+  }
+}
+
+var batchRemSelectedSetId = '';
+
+function openCbBatchRemove(bid) {
+  var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
+  var b = cbById(targetBid);
+  if (!b || cbType(b) !== 'manual') return;
+  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+  if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para remover cartas.'); return; }
+
+  cbPickBid = String(b.id);
+  var resolved = cbResolve(b);
+  var binderCards = resolved.cards || [];
+  if (!binderCards.length) {
+    toast('Este fichário não tem cartas para remover.');
+    return;
+  }
+
+  var setCounts = {};
+  binderCards.forEach(function (c) {
+    var sid = c._set || sidOf('', c);
+    var lang = normCardLang(sid, c._lang);
+    var key = sid + ':' + lang;
+    if (!setCounts[key]) setCounts[key] = { key: key, sid: sid, lang: lang, count: 0 };
+    setCounts[key].count++;
+  });
+
+  var presentSets = Object.keys(setCounts).map(function (k) {
+    var it = setCounts[k];
+    return { id: it.key, sid: it.sid, lang: it.lang, label: setLabelOf(it.sid), count: it.count };
+  });
+
+  if (!batchRemSelectedSetId || !presentSets.some(function (s) { return s.id === batchRemSelectedSetId; })) {
+    batchRemSelectedSetId = presentSets[0] ? presentSets[0].id : '';
+  }
+
+  var html =
+    '<div class="fn-form">' +
+      '<div class="fn-seg" role="group" aria-label="Modo de remoção em lote" id="fn-batchrem-mode-seg">' +
+        '<button type="button" class="is-on" data-remmode="set">Por coleção</button>' +
+        '<button type="button" data-remmode="pokemon">Nome de Pokémon</button>' +
+        '<button type="button" data-remmode="all">Todas (' + binderCards.length + ')</button>' +
+      '</div>' +
+      '<div id="fn-batchrem-set-box">' +
+        '<div class="fn-batch-set-grid" id="fn-batchrem-set-list" role="listbox" aria-label="Coleções no fichário"></div>' +
+      '</div>' +
+      '<div id="fn-batchrem-pk-box" hidden>' +
+        '<label>Nome do Pokémon' +
+          '<input id="fn-batchrem-pk-q" type="search" placeholder="Ex.: Pikachu, Charizard, Eevee…" autocomplete="off">' +
+        '</label>' +
+      '</div>' +
+      '<div class="fn-warn" id="fn-batchrem-preview">Selecione o critério para remover cartas deste fichário.</div>' +
+      '<div class="fn-row">' +
+        '<button type="button" class="fn-btn is-alt" data-act="cbadd">Voltar</button>' +
+        '<button type="button" class="fn-btn" id="fn-batchrem-go" data-act="cbbatchremrun">Remover cartas selecionadas</button>' +
+      '</div>' +
+    '</div>';
+
+  openSheet(html, 'Remover em lote · ' + plainName(b.name), function (ov) {
+    var sh = ov.querySelector('.fn-sheet');
+    if (sh) sh.classList.add('fn-sheet-wide');
+  });
+
+  function renderBatchRemSetList() {
+    var listEl = $('#fn-batchrem-set-list');
+    if (!listEl) return;
+    listEl.innerHTML = presentSets.map(function (s) {
+      var parts = (s.label || s.sid).split('—');
+      var code = parts[0].trim();
+      var name = parts.length > 1 ? parts.slice(1).join('—').trim() : (s.label || s.sid);
+      var isSel = s.id === batchRemSelectedSetId;
+      var catItem = (SET_CATALOG || []).filter(function (x) { return x.id === s.sid; })[0] || {};
+      var langTag = s.lang !== 'pt' ? ' · ' + LANG_SHORT[s.lang] : '';
+      return '<button type="button" class="fn-batch-set-card' + (isSel ? ' is-selected' : '') + '" data-rem-setid="' + esc(s.id) + '" role="option" aria-selected="' + isSel + '">' +
+        '<span class="em has-ico">' + setIco(s.sid, catItem.emoji) + '</span>' +
+        '<span class="tx">' +
+          '<b>' + esc(name) + '</b>' +
+          '<small>' + esc(code) + esc(langTag) + ' · ' + s.count + ' carta' + (s.count === 1 ? '' : 's') + ' no fichário</small>' +
+        '</span>' +
+        (isSel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') +
+      '</button>';
+    }).join('');
+  }
+
+  function currentRemIndexes() {
+    var activeBtn = $('#fn-batchrem-mode-seg button.is-on');
+    var mode = (activeBtn && activeBtn.dataset.remmode) || 'set';
+    var rawIds = Array.isArray(b.card_ids) ? b.card_ids : [];
+    var idxs = [];
+
+    if (mode === 'all') {
+      for (var i = 0; i < rawIds.length; i++) idxs.push(i);
+      return idxs;
     }
 
-    function currentRemIndexes() {
-      var activeBtn = $('#fn-batchrem-mode-seg button.is-on');
-      var mode = (activeBtn && activeBtn.dataset.remmode) || 'set';
-      var rawIds = Array.isArray(b.card_ids) ? b.card_ids : [];
-      var idxs = [];
-
-      if (mode === 'all') {
-        for (var i = 0; i < rawIds.length; i++) idxs.push(i);
-        return idxs;
-      }
-
-      if (mode === 'set') {
-        for (var j = 0; j < rawIds.length; j++) {
-          var rItem = rawIds[j];
-          if (!rItem || !rItem.set) continue;
-          var rKey = rItem.set + ':' + normCardLang(rItem.set, rItem.lang);
-          if (rKey === batchRemSelectedSetId) idxs.push(j);
-        }
-        return idxs;
-      }
-
-      var qNorm = normTxt((($('#fn-batchrem-pk-q') || {}).value || '')).trim();
-      if (!qNorm) return [];
-      var words = qNorm.split(/\s+/).filter(Boolean);
-      var memo = {};
-      for (var k = 0; k < rawIds.length; k++) {
-        var r = rawIds[k];
-        if (!r || !r.set) continue;
-        if (!(r.set in memo)) {
-          var m = {};
-          try { (SET_CARDS_MAP[r.set]() || []).forEach(function (x) { m[String(x.n)] = x; }); } catch (e) { }
-          memo[r.set] = m;
-        }
-        var card = memo[r.set][String(r.n)];
-        if (!card) continue;
-        var hay = normTxt((card.name || '') + ' ' + (card.nameEn || ''));
-        if (words.every(function (w) { return hay.indexOf(w) >= 0; })) {
-          idxs.push(k);
-        }
+    if (mode === 'set') {
+      for (var j = 0; j < rawIds.length; j++) {
+        var rItem = rawIds[j];
+        if (!rItem || !rItem.set) continue;
+        var rKey = rItem.set + ':' + normCardLang(rItem.set, rItem.lang);
+        if (rKey === batchRemSelectedSetId) idxs.push(j);
       }
       return idxs;
     }
 
-    function refreshRemPreview() {
-      var prevEl = $('#fn-batchrem-preview');
-      var goBtn = $('#fn-batchrem-go');
-      if (!prevEl || !goBtn) return;
-
-      var matches = currentRemIndexes();
-      if (!matches.length) {
-        prevEl.innerHTML = 'Nenhuma carta correspondente encontrada neste fichário.';
-        goBtn.disabled = true;
-        return;
+    var qNorm = normTxt((($('#fn-batchrem-pk-q') || {}).value || '')).trim();
+    if (!qNorm) return [];
+    var words = qNorm.split(/\s+/).filter(Boolean);
+    var memo = {};
+    for (var k = 0; k < rawIds.length; k++) {
+      var r = rawIds[k];
+      if (!r || !r.set) continue;
+      if (!(r.set in memo)) {
+        var m = {};
+        try { (SET_CARDS_MAP[r.set]() || []).forEach(function (x) { m[String(x.n)] = x; }); } catch (e) { }
+        memo[r.set] = m;
       }
-      prevEl.innerHTML =
-        'Serão removidas <b>' + matches.length + '</b> carta' + (matches.length === 1 ? '' : 's') +
-        ' de <b>' + esc(plainName(b.name)) + '</b> (suas marcações na coleção principal não são afetadas).';
-      goBtn.disabled = false;
+      var card = memo[r.set][String(r.n)];
+      if (!card) continue;
+      var hay = normTxt((card.name || '') + ' ' + (card.nameEn || ''));
+      if (words.every(function (w) { return hay.indexOf(w) >= 0; })) {
+        idxs.push(k);
+      }
     }
+    return idxs;
+  }
 
-    $('#fn-batchrem-mode-seg').addEventListener('click', function (e) {
-      var btn = e.target.closest('button[data-remmode]');
-      if (!btn) return;
-      $$('#fn-batchrem-mode-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
-      var m = btn.dataset.remmode;
-      $('#fn-batchrem-set-box').hidden = m !== 'set';
-      $('#fn-batchrem-pk-box').hidden = m !== 'pokemon';
-      refreshRemPreview();
-    });
+  function refreshRemPreview() {
+    var prevEl = $('#fn-batchrem-preview');
+    var goBtn = $('#fn-batchrem-go');
+    if (!prevEl || !goBtn) return;
 
-    $('#fn-batchrem-set-list').addEventListener('click', function (e) {
-      var card = e.target.closest('[data-rem-setid]');
-      if (!card) return;
-      batchRemSelectedSetId = card.dataset.remSetid;
-      renderBatchRemSetList();
-      refreshRemPreview();
-    });
+    var matches = currentRemIndexes();
+    if (!matches.length) {
+      prevEl.innerHTML = 'Nenhuma carta correspondente encontrada neste fichário.';
+      goBtn.disabled = true;
+      return;
+    }
+    prevEl.innerHTML =
+      'Serão removidas <b>' + matches.length + '</b> carta' + (matches.length === 1 ? '' : 's') +
+      ' de <b>' + esc(plainName(b.name)) + '</b> (suas marcações na coleção principal não são afetadas).';
+    goBtn.disabled = false;
+  }
 
-    $('#fn-batchrem-pk-q').addEventListener('input', refreshRemPreview);
+  $('#fn-batchrem-mode-seg').addEventListener('click', function (e) {
+    var btn = e.target.closest('button[data-remmode]');
+    if (!btn) return;
+    $$('#fn-batchrem-mode-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
+    var m = btn.dataset.remmode;
+    $('#fn-batchrem-set-box').hidden = m !== 'set';
+    $('#fn-batchrem-pk-box').hidden = m !== 'pokemon';
+    refreshRemPreview();
+  });
 
-    window.__fnBatchRemIndexes = currentRemIndexes;
+  $('#fn-batchrem-set-list').addEventListener('click', function (e) {
+    var card = e.target.closest('[data-rem-setid]');
+    if (!card) return;
+    batchRemSelectedSetId = card.dataset.remSetid;
     renderBatchRemSetList();
     refreshRemPreview();
-  }
+  });
 
-  var lastBatchRem = null;
+  $('#fn-batchrem-pk-q').addEventListener('input', refreshRemPreview);
 
-  async function runCbBatchRemove() {
-    var b = cbById(cbPickBid);
-    if (!b || cbType(b) !== 'manual' || cbBusy) return;
-    var idxs = typeof window.__fnBatchRemIndexes === 'function' ? window.__fnBatchRemIndexes() : [];
-    if (!idxs.length) return;
+  window.__fnBatchRemIndexes = currentRemIndexes;
+  renderBatchRemSetList();
+  refreshRemPreview();
+}
 
-    var removeSet = new Set(idxs);
-    var rawIds = Array.isArray(b.card_ids) ? b.card_ids : [];
-    var prevIdsSnapshot = rawIds.map(function (r) { return Object.assign({}, r); });
-    var nextIds = rawIds.filter(function (_r, i) { return !removeSet.has(i); });
+var lastBatchRem = null;
 
-    // Guarda snapshot profundo das marcações manuais (mcb:) para permitir desfazer
-    var prevOwnedRaw = manualMapOf(b);
-    var prevOwned = {};
-    Object.keys(prevOwnedRaw).forEach(function (k) {
-      var entry = prevOwnedRaw[k];
-      prevOwned[k] = entry
-        ? { qty: Number(entry.qty) || 1, origins: Array.isArray(entry.origins) ? entry.origins.slice() : [] }
-        : entry;
+async function runCbBatchRemove() {
+  var b = cbById(cbPickBid);
+  if (!b || cbType(b) !== 'manual' || cbBusy) return;
+  var idxs = typeof window.__fnBatchRemIndexes === 'function' ? window.__fnBatchRemIndexes() : [];
+  if (!idxs.length) return;
+
+  var removeSet = new Set(idxs);
+  var rawIds = Array.isArray(b.card_ids) ? b.card_ids : [];
+  var prevIdsSnapshot = rawIds.map(function (r) { return Object.assign({}, r); });
+  var nextIds = rawIds.filter(function (_r, i) { return !removeSet.has(i); });
+
+  // Guarda snapshot profundo das marcações manuais (mcb:) para permitir desfazer
+  var prevOwnedRaw = manualMapOf(b);
+  var prevOwned = {};
+  Object.keys(prevOwnedRaw).forEach(function (k) {
+    var entry = prevOwnedRaw[k];
+    prevOwned[k] = entry
+      ? { qty: Number(entry.qty) || 1, origins: Array.isArray(entry.origins) ? entry.origins.slice() : [] }
+      : entry;
+  });
+
+  // Limpa marcações manuais (mcb:) das cartas removidas e reindexa duplicadas restantes
+  var nextOwned = {};
+  var oldDupSeen = {};
+  var newDupSeen = {};
+
+  rawIds.forEach(function (r, i) {
+    if (!r || !r.set || r.n == null) return;
+    var rLang = normCardLang(r.set, r.lang);
+    var langPart = rLang !== 'pt' ? ('@' + rLang) : '';
+    var pairKey = r.set + ':' + String(r.n) + langPart;
+    var oldIdx = oldDupSeen[pairKey] || 0;
+    oldDupSeen[pairKey] = oldIdx + 1;
+
+    if (removeSet.has(i)) return;
+
+    var newIdx = newDupSeen[pairKey] || 0;
+    newDupSeen[pairKey] = newIdx + 1;
+
+    var oldPrefix = 'mcb:' + String(b.id) + ':' + pairKey + (oldIdx > 0 ? '#d' + oldIdx : '') + ':';
+    var newPrefix = 'mcb:' + String(b.id) + ':' + pairKey + (newIdx > 0 ? '#d' + newIdx : '') + ':';
+
+    Object.keys(prevOwned).forEach(function (k) {
+      if (k.indexOf(oldPrefix) === 0) {
+        var verPart = k.slice(oldPrefix.length);
+        nextOwned[newPrefix + verPart] = prevOwned[k];
+      }
     });
+  });
 
-    // Limpa marcações manuais (mcb:) das cartas removidas e reindexa duplicadas restantes
-    var nextOwned = {};
-    var oldDupSeen = {};
-    var newDupSeen = {};
+  var goBtn = $('#fn-batchrem-go');
+  if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Removendo…'; }
 
-    rawIds.forEach(function (r, i) {
-      if (!r || !r.set || r.n == null) return;
-      var rLang = normCardLang(r.set, r.lang);
-      var langPart = rLang !== 'pt' ? ('@' + rLang) : '';
-      var pairKey = r.set + ':' + String(r.n) + langPart;
-      var oldIdx = oldDupSeen[pairKey] || 0;
-      oldDupSeen[pairKey] = oldIdx + 1;
-
-      if (removeSet.has(i)) return;
-
-      var newIdx = newDupSeen[pairKey] || 0;
-      newDupSeen[pairKey] = newIdx + 1;
-
-      var oldPrefix = 'mcb:' + String(b.id) + ':' + pairKey + (oldIdx > 0 ? '#d' + oldIdx : '') + ':';
-      var newPrefix = 'mcb:' + String(b.id) + ':' + pairKey + (newIdx > 0 ? '#d' + newIdx : '') + ':';
-
-      Object.keys(prevOwned).forEach(function (k) {
-        if (k.indexOf(oldPrefix) === 0) {
-          var verPart = k.slice(oldPrefix.length);
-          nextOwned[newPrefix + verPart] = prevOwned[k];
-        }
-      });
+  cbBusy = true;
+  try {
+    var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
+    var saved = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
+    if (!saved) {
+      toast('Não foi possível remover o lote. Tente de novo.');
+      if (goBtn) { goBtn.disabled = false; goBtn.textContent = 'Remover cartas selecionadas'; }
+      return;
+    }
+    manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
+    lastManualSaveTs = Date.now();
+    var finalBinder = Object.assign({}, b, saved, { card_ids: nextIds, filter_config: nextCfg });
+    if (!DEMO && Array.isArray(customBinders)) {
+      var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
+      if (idx >= 0) customBinders[idx] = finalBinder;
+    }
+    if (cur.binder && String(cur.binder.id) === String(b.id)) {
+      cur.binder = finalBinder;
+    }
+    closeSheet();
+    dropMultiProg();
+    if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
+      loadCur(); renderHero(); renderControls(); renderBody(); renderSide();
+    } else {
+      renderSide();
+    }
+    batchRemDone({
+      bid: String(b.id),
+      binderName: plainName(b.name),
+      removedCount: idxs.length,
+      prevIds: prevIdsSnapshot,
+      prevOwned: prevOwned
     });
+  } finally {
+    cbBusy = false;
+  }
+}
 
-    var goBtn = $('#fn-batchrem-go');
-    if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Removendo…'; }
+function batchRemDone(snapshot) {
+  lastBatchRem = snapshot;
+  if (!snapshot || !snapshot.removedCount) return;
+  var n = snapshot.removedCount;
+  openSheet(
+    '<div class="fn-form">' +
+      '<p class="fn-note"><b>' + n + ' carta' + (n === 1 ? '' : 's') + ' removida' + (n === 1 ? '' : 's') + ' de “' + esc(snapshot.binderName) + '”.</b>' +
+      '<br>Se foi sem querer, dá para desfazer agora e restaurar as cartas (junto com quantidades, qualidades e origens) neste fichário.</p>' +
+      '<button type="button" class="fn-btn is-alt" data-act="cbbatchremundo">' + I('undo', 14) + ' Desfazer remoção em lote</button>' +
+      '<button type="button" class="fn-btn" data-close>Fechar</button>' +
+    '</div>',
+    'Remoção concluída'
+  );
+}
 
-    cbBusy = true;
-    try {
-      var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
-      var saved = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
-      if (!saved) {
-        toast('Não foi possível remover o lote. Tente de novo.');
-        if (goBtn) { goBtn.disabled = false; goBtn.textContent = 'Remover cartas selecionadas'; }
-        return;
-      }
-      manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
-      lastManualSaveTs = Date.now();
-      var finalBinder = Object.assign({}, b, saved, { card_ids: nextIds, filter_config: nextCfg });
-      if (!DEMO && Array.isArray(customBinders)) {
-        var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
-        if (idx >= 0) customBinders[idx] = finalBinder;
-      }
-      if (cur.binder && String(cur.binder.id) === String(b.id)) {
-        cur.binder = finalBinder;
-      }
-      closeSheet();
-      dropMultiProg();
-      if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
-        loadCur(); renderHero(); renderControls(); renderBody(); renderSide();
-      } else {
-        renderSide();
-      }
-      batchRemDone({
-        bid: String(b.id),
-        binderName: plainName(b.name),
-        removedCount: idxs.length,
-        prevIds: prevIdsSnapshot,
-        prevOwned: prevOwned
-      });
-    } finally {
-      cbBusy = false;
+async function runUndoBatchRemove() {
+  var snap = lastBatchRem;
+  if (!snap) { closeSheet(); return; }
+  var b = cbById(snap.bid);
+  if (!b || cbType(b) !== 'manual' || cbBusy) { closeSheet(); return; }
+
+  var btn = $('#fn-overlay [data-act="cbbatchremundo"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
+
+  cbBusy = true;
+  try {
+    var restoredOwned = Object.assign({}, snap.prevOwned);
+    var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: restoredOwned });
+    var saved = await cbSave(Object.assign({}, b, { card_ids: snap.prevIds, filter_config: nextCfg }));
+    if (!saved) {
+      toast('Não foi possível desfazer. Tente de novo.');
+      if (btn) { btn.disabled = false; btn.innerHTML = I('undo', 14) + ' Desfazer remoção em lote'; }
+      return;
     }
-  }
 
-  function batchRemDone(snapshot) {
-    lastBatchRem = snapshot;
-    if (!snapshot || !snapshot.removedCount) return;
-    var n = snapshot.removedCount;
-    openSheet(
-      '<div class="fn-form">' +
-        '<p class="fn-note"><b>' + n + ' carta' + (n === 1 ? '' : 's') + ' removida' + (n === 1 ? '' : 's') + ' de “' + esc(snapshot.binderName) + '”.</b>' +
-        '<br>Se foi sem querer, dá para desfazer agora e restaurar as cartas (junto com quantidades, qualidades e origens) neste fichário.</p>' +
-        '<button type="button" class="fn-btn is-alt" data-act="cbbatchremundo">' + I('undo', 14) + ' Desfazer remoção em lote</button>' +
-        '<button type="button" class="fn-btn" data-close>Fechar</button>' +
-      '</div>',
-      'Remoção concluída'
-    );
-  }
-
-  async function runUndoBatchRemove() {
-    var snap = lastBatchRem;
-    if (!snap) { closeSheet(); return; }
-    var b = cbById(snap.bid);
-    if (!b || cbType(b) !== 'manual' || cbBusy) { closeSheet(); return; }
-
-    var btn = $('#fn-overlay [data-act="cbbatchremundo"]');
-    if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
-
-    cbBusy = true;
-    try {
-      var restoredOwned = Object.assign({}, snap.prevOwned);
-      var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: restoredOwned });
-      var saved = await cbSave(Object.assign({}, b, { card_ids: snap.prevIds, filter_config: nextCfg }));
-      if (!saved) {
-        toast('Não foi possível desfazer. Tente de novo.');
-        if (btn) { btn.disabled = false; btn.innerHTML = I('undo', 14) + ' Desfazer remoção em lote'; }
-        return;
-      }
-
-      manualOwnedMemory[String(b.id)] = Object.assign({}, restoredOwned);
-      lastManualSaveTs = Date.now();
-      var finalBinder = Object.assign({}, b, saved, { card_ids: snap.prevIds, filter_config: nextCfg });
-      if (!DEMO && Array.isArray(customBinders)) {
-        var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
-        if (idx >= 0) customBinders[idx] = finalBinder;
-      }
-      if (cur.binder && String(cur.binder.id) === String(b.id)) {
-        cur.binder = finalBinder;
-      }
-
-      lastBatchRem = null;
-      closeSheet();
-      dropMultiProg();
-      if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
-        loadCur(); renderHero(); renderControls(); renderBody(); renderSide();
-      } else {
-        renderSide();
-      }
-      toast('Remoção desfeita (' + snap.removedCount + ' carta' + (snap.removedCount === 1 ? '' : 's') + ' restaurada' + (snap.removedCount === 1 ? '' : 's') + ').');
-    } finally {
-      cbBusy = false;
+    manualOwnedMemory[String(b.id)] = Object.assign({}, restoredOwned);
+    lastManualSaveTs = Date.now();
+    var finalBinder = Object.assign({}, b, saved, { card_ids: snap.prevIds, filter_config: nextCfg });
+    if (!DEMO && Array.isArray(customBinders)) {
+      var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
+      if (idx >= 0) customBinders[idx] = finalBinder;
     }
+    if (cur.binder && String(cur.binder.id) === String(b.id)) {
+      cur.binder = finalBinder;
+    }
+
+    lastBatchRem = null;
+    closeSheet();
+    dropMultiProg();
+    if (isCb(st.set) && cur.binder && String(cur.binder.id) === String(b.id)) {
+      loadCur(); renderHero(); renderControls(); renderBody(); renderSide();
+    } else {
+      renderSide();
+    }
+    toast('Remoção desfeita (' + snap.removedCount + ' carta' + (snap.removedCount === 1 ? '' : 's') + ' restaurada' + (snap.removedCount === 1 ? '' : 's') + ').');
+  } finally {
+    cbBusy = false;
   }
+}
 
   // ── Meus artistas ──
   function artistStats() {
@@ -3453,44 +3063,17 @@
     var b = cur.binder; if (!b || !isDex(st.set) || dexBusy) return;
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
     var bid = (b && b.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var isVar = isDexVariants(st.set);
     var ids = (b.card_ids || []).slice(), added = 0, idx = dexIndex();
     cur.species.forEach(function (sp) {
-      var sKey = dexSlotId(sp);
-      if (cur.bySlot[sKey]) return;
-      var allCands = idx[sp.dex] || [];
-      var filteredCands = isVar
-        ? allCands.filter(function (x) {
-            var cardVar = detectCardVariantId(x.c);
-            return sp.variant ? (cardVar === sp.variant) : (cardVar == null);
-          })
-        : allCands;
-      if (!filteredCands.length) filteredCands = allCands;
-
-      var cands = filteredCands.map(function (x) {
-        var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n });
-        return {
-          set: x.set,
-          c: c,
-          own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver, isVar); })
-        };
-      });
+      if (cur.byDex[sp.dex]) return;
+      var cands = (idx[sp.dex] || []).map(function (x) { var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n }); return { set: x.set, c: c, own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }) }; });
       if (!cands.length) return;
-      var owned = cands.filter(function (x) { return x.own; });
-      var pr = function (x) { return (typeof x.c.price === 'number' && x.c.price > 0) ? x.c.price : Infinity; };
-      var pick = owned.length
-        ? owned.reduce(function (m, x) { return pr(x) > pr(m) ? x : m; }, owned[0])
-        : cands.reduce(function (m, x) { return pr(x) < pr(m) ? x : m; }, cands[0]);
-      var ref = { set: pick.set, n: String(pick.c.n), dex: sp.dex };
-      if (isVar) {
-        ref.mode = 'variants';
-        if (sp.variant) ref.variant = sp.variant;
-      }
-      ids.push(ref);
-      added++;
+      var owned = cands.filter(function (x) { return x.own; }), pr = function (x) { return (typeof x.c.price === 'number' && x.c.price > 0) ? x.c.price : Infinity; };
+      var pick = owned.length ? owned.reduce(function (m, x) { return pr(x) > pr(m) ? x : m; }, owned[0]) : cands.reduce(function (m, x) { return pr(x) < pr(m) ? x : m; }, cands[0]);
+      ids.push({ set: pick.set, n: String(pick.c.n), dex: sp.dex }); added++;
     });
     if (!added) { toast('Nenhuma vaga vazia com carta disponível para preencher.'); return; }
-    if (!confirm('Preencher ' + added + ' vaga' + (added > 1 ? 's' : '') + ' vazia' + (added > 1 ? 's' : '') + '? Em cada uma entra a carta mais valiosa que você já tem daquela ' + (isVar ? 'forma' : 'espécie') + ' ou, se não tiver nenhuma, a mais barata. As vagas que você já escolheu não mudam.')) return;
+    if (!confirm('Preencher ' + added + ' vaga' + (added > 1 ? 's' : '') + ' vazia' + (added > 1 ? 's' : '') + '? Em cada uma entra a carta mais valiosa que você já tem daquela espécie ou, se não tiver nenhuma, a mais barata. As vagas que você já escolheu não mudam.')) return;
     dexBusy = true;
     try {
       var nb = Object.assign({}, b, { card_ids: ids });
@@ -3498,12 +3081,12 @@
         var di = (demoBinders || []).findIndex(function (x) { return String(x.id) === String(b.id); });
         if (di >= 0) demoBinders[di] = nb;
       } else {
-        var saved = await saveCustomBinder(nb);
-        if (!saved) { toast('Não foi possível salvar. Tente de novo.'); return; }
-        var ci = (customBinders || []).findIndex(function (x) { return String(x.id) === String(b.id); });
-        if (ci >= 0) customBinders[ci] = nb;
-      }
-      closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide(); toast(added + ' vaga' + (added > 1 ? 's preenchidas.' : ' preenchida.'));
+  var saved = await saveCustomBinder(nb);
+  if (!saved) { toast('Não foi possível salvar. Tente de novo.'); return; }
+  var ci = (customBinders || []).findIndex(function (x) { return String(x.id) === String(b.id); });
+  if (ci >= 0) customBinders[ci] = nb;
+}
+closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide(); toast(added + ' vaga' + (added > 1 ? 's preenchidas.' : ' preenchida.'));
     } finally { dexBusy = false; }
   }
 
@@ -3541,7 +3124,7 @@
     return { pages: out, cards: cards, pending: miss, filled: filled, got: got };
   }
   function loadPk() {
-    var b = pkBinder(st.set); CUR = 'R$'; cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.bySlot = {}; cur.species = []; cur.pk = null;
+    var b = pkBinder(st.set); CUR = 'R$'; cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.species = []; cur.pk = null;
     if (!b) { cur.d = null; cur.cards = []; return; }
     var r = pkResolve(b); cur.pk = r; cur.cards = r.cards; cur.pending = r.pending; cur.d = { label: b.name, cards: r.cards, sections: [], pk: true };
   }
@@ -3569,7 +3152,7 @@
       var pg = pages[i];
       return '<div class="fn-page"><div class="fn-page-lbl">Página ' + (i + 1) + '</div><div class="fn-pocket-grid" style="--pc:' + d.cols + '">' +
         pg.map(function (sl, j) {
-          if (!sl) {
+         if (!sl) {
             return !SHARE
               ? '<button type="button" class="fn-pocket is-empty" data-act="pkslot" data-pkpage="' + i + '" data-pkslot="' + j + '" aria-label="Vaga ' + (j + 1) + ' vazia"><span class="fn-slotn">' + (j + 1) + '</span><span>+</span></button>'
               : '<div class="fn-pocket is-empty is-placeholder" aria-hidden="true"><span class="fn-slotn">' + (j + 1) + '</span></div>';
@@ -3611,8 +3194,7 @@
     var b = cur.binder; if (!b) return; var sl = pkPages(b)[pg][j]; pkTarget = { page: pg, slot: j };
     if (!sl) { openPkPicker(); return; }
     var card = cur.pk.pages[pg][j] && cur.pk.pages[pg][j].c;
-    openSheet('<p class="fn-note">' + esc(card ? i18n(card, '').name + ' · ' + cardNumFmt(card) + ' · ' + sl.ver : 'Vaga ' + (j + 1)) + '</p><div class="fn-acts">' +
-      '<button type="button" class="fn-act" data-act="pkchange"><span class="em">' + I('repeat', 20) + '</span><span><b>Trocar a carta</b><small>Escolher outra carta ou versão para esta vaga</small></span></button>' +
+openSheet('<p class="fn-note">' + esc(card ? i18n(card, '').name + ' · ' + cardNumFmt(card) + ' · ' + sl.ver : 'Vaga ' + (j + 1)) + '</p><div class="fn-acts">' +      '<button type="button" class="fn-act" data-act="pkchange"><span class="em">' + I('repeat', 20) + '</span><span><b>Trocar a carta</b><small>Escolher outra carta ou versão para esta vaga</small></span></button>' +
       '<button type="button" class="fn-act" data-act="pkremove"><span class="em">' + I('x', 20) + '</span><span><b>Tirar da vaga</b><small>A vaga fica vazia (a sua marcação da carta não muda)</small></span></button>' +
       (card ? '<button type="button" class="fn-act" data-open="' + esc(ck(card)) + '"><span class="em">' + I('search', 20) + '</span><span><b>Ver / marcar a carta</b><small>Quantidade, origem e versões</small></span></button>' : '') + '</div>', 'Vaga ' + (j + 1) + ' · página ' + (pg + 1));
   }
@@ -3631,8 +3213,7 @@
     rows.sort(function (a, b) { return (b.own ? 1 : 0) - (a.own ? 1 : 0) || (a.p || 1e9) - (b.p || 1e9); });
     if (!rows.length) { box.innerHTML = '<div class="fn-empty">Ainda não há carta desse Pokémon no catálogo.</div>'; return; }
     box.innerHTML = rows.map(function (r) {
-      return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" data-act="pkplace" data-set="' + esc(r.c._set) + '" data-cn="' + esc(r.c.n) + '" data-ver="' + esc(r.ver) + '"><img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', r.c)) + '"><span class="tx"><b>' + esc(i18n(r.c, '').name) + (r.own ? ' ✓' : '') + '</b><small>' + esc(setLabelOf(r.c._set).split('—')[0].trim()) + ' · ' + esc(cardNumFmt(r.c)) + ' · ' + esc(VERSION_NAME[r.ver] || r.ver) + (r.own ? '' : ' · você ainda não tem') + '</small></span><span class="pr">' + esc(money(r.p)) + '</span></button>';
-    }).join('');
+return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" data-act="pkplace" data-set="' + esc(r.c._set) + '" data-cn="' + esc(r.c.n) + '" data-ver="' + esc(r.ver) + '"><img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', r.c)) + '"><span class="tx"><b>' + esc(i18n(r.c, '').name) + (r.own ? ' ✓' : '') + '</b><small>' + esc(setLabelOf(r.c._set).split('—')[0].trim()) + ' · ' + esc(cardNumFmt(r.c)) + ' · ' + esc(VERSION_NAME[r.ver] || r.ver) + (r.own ? '' : ' · você ainda não tem') + '</small></span><span class="pr">' + esc(money(r.p)) + '</span></button>';    }).join('');
   }
   function openPkSpecies() {
     pkSpecies = true;
@@ -3690,7 +3271,7 @@
   function isHome(id) { return String(id) === 'home'; }
   function loadCur() {
     fixSetId();
-    if (isHome(st.set)) { cur.binder = null; cur.pending = 0; cur.pk = null; cur.byDex = {}; cur.bySlot = {}; cur.species = []; cur.cards = []; cur.d = { label: 'Personalizados', cards: [], sections: [], home: true }; CUR = 'R$'; return; }
+    if (isHome(st.set)) { cur.binder = null; cur.pending = 0; cur.pk = null; cur.byDex = {}; cur.species = []; cur.cards = []; cur.d = { label: 'Personalizados', cards: [], sections: [], home: true }; CUR = 'R$'; return; }
     if (isDex(st.set)) { loadDex(); return; }
     if (isCb(st.set)) { loadCb(); return; }
     if (isPk(st.set)) { loadPk(); return; }
@@ -3711,1179 +3292,2476 @@
     if (sid in releaseStampMemo) return releaseStampMemo[sid];
     var meta = (typeof SET_META !== 'undefined' && SET_META && SET_META[sid]) || {};
     var raw = String(meta.releaseDate || '').trim();
-    var ts = 0;
+    var ts = NaN;
     if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
-      ts = Date.parse(raw.slice(0, 10) + 'T00:00:00Z') || 0;
-    } else if (/^\d{2}\/\d{2}\/\d{4}/.test(raw)) {
-      var p = raw.slice(0, 10).split('/');
-      ts = Date.parse(p[2] + '-' + p[1] + '-' + p[0] + 'T00:00:00Z') || 0;
+      ts = Date.parse(raw.slice(0, 10) + 'T12:00:00Z');
+    } else if (/^\d{2}\/\d{2}\/\d{4}$/.test(raw)) {
+      var p = raw.split('/');
+      ts = Date.parse(p[2] + '-' + p[1] + '-' + p[0] + 'T12:00:00Z');
     }
-    return (releaseStampMemo[sid] = ts);
+    var catIdx = (typeof SET_CATALOG !== 'undefined' ? SET_CATALOG : []).findIndex(function (x) { return x.id === sid; });
+    var out = { ts: isNaN(ts) ? null : ts, idx: catIdx < 0 ? 9999 : catIdx };
+    return (releaseStampMemo[sid] = out);
   }
 
-  function applyFilters() {
-    var parsed = parseCardNumberQuery(st.q);
-    var list = cur.cards.filter(function (c) {
-      if (st.artist && (c.artist || '') !== st.artist) return false;
-      var i = i18n(c, st.set);
-      var setTot = setTotalOf(sidOf(st.set, c));
-      if (!matchCardSearch(parsed, (i.name || '') + ' ' + (c.name || '') + ' ' + (c.nameEn || '') + ' ' + (c.artist || '') + ' ' + (c.rare || '') + ' ' + (c.type || '') + ' ' + c.n + ' ' + (c._set || ''), c.n, setTot)) return false;
-      var s = stateOf(st.set, c);
-      if (st.status === 'have' && s.st === 'miss') return false;
-      if (st.status === 'miss' && s.st === 'have') return false;
-      if (st.status === 'fav' && !isFav(c)) return false;
+  function computeView() {
+    var parsed = parseCardNumberQuery(st.q), hasQuery = !!(parsed.targetNum || parsed.words.length), id = st.set, isCardMode = getProgMode(id) === 'cards';
+    var arr = cur.cards.filter(function (c) {
+      if (hasQuery) {
+        var sid = sidOf(id, c);
+        var hay = c.name + ' ' + c.n + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || '') + ' ' + (c.type || '') + ' ' + rareLabel(c.rare) + ' ' + (c.rare || '');
+        if (!matchCardSearch(parsed, hay, c.n, setTotalOf(sid))) return false;
+      }
+      if (st.artist && c.artist !== st.artist) return false;
+      if (st.status !== 'all') {
+        var s = stateOf(id, c);
+        var isCol = isCardMode ? (s.have > 0) : (s.tot > 0 && s.st === 'have');
+        if (st.status === 'miss' && isCol) return false;
+        if (st.status === 'have' && !isCol) return false;
+      }
       return true;
     });
-    if (st.sort !== 'num') {
-      list = list.slice().sort(function (a, b) {
-        if (st.sort === 'price-desc') return (i18n(b, st.set).price || 0) - (i18n(a, st.set).price || 0);
-        if (st.sort === 'price-asc') return (i18n(a, st.set).price || 1e9) - (i18n(b, st.set).price || 1e9);
-        if (st.sort === 'rare') return rareRank(b.rare) - rareRank(a.rare) || (i18n(b, st.set).price || 0) - (i18n(a, st.set).price || 0);
-        if (st.sort === 'name') return i18n(a, st.set).name.localeCompare(i18n(b, st.set).name, 'pt');
-        if (st.sort === 'release-desc') return (releaseStampOf(b) - releaseStampOf(a)) || ((parseInt(a.n, 10) || 9999) - (parseInt(b.n, 10) || 9999));
-        if (st.sort === 'release-asc') return (releaseStampOf(a) - releaseStampOf(b)) || ((parseInt(a.n, 10) || 9999) - (parseInt(b.n, 10) || 9999));
-        return 0;
-      });
+    var by = {
+      num: function (a, b) { return secIdx(a) - secIdx(b) || String(a.n).localeCompare(String(b.n), undefined, { numeric: true }) || ((a._dupIdx || 0) - (b._dupIdx || 0)); },
+      name: function (a, b) { return String(a.name).localeCompare(String(b.name), 'pt') || ((a._dupIdx || 0) - (b._dupIdx || 0)); },
+      rare: function (a, b) { return rareRank(b.rare) - rareRank(a.rare) || by.num(a, b); },
+      price: function (a, b) { return (b.price || 0) - (a.price || 0) || ((a._dupIdx || 0) - (b._dupIdx || 0)); },
+      dex: function (a, b) { var x = dexOf(a), y = dexOf(b); if (x == null && y == null) return by.num(a, b); if (x == null) return 1; if (y == null) return -1; return x - y || by.num(a, b); },
+      'date-desc': function (a, b) {
+        var da = releaseStampOf(a), db = releaseStampOf(b);
+        if (da.ts != null && db.ts != null && da.ts !== db.ts) return db.ts - da.ts;
+        if (da.ts != null && db.ts == null) return -1;
+        if (da.ts == null && db.ts != null) return 1;
+        if (da.idx !== db.idx) return da.idx - db.idx;
+        return String(a.n).localeCompare(String(b.n), undefined, { numeric: true }) || ((a._dupIdx || 0) - (b._dupIdx || 0));
+      },
+      'date-asc': function (a, b) {
+        var da = releaseStampOf(a), db = releaseStampOf(b);
+        if (da.ts != null && db.ts != null && da.ts !== db.ts) return da.ts - db.ts;
+        if (da.ts != null && db.ts == null) return -1;
+        if (da.ts == null && db.ts != null) return 1;
+        if (da.idx !== db.idx) return db.idx - da.idx;
+        return String(a.n).localeCompare(String(b.n), undefined, { numeric: true }) || ((a._dupIdx || 0) - (b._dupIdx || 0));
+      }
+    };
+    var secs = (cur.d && cur.d.sections) || [], idxCache = new Map();
+    function secIdx(c) {
+      if (!secs.length) return 0;
+      if (idxCache.has(c)) return idxCache.get(c);
+      var r = secs.length; for (var i = 0; i < secs.length; i++) { try { if (secs[i].filter(c)) { r = i; break; } } catch (e) { } }
+      idxCache.set(c, r); return r;
     }
-    cur.view = list;
-  }
-
-  // ── progresso (com cache para não recalcular 40 coleções a cada clique) ──
-  var progCache = {};
-  function progOf(id) {
-    var mode = getProgMode(id);
-    var key = setKey(id) + ':' + mode;
-    if (progCache[key] !== undefined) return progCache[key];
-    var d = setData(id);
-    if (!d || !d.cards || !d.cards.length) return (progCache[key] = null);
-    var tot = 0, got = 0, cardsAny = 0;
-    d.cards.forEach(function (c) {
-      var any = false;
-      slotsOf(id, c).forEach(function (s) {
-        tot++;
-        if (has(keyOf(id, c, s.ver))) { got++; any = true; }
-      });
-      if (any) cardsAny++;
-    });
-    var num = mode === 'cards' ? cardsAny : got;
-    var den = mode === 'cards' ? d.cards.length : tot;
-    return (progCache[key] = { got: got, tot: tot, cards: d.cards.length, cardsAny: cardsAny, pct: den ? Math.round((num / den) * 100) : 0 });
+    arr.sort(by[st.sort] || by.num);
+    cur.view = arr;
   }
   function totals() {
-    var slots = 0, got = 0, cardsAny = 0, val = 0, totVal = 0;
+    var id = st.set, t = { slots: 0, got: 0, bT: 0, bG: 0, sT: 0, sG: 0, cards: 0, cardsHave: 0, cardsAny: 0, bCardsT: 0, bCardsAny: 0, sCardsT: 0, sCardsAny: 0 };
     cur.cards.forEach(function (c) {
-      var s = stateOf(st.set, c);
-      slots += s.tot; got += s.have;
-      if (s.have > 0) cardsAny++;
-      s.sl.forEach(function (sl) {
-        var p = priceOf(st.set, c, sl);
-        totVal += p;
-        if (has(keyOf(st.set, c, sl.ver))) val += p;
+      var s = stateOf(id, c), any = s.have > 0;
+      t.cards++; if (s.st === 'have') t.cardsHave++; if (any) t.cardsAny++;
+      if (c.base) { t.bCardsT++; if (any) t.bCardsAny++; } else { t.sCardsT++; if (any) t.sCardsAny++; }
+      s.sl.forEach(function (x) {
+        var k = has(keyOf(id, c, x.ver)); t.slots++; if (k) t.got++;
+        if (c.base) { t.bT++; if (k) t.bG++; } else { t.sT++; if (k) t.sG++; }
       });
     });
-    return { slots: slots, got: got, cards: cur.cards.length, cardsAny: cardsAny, val: val, totVal: totVal };
+    return t;
   }
 
-  // ── grupos da gaveta ───────────────────────────────────────
-  function blockTitle(k) {
-    if (GROUP_NAME[k]) return GROUP_NAME[k];
-    if (typeof SERIES_NAMES !== 'undefined' && SERIES_NAMES[k]) return SERIES_NAMES[k];
-    if (typeof BLOCKS !== 'undefined' && BLOCKS[k] && BLOCKS[k].title) return BLOCKS[k].title;
-    return k;
+  // ── renderização ───────────────────────────────────────────
+  function verButtons(id, c) {
+    var sl = slotsOf(id, c), nm0 = i18n(c, id).name, kId = ck(c);
+    return '<div class="fn-vers">' + sl.map(function (s) {
+      var key = keyOf(id, c, s.ver), totQ = totalQtyOf(key), on = totQ > 0;
+      var nm = VERSION_NAME[s.ver] || s.ver;
+      return '<button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-mark="' + esc(kId) + '" data-ver="' + esc(s.ver) + '" aria-pressed="' + on + '" aria-label="' + esc(nm0 + ' — ' + nm + (on ? ' (coletada' + (totQ > 1 ? ', ' + totQ + ' cópias' : '') + ')' : ' (faltando)')) + '">' +
+        (on ? '✓ ' : '') + s.ver + (totQ > 1 ? ' <span class="fn-x2">×' + totQ + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
   }
-  function catalogGroups() {
-    var map = {}, order = [];
-    SET_CATALOG.forEach(function (s) {
-      if (isLangCopy(s.id)) return;
-      var k = s.series || 'Outros';
-      if (!map[k]) { map[k] = []; order.push(k); }
-      map[k].push(s);
+  function cardHtml(c) {
+    var id = st.set, s = stateOf(id, c), r = rareCls(c.rare), nm = i18n(c, id).name, kId = ck(c);
+    var isCardMode = getProgMode(id) === 'cards';
+    var cardSt = (isCardMode && s.have > 0) ? 'have' : s.st;
+    return '<article class="fn-card is-' + cardSt + '" data-n="' + esc(kId) + '">' +
+      '<button type="button" class="fn-img" data-open="' + esc(kId) + '" aria-label="Ver ' + esc(nm) + '">' +
+      (c._dex ? '<span class="fn-dexn">#' + c._dex + '</span>' : '') +
+      '<img loading="lazy" decoding="async" alt="' + esc(nm) + '" src="' + esc(imgSrc(cur.d, id, c)) + '">' +
+      (isFav(c) ? '<span class="fn-fav" title="Nos seus Favoritos" aria-hidden="true">' + I('star', 12, { fill: true }) + '</span>' : '') +
+      '<span class="fn-tick" aria-hidden="true">' + (cardSt === 'part' ? '½' : '✓') + '</span>' +
+      cardCondBadge(id, c) + '</button>' +
+      '<div class="fn-meta"><span class="fn-name" title="' + esc(nm) + '">' + esc(nm) + '</span><span class="fn-price">' + esc(priceFmt(c, id)) + '</span></div>' +
+      '<div class="fn-sub"><span>' + esc(cardNumFmt(c, id)) + '</span><span class="fn-rare ' + r + '">' + esc(rareLabel(c.rare)) + '</span></div>' +
+      verButtons(id, c) + '</article>';
+  }
+  function sections() {
+    var d = cur.d, secs = (d && d.sections) || [{ lbl: 'Todas', filter: function () { return true; } }];
+    var set = new Set(cur.view);
+    return secs.map(function (s) {
+      var items = []; try { items = cur.view.filter(function (c) { return set.has(c) && s.filter(c); }); } catch (e) { }
+      return { lbl: s.lbl, items: items };
+    }).filter(function (s) { return s.items.length; });
+  }
+  function renderGrid() {
+  var secs = sections(), grouped = st.sort === 'num' && secs.length > 1;
+  var isCardMode = getProgMode(st.set) === 'cards';
+  if (!cur.view.length) return emptyMsg();
+  if (!grouped) return '<div class="fn-grid">' + cur.view.map(cardHtml).join('') + '</div>';
+  return secs.map(function (s) {
+    var title = secKey(s.lbl);
+    var isCollapsed = !!(st.collapsedSecs && st.collapsedSecs[title]);
+    var got = 0, tot = s.items.length;
+    s.items.forEach(function (c) {
+      var stC = stateOf(st.set, c);
+      if (isCardMode ? stC.have > 0 : stC.st === 'have') got++;
     });
-    return order.map(function (k) { return { id: k, title: blockTitle(k), sets: map[k] }; });
+    var headHtml =
+      '<div class="fn-sec' + (isCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(title) + '" aria-expanded="' + (!isCollapsed) + '">' +
+      '<span class="fn-sec-ch" aria-hidden="true">' + (isCollapsed ? '▸' : '▾') + '</span>' +
+      '<h2>' + esc(title) + '</h2>' +
+      '<span>' + got + '/' + tot + ' cartas</span>' +
+      '<i></i>' +
+      '</div>';
+    var gridHtml = isCollapsed
+      ? ''
+      : '<div class="fn-grid">' + s.items.map(cardHtml).join('') + '</div>';
+    return headHtml + gridHtml;
+  }).join('');
+}
+  function verCondsHtml(id, c, ver) {
+    var k = keyOf(id, c, ver);
+    var e = entryOf(k);
+    var lots = lotsOf(k);
+    var rank = { M: 0, NM: 1, SP: 2, MP: 3, HP: 4, D: 5 };
+
+    var entries = [];
+
+    if (e.qty > 0) {
+      entries.push({
+        cond: condOf(k) || '',
+        qty: e.qty
+      });
+    }
+
+    for (var j = 0; j < lots.length; j++) {
+      var lq = Number(lots[j].qty) || 0;
+      if (lq > 0) {
+        entries.push({
+          cond: lots[j].cond || '',
+          qty: lq
+        });
+      }
+    }
+
+    if (!entries.length) return '<span class="t-dash">—</span>';
+
+    var grouped = {};
+    var orderKeys = [];
+    entries.forEach(function (it) {
+      var grpKey = it.cond || '__NONE__';
+      if (!grouped[grpKey]) {
+        grouped[grpKey] = { cond: it.cond, qty: 0 };
+        orderKeys.push(grpKey);
+      }
+      grouped[grpKey].qty += it.qty;
+    });
+
+    var rows = orderKeys.map(function (gk) { return grouped[gk]; });
+    rows.sort(function (a, b) {
+      if (!a.cond && !b.cond) return 0;
+      if (!a.cond) return 1;
+      if (!b.cond) return -1;
+      return (rank[a.cond] != null ? rank[a.cond] : 99) - (rank[b.cond] != null ? rank[b.cond] : 99);
+    });
+
+    return '<div class="fn-qcond-stack">' + rows.map(function (r) {
+      var badge = r.cond
+        ? '<span class="fn-cond c-' + esc(r.cond) + '" title="' + esc(condLabel(r.cond)) + '">' + esc(r.cond) + '</span>'
+        : '<span class="fn-cond c-none" title="Sem qualidade definida">—</span>';
+      return '<div class="fn-qcond-row">' + badge + '<span class="fn-qcond-x">×' + r.qty + '</span></div>';
+    }).join('') + '</div>';
   }
 
-  // ── render: barra lateral (coleções) ───────────────────────
-  function openBlocks() {
-    var saved = LS.get('openBlocks', null);
-    if (Array.isArray(saved)) return saved;
-    var g = catalogGroups();
-    return g.length ? [g[0].id] : [];
+  function verPriceFmt(id, c, sl) {
+    var val = priceOf(id, c, sl);
+    if (val == null || isNaN(Number(val)) || Number(val) <= 0) return priceFmt(c, id);
+    var i = i18n(c, id);
+    if (i.symbol === '$') {
+      return '$ ' + Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    return money0(Number(val));
   }
-  function renderSide() {
-    var curKey = setKey(st.set);
-    var curCat = SET_CATALOG.filter(function (s) { return s.id === curKey; })[0];
-    var curBlk = curCat ? (curCat.series || 'Outros') : '';
-    var opened = openBlocks();
-    var html = '<div class="fn-home-slot"><button type="button" class="fn-home-btn' + (isHome(st.set) ? ' is-cur' : '') + '" data-pick="home"><span class="em">' + I('home', 18) + '</span><span>Personalizados</span></button></div>';
-    html += dexTreeHtml() + cbTreeHtml() + artTreeHtml();
-    html += catalogGroups().map(function (g) {
-      var isOpen = opened.indexOf(g.id) >= 0 || g.id === curBlk;
-      var rows = g.sets.map(function (s) {
-        var p = progOf(s.id);
-        var cls = 'fn-set' + (s.id === curKey ? ' is-cur' : '') + (!p ? ' is-soon' : '');
-        var raw = s.label || s.id;
-        var code = raw.split('—')[0].trim();
-        var name = raw.split('—').slice(1).join('—').trim() || raw;
-        var find = normTxt(raw + ' ' + s.id + ' ' + g.title);
-        return '<button type="button" class="' + cls + '" data-pick="' + esc(s.id) + '" data-find="' + esc(find) + '">' +
-          '<span class="em has-ico">' + setIco(s.id, s.emoji) + '</span>' +
-          '<span class="tx"><b>' + esc(name) + '</b><small>' + (p ? esc(code) + ' · ' + p.got + '/' + p.tot + ' slots' : esc(code) + ' · em breve') + '</small>' +
-          (p ? '<div class="mini"><i style="width:' + p.pct + '%"></i></div>' : '') + '</span>' +
-          (p ? '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span>' : '') +
-          '</button>';
-      }).join('');
-      return '<section class="fn-blk' + (isOpen ? ' is-open' : '') + '" data-blk-id="' + esc(g.id) + '">' +
-        '<button type="button" class="fn-blk-h" data-blk="' + esc(g.id) + '" aria-expanded="' + isOpen + '">' +
-        '<span class="ch">▸</span><span class="t">' + esc(g.title) + '</span><span class="n">' + g.sets.length + '</span>' +
-        '</button><div class="fn-blk-b">' + rows + '</div></section>';
+
+  function collectVerCols(id, cards) {
+    var seen = {}, list = [];
+    (cards || []).forEach(function (c) {
+      if (!c) return;
+      slotsOf(id, c).forEach(function (s) {
+        if (!seen[s.ver]) {
+          seen[s.ver] = true;
+          list.push(s.ver);
+        }
+      });
+    });
+    return list.length ? list : ['N'];
+  }
+
+  function renderVersionCells(id, c, kId, nm0, versList) {
+    var sl = slotsOf(id, c);
+    var byVer = {};
+    sl.forEach(function (s) { byVer[s.ver] = s; });
+
+    return versList.map(function (ver) {
+      var slot = byVer[ver];
+      if (!slot) {
+        return (
+          '<td class="t-ver-empty t-grp-start t-col-cond"><span class="t-dash">—</span></td>' +
+          '<td class="t-ver-empty t-col-qty"><span class="t-dash">—</span></td>' +
+          '<td class="t-ver-empty t-col-price"><span class="t-dash">—</span></td>'
+        );
+      }
+
+      var key = keyOf(id, c, ver);
+      var totQ = totalQtyOf(key);
+      var on = totQ > 0;
+      var vName = VERSION_NAME[ver] || ver;
+      var qtyNum = on ? totQ : 0;
+
+      var condCell = '<td class="t-grp-start t-col-cond">' + verCondsHtml(id, c, ver) + '</td>';
+
+      var qtyCell =
+        '<td class="t-col-qty">' +
+        '<div class="t-qty-box">' +
+        '<span class="t-qty-num' + (on ? ' is-have' : ' is-zero') + '">' + qtyNum + '</span>' +
+        '<button type="button" class="fn-ver t-ver-btn' + (on ? ' is-on' : '') + '"' +
+        ' data-mark="' + esc(kId) + '"' +
+        ' data-ver="' + esc(ver) + '"' +
+        ' aria-pressed="' + on + '"' +
+        ' title="' + esc(on ? 'Coletada (' + qtyNum + ' cópia' + (qtyNum === 1 ? '' : 's') + ')' : 'Marcar ' + vName) + '"' +
+        ' aria-label="' + esc(nm0 + ' — ' + vName + (on ? ' (coletada, ' + qtyNum + ' cópias)' : ' (faltando)')) + '">' +
+        (on ? '✓ ' + esc(ver) : '+ ' + esc(ver)) +
+        '</button>' +
+        '</div>' +
+        '</td>';
+
+      var priceCell = '<td class="t-price t-col-price">' + esc(verPriceFmt(id, c, slot)) + '</td>';
+
+      return condCell + qtyCell + priceCell;
     }).join('');
-    $('#fn-tree').innerHTML = html;
-    filterSide(($('#fn-side-q') || {}).value || '');
-  }
-  function filterSide(q) {
-    var t = normTxt(q).trim();
-    $$('#fn-tree .fn-blk').forEach(function (blk) {
-      var any = false;
-      $$('.fn-set', blk).forEach(function (btn) {
-        var show = !t || (btn.dataset.find || '').indexOf(t) >= 0;
-        btn.style.display = show ? '' : 'none';
-        if (show) any = true;
-      });
-      blk.style.display = any ? '' : 'none';
-      if (t && any) blk.classList.add('is-open');
-    });
   }
 
-  // ── render: cabeçalho da coleção + progresso ───────────────
+  function renderTable(dexVis) {
+    var id = st.set;
+
+    if (dexVis) {
+      if (!dexVis.length) return '<div class="fn-empty">Nenhuma espécie com esse filtro.</div>';
+      var shownDex = dexVis.slice(0, dexLimit);
+      var dexCards = shownDex.map(function (x) { return x.c; }).filter(Boolean);
+      var dVers = collectVerCols(id, dexCards);
+
+      var dHead1 = '<tr>' +
+        '<th rowspan="2" class="t-col-img">Imagem</th>' +
+        '<th rowspan="2" class="t-col-num">Dex</th>' +
+        '<th rowspan="2" class="t-col-name">Espécie / Carta</th>' +
+        '<th rowspan="2" class="t-col-rare">Raridade</th>' +
+        dVers.map(function (v) {
+          var vLbl = VERSION_NAME[v] ? (v + ' · ' + VERSION_NAME[v]) : v;
+          return '<th colspan="3" class="t-grp-th t-grp-start">' + esc(vLbl) + '</th>';
+        }).join('') +
+        '</tr>';
+
+      var dHead2 = '<tr class="t-subhead">' +
+        dVers.map(function () {
+          return '<th class="t-grp-start t-col-cond">Qualidade</th>' +
+            '<th class="t-col-qty">Quantidade</th>' +
+            '<th class="t-col-price">Preço</th>';
+        }).join('') +
+        '</tr>';
+
+      return '<div class="fn-tablewrap"><table class="fn-table fn-table-lg fn-table-matrix"><thead>' + dHead1 + dHead2 + '</thead><tbody>' +
+        shownDex.map(function (x) {
+          var sp = x.sp, c = x.c;
+          if (!c) {
+            return '<tr class="t-miss fn-ph" data-dexph="' + sp.dex + '">' +
+              '<td class="t-thumb t-col-img">' + artImg(sp.dex) + '</td>' +
+              '<td class="t-col-num">#' + sp.dex + '</td>' +
+              '<td class="t-col-name"><button type="button" class="t-name-btn" data-dexpick="' + sp.dex + '">' + esc(sp.name) + '</button><br><small style="color:var(--muted)">sem carta escolhida</small></td>' +
+              '<td class="t-col-rare">—</td>' +
+              '<td colspan="' + (dVers.length * 3) + '" class="t-grp-start"><button type="button" class="fn-ver" data-dexpick="' + sp.dex + '">+ Escolher carta</button></td></tr>';
+          }
+          var own = dexOwned(c), kId = ck(c), nm0 = i18n(c, id).name;
+          return '<tr data-n="' + esc(kId) + '" class="' + (!own ? 't-miss' : '') + '">' +
+            '<td class="t-thumb t-col-img"><img loading="lazy" alt="" src="' + esc(imgSrc(cur.d, id, c)) + '"></td>' +
+            '<td class="t-col-num">#' + sp.dex + '</td>' +
+            '<td class="t-col-name"><button type="button" class="t-name-btn" data-open="' + esc(kId) + '">' + esc(sp.name) + '</button><br><small style="color:var(--muted)">' + esc(nm0) + ' · ' + esc(cardNumFmt(c, id)) + '</small></td>' +
+            '<td class="t-col-rare ' + rareCls(c.rare) + '">' + esc(rareLabel(c.rare)) + '</td>' +
+            renderVersionCells(id, c, kId, nm0, dVers) +
+            '</tr>';
+        }).join('') + '</tbody></table></div>' +
+        (dexVis.length > shownDex.length ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="dexmore">Mostrar mais (' + (dexVis.length - shownDex.length) + ' espécies)</button></div>' : '');
+    }
+
+    if (!cur.view.length) return emptyMsg();
+
+    var vers = collectVerCols(id, cur.view);
+    var head1 = '<tr>' +
+      '<th rowspan="2" class="t-col-img">Imagem</th>' +
+      '<th rowspan="2" class="t-col-num">Número</th>' +
+      '<th rowspan="2" class="t-col-name">Nome</th>' +
+      '<th rowspan="2" class="t-col-rare">Raridade</th>' +
+      vers.map(function (v) {
+        var vLbl = VERSION_NAME[v] ? (v + ' · ' + VERSION_NAME[v]) : v;
+        return '<th colspan="3" class="t-grp-th t-grp-start">' + esc(vLbl) + '</th>';
+      }).join('') +
+      '</tr>';
+
+    var head2 = '<tr class="t-subhead">' +
+      vers.map(function () {
+        return '<th class="t-grp-start t-col-cond">Qualidade</th>' +
+          '<th class="t-col-qty">Quantidade</th>' +
+          '<th class="t-col-price">Preço</th>';
+      }).join('') +
+      '</tr>';
+
+    return '<div class="fn-tablewrap"><table class="fn-table fn-table-lg fn-table-matrix"><thead>' + head1 + head2 + '</thead><tbody>' +
+      cur.view.map(function (c) {
+        var s = stateOf(id, c), kId = ck(c), nm0 = i18n(c, id).name;
+        return '<tr data-n="' + esc(kId) + '" class="' + (s.st === 'miss' ? 't-miss' : '') + '">' +
+          '<td class="t-thumb t-col-img"><img loading="lazy" alt="" src="' + esc(imgSrc(cur.d, id, c)) + '"></td>' +
+          '<td class="t-col-num">' + esc(cardNumFmt(c, id)) + '</td>' +
+          '<td class="t-col-name"><button type="button" class="t-name-btn" data-open="' + esc(kId) + '">' + esc(nm0) + '</button></td>' +
+          '<td class="t-col-rare ' + rareCls(c.rare) + '">' + esc(rareLabel(c.rare)) + '</td>' +
+          renderVersionCells(id, c, kId, nm0, vers) +
+          '</tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function renderBinder(dexVis) {
+    var id = st.set, P = pocketCfg(), per = P.per, cols = P.cols, items = [];
+    if (dexVis) {
+      items = dexVis.map(function (x) { return { sp: x.sp, c: x.c, ver: null }; });
+    } else {
+      if (!cur.view.length) return emptyMsg();
+      cur.view.forEach(function (c) { slotsOf(id, c).forEach(function (s) { items.push({ c: c, ver: s.ver }); }); });
+      if (!items.length) return emptyMsg();
+    }
+
+    var pages = Math.max(1, Math.ceil(items.length / per));
+    var two = innerWidth >= 700, step = two ? 2 : 1;
+    if (st.bpage >= pages) st.bpage = Math.max(0, pages - 1);
+    st.bpage = st.bpage - (st.bpage % step);
+    var p0 = st.bpage;
+
+    function emptyPocket(idx, pageIdx) {
+      var canAddManual = !SHARE && isCb(id) && cur.binder && cbType(cur.binder) === 'manual';
+      var canAddPk = !SHARE && isPk(id) && cur.binder;
+
+      if (canAddManual) {
+        return '<button type="button" class="fn-pocket is-empty" data-act="cbadd" aria-label="Adicionar carta">' +
+          '<span class="fn-slotn">' + (idx + 1) + '</span>' +
+          '<span aria-hidden="true">+</span>' +
+          '</button>';
+      }
+
+      if (canAddPk) {
+        return '<button type="button" class="fn-pocket is-empty" data-act="pkslot" data-pkpage="' + pageIdx + '" data-pkslot="' + idx + '" aria-label="Escolher carta para a vaga ' + (idx + 1) + '">' +
+          '<span class="fn-slotn">' + (idx + 1) + '</span>' +
+          '<span aria-hidden="true">+</span>' +
+          '</button>';
+      }
+
+      return '<div class="fn-pocket is-empty is-placeholder" aria-hidden="true">' +
+        '<span class="fn-slotn">' + (idx + 1) + '</span>' +
+        '</div>';
+    }
+    function page(i) {
+      if (i >= pages) return '<div></div>';
+      var chunk = items.slice(i * per, i * per + per);
+      while (chunk.length < per) chunk.push(null);
+
+      return '<div class="fn-page"><div class="fn-page-lbl">Página ' + (i + 1) + '</div><div class="fn-pocket-grid" style="--pc:' + cols + '">' +
+        chunk.map(function (it, idx) {
+          if (!it) return emptyPocket(idx, i);
+          if (dexVis && !it.c) {
+            return '<button type="button" class="fn-pocket is-miss fn-ph" data-dexpick="' + it.sp.dex + '" aria-label="Escolher a carta de ' + esc(it.sp.name) + '">' +
+              artImg(it.sp.dex) + '<span class="fn-slotn">#' + it.sp.dex + '</span></button>';
+          }
+          if (dexVis) {
+            var cd = it.c;
+            return '<button type="button" class="fn-pocket is-' + (dexOwned(cd) ? 'have' : 'miss') + '" data-n="' + esc(ck(cd)) + '" data-open="' + esc(ck(cd)) + '" aria-label="' + esc(i18n(cd, id).name) + '">' +
+              '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(cur.d, id, cd)) + '">' +
+              '<span class="fn-slotn">#' + it.sp.dex + '</span><span class="fn-tick">✓</span>' + cardCondBadge(id, cd) + '</button>';
+          }
+          var c = it.c, on = has(keyOf(id, c, it.ver)), kId = ck(c);
+          return '<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + '" data-n="' + esc(kId) + '" data-ver="' + esc(it.ver) + '" data-open="' + esc(kId) + '" aria-label="' + esc(i18n(c, id).name + ' — ' + (VERSION_NAME[it.ver] || it.ver) + (on ? ' (coletada)' : ' (faltando)')) + '">' +
+            '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(cur.d, id, c)) + '">' +
+            '<span class="fn-slotn">' + esc(cardNumFmt(c, id)) + '</span><span class="fn-slotv v-' + esc(it.ver) + '">' + esc(it.ver) + '</span>' +
+            '<span class="fn-tick">✓</span>' + cardCondBadge(id, c, it.ver) + '</button>';
+        }).join('') + '</div></div>';
+    }
+
+    var lbl = two ? 'Páginas ' + (p0 + 1) + (p0 + 2 <= pages ? '–' + (p0 + 2) : '') + ' de ' + pages : 'Página ' + (p0 + 1) + ' de ' + pages;
+    return '<div class="fn-binder-nav"><button type="button" data-bnav="-1"' + (p0 <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
+      '<span class="fn-binder-pg">' + lbl + '</span><button type="button" data-bnav="1"' + (p0 + step >= pages ? ' disabled' : '') + '>Próxima ›</button>' +
+      '<div class="fn-seg fn-seg-soft" id="fn-pocket" role="group" aria-label="Bolsos por página">' +
+      POCKETS.map(function (p) { return '<button type="button" data-pocket="' + p.id + '" class="' + (p.id === P.id ? 'is-on' : '') + '">' + p.label + '</button>'; }).join('') +
+      '</div></div>' +
+      '<div class="fn-spread" style="--pr:' + Math.ceil(per / cols) + '">' + page(p0) + (two ? page(p0 + 1) : '') + '</div>';
+  }
+  function renderDashView() {
+    var id = st.set, own = 0, miss = 0, ownN = 0, missN = 0, bestO = null, bestM = null, ver = {}, rar = {}, missing = [];
+    if (!cur.cards.length) return emptyMsg();
+    cur.cards.forEach(function (c) {
+      var rl = rareLabel(c.rare); rar[rl] = rar[rl] || { got: 0, tot: 0, rank: rareRank(c.rare) };
+      slotsOf(id, c).forEach(function (sl) {
+        var p = priceOf(id, c, sl), k = has(keyOf(id, c, sl.ver)); rar[rl].tot++;
+        if (k) { own += p; ownN++; rar[rl].got++; ver[sl.ver] = (ver[sl.ver] || 0) + 1; if (!bestO || p > bestO.p) bestO = { c: c, v: sl.ver, p: p }; }
+        else { miss += p; missN++; missing.push({ c: c, v: sl.ver, p: p }); if (!bestM || p > bestM.p) bestM = { c: c, v: sl.ver, p: p }; }
+      });
+    });
+    var tot = own + miss, pv = tot ? Math.round(own / tot * 100) : 0;
+    var kpi = function (cls, t, v, sub) { return '<div class="fn-kpi ' + cls + '"><small>' + t + '</small><b>' + esc(v) + '</b><span>' + esc(sub) + '</span></div>'; };
+var line = function (x) { return i18n(x.c, id).name + ' ' + cardNumFmt(x.c, id) + ' · ' + x.v; };    var html = '<div class="fn-dash"><div class="fn-kpis">' +
+      kpi('k-teal', 'Valor da coleção', money(own), ownN + ' slot' + (ownN === 1 ? '' : 's') + ' que você tem') +
+      kpi('k-gold', 'Valor total do set', money(tot), pv + '% do valor já é seu') +
+      (bestO ? kpi('k-blue', 'Sua carta mais valiosa', money(bestO.p), line(bestO)) : '') +
+      (bestM ? kpi('k-red', 'Maior valor entre faltantes', money(bestM.p), line(bestM)) : '') + '</div>';
+    var rows = Object.keys(rar).map(function (k) { return { k: k, r: rar[k] }; }).sort(function (a, b) { return b.r.rank - a.r.rank; });
+    html += '<h3>Por raridade</h3><div>' + rows.map(function (x) {
+      var pc = x.r.tot ? Math.round(x.r.got / x.r.tot * 100) : 0;
+      return '<div class="fn-rrow"><span>' + esc(x.k) + '</span><div class="bar"><i style="width:' + pc + '%"></i></div><span class="num">' + x.r.got + '/' + x.r.tot + '</span></div>';
+    }).join('') + '</div>';
+    var top = missing.sort(function (a, b) { return b.p - a.p; }).slice(0, 8);
+    if (top.length) html += '<h3>Destaques que faltam</h3><div class="fn-toplist">' + top.map(function (x) {
+return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '"><img loading="lazy" alt="" src="' + esc(imgSrc(cur.d, id, x.c)) + '"><span class="tx"><b>' + esc(i18n(x.c, id).name) + '</b><small>' + esc(cardNumFmt(x.c, id)) + ' · ' + esc(rareLabel(x.c.rare)) + ' · ' + esc(x.v) + '</small></span><span class="pr">' + esc(money(x.p)) + '</span></button>';    }).join('') + '</div>';
+    var vk = Object.keys(ver);
+    if (vk.length) html += '<h3>Versões que você tem</h3><div class="fn-stats">' + vk.map(function (v) { return '<span>' + esc(VERSION_NAME[v] || v) + ': <b>' + ver[v] + '</b></span>'; }).join('') + '</div>';
+    return html + '</div>';
+  }
+  function emptyMsg() {
+    if (isCb(st.set) && cur.binder && !cur.cards.length) return '<div class="fn-empty">' + (cur.pending ? 'Carregando as cartas…' : cbType(cur.binder) === 'manual' ? 'Nenhuma carta guardada ainda. Toque em “Adicionar cartas” acima, ou abra qualquer carta e escolha “Guardar em fichário”.' : 'Nenhuma carta entra neste fichário por enquanto.') + '</div>';
+    if (!cur.d || !cur.cards.length) return '<div class="fn-empty">' + (loggedIn() || DEMO ? 'Carregando as cartas desta coleção…' : 'Esta coleção carrega depois do login.') + '</div>';
+    return '<div class="fn-empty">Nenhuma carta com esse filtro.</div>';
+  }
+  function langNote() {
+    if (st.set === 'cel30jp' || st.set === 'cel30cn') return '';
+    var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas do português)';
+  }
+  function applyHeroColors() {
+    var hero = $('#fn-hero');
+    if (!hero) return;
+    var b = cur.binder;
+    if (b && (isCb(st.set) || isPk(st.set) || isDex(st.set))) {
+      var c1 = /^#[0-9a-f]{6}$/i.test(b.cover_color || '') ? b.cover_color : '';
+      var rawC2 = (b.filter_config && b.filter_config.cover_color_2) || '';
+      var c2 = /^#[0-9a-f]{6}$/i.test(rawC2) ? rawC2 : c1;
+      var hasColor = !!(c1 || c2);
+      hero.classList.toggle('has-custom-color', hasColor);
+      hero.classList.toggle('is-manual-color', hasColor);
+      if (c1) hero.style.setProperty('--fn-c1', c1); else hero.style.removeProperty('--fn-c1');
+      if (c2) hero.style.setProperty('--fn-c2', c2); else hero.style.removeProperty('--fn-c2');
+    } else {
+      hero.classList.remove('has-custom-color', 'is-manual-color');
+      hero.style.removeProperty('--fn-c1');
+      hero.style.removeProperty('--fn-c2');
+    }
+  }
   function renderHero() {
+    renderHeroCore();
+    applyHeroColors();
+    if (SHARE) { var l = $('#fn-hero .fn-hero-links'); if (!l) { l = document.createElement('div'); l.className = 'fn-hero-links'; $('#fn-hero').appendChild(l); } l.innerHTML = '<a href="./">Montar a minha coleção no MyDeck</a>'; }
+  }
+  function renderHeroCore() {
     if (isHome(st.set)) { renderHomeHero(); return; }
     if (isDex(st.set)) { renderDexHero(); return; }
     if (isCb(st.set)) { renderCbHero(); return; }
     if (isPk(st.set)) { renderPkHero(); return; }
-    var d = cur.d;
-    var cat = SET_CATALOG.filter(function (s) { return s.id === setKey(st.set); })[0] || {};
-    var raw = (d && d.label) || cat.label || st.set;
-    var code = raw.split('—')[0].trim();
-    var title = raw.split('—').slice(1).join('—').trim() || raw;
+    var d = cur.d, meta = (typeof SET_META !== 'undefined' && SET_META[setKey(st.set)]) || {}, cat = SET_CATALOG.filter(function (s) { return s.id === setKey(st.set); })[0] || {};
     var t = totals();
     var isCardMode = getProgMode(st.set) === 'cards';
-    var pct = isCardMode
-      ? (t.cards ? Math.round((t.cardsAny / t.cards) * 100) : 0)
-      : (t.slots ? Math.round((t.got / t.slots) * 100) : 0);
+    var pct = isCardMode ? (t.cards ? Math.round(t.cardsAny / t.cards * 100) : 0) : (t.slots ? Math.round(t.got / t.slots * 100) : 0);
     var rem = isCardMode ? (t.cards - t.cardsAny) : (t.slots - t.got);
-    var done = isCardMode ? (t.cards > 0 && rem <= 0) : (t.slots > 0 && rem <= 0);
+    var done = isCardMode ? (t.cards > 0 && t.cardsAny >= t.cards) : (t.slots > 0 && t.got >= t.slots);
+    var label = (cat.label || (d && d.label) || st.set);
+    var nameOnly = label.indexOf('—') >= 0 ? label.split('—')[1].trim() : label;
     $('#fn-hero').innerHTML =
-      '<div class="fn-hero-top">' +
-      '<div><h1><span class="h-ico">' + setIco(st.set, cat.emoji) + '</span>' + esc(title) + '</h1><p class="fn-hero-sub">' + esc(code) + (t.cards ? ' · ' + t.cards + ' cartas' : '') + '</p></div>' +
-      '<div class="fn-hero-right">' +
-        '<div class="fn-pct">' + pct + '<small>%</small></div>' +
-        '<div class="fn-seg fn-seg-mini" role="group" aria-label="Base do progresso">' +
-          '<button type="button" data-progmode="slots" class="' + (!isCardMode ? 'is-on' : '') + '">Slots</button>' +
-          '<button type="button" data-progmode="cards" class="' + (isCardMode ? 'is-on' : '') + '">Cartas</button>' +
-        '</div>' +
-      '</div>' +
-      '</div>' +
+      '<div class="fn-hero-top"><div><h1>' + esc(nameOnly) + '</h1><p class="fn-hero-sub">' + esc(label.split('—')[0].trim()) + (meta.releaseDate ? ' · lançada em ' + esc(meta.releaseDate) : '') + ' · ' + t.cards + ' cartas' + langNote() + '</p></div>' +
+      '<div class="fn-hero-right"><div class="fn-pct">' + pct + '<small>%</small></div>' +
+      '<div class="fn-seg fn-seg-mini" role="group" aria-label="Base do progresso">' +
+      '<button type="button" data-progmode="slots" class="' + (!isCardMode ? 'is-on' : '') + '" title="Contar cada versão (F e RH)">Slots</button>' +
+      '<button type="button" data-progmode="cards" class="' + (isCardMode ? 'is-on' : '') + '" title="Contar 1 por carta, independente da versão">Cartas</button>' +
+      '</div></div></div>' +
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fn-stats">' +
-      (t.slots
-        ? '<span' + (!isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.got + '</b>/' + t.slots + ' slots</span>' +
-          '<span' + (isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.cardsAny + '</b>/' + t.cards + ' cartas</span>' +
-          (done ? '<span><b style="color:var(--teal)">Coleção completa</b></span>' : '<span><b>' + rem + '</b> ' + (isCardMode ? (rem === 1 ? 'carta restante' : 'cartas restantes') : (rem === 1 ? 'slot restante' : 'slots restantes')) + '</span>')
-        : '<span>Cartas desta coleção em breve</span>') +
-      condCountsHtml({ kind: 'set', id: st.set, cards: cur.cards }) +
-      '</div>';
+      '<span' + (!isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.got + '</b>/' + t.slots + ' slots</span>' +
+      '<span' + (isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.cardsAny + '</b>/' + t.cards + ' cartas</span>' +
+      (t.sT ? '<span>Base <b>' + t.bG + '</b>/' + t.bT + '</span><span>Secretas <b>' + t.sG + '</b>/' + t.sT + '</span>' : '') +
+      (!t.slots ? '<span>' + (loggedIn() || DEMO ? 'Carregando as cartas…' : 'Entre no MyDeck para carregar esta coleção.') + '</span>' : done ? '<span><b style="color:var(--teal)">Coleção completa</b></span>' : '<span><b>' + rem + '</b> ' + (isCardMode ? 'cartas restantes' : 'slots restantes') + '</span>') +
+      condCountsHtml({ kind: 'set', id: st.set, cards: cur.cards }) + '</div>';
+    // botão do topo (celular): mostra a coleção aberta
     $('#fn-setbtn-emoji').innerHTML = setIco(st.set, cat.emoji);
-    $('#fn-setbtn-code').textContent = code;
-    $('#fn-setbtn-name').textContent = title;
+    $('#fn-setbtn-code').textContent = label.split('—')[0].trim();
+    $('#fn-setbtn-name').textContent = nameOnly;
+  }
+  function renderBody() {
+    computeView();
+    var html = isHome(st.set) ? renderHome() : isPk(st.set) ? renderPk() : isDex(st.set) && (st.view === 'grid' || st.view === 'binder' || st.view === 'table') ? renderDex() :
+      st.view === 'table' ? renderTable() : st.view === 'binder' ? renderBinder() : st.view === 'dash' ? renderDashView() : renderGrid();
+    $('#fn-body').innerHTML = html;
+  }
+  function renderControls() {
+    document.body.classList.toggle('fn-pk', isPk(st.set)); document.body.classList.toggle('fn-home', isHome(st.set));
+    $$('.fn-chip[data-status]').forEach(function (b) { b.classList.toggle('is-on', b.dataset.status === st.status); });
+    var L = langsOf(st.set), lg = $('#fn-lang'); lg.hidden = !L || !!SHARE; $('#fn-lang-grp').hidden = lg.hidden;
+    if (L) $$('button', lg).forEach(function (b) { b.hidden = L.indexOf(b.dataset.lang) < 0; b.classList.toggle('is-on', b.dataset.lang === effLang(st.set)); });
+    $$('#fn-view button').forEach(function (b) { b.classList.toggle('is-on', b.dataset.view === st.view); });
+    var sw = $('#fn-sort-wrap'), sortSel = $('#fn-sort');
+    var isManualCb = isCb(st.set) && cur.binder && cbType(cur.binder) === 'manual';
+    $$('option[value^="date-"]', sortSel).forEach(function (opt) {
+      opt.hidden = !isManualCb;
+      opt.disabled = !isManualCb;
+    });
+    if (!isManualCb && String(st.sort).indexOf('date-') === 0) st.sort = 'num';
+    if (sw) sw.hidden = isDex(st.set);
+    sortSel.value = st.sort;
+    sortSel.disabled = isDex(st.set);
+    var arts = []; cur.cards.forEach(function (c) { if (c.artist && arts.indexOf(c.artist) < 0) arts.push(c.artist); });
+    arts.sort(function (a, b) { return a.localeCompare(b, 'pt'); });
+    var aw = $('#fn-artist-wrap'), as = $('#fn-artist'); aw.hidden = !arts.length;
+    if (arts.length) { as.innerHTML = '<option value="">Todos</option>' + arts.map(function (a) { return '<option value="' + esc(a) + '">' + esc(a) + '</option>'; }).join(''); as.value = arts.indexOf(st.artist) >= 0 ? st.artist : ''; if (as.value !== st.artist) st.artist = as.value; }
+    else st.artist = '';
+    applyFocus();
+    $('#fn-cols-val').textContent = st.cols;
+    $('#fn-cols-grp').style.display = st.view === 'grid' ? '' : 'none';
+    document.documentElement.style.setProperty('--cols', st.cols);
+  }
+  function applyFocus() {
+    var canBinder = st.view === 'binder' && innerWidth >= 700;
+    var canTable = st.view === 'table' && innerWidth >= 700;
+    var onBinder = canBinder && st.focus;
+    var onTable = canTable && st.tableFocus;
+
+    document.body.classList.toggle('fn-focus', onBinder);
+    document.body.classList.toggle('fn-table-focus', onTable);
+
+    var b = $('#fn-focus');
+    if (!b) return;
+
+    if (canBinder) {
+      b.hidden = false;
+      b.classList.toggle('is-on', onBinder);
+      b.innerHTML = onBinder ? I('x') + ' Sair do foco' : I('maximize') + ' Foco';
+    } else if (canTable) {
+      b.hidden = false;
+      b.classList.toggle('is-on', onTable);
+      b.innerHTML = onTable ? I('x') + ' Sair do foco' : I('maximize') + ' Foco';
+    } else {
+      b.hidden = true;
+      b.classList.remove('is-on');
+    }
   }
 
-  // ── render: barra de controles (adapta à coleção) ──────────
-  function renderControls() {
-    if (isHome(st.set)) {
-      var cbCount = cbOnlyBinders().length + pkBinders().length + dexBinders().length + artBinders().length;
-      $('#fn-controls').innerHTML = '<div class="fn-home-bar"><span class="fn-count">' + cbCount + ' fichário' + (cbCount === 1 ? '' : 's') + '</span>' +
-        (!SHARE ? '<div class="fn-home-acts"><button type="button" class="fn-btn" data-act="cbnew">' + I('plus', 14) + ' Novo fichário</button><button type="button" class="fn-btn is-alt" data-act="pknew">Fichário de Pokémon</button><button type="button" class="fn-btn is-alt" data-act="artists">' + I('palette', 14) + ' Artistas</button><button type="button" class="fn-btn is-alt" data-act="dexnew">' + MD_ICO('pokedex', { size: 15 }) + ' Nova Pokédex</button></div>' : '') + '</div>';
-      return;
+  function exitFocus() {
+    var hadBinder = document.body.classList.contains('fn-focus');
+    var hadTable = document.body.classList.contains('fn-table-focus');
+    if (hadBinder) {
+      st.focus = false;
+      LS.set('focus', false);
     }
-    var dex = isDex(st.set), cb = isCb(st.set), pk = isPk(st.set), multi = dex || cb || pk;
-    var langs = multi ? null : langsOf(st.set);
-    var langBar = langs
-      ? '<div class="fn-seg" role="group" aria-label="Idioma">' +
-      langs.map(function (l) {
-        return '<button type="button" data-lang="' + l + '" class="' + (effLang(st.set) === l ? 'is-on' : '') + '">' + l.toUpperCase() + '</button>';
-      }).join('') + '</div>'
-      : '';
-    var colBar = st.view === 'grid'
-      ? '<label class="fn-cols"><span>Colunas</span><input type="range" id="fn-cols" min="2" max="10" value="' + st.cols + '"><b id="fn-cols-v">' + st.cols + '</b></label>'
-      : (st.view === 'binder'
-        ? '<div class="fn-seg" role="group" aria-label="Bolsos por página">' + POCKETS.map(function (p) { return '<button type="button" data-pocket="' + p.id + '" class="' + (String(st.pocket) === p.id ? 'is-on' : '') + '">' + p.label + '</button>'; }).join('') + '</div>'
-        : '');
-    var artists = [];
-    if (!dex) { var am = {}; cur.cards.forEach(function (c) { if (c.artist) am[c.artist] = (am[c.artist] || 0) + 1; }); artists = Object.keys(am).sort(function (a, b) { return a.localeCompare(b, 'pt'); }); }
-    var artSel = artists.length > 1
-      ? '<select id="fn-art" aria-label="Filtrar por ilustrador"><option value="">Todos os ilustradores (' + artists.length + ')</option>' +
-      artists.map(function (a) { return '<option value="' + esc(a) + '"' + (st.artist === a ? ' selected' : '') + '>' + esc(a) + ' (' + am[a] + ')</option>'; }).join('') + '</select>' : '';
-    var sortSel = (!dex && !pk)
-      ? '<select id="fn-sort" aria-label="Ordenar">' +
-      '<option value="num"' + (st.sort === 'num' ? ' selected' : '') + '>Ordem numérica</option>' +
-      '<option value="price-desc"' + (st.sort === 'price-desc' ? ' selected' : '') + '>Maior preço</option>' +
-      '<option value="price-asc"' + (st.sort === 'price-asc' ? ' selected' : '') + '>Menor preço</option>' +
-      '<option value="rare"' + (st.sort === 'rare' ? ' selected' : '') + '>Raridade</option>' +
-      '<option value="name"' + (st.sort === 'name' ? ' selected' : '') + '>Nome (A–Z)</option>' +
-      (cb ? '<option value="release-desc"' + (st.sort === 'release-desc' ? ' selected' : '') + '>Lançamento (mais recente)</option>' +
-            '<option value="release-asc"' + (st.sort === 'release-asc' ? ' selected' : '') + '>Lançamento (mais antigo)</option>' : '') + '</select>' : '';
-    var tfBtn = st.view === 'table'
-      ? '<button type="button" class="fn-tfocus' + (st.tableFocus ? ' is-on' : '') + '" data-act="tfocus">' + (st.tableFocus ? 'Mostrar tudo' : 'Só nome e slots') + '</button>'
-      : '';
-    var dexUnit = isDexVariants(st.set) ? 'formas' : 'espécies';
-    var cnt = pk
-      ? cur.pk.filled + ' vagas preenchidas'
-      : dex
-        ? dexVisible().length + ' de ' + cur.species.length + ' ' + dexUnit
-        : (cur.view.length === cur.cards.length ? cur.cards.length + ' cartas' : cur.view.length + ' de ' + cur.cards.length + ' cartas');
-    var actBtns = '';
-    if (dex && !SHARE) actBtns += '<button type="button" class="fn-btn" data-act="dexfill">' + I('sparkles', 14) + ' Auto-preencher</button>';
-    if (cb && cur.binder && cbType(cur.binder) === 'manual' && !SHARE) actBtns += '<button type="button" class="fn-btn" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</button>';
-    if (pk && !SHARE) actBtns += '<button type="button" class="fn-btn" data-act="pkedit">' + (pkEdit ? I('check', 14) + ' Concluir' : I('pencil', 14) + ' Editar posições') + '</button>';
-    $('#fn-controls').innerHTML =
-      '<div class="fn-row1">' +
-      '<label class="fn-search"><span class="ico">' + I('search', 16) + '</span>' +
-      '<input id="fn-q" type="search" value="' + esc(st.q) + '" placeholder="' + (dex ? 'Buscar Pokémon, número ou carta…' : 'Buscar por nome ou número…') + '" autocomplete="off">' +
-      '<button type="button" class="clr" id="fn-q-clr" aria-label="Limpar"' + (st.q ? '' : ' hidden') + '>' + I('x', 14) + '</button></label>' +
-      '<div class="fn-seg" role="group" aria-label="Filtro">' +
-      [['all', 'Todas'], ['have', 'Tenho'], ['miss', 'Faltam']].concat(dex || pk ? [] : [['fav', '★']]).map(function (p) {
-        return '<button type="button" data-st="' + p[0] + '" class="' + (st.status === p[0] ? 'is-on' : '') + '">' + p[1] + '</button>';
-      }).join('') + '</div>' +
-      '<div class="fn-seg" role="group" aria-label="Visualização">' +
-      (pk ? [] : [['grid', I('grid'), 'Grade'], ['binder', I('book'), 'Fichário'], ['table', I('list'), 'Lista']]).map(function (p) {
-        return '<button type="button" data-view="' + p[0] + '" title="' + p[2] + '" aria-label="' + p[2] + '" class="' + (st.view === p[0] ? 'is-on' : '') + '">' + p[1] + '</button>';
-      }).join('') + '</div>' +
+    if (hadTable) {
+      st.tableFocus = false;
+      LS.set('tableFocus', false);
+    }
+    applyFocus();
+  }
+  function renderAll() { resetDexIconCache(); loadCur(); renderHero(); renderControls(); renderBody(); renderSide(); }
+
+  function patchOne(n) {
+    var c = findCard(n); if (!c) return;
+    var kId = ck(c);
+    if (st.status !== 'all') { renderBody(); renderHero(); delete progCache[st.set]; dropMultiProg(); renderSide(); return; }
+    $$('[data-n="' + CSS.escape(String(kId)) + '"]', $('#fn-body')).forEach(function (el) {
+      var tmp = document.createElement('div');
+      if (el.matches('article.fn-card')) { tmp.innerHTML = cardHtml(c); el.replaceWith(tmp.firstChild); }
+      else if (el.matches('tr')) {
+        var holder = document.createElement('table');
+        holder.innerHTML = isDex(st.set) ? renderTable(dexVisible()) : renderTable();
+        var nr = $('tr[data-n="' + CSS.escape(String(kId)) + '"]', holder);
+        if (nr) el.replaceWith(nr);
+      } else {
+        var ver = el.dataset.ver;
+        el.className = 'fn-pocket is-' + ((ver ? has(keyOf(st.set, c, ver)) : dexOwned(c)) ? 'have' : 'miss');
+        var oldBdg = el.querySelector('.fn-conds');
+        if (oldBdg) oldBdg.remove();
+        var bdgHtml = ver ? cardCondBadge(st.set, c, ver) : cardCondBadge(st.set, c);
+        if (bdgHtml) el.insertAdjacentHTML('beforeend', bdgHtml);
+      }
+    });
+    if (st.view === 'grid') {
+      var cardEl = $('.fn-card[data-n="' + CSS.escape(String(kId)) + '"]', $('#fn-body'));
+      var gridEl = cardEl && cardEl.closest('.fn-grid');
+      var secEl = gridEl && gridEl.previousElementSibling;
+      if (secEl && secEl.classList.contains('fn-sec')) {
+        var totSec = $$('.fn-card', gridEl).length;
+        var spanSec = $('span:not(.fn-sec-ch)', secEl);
+        if (spanSec) {
+          if (isDex(st.set) && !isRegionalDexBinder(cur.binder)) {
+            var isCardModeDex = getProgMode(st.set) === 'cards';
+            var gotDexSec = $$('.fn-card.is-have', gridEl).length;
+            spanSec.textContent = gotDexSec + '/' + totSec + (isCardModeDex ? ' espécies' : ' completas');
+          }
+        }
+      }
+    }
+    renderHero(); delete progCache[st.set]; dropMultiProg(); renderSide();
+    var ov = $('#fn-overlay'); if (!ov.hidden && ov.dataset.detail === String(kId)) openDetail(kId, true);
+  }
+
+  // ── marcar ─────────────────────────────────────────────────
+  var busy = {};
+function mark(n, ver) {
+  var c = findCard(n); if (!c) return;
+  var kId = ck(c);
+  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); openDetail(kId); return; }
+  var key = keyOf(st.set, c, ver), totQ = totalQtyOf(key);
+  if (totQ > 1) { toast('Você tem ' + totQ + ' cópias. Ajuste a quantidade no detalhe da carta.'); openDetail(kId); return; }
+
+  var mb = activeManualBinder(st.set);
+  if (mb) {
+    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); return; }
+    var nextQty = has(key) ? 0 : 1;
+    enqueueManualEntry(mb, key, nextQty, []);
+    patchOne(kId);
+    return;
+  }
+
+  if (DEMO) {
+    if (demoSet.has(key)) { demoSet.delete(key); demoQty.delete(key); }
+    else { demoSet.add(key); demoQty.set(key, { qty: 1, origins: [] }); }
+    patchOne(kId);
+    return;
+  }
+  if (!loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); return; }
+  if (busy[key]) return; busy[key] = true;
+  var p; try { p = toggleSlot(key); } catch (e) { busy[key] = false; toast('Não foi possível marcar. Tente de novo.'); return; }
+  patchOne(kId);
+  Promise.resolve(p).then(function () { patchOne(kId); }, function () { toast('Não foi possível salvar. Tente de novo.'); patchOne(kId); }).then(function () { busy[key] = false; });
+}
+
+function setEntryByKey(key, qty, origins, kIdOpt) {
+  if (SHARE) return;
+  if (String(key).indexOf('mcb:') === 0) {
+    var parts = String(key).split(':');
+    var mb = cbById(parts[1]);
+    if (!mb) return;
+    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); return; }
+    enqueueManualEntry(mb, key, qty, origins || []);
+    if (kIdOpt) patchOne(kIdOpt);
+    return;
+  }
+  if (DEMO) {
+    if (qty <= 0) { demoSet.delete(key); demoQty.delete(key); }
+    else { demoSet.add(key); demoQty.set(key, { qty: qty, origins: origins || [] }); }
+    if (kIdOpt) patchOne(kIdOpt);
+    return;
+  }
+  if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); return; }
+  if (typeof saveSlot !== 'function') { toast('Não foi possível salvar agora. Recarregue a página.'); return; }
+  if (busy[key]) return; busy[key] = true;
+  Promise.resolve(saveSlot(key, qty, origins || [])).then(function () {
+    if (kIdOpt) patchOne(kIdOpt);
+  }, function () {
+    toast('Não foi possível salvar. Tente de novo.');
+  }).then(function () { busy[key] = false; });
+}
+
+  function setLang(l) {
+    progCache = {}; LS.set('lang', l);
+    var fam = FAMILY.indexOf(st.set) >= 0;
+    try { localStorage.setItem('ficLang', fam && (l === 'jp' || l === 'cn') ? 'pt' : l); } catch (e) { }
+    if (fam) {
+      st.lang = (l === 'pt' || l === 'en') ? l : 'pt';
+      var target = REGION[l] || 'cel30';
+      if (target !== st.set) { st.set = target; try { history.replaceState(null, '', '#' + target); } catch (e) { } }
+    } else st.lang = l;
+    renderAll();
+  }
+
+  function setEntry(n, ver, qty, origins) {
+    var c = findCard(n); if (!c || SHARE) return;
+    var kId = ck(c), key = keyOf(st.set, c, ver);
+    setEntryByKey(key, qty, origins, kId);
+  }
+
+  function verRO(id, c) {
+    return '<div class="fn-vblocks">' + slotsOf(id, c).map(function (s) {
+      var key = keyOf(id, c, s.ver);
+      var e = entryOf(key);
+      var lots = lotsOf(key);
+      var totQ = totalQtyOf(key);
+      var on = totQ > 0;
+
+      var lines = [];
+      if (e.qty > 0) {
+        var cd0 = condOf(key);
+        lines.push({ cond: cd0, qty: e.qty });
+      }
+      lots.forEach(function (l) {
+        if ((Number(l.qty) || 0) > 0) lines.push({ cond: l.cond || '', qty: Number(l.qty) });
+      });
+
+      var detailsHtml = lines.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + lines.map(function (it) {
+        var bdg = it.cond
+          ? '<span class="fn-cond c-' + esc(it.cond) + '" title="' + esc(condLabel(it.cond)) + '">' + esc(it.cond) + '</span>'
+          : '<span class="fn-cond c-none">Sem qualidade</span>';
+        return '<span style="display:inline-flex;align-items:center;gap:4px">' + bdg + '<small>×' + it.qty + '</small></span>';
+      }).join('') + '</div>' : '';
+
+      return '<div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>' + esc(VERSION_NAME[s.ver] || s.ver) + '</span><span class="fn-q"><output>' + (on ? ('✓ ' + (totQ > 1 ? totQ + ' cópias' : 'Tem')) : 'Falta') + '</output></span></div>' + detailsHtml + '</div>';
+    }).join('') + '</div>';
+  }
+  function renderCondBar(curCond, extraAttrs) {
+    return '<div class="fn-cond-box"><div class="fn-cond-list">' +
+      CARD_CONDITIONS.map(function (q) {
+        var isOn = curCond === q.code;
+        return '<button type="button" class="fn-cond-btn' + (isOn ? ' is-on' : '') + '" data-act="setcond"' + extraAttrs + ' data-cond="' + esc(q.code) + '" title="' + esc(q.label) + '">' + esc(q.code) + '</button>';
+      }).join('') +
+      '</div></div>';
+  }
+  function renderOriginBar(origins, extraAttrs) {
+    var curOrig = '';
+    for (var i = 0; i < (origins || []).length; i++) {
+      if (!isMetaOrigin(origins[i])) {
+        curOrig = String(origins[i]);
+        break;
+      }
+    }
+
+    var seen = {};
+    var options = [{ value: '', label: '— origem (sem origem) —' }];
+
+    function addOpt(val, lbl) {
+      if (val == null || val === '' || seen[val]) return;
+      seen[val] = true;
+      options.push({ value: String(val), label: String(lbl || val) });
+    }
+
+    try {
+      (purchases || []).forEach(function (p) {
+        var d = '';
+        try {
+          d = new Date(p.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+        } catch (e) { }
+        addOpt(p.product, (d ? d + ' — ' : '') + String(p.product).substring(0, 40));
+      });
+    } catch (e) { }
+
+    addOpt('Troca', 'Troca');
+    addOpt('Presente', 'Presente');
+    addOpt('Avulso', 'Avulso (loja)');
+    if (curOrig) addOpt(curOrig, curOrig);
+
+    var activeOpt = options.filter(function (o) { return o.value === curOrig; })[0] || options[0];
+
+    var menuHtml = options.map(function (o) {
+      var isSel = o.value === activeOpt.value;
+      return '<li class="origem-opcao' + (isSel ? ' is-selected' : '') + '" role="option" aria-selected="' + isSel + '" data-value="' + esc(o.value) + '"' + (extraAttrs || '') + '>' + esc(o.label) + '</li>';
+    }).join('');
+
+    return '<div class="fn-orig" style="margin-top:8px">' +
+      '<div class="origem-control" data-origem-select>' +
+      '<button type="button" class="origem-trigger" aria-haspopup="listbox" aria-expanded="false"' + (extraAttrs || '') + '>' +
+      '<span class="origem-valor">' + esc(activeOpt.label) + '</span>' +
+      '<span class="origem-chevron" aria-hidden="true">⌄</span>' +
+      '</button>' +
+      '<ul class="origem-menu" role="listbox" hidden>' + menuHtml + '</ul>' +
       '</div>' +
-      '<div class="fn-row2">' +
-      sortSel + artSel + langBar + colBar + tfBtn + actBtns +
-      '<span class="fn-count">' + cnt + '</span>' +
       '</div>';
   }
 
-  // ── render: grade / fichário / tabela ──────────────────────
-  function cardHtml(c) {
-    var dex = isDex(st.set);
-    var s = stateOf(st.set, c);
-    var i = i18n(c, st.set);
-    var rr = rareCls(c.rare);
-    var fav = !dex && isFav(c);
-    var cls = 'fn-card is-' + s.st + (rr ? ' ' + rr : '') + (fav ? ' is-fav' : '');
+  function verBlocks(id, c) {
     var kId = ck(c);
-    var varTag = (dex && c._variant) ? ' · var' : '';
-    var vers = s.sl.map(function (sl) {
-      var k = keyOf(st.set, c, sl.ver);
-      var on = has(k);
-      var tq = on ? totalQtyOf(k) : 0;
-      var qLabel = tq > 1 ? ' ×' + tq : '';
-      return '<button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '">' + esc(sl.ver) + esc(qLabel) + '</button>';
-    }).join('');
-    var subLeft = dex ? esc(setLabelOf(c._set).split('—')[0].trim()) : esc(rareLabel(c.rare));
-    var subRight = dex ? '' : '<span>' + esc(priceFmt(c, st.set)) + '</span>';
-    return '<article class="' + cls + '" data-card="' + esc(kId) + '">' +
-      '<button type="button" class="fn-img" data-open="' + esc(kId) + '" aria-label="Detalhes de ' + esc(i.name) + '">' +
-      '<img loading="lazy" decoding="async" alt="' + esc(i.name) + '" src="' + esc(imgSrc(cur.d, st.set, c)) + '">' +
-      (dex ? '<span class="fn-dexn">#' + c._dex + esc(varTag) + '</span>' : '') +
-      '<span class="fn-tick">✓</span>' +
-      cardCondBadge(st.set, c) +
-      '</button>' +
-      '<div class="fn-meta"><span class="fn-num">' + esc(cardNumFmt(c, st.set)) + '</span><span class="fn-name">' + esc(i.name) + '</span></div>' +
-      '<div class="fn-sub"><span>' + subLeft + '</span>' + subRight + '</div>' +
-      '<div class="fn-vers">' + vers + '</div>' +
-      '</article>';
+    var addCopyStyle = 'padding:4px 8px;font-size:11px;line-height:1.2;width:auto;display:inline-flex;align-items:center;gap:4px;margin-top:8px';
+    return '<div class="fn-vblocks">' + slotsOf(id, c).map(function (s) {
+      var key = keyOf(id, c, s.ver), e = entryOf(key), lots = lotsOf(key);
+      var on = e.qty > 0 || lots.length > 0;
+      var at = ' data-n="' + esc(kId) + '" data-ver="' + esc(s.ver) + '"';
+      var curCond = condOf(key);
+      var condBar = on ? renderCondBar(curCond, at) : '';
+      var origBar = on ? renderOriginBar(e.origins, at) : '';
+
+      function qtyInputHtml(kind, val, extraAttrs, ariaLbl) {
+ var safeVal = Math.max(0, parseInt(val, 10) || 0);
+ return '<input type="number" class="fn-qty-input" inputmode="numeric" min="0" step="1" value="' + safeVal + '" data-qty-input="' + esc(kind) + '"' + extraAttrs + ' aria-label="' + esc(ariaLbl || 'Quantidade de cópias') + '">';
+ }
+
+ var extraHtml = lots.map(function (lot, idx) {
+ var lotAt = at + ' data-lot="' + idx + '"';
+ return '<div class="fn-vb-sub" style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.14)">' +
+ '<div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b> (outra condição #' + (idx + 2) + ')</span>' +
+ '<span class="fn-q">' +
+ '<button type="button" data-lotqty="-1"' + lotAt + ' aria-label="Menos uma cópia">−</button>' +
+ qtyInputHtml('lot', lot.qty, lotAt, 'Quantidade da condição #' + (idx + 2) + ' de ' + s.ver) +
+ '<button type="button" data-lotqty="1"' + lotAt + ' aria-label="Mais uma cópia">+</button>' +
+ '<button type="button" data-dellot="1"' + lotAt + ' aria-label="Remover esta condição">×</button>' +
+ '</span></div>' +
+ renderCondBar(lot.cond, lotAt) +
+ renderOriginBar(lot.origins, lotAt) +
+ '</div>';
+ }).join('');
+
+ var addLotBtn = on
+ ? '<button type="button" class="fn-btn is-alt" data-act="addlot"' + at + ' style="' + addCopyStyle + '">+1 cópia</button>'
+ : '';
+
+ return '<div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>' + esc(VERSION_NAME[s.ver] || s.ver) + '</span>' +
+ '<span class="fn-q"><button type="button" data-qty="-1"' + at + ' aria-label="Menos uma cópia">−</button>' +
+ qtyInputHtml('base', e.qty, at, 'Quantidade de ' + (VERSION_NAME[s.ver] || s.ver)) +
+ '<button type="button" data-qty="1"' + at + ' aria-label="Mais uma cópia">+</button></span></div>' +
+ condBar +
+ origBar +
+ extraHtml +
+ addLotBtn +
+ '</div>';
+    }).join('') + '</div>';
   }
 
-  function renderGrid() {
-    var secs = cur.d && cur.d.sections;
-    if (secs && secs.length) {
-      var used = new Set(), out = '';
-      secs.forEach(function (sec) {
-        var items = cur.view.filter(function (c) {
-          if (used.has(c)) return false;
-          var ok = false; try { ok = !!sec.filter(c); } catch (e) { }
-          if (ok) used.add(c);
-          return ok;
-        });
-        if (!items.length) return;
-        var title = secKey(sec.lbl);
-        var isCollapsed = !!(st.collapsedSecs && st.collapsedSecs[title]);
-        var got = 0, tot = 0;
-        items.forEach(function (c) { var s = stateOf(st.set, c); got += s.have; tot += s.tot; });
-        var headHtml =
-          '<div class="fn-sec' + (isCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(title) + '" aria-expanded="' + (!isCollapsed) + '">' +
-          '<span class="fn-sec-ch" aria-hidden="true">' + (isCollapsed ? '▸' : '▾') + '</span>' +
-          '<h2>' + esc(title) + '</h2>' +
-          '<span>' + got + '/' + tot + '</span>' +
-          '<i></i>' +
-          '</div>';
-        var gridHtml = isCollapsed
-          ? ''
-          : '<div class="fn-grid">' + items.map(cardHtml).join('') + '</div>';
-        out += headHtml + gridHtml;
-      });
-      var rest = cur.view.filter(function (c) { return !used.has(c); });
-      if (rest.length) {
-        var restTitle = 'Outras';
-        var restCollapsed = !!(st.collapsedSecs && st.collapsedSecs[restTitle]);
-        out +=
-          '<div class="fn-sec' + (restCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(restTitle) + '" aria-expanded="' + (!restCollapsed) + '">' +
-          '<span class="fn-sec-ch" aria-hidden="true">' + (restCollapsed ? '▸' : '▾') + '</span>' +
-          '<h2>' + restTitle + '</h2>' +
-          '<span>' + rest.length + '</span>' +
-          '<i></i>' +
-          '</div>' +
-          (restCollapsed ? '' : '<div class="fn-grid">' + rest.map(cardHtml).join('') + '</div>');
-      }
-      return out;
-    }
-    return '<div class="fn-grid">' + cur.view.map(cardHtml).join('') + '</div>';
+// Adiciona a opção de editar a quantidade de cartas
+  // Enter, change e focusout chegam juntos (e de novo quando a tela é redesenhada):
+  // cada digitação é aplicada uma única vez, e sair do campo sem digitar não grava nada.
+  function commitQtyInput(el) {
+    if (!el.dataset.typed) return;
+    delete el.dataset.typed;
+    applyTypedQty(el.dataset, el.value);
   }
 
-  function binderSlots(dexVis) {
-    var out = [];
-    if (dexVis) { dexVis.forEach(function (x) { if (!x.c) out.push({ sp: x.sp }); else slotsOf(st.set, x.c).forEach(function (sl) { out.push({ c: x.c, sl: sl }); }); }); return out; }
-    cur.view.forEach(function (c) { slotsOf(st.set, c).forEach(function (sl) { out.push({ c: c, sl: sl }); }); });
-    return out;
-  }
+  function applyTypedQty(dataset, rawValue) {
+ if (!dataset) return;
+ var c = findCard(dataset.n);
+ if (!c) return;
 
-  function renderBinder(dexVis) {
-    var pk = pocketCfg(), per = pk.per, two = innerWidth >= 700, step = two ? 2 : 1, slots = binderSlots(dexVis);
-    var np = Math.max(1, Math.ceil(slots.length / per));
-    if (st.bpage >= np) st.bpage = Math.max(0, np - 1);
-    st.bpage = st.bpage - (st.bpage % step);
-    var p0 = st.bpage;
+ var parsed = parseInt(String(rawValue == null ? '' : rawValue).replace(/[^\d-]/g, ''), 10);
+ var q = isNaN(parsed) ? 0 : Math.max(0, parsed);
 
-    function page(i) {
-      if (i >= np) return '<div></div>';
-      var cells = '';
-      for (var j = 0; j < per; j++) {
-        var item = slots[i * per + j];
-        if (!item) { cells += '<div class="fn-pocket is-empty"></div>'; continue; }
-        if (!item.c) {
-          var sp = item.sp;
-          var pickAttrs = 'data-dexpick="' + sp.dex + '"' + (sp.variant ? ' data-dexvar="' + esc(sp.variant) + '"' : '');
-          var artNum = sp.artId || sp.dex;
-          var badgeLabel = '#' + sp.dex + (sp.variant ? ' · var' : '');
-          cells += '<button type="button" class="fn-pocket is-miss fn-ph" ' + pickAttrs + ' aria-label="Escolher a carta de ' + esc(sp.name) + '">' + artImg(artNum) + '<span class="fn-slotn">' + esc(badgeLabel) + '</span></button>';
-          continue;
-        }
-        var c = item.c, sl = item.sl, k = keyOf(st.set, c, sl.ver), on = has(k), kId = ck(c);
-        var tq = on ? totalQtyOf(k) : 0;
-        var slotNum = isDex(st.set) ? ('#' + c._dex + (c._variant ? ' · var' : '')) : cardNumFmt(c, st.set);
-        cells += '<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + '" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" aria-label="' + esc(i18n(c, st.set).name) + ' ' + esc(sl.ver) + '">' +
-          '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(cur.d, st.set, c)) + '">' +
-          '<span class="fn-slotn">' + esc(slotNum) + '</span>' +
-          '<span class="fn-slotv v-' + esc(sl.ver) + '">' + esc(sl.ver) + (tq > 1 ? ' ×' + tq : '') + '</span>' +
-          '<span class="fn-tick">✓</span>' +
-          cardCondBadge(st.set, c, sl.ver) +
-          '</button>';
-      }
-      return '<div class="fn-page"><div class="fn-page-lbl">Página ' + (i + 1) + '</div><div class="fn-pocket-grid" style="--pc:' + pk.cols + '">' + cells + '</div></div>';
-    }
+ if (dataset.qtyInput === 'lot') {
+ var kLot = keyOf(st.set, c, dataset.ver);
+ var list = lotsOf(kLot);
+ var idx = Number(dataset.lot);
+ if (!list[idx]) return;
+ if (q <= 0) {
+ list.splice(idx, 1);
+ } else {
+ list[idx].qty = q;
+ }
+ saveLots(kLot, list);
+ patchOne(ck(c));
+ return;
+ }
 
-    var lbl = two ? 'Páginas ' + (p0 + 1) + (p0 + 2 <= np ? '–' + (p0 + 2) : '') + ' de ' + np : 'Página ' + (p0 + 1) + ' de ' + np;
-    return '<div class="fn-binder-nav">' +
-      '<button type="button" data-bnav="-1"' + (p0 <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
-      '<span class="fn-binder-pg">' + lbl + '</span>' +
-      '<button type="button" data-bnav="1"' + (p0 + step >= np ? ' disabled' : '') + '>Próxima ›</button>' +
-      '</div>' +
-      '<div class="fn-spread" style="--pr:' + (per / pk.cols) + '">' + page(p0) + (two ? page(p0 + 1) : '') + '</div>';
-  }
+ var kQty = keyOf(st.set, c, dataset.ver);
+ var ee = entryOf(kQty);
+ var metaQ = parseOriginsMeta(ee.origins);
 
-  function renderTable(dexVis) {
-    var dex = isDex(st.set), rows = dexVis
-      ? dexVis.slice(0, dexLimit).map(function (x) {
-        if (!x.c) {
-          var sp = x.sp;
-          var pickAttrs = 'data-dexpick="' + sp.dex + '"' + (sp.variant ? ' data-dexvar="' + esc(sp.variant) + '"' : '');
-          var badgeLabel = '#' + sp.dex + (sp.variant ? ' · var' : '');
-          return '<tr class="is-miss"><td class="t-num">' + esc(badgeLabel) + '</td><td class="t-name">' + esc(sp.name) + '</td><td class="t-rare">sem carta escolhida</td><td>—</td><td class="t-vers"><button type="button" class="fn-ver" ' + pickAttrs + '>+ Escolher carta</button></td></tr>';
-        }
-        var c = x.c, s = stateOf(st.set, c), kId = ck(c);
-        var vers = s.sl.map(function (sl) {
-          var k = keyOf(st.set, c, sl.ver);
-          var on = has(k);
-          var tq = on ? totalQtyOf(k) : 0;
-          return '<button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '">' + esc(sl.ver) + (tq > 1 ? ' ×' + tq : '') + '</button>';
-        }).join('');
-        var badgeLabel2 = '#' + c._dex + (c._variant ? ' · var' : '');
-        return '<tr class="is-' + s.st + '" data-card="' + esc(kId) + '"><td class="t-num">' + esc(badgeLabel2) + '</td><td class="t-name"><a href="#" data-open="' + esc(kId) + '">' + esc(i18n(c, st.set).name) + '</a></td><td class="t-rare">' + esc(setLabelOf(c._set).split('—')[0].trim()) + ' · ' + esc(cardNumFmt(c, st.set)) + '</td><td>' + esc(priceFmt(c, st.set)) + '</td><td class="t-vers">' + vers + '</td></tr>';
-      }).join('')
-      : cur.view.map(function (c) {
-        var s = stateOf(st.set, c);
-        var i = i18n(c, st.set);
-        var kId = ck(c);
-        var vers = s.sl.map(function (sl) {
-          var k = keyOf(st.set, c, sl.ver);
-          var on = has(k);
-          var tq = on ? totalQtyOf(k) : 0;
-          return '<button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '">' + esc(sl.ver) + (tq > 1 ? ' ×' + tq : '') + '</button>';
-        }).join('');
-        return '<tr class="is-' + s.st + '" data-card="' + esc(kId) + '">' +
-          '<td class="t-num">' + esc(cardNumFmt(c, st.set)) + '</td>' +
-          '<td class="t-name"><a href="#" data-open="' + esc(kId) + '">' + esc(i.name) + '</a>' + cardCondBadge(st.set, c) + '</td>' +
-          '<td class="t-rare">' + esc(rareLabel(c.rare)) + '</td>' +
-          '<td>' + esc(priceFmt(c, st.set)) + '</td>' +
-          '<td class="t-vers">' + vers + '</td></tr>';
-      }).join('');
-    var more = dexVis && dexVis.length > dexLimit ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="dexmore">Mostrar mais (' + (dexVis.length - dexLimit) + ' ' + (isDexVariants(st.set) ? 'formas' : 'espécies') + ')</button></div>' : '';
-    return '<div class="fn-table-wrap"><table class="fn-table' + (st.tableFocus ? ' is-focus' : '') + '"><thead><tr><th>Nº</th><th>Carta</th><th class="t-rare">Raridade</th><th>Preço</th><th>Versões</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + more;
-  }
+ if (q === 0 && metaQ.lots.length > 0) {
+ var promoted = metaQ.lots.shift();
+ var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots);
+ setEntry(dataset.n, dataset.ver, promoted.qty, nextOrig);
+ } else {
+ var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots) : [];
+ setEntry(dataset.n, dataset.ver, q, nextOrigQ);
+ }
+ }
 
-  function renderBody() {
-    var body = $('#fn-body');
-    if (isHome(st.set)) { body.innerHTML = renderHome(); return; }
-    if (isDex(st.set)) { body.innerHTML = renderDex(); return; }
-    if (isPk(st.set)) { body.innerHTML = renderPk(); return; }
-    if (!cur.cards.length) {
-      if (isCb(st.set) && cur.binder) {
-        var isM = cbType(cur.binder) === 'manual', isA = cbType(cur.binder) === 'artist';
-        body.innerHTML = '<div class="fn-empty">' + (cur.pending ? 'Carregando as cartas…' : isM ? 'Ainda não há cartas neste fichário.<br><button type="button" class="fn-btn" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</button>' : isA ? 'Ainda não há carta desse ilustrador no catálogo.' : 'Nenhuma carta nas suas coleções ativas para esta sugestão.') + '</div>';
-        return;
-      }
-      body.innerHTML = '<div class="fn-empty">Esta coleção ainda não tem cartas cadastradas no catálogo.</div>';
-      return;
-    }
-    if (!cur.view.length) {
-      body.innerHTML = '<div class="fn-empty">Nenhuma carta encontrada com esse filtro.</div>';
-      return;
-    }
-    body.innerHTML = st.view === 'table' ? renderTable() : (st.view === 'binder' ? renderBinder() : renderGrid());
-  }
-
-  // ── ações na coleção (marcar/desmarcar e ficha) ────────────
-  function toast(msg) {
-    var el = $('#fn-toast'); el.textContent = msg; el.classList.add('is-on');
-    clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('is-on'); }, 3000);
-  }
-  function setEntryByKey(key, qty, origins) {
-    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-    if (String(key).indexOf('mcb:') === 0) {
-      var parts = String(key).split(':');
-      var b = cbById(parts[1]);
-      if (!b) return;
-      enqueueManualEntry(b, key, qty, origins);
-      return;
-    }
-    if (DEMO) {
-      if (qty <= 0) { demoSet.delete(key); demoQty.delete(key); }
-      else { demoSet.add(key); demoQty.set(key, { qty: qty, origins: origins || [] }); }
-      return;
-    }
-    if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); return; }
-    if (qty <= 0) {
-      if (collected.has(key)) toggleSlot(key);
-    } else if (typeof saveSlot === 'function') {
-      saveSlot(key, qty, origins || []);
-    } else if (!collected.has(key)) {
-      toggleSlot(key);
-    }
-  }
-  function setEntry(n, ver, qty, origins) {
-    var c = findCard(n); if (!c) return;
-    setEntryByKey(keyOf(st.set, c, ver), qty, origins);
-  }
-  function toggle(n, ver) {
-    var c = findCard(n); if (!c) return;
-    var key = keyOf(st.set, c, ver);
-    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
-    if (String(key).indexOf('mcb:') === 0) {
-      var onM = has(key);
-      setEntryByKey(key, onM ? 0 : 1, []);
-      patchOne(ck(c));
-      return;
-    }
-    if (DEMO) {
-      if (demoSet.has(key)) { demoSet.delete(key); demoQty.delete(key); }
-      else { demoSet.add(key); demoQty.set(key, { qty: 1, origins: [] }); }
-      patchOne(ck(c));
-      return;
-    }
-    if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); return; }
-    if (isDex(st.set)) {
-      var isVar = isDexVariants(st.set);
-      var prefix = isVar ? 'dexv-' : 'dex-';
-      var sharedKey = prefix + 'shared:' + slotKey((c._set || sidOf(st.set, c)) + ':', String(c.n), ver);
-      if (!has(key) && has(sharedKey)) {
-        toggleSlot(sharedKey);
-        patchOne(ck(c));
-        return;
-      }
-    }
-    toggleSlot(key);
-    patchOne(ck(c));
-  }
-  function patchOne(kId) {
-    if (isDex(st.set) || isCb(st.set) || isPk(st.set)) dropMultiProg();
-    if (isPk(st.set)) { cur.pk = pkResolve(cur.binder); renderHero(); renderBody(); renderSide(); return; }
-    var dMode = isDex(st.set) ? (':' + getDexMode(st.set)) : '';
-    delete progCache[setKey(st.set) + ':' + getProgMode(st.set) + dMode];
-    renderHero();
-    renderSide();
-    var c = findCard(kId); if (!c) return;
-    var cardEl = $('.fn-card[data-card="' + kId + '"]');
-    if (cardEl) { cardEl.outerHTML = cardHtml(c); return; }
-    var rowEl = $('.fn-table tr[data-card="' + kId + '"]');
-    if (rowEl) { renderBody(); return; }
-    $$('.fn-pocket[data-n="' + kId + '"]').forEach(function (b) {
-      var ver = b.dataset.ver;
-      var k = keyOf(st.set, c, ver);
-      var on = has(k);
-      var tq = on ? totalQtyOf(k) : 0;
-      b.classList.toggle('is-have', on);
-      b.classList.toggle('is-miss', !on);
-      var vBadge = b.querySelector('.fn-slotv');
-      if (vBadge) vBadge.textContent = ver + (tq > 1 ? ' ×' + tq : '');
-      var oldCond = b.querySelector('.fn-conds');
-      if (oldCond) oldCond.remove();
-      var newCond = cardCondBadge(st.set, c, ver);
-      if (newCond) b.insertAdjacentHTML('beforeend', newCond);
-    });
-  }
-
-  // ── ficha da carta ─────────────────────────────────────────
-  var ORIGINS = ['Booster', 'Troca', 'Compra avulsa', 'Promo', 'Lote'];
-  function openSheet(html, title, after) {
-    $('#fn-sheet-title').textContent = title || 'Detalhes';
-    $('#fn-sheet-body').innerHTML = html;
-    var ov = $('#fn-overlay');
-    var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.remove('fn-sheet-wide');
-    if (after) after(ov);
-    ov.hidden = false;
-    document.body.style.overflow = 'hidden';
-  }
-  function closeSheet() {
-    $('#fn-overlay').hidden = true;
-    document.body.style.overflow = '';
-  }
-  function openCard(n) {
-    var c = findCard(n); if (!c) return;
-    var kId = ck(c);
-    var dex = isDex(st.set), pk = isPk(st.set), i = i18n(c, st.set), s = stateOf(st.set, c), sid = sidOf(st.set, c);
-    var isManualCb = !!activeManualBinder(st.set);
-    var setMeta = SET_CATALOG.filter(function (x) { return x.id === sid; })[0];
-    var fav = !dex && isFav(c);
-    var vers = s.sl.map(function (sl) {
-      var key = keyOf(st.set, c, sl.ver);
-      var e = entryOf(key), on = e.qty > 0;
-      var meta = parseOriginsMeta(e.origins);
-      var curCond = meta.cond;
-      var lots = meta.lots;
-      var totalQty = on ? (e.qty + lots.reduce(function (acc, l) { return acc + l.qty; }, 0)) : 0;
-
-      var condSelectHtml =
-        '<label class="fn-cond-field">' +
-          '<span class="fn-cond-lbl">Qualidade:</span>' +
-          '<select class="fn-cond-sel" data-act="cond" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '">' +
-            '<option value=""' + (!curCond ? ' selected' : '') + '>Sem qualidade</option>' +
-            CARD_CONDITIONS.map(function (q) {
-              return '<option value="' + esc(q.code) + '"' + (curCond === q.code ? ' selected' : '') + '>' + esc(q.code + ' — ' + q.label) + '</option>';
-            }).join('') +
-          '</select>' +
-        '</label>';
-
-      var chips = ORIGINS.map(function (o) {
-        var a = meta.plain.indexOf(o) >= 0;
-        return '<button type="button" class="fn-chip' + (a ? ' is-on' : '') + '" data-act="orig" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" data-orig="' + esc(o) + '">' + esc(o) + '</button>';
-      }).join('');
-
-      var lotsHtml = lots.map(function (l, idx) {
-        var lChips = ORIGINS.map(function (o) {
-          var a = (l.origins || []).indexOf(o) >= 0;
-          return '<button type="button" class="fn-chip' + (a ? ' is-on' : '') + '" data-act="lotorig" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" data-lot="' + idx + '" data-orig="' + esc(o) + '">' + esc(o) + '</button>';
-        }).join('');
-
-        return '<div class="fn-lot">' +
-          '<div class="fn-lot-top">' +
-            '<span class="fn-lot-tag">Lote extra #' + (idx + 2) + '</span>' +
-            '<div class="fn-qty">' +
-              '<button type="button" data-act="lotqty" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" data-lot="' + idx + '" data-d="-1" aria-label="Diminuir lote">−</button>' +
-              '<b>' + l.qty + '</b>' +
-              '<button type="button" data-act="lotqty" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" data-lot="' + idx + '" data-d="1" aria-label="Aumentar lote">+</button>' +
-            '</div>' +
-            '<button type="button" class="fn-lot-del" data-act="lotdel" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" data-lot="' + idx + '" title="Remover lote" aria-label="Remover lote">' + I('trash', 13) + '</button>' +
-          '</div>' +
-          '<label class="fn-cond-field">' +
-            '<span class="fn-cond-lbl">Qualidade:</span>' +
-            '<select class="fn-cond-sel" data-act="lotcond" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" data-lot="' + idx + '">' +
-              '<option value=""' + (!l.cond ? ' selected' : '') + '>Sem qualidade</option>' +
-              CARD_CONDITIONS.map(function (q) {
-                return '<option value="' + esc(q.code) + '"' + (l.cond === q.code ? ' selected' : '') + '>' + esc(q.code + ' — ' + q.label) + '</option>';
-              }).join('') +
-            '</select>' +
-          '</label>' +
-          '<div class="fn-chips">' + lChips + '</div>' +
-        '</div>';
-      }).join('');
-
-      var dexHint = (dex && !on)
-        ? '<p class="fn-note" style="margin-top:8px">Contagem exclusiva da Pokédex: marcar aqui não altera suas coleções principais.</p>'
-        : '';
-      var manualHint = (isManualCb && !on)
-        ? '<p class="fn-note" style="margin-top:8px">Contagem exclusiva deste fichário: marcar aqui não altera suas coleções principais.</p>'
-        : '';
-
-      return '<div class="fn-vrow' + (on ? ' is-on' : '') + '">' +
-        '<div class="fn-vrow-top">' +
-        '<div><b>' + esc(VERSION_NAME[sl.ver] || sl.ver) + '</b> <small style="color:var(--muted)">(' + esc(sl.ver) + ')' + (totalQty > 1 ? ' · total: ' + totalQty + ' cópias' : '') + '</small></div>' +
-        '<span>' + esc(money(priceOf(st.set, c, sl))) + '</span>' +
-        '<div class="fn-qty">' +
-        '<button type="button" data-act="qty" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" data-d="-1" aria-label="Diminuir">−</button>' +
-        '<b>' + e.qty + '</b>' +
-        '<button type="button" data-act="qty" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '" data-d="1" aria-label="Aumentar">+</button>' +
-        '</div></div>' +
-        dexHint +
-        manualHint +
-        (on ? condSelectHtml + '<div class="fn-chips">' + chips + '</div>' + lotsHtml +
-          '<button type="button" class="fn-lot-add" data-act="lotadd" data-n="' + esc(kId) + '" data-ver="' + esc(sl.ver) + '">' + I('plus', 13) + ' Adicionar lote com outra qualidade / origem</button>'
-          : '') +
-        '</div>';
-    }).join('');
-    var dext = dex ? ('<div class="fn-dex-tools"><button type="button" class="fn-btn" data-dexpick="' + c._dex + '"' + (c._variant ? ' data-dexvar="' + esc(c._variant) + '"' : '') + '>' + I('repeat', 14) + ' Trocar a carta desta vaga</button>' +
-      '<button type="button" class="fn-btn is-alt" data-act="dexclear" data-dex="' + c._dex + '"' + (c._variant ? ' data-dexvar="' + esc(c._variant) + '"' : '') + '>' + I('trash', 14) + ' Deixar vaga vazia</button></div>') : '';
-    var cbt = (!dex && !pk && !SHARE) ? '<div class="fn-dex-tools"><button type="button" class="fn-btn' + (fav ? '' : ' is-alt') + '" data-act="fav" data-n="' + esc(kId) + '">' + I(fav ? 'star-filled' : 'star', 14) + (fav ? ' Nos Favoritos' : ' Favoritar') + '</button>' +
-      '<button type="button" class="fn-btn is-alt" data-act="cbmember" data-n="' + esc(kId) + '">' + I('folder', 14) + ' Guardar em fichário</button></div>' : '';
-    var artLink = c.artist ? '<a href="#" data-artist="' + esc(c.artist) + '">' + esc(c.artist) + '</a>' : '—';
-    var dexLabel = c._dex ? ('#' + c._dex + (c._variant ? ' (' + c._variant + ')' : '')) : '—';
-    var rows = [
-      (dex || pk || isCb(st.set)) && setMeta ? ['Coleção', esc(setMeta.label)] : null,
-      c._lang && c._lang !== 'pt' ? ['Idioma', esc(LANG_LABELS[c._lang] || c._lang.toUpperCase())] : null,
-      ['Número', esc(cardNumFmt(c, st.set))],
-      ['Raridade', esc(rareLabel(c.rare) || '—')],
-      ['Tipo', esc(c.type || '—')],
-      ['Ilustrador', artLink],
-      c._dex ? ['Pokédex', esc(dexLabel)] : null
-    ].filter(Boolean);
-    var html =
-      '<div class="fn-detail">' +
-      '<img src="' + esc(imgRaw(cur.d, st.set, c)) + '" alt="' + esc(i.name) + '">' +
-      '<div>' +
-      '<h3>' + esc(i.name) + '</h3>' +
-      (c.nameEn && c.nameEn !== i.name ? '<div class="sub">' + esc(c.nameEn) + '</div>' : '') +
-      '<dl class="fn-dl">' + rows.map(function (r) { return '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>'; }).join('') + '</dl>' +
-      '</div>' +
-      '</div>' +
-      '<div class="fn-vlist">' + vers + '</div>' + dext + cbt;
-    openSheet(html, i.name);
-  }
-  function stepQty(n, ver, d) {
-    var c = findCard(n); if (!c) return;
-    var key = keyOf(st.set, c, ver);
-    var e = entryOf(key);
-    var meta = parseOriginsMeta(e.origins);
-    var q = Math.max(0, (e.qty || 0) + d);
-    var nextOrigins = q <= 0 ? [] : buildOriginsMeta(meta.plain, meta.cond, meta.lots);
-    setEntry(n, ver, q, nextOrigins);
-    patchOne(ck(c));
-    openCard(ck(c));
-  }
-  function toggleOrig(n, ver, orig) {
-    var c = findCard(n); if (!c) return;
-    var key = keyOf(st.set, c, ver);
-    var e = entryOf(key); if (e.qty <= 0) return;
-    var meta = parseOriginsMeta(e.origins);
-    var o = meta.plain.slice(), ix = o.indexOf(orig);
-    if (ix >= 0) o.splice(ix, 1); else o.push(orig);
-    setEntry(n, ver, e.qty, buildOriginsMeta(o, meta.cond, meta.lots));
-    openCard(ck(c));
-  }
-  function addLot(n, ver) {
-    var c = findCard(n); if (!c || SHARE) return;
-    var key = keyOf(st.set, c, ver);
-    var e = entryOf(key); if (e.qty <= 0) return;
-    var lots = lotsOf(key).slice();
-    lots.push({ qty: 1, cond: '', origins: [] });
-    saveLots(key, lots);
-    patchOne(ck(c));
-    openCard(ck(c));
-  }
-  function stepLotQty(n, ver, lotIdx, d) {
-    var c = findCard(n); if (!c || SHARE) return;
-    var key = keyOf(st.set, c, ver);
-    var lots = lotsOf(key).slice();
-    if (!lots[lotIdx]) return;
-    var nq = (lots[lotIdx].qty || 1) + d;
-    if (nq <= 0) lots.splice(lotIdx, 1);
-    else lots[lotIdx].qty = nq;
-    saveLots(key, lots);
-    patchOne(ck(c));
-    openCard(ck(c));
-  }
-  function delLot(n, ver, lotIdx) {
-    var c = findCard(n); if (!c || SHARE) return;
-    var key = keyOf(st.set, c, ver);
-    var lots = lotsOf(key).slice();
-    if (!lots[lotIdx]) return;
-    lots.splice(lotIdx, 1);
-    saveLots(key, lots);
-    patchOne(ck(c));
-    openCard(ck(c));
-  }
-  function setLotCond(n, ver, lotIdx, code) {
-    var c = findCard(n); if (!c || SHARE) return;
-    var key = keyOf(st.set, c, ver);
-    var lots = lotsOf(key).slice();
-    if (!lots[lotIdx]) return;
-    lots[lotIdx].cond = isValidCond(code) ? code : '';
-    saveLots(key, lots);
-    patchOne(ck(c));
-  }
-  function toggleLotOrig(n, ver, lotIdx, orig) {
-    var c = findCard(n); if (!c || SHARE) return;
-    var key = keyOf(st.set, c, ver);
-    var lots = lotsOf(key).slice();
-    if (!lots[lotIdx]) return;
-    var o = (lots[lotIdx].origins || []).slice();
-    var ix = o.indexOf(orig);
-    if (ix >= 0) o.splice(ix, 1); else o.push(orig);
-    lots[lotIdx].origins = o;
-    saveLots(key, lots);
-    openCard(ck(c));
-  }
-
-  // ── lista para WhatsApp ────────────────────────────────────
-  function filterLabel() {
-    var p = [];
-    if (st.status === 'miss') p.push('Faltantes');
-    else if (st.status === 'have') p.push('Coletadas');
-    else if (st.status === 'fav') p.push('Favoritas');
-    else p.push('Todas');
-    if (st.artist) p.push('Ilustrador: ' + st.artist);
-    if (st.q.trim()) p.push('Busca: "' + st.q.trim() + '"');
-    return p.join(' · ');
-  }
+  function filterLabel() { return st.status === 'have' ? '✅ Só coletadas' : st.status === 'miss' ? '🔍 Só faltantes' : '📚 Todas'; }
   function listText() {
-    if (isDex(st.set)) return dexListText();
-    if (isPk(st.set)) {
-      var b = cur.binder, r = cur.pk, rows = [], got = 0, tot = 0;
-      r.pages.forEach(function (pg, pi) { pg.forEach(function (sl, si) { if (!sl || !sl.c) return; tot++; var on = has(keyOf('', sl.c, sl.r.ver)); if (on) got++; rows.push((on ? '✅' : '❌') + ' P' + (pi + 1) + '·' + (si + 1) + ' *' + cardNumFmt(sl.c) + '* ' + i18n(sl.c, '').name + ' _(' + sl.r.ver + ')_'); }); });
-      return '🎩✨ *' + (b ? plainName(b.name) : 'Fichário') + '* ✨🎩\n📅 ' + new Date().toLocaleDateString('pt-BR') + '\n━━━━━━━━━━━━━━━━━━\n' + rows.join('\n') + '\n━━━━━━━━━━━━━━━━━━\n📦 Posições: *' + got + '/' + tot + '*';
-    }
-    var raw = (cur.d && cur.d.label) || st.set;
-    var got = 0, tot = 0;
+    var id = st.set, cat = SET_CATALOG.filter(function (x) { return x.id === setKey(id); })[0] || {}, label = isCb(id) && cur.binder ? cur.binder.name : (cat.label || id), multi = isCb(id);
+    var icons = (typeof TYPE_ICON !== 'undefined' && TYPE_ICON) || {}, vs = (typeof VER_SHORT !== 'undefined' && VER_SHORT) || { N: 'N', F: 'F', RH: 'RH', RH2: 'RH2', SP: '★' };
+    var slotsTotal = 0, slotsCol = 0, complete = 0;
     var rows = cur.view.map(function (c) {
-      var s = stateOf(st.set, c); tot += s.tot; got += s.have;
-      var i = i18n(c, st.set);
-      var icon = s.st === 'have' ? '✅' : s.st === 'part' ? '🟨' : '❌';
-      var vers = s.sl.map(function (sl) { return (has(keyOf(st.set, c, sl.ver)) ? '✓' : '·') + sl.ver; }).join(' ');
-      return icon + ' *' + cardNumFmt(c, st.set) + '* ' + i.name + ' _(' + vers + ')_';
-    });
-    return '🎩✨ *' + raw + '* ✨🎩\n' + filterLabel() + '\n📅 ' + new Date().toLocaleDateString('pt-BR') + '\n━━━━━━━━━━━━━━━━━━\n' +
-      rows.join('\n') + '\n━━━━━━━━━━━━━━━━━━\n📦 Slots: *' + got + '/' + tot + '*';
+      var sl = slotsOf(id, c), dp = effLang(id) !== 'pt' ? priceOf(id, c, null) : ((typeof lprice === 'function') ? lprice(sidOf(id, c), c.n, c.price) : c.price);
+      var parts = sl.map(function (x) {
+        var k = keyOf(id, c, x.ver), on = has(k); slotsTotal++;
+        if (on) { slotsCol++; var q = totalQtyOf(k); return vs[x.ver] + '✅' + (st.status === 'have' && q > 1 ? '×' + q : ''); }
+        return vs[x.ver] + '❌';
+      }).join(' ');
+      var s = stateOf(id, c); if (s.st === 'have') complete++;
+return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (icons[c.type || ''] || '🃏') + ' *' + cardNumFmt(c, id) + '* ' + i18n(c, id).name + (c.rare ? ' _(' + rareLabel(c.rare) + ')_' : '') + (multi ? ' _(' + setLabelOf(c._set).split('—')[0].trim() + ')_' : '') + ' [' + parts + ']' + (dp ? ' — 💰 ' + money(dp) : '');    });
+    var pct = slotsTotal ? Math.round(slotsCol / slotsTotal * 100) : 0;
+    var head = '🎩✨ *' + label + '* ✨🎩\n' + filterLabel() + (st.q ? ' · busca: "' + st.q + '"' : '') + '\n📅 ' + new Date().toLocaleDateString('pt-BR') + '\n━━━━━━━━━━━━━━━━━━';
+    return head + '\n' + rows.join('\n') + '\n━━━━━━━━━━━━━━━━━━\n📦 Cartas completas: *' + complete + '/' + rows.length + '*\n🎯 Versões (master set): *' + slotsCol + '/' + slotsTotal + '* (' + pct + '%)';
   }
-  function openList() {
-    if (isHome(st.set)) { toast('Abra uma coleção ou um fichário primeiro.'); return; }
-    var txt = listText();
-    var share = (loggedIn() || DEMO) && (cur.cards.length || isDex(st.set)) && !SHARE;
-    var html =
-      '<div class="fn-list-acts">' +
-      '<button type="button" class="fn-btn" data-act="copy">' + I('copy') + ' Copiar</button>' +
-      '<button type="button" class="fn-btn is-alt" data-act="wa">' + I('share') + ' WhatsApp</button>' +
-      '<button type="button" class="fn-btn is-alt" data-act="card">' + I('image') + ' Cartão PNG</button>' +
-      (share ? '<button type="button" class="fn-btn is-alt" data-act="share">' + I('link') + ' Link da coleção</button>' : '') +
-      '</div>' +
-      '<div id="fn-share-box"></div>' +
-      '<textarea class="fn-list-box" id="fn-list-txt" readonly>' + esc(txt) + '</textarea>';
-    openSheet(html, 'Lista & compartilhar');
+  function openActions() {
+ var n = cur.view.length;
+var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><span class="em">' + I('tag', 20) + '</span><span><b>Qualidade em lote</b><small>Define M, NM, SP, MP, HP ou D nas cópias visíveis que você já tem (dá para desfazer)</small></span></button>';
+
+ var unbulkToolBtn = '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: desmarca as cartas visíveis coletadas (dá para desfazer)</small></span></button>';
+
+  if (isDex(st.set)) {
+    var nv = dexVisible().length;
+    openSheet('<div class="fn-acts">' +
+      '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; as vagas que faltam aparecem com a arte do Pokémon</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + nv + ' espécie' + (nv === 1 ? '' : 's') + ' como estão na tela, com ✅ e ❌, pronto para colar no WhatsApp</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="dexfill"><span class="em">' + I('sparkles', 20) + '</span><span><b>Preencher vagas vazias</b><small>Escolhe uma carta para cada vaga sem carta (a mais valiosa que você tem, ou a mais barata). Não mexe nas que você já escolheu</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Tudo ou uma raridade: marca como coletadas as cartas visíveis nesta Pokédex (dá para desfazer)</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Tudo ou uma raridade: desmarca as cartas visíveis coletadas nesta Pokédex (dá para desfazer)</small></span></button>' +
+      bulkCondBtn +
+      extraTools() + '</div>', 'Ferramentas');
+    return;
   }
-  async function makeShareLink() {
-    var box = $('#fn-share-box');
-    if (DEMO) {
-      var u = location.origin + location.pathname + '?demo';
-      box.innerHTML = '<div class="fn-share"><p class="fn-note">No modo demonstração o link abre esta coleção de exemplo.</p><input type="text" readonly value="' + esc(u) + '" onclick="this.select()"></div>';
-      return;
-    }
-    if (typeof sbClient === 'undefined' || !loggedIn()) { toast('Entre no MyDeck para gerar um link.'); return; }
-    box.innerHTML = '<p class="fn-note">Gerando link…</p>';
+  if (isPk(st.set)) {
+    openSheet('<div class="fn-acts"><button type="button" class="fn-act" data-act="pkedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar posições</b><small>Escolher, trocar e tirar cartas das vagas, e adicionar páginas</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('settings', 20) + '</span><span><b>Nome / excluir</b><small>Renomear ou excluir este fichário</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
+    return;
+  }
+  if (isCb(st.set)) {
+    var isManualCbTool = cur.binder && cbType(cur.binder) === 'manual';
+    var hasCardsInCb = isManualCbTool && Array.isArray(cur.binder.card_ids) && cur.binder.card_ids.length > 0;
+    var batchAddToolBtn = isManualCbTool
+      ? '<button type="button" class="fn-act" data-act="cbbatch" data-bid="' + esc(cur.binder.id) + '"><span class="em">' + I('plus', 20) + '</span><span><b>Adicionar cartas em lote</b><small>Adiciona todas as cartas de uma coleção principal ou por nome de Pokémon</small></span></button>'
+      : '';
+    var batchRemToolBtn = hasCardsInCb
+      ? '<button type="button" class="fn-act" data-act="cbbatchrem" data-bid="' + esc(cur.binder.id) + '"><span class="em">' + I('trash', 20) + '</span><span><b>Remover cartas em lote</b><small>Remove todas as cartas de uma coleção, por nome de Pokémon ou todas do fichário (dá para desfazer)</small></span></button>'
+      : '';
+    openSheet('<div class="fn-acts">' +
+      batchAddToolBtn +
+      batchRemToolBtn +
+      '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Marca como coletadas as cartas visíveis deste fichário</small></span></button>' +
+      unbulkToolBtn +
+      bulkCondBtn +
+      '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar fichário</b><small>Nome, cor ou excluir</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
+    return;
+  }
+  openSheet('<div class="fn-acts">' +
+    '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar coleção</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
+    '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
+    '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: marca como coletadas as cartas visíveis (dá para desfazer)</small></span></button>' +
+    unbulkToolBtn +
+    bulkCondBtn +
+    extraTools() +
+    '</div>', 'Ferramentas');
+ }
+ function extraTools() {
+ return '';
+ }
+  var shareUrl = '';
+  function doShare() {
+    if (DEMO) { toast('Compartilhar não funciona no modo demonstração.'); return; }
+    if (!loggedIn()) { toast('Entre no MyDeck para gerar um link de compartilhamento.'); return; }
+    shareUrl = '';
+    var cat = SET_CATALOG.filter(function (x) { return x.id === setKey(st.set); })[0] || {};
+    var dx = isDex(st.set) || isCb(st.set) || isPk(st.set);
+    if (dx && (!cur.binder || cur.pending > 0)) { toast(cur.binder ? 'Ainda carregando todas as coleções. Tente de novo em instantes.' : 'Seu fichário ainda não carregou.'); return; }
+    if ((isCb(st.set) || isPk(st.set)) && !cur.cards.length) { toast('Este fichário ainda não tem cartas. Adicione cartas antes de compartilhar.'); return; }
+    var ln = (!dx && langSfx(st.set)) ? '<br>Este link mostra a coleção em <b>' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[effLang(st.set)] || '') + '</b>, com as marcações desse idioma.' : '';
+    openSheet('<div class="fn-form"><p class="fn-note"><b>' + esc(dx ? cur.binder.name : (cat.label || st.set)) + '</b><br>Quem abrir o link vê sua coleção marcada, somente leitura. Mostra o que você tem agora.' + ln + '</p>' +
+      (dx ? '' : '<label>Como mostrar<select id="fn-share-mode"><option value="grid">Grade</option><option value="binder"' + (st.view === 'binder' ? ' selected' : '') + '>Fichário (páginas)</option></select></label>') +
+      '<button type="button" class="fn-btn" id="fn-share-go" data-act="sharerun">' + I('link', 14) + ' Gerar link e QR code</button>' +
+      '<div id="fn-share-out" hidden><input id="fn-share-url" type="text" readonly aria-label="Link"><canvas id="fn-share-qr" width="220" height="220"></canvas>' +
+      '<button type="button" class="fn-btn" data-act="sharecopy">' + I('clipboard', 14) + ' Copiar link</button><button type="button" class="fn-btn is-alt" data-act="sharewa">' + I('message', 14) + ' Enviar pelo WhatsApp</button></div></div>', 'Compartilhar coleção');
+  }
+  async function runShare() {
+    var go = $('#fn-share-go'); if (!go) return; go.disabled = true; go.textContent = 'Gerando…';
+    var mode = ($('#fn-share-mode') || {}).value === 'binder' ? 'binder' : 'grid';
+    var layout = { '4': 2, '9': 3, '12': 7, '16': 4, '20b': 6 }[String(st.pocket)] || 3;
     try {
-      var user = uid(), meta = {};
-      try { meta = (await sbClient.auth.getUser()).data.user.user_metadata || {}; } catch (e) { }
-      var ex = await sbClient.from('shared_collections').select('id').eq('user_id', user).limit(1);
-      var sid = ex.data && ex.data[0] && ex.data[0].id;
-      if (!sid) {
-        var ins = await sbClient.from('shared_collections').insert({ user_id: user, display_name: meta.full_name || meta.name || 'Colecionador' }).select('id').single();
-        if (ins.error) throw ins.error;
-        sid = ins.data.id;
+var shareCards = cbRefs();
+      if (isCb(st.set)) {
+        var mOwned = isManualStandaloneBinder(cur.binder) ? manualMapOf(cur.binder) : {};
+        shareCards = shareCards.concat([{
+          _manual_meta: true,
+          bid: String(cur.binder.id),
+          owned: mOwned,
+          progMode: getProgMode(st.set)
+        }]);
       }
-      var cb = isCb(st.set) ? cbBinder(st.set) : null;
-      var dex = isDex(st.set) ? dexBinder(st.set) : null;
-      var pk = isPk(st.set) ? pkBinder(st.set) : null;
-      var setId = pk ? 'custom_' + pk.id : cb ? 'custom_' + cb.id : dex ? 'custom_' + dex.id : st.set;
-      var base = location.origin + location.pathname.replace(/[^/]*$/, '') + 'shared.html?id=' + encodeURIComponent(sid) + '&set=' + encodeURIComponent(setId);
-      if (pk) {
-        var refs = [];
-        pkPages(pk).forEach(function (pg, pi) { pg.forEach(function (sl, si) { if (sl && sl.set) refs.push({ set: sl.set, n: sl.n, ver: sl.ver, page: pi, slot: si }); }); });
-        refs.push({ _pk_meta: true, layout: pk.layout || 3, pagesCount: pkPages(pk).length, dex: (pk.filter_config || {}).dex || null, pkName: (pk.filter_config || {}).name || null });
-        var upP = await sbClient.from('shared_binders').upsert({ id: pk.id, share_id: sid, user_id: user, name: pk.name, emoji: pk.emoji || '📍', cover_color: pk.cover_color || '#3b82f6', card_ids: refs }, { onConflict: 'id' });
-        if (upP.error) throw upP.error;
-      } else if (cb) {
-        var isManual = isManualStandaloneBinder(cb);
-        var refsToShare = cbRefs().map(function (r) {
-          var copy = Object.assign({}, r);
-          if (isManual) {
-            var k = 'mcb:' + String(cb.id) + ':' + slotKey(r.set + ':', String(r.n), 'N');
-            var map = manualMapOf(cb);
-            var ownedVers = Object.keys(map).filter(function (mk) {
-              return mk.indexOf('mcb:' + String(cb.id) + ':' + r.set + ':' + String(r.n) + ':') === 0;
-            }).map(function (mk) {
-              return mk.split(':').pop();
-            });
-            if (ownedVers.length) copy.owned = ownedVers;
-          }
-          return copy;
-        });
-        var upC = await sbClient.from('shared_binders').upsert({ id: cb.id, share_id: sid, user_id: user, name: cb.name, emoji: cb.emoji || '📚', cover_color: cb.cover_color || '#a855f7', card_ids: refsToShare }, { onConflict: 'id' });
-        if (upC.error) throw upC.error;
-      } else if (dex) {
-        var up = await sbClient.from('shared_binders').upsert({ id: dex.id, share_id: sid, user_id: user, name: dex.name, emoji: dex.emoji || '🌐', cover_color: dex.cover_color || '#118ab2', card_ids: dexShareRefs() }, { onConflict: 'id' });
-        if (up.error) throw up.error;
-      }
-      box.innerHTML = '<div class="fn-share"><p class="fn-note">Qualquer pessoa com este link vê o progresso atual' + (dex || cb || pk ? ' deste fichário.' : ' desta coleção.') + '</p>' +
-        '<input type="text" id="fn-share-url" readonly value="' + esc(base) + '" onclick="this.select()">' +
-        '<button type="button" class="fn-btn" data-act="copyurl">' + I('copy') + ' Copiar link</button></div>';
-    } catch (e) { console.error(e); box.innerHTML = '<p class="fn-note">Não foi possível gerar o link agora. Confira a conexão e tente de novo.</p>'; }
+      var payload = isDex(st.set)
+        ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: dexShareRefs(), binder_name: cur.binder.name }
+        : (isCb(st.set) || isPk(st.set)) ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: shareCards, binder_name: cur.binder.name }
+          : { user_id: uid(), set_key: setKey(st.set) + langSfx(st.set), view_mode: mode, layout: layout };
+      var r = await sbClient.from('binder_shares').insert(payload).select('token').single();
+      if (r.error || !r.data) throw new Error('x');
+      shareUrl = new URL('?s=' + r.data.token, location.href).href;
+      $('#fn-share-url').value = shareUrl; $('#fn-share-out').hidden = false; go.hidden = true;
+      var qr = $('#fn-share-qr'); if (qr && window.QRCode) QRCode.toCanvas(qr, shareUrl, { width: 220, margin: 1, color: { dark: '#1c1f2e', light: '#ffffff' } }, function () { });
+      else if (qr) qr.hidden = true;
+    } catch (e) { go.disabled = false; go.innerHTML = I('link') + ' Gerar link e QR code'; toast('Não foi possível gerar o link. Tente de novo.'); }
   }
-
-  // ── aplicar preferências de layout e navegar ───────────────
-  function applyLayout() {
-    var app = $('#fn-app');
-    app.style.setProperty('--cols', st.cols);
-    app.classList.toggle('is-focus', st.focus);
-    app.classList.toggle('is-side-collapsed', !!st.sideCollapsed);
-    document.body.classList.toggle('fn-is-focus', st.focus);
-    var sideBtn = $('#fn-side-collapse');
-    if (sideBtn) {
-      sideBtn.setAttribute('aria-label', st.sideCollapsed ? 'Expandir coleções' : 'Recolher coleções');
-      sideBtn.title = st.sideCollapsed ? 'Expandir coleções' : 'Recolher coleções';
-      sideBtn.innerHTML = I(st.sideCollapsed ? 'chevron-right' : 'chevron-left', 14);
+  function copyShare() {
+    var inp = $('#fn-share-url'); if (!inp || !inp.value) return;
+    var done = function () { toast('Link copiado!'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () { inp.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Selecione o link e copie.'); } });
+    else { inp.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Selecione o link e copie.'); } }
+  }
+  function waShare() {
+    if (!shareUrl) return; var cat = SET_CATALOG.filter(function (x) { return x.id === setKey(st.set); })[0] || {};
+    window.open('https://wa.me/?text=' + encodeURIComponent('Minha coleção ' + ((isDex(st.set) || isCb(st.set) || isPk(st.set)) && cur.binder ? cur.binder.name : (cat.label || '')) + ' no MyDeck: ' + shareUrl), '_blank', 'noopener');
+  }
+  function doCopy() {
+    var t = isDex(st.set) ? dexListText() : listText();
+    openSheet('<div class="fn-form"><label>Lista pronta<textarea id="fn-copytxt" readonly>' + esc(t) + '</textarea></label><button type="button" class="fn-btn" data-act="copyrun">' + I('clipboard', 14) + ' Copiar</button></div>', 'Copiar lista');
+    var ta = $('#fn-copytxt'); if (ta) { ta.focus(); ta.select(); }
+  }
+  function runCopy() {
+    var ta = $('#fn-copytxt'); if (!ta) return; var t = ta.value;
+    var done = function () { toast('Lista copiada! Cole no WhatsApp.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Selecione o texto e copie.'); } });
+    else { ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Selecione o texto e copie.'); } }
+  }
+  function doPrint() {
+    if (DEMO) { toast('Imprimir não funciona no modo demonstração.'); return; }
+    if (typeof printBinder !== 'function') { toast('Impressão indisponível agora. Recarregue a página.'); return; }
+    var code = { '4': 2, '9': 3, '12': 7, '16': 4, '20b': 6 }[String(st.pocket)] || 3;
+    try { ficBinderSize = code; if (typeof loadCollection === 'function') loadCollection(); } catch (e) { }
+    var cat = SET_CATALOG.filter(function (x) { return x.id === setKey(st.set); })[0] || {};
+    closeSheet();
+    var useCardModeFilter = getProgMode(st.set) === 'cards' && st.status !== 'all';
+    var only = useCardModeFilter ? undefined : (st.status === 'miss' ? 'missing' : st.status === 'have' ? 'collected' : undefined);
+    var listForPrint = useCardModeFilter ? cur.cards : cur.view;
+    try {
+      if (isCb(st.set)) Promise.resolve(printBinder(listForPrint.map(function (c) { return Object.assign({}, c, { _setId: c._set }); }), function (c) { return c._setId; }, cur.binder.name, only));
+      else Promise.resolve(printBinder(listForPrint.slice(), function () { return st.set; }, (cat.label || st.set) + (langSfx(st.set) ? ' (' + effLang(st.set).toUpperCase() + ')' : ''), only, { keySetOf: function () { return st.set + langSfx(st.set); }, lang: effLang(st.set) }));
+    } catch (e) { toast('Não foi possível gerar o PDF.'); }
+  }
+  function bulkMatch(v) {
+    return function (c) {
+      if (v === 'g:all') return true;
+      if (v === 'g:base') return c.base !== false;
+      if (v === 'g:sec') return c.base === false;
+      return c.rare === v.slice(2);
+    };
+  }
+  function bulkVisibleCards() {
+    if (isDex(st.set)) {
+      return dexVisible().map(function (x) { return x.c; }).filter(Boolean);
     }
-    var fb = $('#fn-focus');
-    fb.setAttribute('aria-pressed', st.focus);
-    fb.innerHTML = I('eye') + '<span>' + (st.focus ? 'Mostrar topo' : 'Modo foco') + '</span>';
-  }
-  function pickSet(id) {
-    if (REGION[st.lang] && FAMILY.indexOf(id) >= 0) id = REGION[st.lang];
-    st.set = id; st.q = ''; st.status = 'all'; st.artist = ''; st.bpage = 0; dexLimit = 300; pkEdit = false;
-    try { history.replaceState(null, '', '#' + id); } catch (e) { }
-    closeSide();
-    loadCur(); renderHero(); renderControls(); applyFilters(); renderBody(); renderSide();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-  function openSide() { $('#fn-side').classList.add('is-open'); $('#fn-scrim').classList.add('is-on'); document.body.style.overflow = 'hidden'; }
-  function closeSide() { $('#fn-side').classList.remove('is-open'); $('#fn-scrim').classList.remove('is-on'); document.body.style.overflow = ''; }
-
-  function toggleSideCollapse() {
-    st.sideCollapsed = !st.sideCollapsed;
-    LS.set('sideCollapsed', st.sideCollapsed);
-    applyLayout();
+    return cur.view || [];
   }
 
-  // ── eventos ────────────────────────────────────────────────
-  function bindEvents() {
-    var top = $('#fn-top'), side = $('#fn-side'), scrim = $('#fn-scrim'), ov = $('#fn-overlay');
-    if (top) top.addEventListener('click', function (e) {
-      var actEl = e.target.closest('[data-act]');
-      if (!actEl) return;
-      if (actEl.dataset.act === 'home') {
-        e.preventDefault();
-        pickSet('home');
+  function bulkSlotKey(id, c, bid) {
+    var sid = c._set || sidOf(id, c);
+    return function (ver) {
+      if (isDex(id)) {
+        return resolveDexKey(bid, sid, c.n, ver) || keyOf(id, c, ver);
       }
-    });
-    if (side) side.addEventListener('click', function (e) {
-      var colBtn = e.target.closest('#fn-side-collapse');
-      if (colBtn) { toggleSideCollapse(); return; }
-      var blk = e.target.closest('[data-blk]');
-      if (blk) {
-        var sec = blk.closest('.fn-blk'), id = blk.dataset.blk;
-        var open = sec.classList.toggle('is-open');
-        blk.setAttribute('aria-expanded', open);
-        var arr = openBlocks().filter(function (x) { return x !== id; });
-        if (open) arr.push(id);
-        LS.set('openBlocks', arr);
-        return;
-      }
-      var act = e.target.closest('[data-act]');
-      if (act && act.dataset.act === 'dexnew') { openDexNew(); return; }
-      if (act && act.dataset.act === 'dexcreate') { dexCreate(act.dataset.kind); return; }
-      if (act && act.dataset.act === 'cbnew') { openCbNew(); return; }
-      if (act && act.dataset.act === 'pknew') { openPkNew(); return; }
-      if (act && act.dataset.act === 'artists') { openArtists(); return; }
-      var set = e.target.closest('[data-pick]');
-      if (set && !set.classList.contains('is-soon')) pickSet(set.dataset.pick);
-    });
-    var sideQ = $('#fn-side-q');
-    if (sideQ) sideQ.addEventListener('input', function (e) { filterSide(e.target.value); });
-
-    var setBtn = $('#fn-setbtn'), sideX = $('#fn-side-x'), focusBtn = $('#fn-focus'), listBtn = $('#fn-list');
-    if (setBtn) setBtn.addEventListener('click', openSide);
-    if (sideX) sideX.addEventListener('click', closeSide);
-    if (scrim) scrim.addEventListener('click', closeSide);
-    if (focusBtn) focusBtn.addEventListener('click', function () { st.focus = !st.focus; applyLayout(); });
-    if (listBtn) listBtn.addEventListener('click', openList);
-
-    var heroEl = $('#fn-hero');
-    if (heroEl) heroEl.addEventListener('click', function (e) {
-      var pmBtn = e.target.closest('[data-progmode]');
-      if (pmBtn) {
-        var nextMode = pmBtn.dataset.progmode === 'cards' ? 'cards' : 'slots';
-        if (getProgMode(st.set) !== nextMode) {
-          setProgMode(st.set, nextMode);
-          renderHero();
-          renderSide();
-        }
-        return;
-      }
-      var dmBtn = e.target.closest('[data-dexmode]');
-      if (dmBtn) {
-        var nextDexMode = dmBtn.dataset.dexmode === 'variants' ? 'variants' : 'standard';
-        if (getDexMode(st.set) !== nextDexMode) {
-          setDexMode(st.set, nextDexMode);
-          dexLimit = 300;
-          st.bpage = 0;
-          loadCur();
-          renderHero();
-          renderControls();
-          renderBody();
-          renderSide();
-        }
-        return;
-      }
-      var a = e.target.closest('[data-act]'); if (!a) return; e.preventDefault();
-      if (a.dataset.act === 'cbedit') openCbEdit();
-      if (a.dataset.act === 'cbadd') openCbAdd();
-      if (a.dataset.act === 'pkedit') { pkEdit = !pkEdit; renderHero(); renderControls(); renderBody(); }
-    });
-
-    var ctrl = $('#fn-controls');
-    if (ctrl) {
-      ctrl.addEventListener('click', function (e) {
-        var b = e.target.closest('button'); if (!b) return;
-        if (b.id === 'fn-q-clr') { st.q = ''; $('#fn-q').value = ''; b.hidden = true; st.bpage = 0; applyFilters(); renderControls(); renderBody(); return; }
-        if (b.dataset.st) { st.status = b.dataset.st; st.bpage = 0; applyFilters(); renderControls(); renderBody(); return; }
-        if (b.dataset.view) { st.view = b.dataset.view; LS.set('view', st.view); st.bpage = 0; renderControls(); renderBody(); return; }
-        if (b.dataset.pocket) { st.pocket = b.dataset.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderControls(); renderBody(); return; }
-        if (b.dataset.act === 'tfocus') { st.tableFocus = !st.tableFocus; LS.set('tableFocus', st.tableFocus); renderControls(); renderBody(); return; }
-        if (b.dataset.act === 'dexfill') { dexAutoFill(); return; }
-        if (b.dataset.act === 'cbadd') { openCbAdd(); return; }
-        if (b.dataset.act === 'cbnew') { openCbNew(); return; }
-        if (b.dataset.act === 'pknew') { openPkNew(); return; }
-        if (b.dataset.act === 'dexnew') { openDexNew(); return; }
-        if (b.dataset.act === 'artists') { openArtists(); return; }
-        if (b.dataset.act === 'pkedit') { pkEdit = !pkEdit; renderHero(); renderControls(); renderBody(); return; }
-        if (b.dataset.lang) {
-          st.lang = b.dataset.lang; LS.set('lang', st.lang);
-          if (FAMILY.indexOf(st.set) >= 0 && REGION[st.lang] && REGION[st.lang] !== st.set) { pickSet(REGION[st.lang]); return; }
-          progCache = {}; loadCur(); renderHero(); renderControls(); applyFilters(); renderBody(); renderSide();
-        }
-      });
-      ctrl.addEventListener('input', function (e) {
-        if (e.target.id === 'fn-q') { st.q = e.target.value; $('#fn-q-clr').hidden = !st.q; st.bpage = 0; applyFilters(); renderBody(); $('.fn-count').textContent = isDex(st.set) ? dexVisible().length + ' de ' + cur.species.length + ' ' + (isDexVariants(st.set) ? 'formas' : 'espécies') : cur.view.length + ' de ' + cur.cards.length + ' cartas'; }
-        if (e.target.id === 'fn-cols') { st.cols = Number(e.target.value); $('#fn-cols-v').textContent = st.cols; LS.set('cols', st.cols); applyLayout(); }
-      });
-      ctrl.addEventListener('change', function (e) {
-        if (e.target.id === 'fn-sort') { st.sort = e.target.value; st.bpage = 0; applyFilters(); renderBody(); }
-        if (e.target.id === 'fn-art') { st.artist = e.target.value; st.bpage = 0; applyFilters(); renderControls(); renderBody(); }
-      });
-    }
-
-    var body = $('#fn-body');
-    if (body) {
-      body.addEventListener('click', function (e) {
-        var secH = e.target.closest('[data-sec-toggle]');
-        if (secH) {
-          var sName = secH.dataset.secToggle;
-          st.collapsedSecs = st.collapsedSecs || {};
-          st.collapsedSecs[sName] = !st.collapsedSecs[sName];
-          renderBody();
-          return;
-        }
-        var bnav = e.target.closest('[data-bnav]');
-        if (bnav) { var step = innerWidth >= 700 ? 2 : 1; st.bpage = Math.max(0, st.bpage + Number(bnav.dataset.bnav) * step); renderBody(); return; }
-        var pk = e.target.closest('[data-pick]'); if (pk) { pickSet(pk.dataset.pick); return; }
-        var act = e.target.closest('[data-act]');
-        if (act && act.dataset.act === 'dexmore') { dexLimit += 300; renderBody(); return; }
-        if (act && act.dataset.act === 'dexnew') { openDexNew(); return; }
-        if (act && act.dataset.act === 'artists') { openArtists(); return; }
-        if (act && act.dataset.act === 'pkaddpage') { pkAddPage(); return; }
-        if (act && act.dataset.act === 'pkslot') { pkSlotTap(Number(act.dataset.pkpage), Number(act.dataset.pkslot)); return; }
-        var dp = e.target.closest('[data-dexpick]'); if (dp) { openDexPicker(Number(dp.dataset.dexpick), dp.dataset.dexvar || null); return; }
-        var ver = e.target.closest('[data-ver]'); if (ver) { toggle(ver.dataset.n, ver.dataset.ver); return; }
-        var op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); openCard(op.dataset.open); return; }
-        var card = e.target.closest('.fn-card'); if (card && !e.target.closest('button,a')) openCard(card.dataset.card);
-      });
-      body.addEventListener('change', function (e) {
-        if (e.target.id === 'fn-home-sort') {
-          st.homeSort = e.target.value;
-          LS.set('homeSort', st.homeSort);
-          renderBody();
-        }
-      });
-      body.addEventListener('keydown', function (e) {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        var secH = e.target.closest('[data-sec-toggle]');
-        if (secH) {
-          e.preventDefault();
-          var sName = secH.dataset.secToggle;
-          st.collapsedSecs = st.collapsedSecs || {};
-          st.collapsedSecs[sName] = !st.collapsedSecs[sName];
-          renderBody();
-        }
-      });
-    }
-
-    if (ov) {
-      ov.addEventListener('click', function (e) {
-        if (e.target.id === 'fn-overlay' || e.target.closest('[data-close]')) { closeSheet(); return; }
-        var ar = e.target.closest('[data-artist]');
-        if (ar) { e.preventDefault(); closeSheet(); st.artist = ar.dataset.artist; st.bpage = 0; applyFilters(); renderControls(); renderBody(); return; }
-        var dp = e.target.closest('[data-dexpick]');
-        if (dp) { openDexPicker(Number(dp.dataset.dexpick), dp.dataset.dexvar || null); return; }
-        var op = e.target.closest('[data-open]');
-        if (op) { openCard(op.dataset.open); return; }
-        var a = e.target.closest('[data-act]'); if (!a) return;
-        var act = a.dataset.act;
-        if (act === 'dexcreate') dexCreate(a.dataset.kind);
-        if (act === 'dexaskdelete') askDexDelete(a.dataset.bid);
-        if (act === 'dexdelete') dexDelete(a.dataset.bid);
-        if (act === 'dexchoose') dexAssign(Number(a.dataset.dex), a.dataset.dset, a.dataset.dn, a.dataset.dexvar || null);
-        if (act === 'dexclear') dexAssign(Number(a.dataset.dex), null, null, a.dataset.dexvar || null);
-        if (act === 'fav') toggleFav(a.dataset.n);
-        if (act === 'cbmember') openCbMember(a.dataset.n);
-        if (act === 'cbtoggle') cbToggleFromSheet(a.dataset.bid, a.dataset.n);
-        if (act === 'cbnew') openCbNew(a.dataset.withn);
-        if (act === 'cbcreate') cbCreate(a.dataset.withn);
-        if (act === 'cbpreset') cbPreset(a.dataset.key);
-        if (act === 'cbsave') cbSaveEdit();
-        if (act === 'cbaskdelete') askCbDelete();
-        if (act === 'cbdelete') cbDelete();
-        if (act === 'cbdexpick') setCbIconDex(a.dataset.dex);
-        if (act === 'cbdexclear') setCbIconDex(0);
-        if (act === 'cbcolorreset') {
-          var c1Input = $('#fn-cb-color');
-          var c2Input = $('#fn-cb-color-2');
-          var c1Hex = $('#fn-cb-color-hex');
-          var c2Hex = $('#fn-cb-color-2-hex');
-          if (c1Input) c1Input.value = '#a855f7';
-          if (c2Input) c2Input.value = '#06d6a0';
-          if (c1Hex) c1Hex.value = '#a855f7';
-          if (c2Hex) c2Hex.value = '#06d6a0';
-          a.dataset.reset = '1';
-          toast('Cores redefinidas para o padrão.');
-        }
-        if (act === 'cbadd') openCbAdd();
-        if (act === 'cbaddlang') {
-          cbAddLang = a.dataset.lang || 'pt';
-          cbAddLimit = 60;
-          $$('#fn-cp-lang button').forEach(function (btn) {
-            btn.classList.toggle('is-on', btn === a);
-          });
-          renderCbAdd((($('#fn-cp-q') || {}).value || ''));
-        }
-        if (act === 'cbaddmore') { cbAddLimit += 60; renderCbAdd((($('#fn-cp-q') || {}).value || '')); }
-        if (act === 'cbbatch') openCbBatchAdd(a.dataset.bid);
-        if (act === 'cbbatchrun') runCbBatchAdd();
-        if (act === 'cbbatchrem') openCbBatchRemove(a.dataset.bid);
-        if (act === 'cbbatchremrun') runCbBatchRemove();
-        if (act === 'cbbatchremundo') runUndoBatchRemove();
-        if (act === 'cbpick') cbPick(a.dataset.set, a.dataset.cn, a.dataset.lang);
-        if (act === 'artbinder') artistBinder(a.dataset.artist);
-        if (act === 'pksize') { $$('#fn-pk-size button').forEach(function (b) { b.classList.toggle('is-on', b === a); }); }
-        if (act === 'pkcreate') pkCreate();
-        if (act === 'pkchange') openPkPicker();
-        if (act === 'pkremove') pkRemove();
-        if (act === 'pkspecies') { e.preventDefault(); openPkSpecies(); }
-        if (act === 'pkspecpick') pkPickSpecies(Number(a.dataset.dex), a.dataset.name);
-        if (act === 'pkplace') pkPlace(a.dataset.set, a.dataset.cn, a.dataset.ver);
-        if (act === 'qty') stepQty(a.dataset.n, a.dataset.ver, Number(a.dataset.d));
-        if (act === 'orig') toggleOrig(a.dataset.n, a.dataset.ver, a.dataset.orig);
-        if (act === 'lotadd') addLot(a.dataset.n, a.dataset.ver);
-        if (act === 'lotqty') stepLotQty(a.dataset.n, a.dataset.ver, Number(a.dataset.lot), Number(a.dataset.d));
-        if (act === 'lotdel') delLot(a.dataset.n, a.dataset.ver, Number(a.dataset.lot));
-        if (act === 'lotorig') toggleLotOrig(a.dataset.n, a.dataset.ver, Number(a.dataset.lot), a.dataset.orig);
-        if (act === 'card') progressCard();
-        if (act === 'share') makeShareLink();
-        if (act === 'copy' || act === 'copyurl') {
-          var el = act === 'copyurl' ? $('#fn-share-url') : $('#fn-list-txt');
-          if (navigator.clipboard && el) navigator.clipboard.writeText(el.value).then(function () { toast(act === 'copyurl' ? 'Link copiado!' : 'Lista copiada!'); });
-        }
-        if (act === 'wa') { var el = $('#fn-list-txt'); if (el) window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(el.value), '_blank', 'noopener'); }
-      });
-      ov.addEventListener('input', function (e) {
-        if (e.target.id === 'fn-dp-q') renderDexPicker(e.target.value);
-        if (e.target.id === 'fn-cp-q') { cbAddLimit = 60; renderCbAdd(e.target.value); }
-        if (e.target.id === 'fn-ar-q') renderArtists(e.target.value);
-        if (e.target.id === 'fn-pks-q') renderPkSpecies(e.target.value);
-        if (e.target.id === 'fn-cb-dex-q') renderCbIconResults(e.target.value);
-
-        // Sincroniza color picker <-> campo hexadecimal + marca como customizado
-        if (e.target.id === 'fn-cb-color' || e.target.id === 'fn-cb-color-2') {
-          var hexId = e.target.id + '-hex';
-          var hexInp = $('#' + hexId);
-          if (hexInp) hexInp.value = e.target.value;
-          var rBtn = $('#fn-overlay [data-act="cbcolorreset"]');
-          if (rBtn) rBtn.dataset.reset = '0';
-        }
-        if (e.target.id === 'fn-cb-color-hex' || e.target.id === 'fn-cb-color-2-hex') {
-          var valid = normHex(e.target.value);
-          var pickId = e.target.id.replace(/-hex$/, '');
-          var pickInp = $('#' + pickId);
-          if (valid && pickInp) pickInp.value = valid;
-          var rBtn2 = $('#fn-overlay [data-act="cbcolorreset"]');
-          if (rBtn2) rBtn2.dataset.reset = '0';
-        }
-      });
-      ov.addEventListener('change', function (e) {
-        if (e.target.id === 'fn-dp-sort' && picker) { picker.sort = e.target.value; renderDexPicker((($('#fn-dp-q') || {}).value || '')); }
-        if (e.target.id === 'fn-dp-own' && picker) { picker.own = e.target.checked; renderDexPicker((($('#fn-dp-q') || {}).value || '')); }
-        if (e.target.dataset && e.target.dataset.act === 'cond') {
-          setCondSync(e.target.dataset.n, e.target.dataset.ver, e.target.value);
-          patchOne(e.target.dataset.n);
-        }
-        if (e.target.dataset && e.target.dataset.act === 'lotcond') {
-          setLotCond(e.target.dataset.n, e.target.dataset.ver, Number(e.target.dataset.lot), e.target.value);
-        }
-      });
-    }
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { closeSheet(); closeSide(); }
-      if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { var q = $('#fn-q'); if (q) { e.preventDefault(); q.focus(); } }
-    });
-    var rt; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (st.view === 'binder') renderBody(); }, 180); });
-  }
-
-  // ── coleções do servidor (lazy-loaded pelo motor) ──────────
-  function watchCatalog() {
-    var n = 0;
-    var iv = setInterval(function () {
-      if (typeof _allSetsLoaded !== 'undefined' && _allSetsLoaded) {
-        clearInterval(iv);
-        progCache = {}; dexIdx = null; cbAllIdx = null; artistList = null; resetDexIconCache();
-        cleanupAndEnsureNatDex();
-        loadCur(); renderSide(); renderHero(); renderControls(); applyFilters(); renderBody();
-        return;
-      }
-      if (++n > 80) clearInterval(iv);
-    }, 350);
-  }
-
-  // ── enlace com app.js (quando o login ou sincronização atualiza a coleção) ──
-  function hookEngine() {
-    var prevAuth = window.updateAuthUI;
-    window.updateAuthUI = function () {
-      if (typeof prevAuth === 'function') prevAuth.apply(this, arguments);
-      if (SHARE) return;
-      if (Date.now() - lastManualSaveTs < 4000) return;
-      progCache = {};
-      if (typeof _allSetsLoaded !== 'undefined' && _allSetsLoaded) cleanupAndEnsureNatDex();
-      loadCur(); renderHero(); renderBody(); renderSide();
+      return keyOf(id, c, ver);
     };
   }
 
-  // ── arranque ───────────────────────────────────────────────
+  function doBulk() {
+    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+    var cardsList = bulkVisibleCards();
+    if (!cardsList.length) { toast('Nenhuma carta visível para marcar.'); return; }
+    var rs = {}; cardsList.forEach(function (c) { if (c.rare) rs[c.rare] = (rs[c.rare] || 0) + 1; });
+    var keys = Object.keys(rs).sort(function (a, b) { return rareRank(b) - rareRank(a); });
+    var nBase = cardsList.filter(bulkMatch('g:base')).length, nSec = cardsList.filter(bulkMatch('g:sec')).length;
+    var pl = function (n) { return ' (' + n + ' carta' + (n > 1 ? 's' : '') + ')'; };
+    var opts = '';
+    if (!isDex(st.set) && nBase && nSec) opts += '<option value="g:base">Base set inteiro' + pl(nBase) + '</option><option value="g:sec">Secretas' + pl(nSec) + '</option>';
+    opts += '<option value="g:all">Tudo que está na tela' + pl(cardsList.length) + '</option>';
+    if (keys.length) opts += '<option disabled>— ou por raridade —</option>' + keys.map(function (k) { return '<option value="r:' + esc(k) + '">' + esc(rareLabel(k)) + pl(rs[k]) + '</option>'; }).join('');
+    var body = '<div class="fn-form"><label>O que marcar<select id="fn-bulk-r">' + opts + '</select></label>' +
+      '<div class="fn-warn" id="fn-bulk-info"></div><button type="button" class="fn-btn" id="fn-bulk-go" data-act="bulkrun">Marcar como coletadas</button><button type="button" class="fn-btn is-alt" data-close>Cancelar</button></div>';
+    openSheet(body, 'Marcar várias de uma vez');
+    var bid = isDex(st.set) ? ((cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared') : '';
+    var itemLabel = isDex(st.set) ? 'espécie' : 'carta';
+    var itemLabelPl = isDex(st.set) ? 'espécies' : 'cartas';
+    var upd = function () {
+      var r = $('#fn-bulk-r').value, n = 0, cards = 0;
+      cardsList.filter(bulkMatch(r)).forEach(function (c) {
+        var t = 0, mkKey = bulkSlotKey(st.set, c, bid);
+        slotsOf(st.set, c).forEach(function (x) { if (!has(mkKey(x.ver))) t++; });
+        if (t) cards++; n += t;
+      });
+      $('#fn-bulk-info').innerHTML = n ? 'Vai marcar <b>' + n + (n > 1 ? ' versões' : ' versão') + '</b> em <b>' + cards + ' ' + (cards > 1 ? itemLabelPl : itemLabel) + '</b> como coletadas (1 cópia cada). Só as cartas que estão visíveis agora, respeitando busca e filtros.' : 'Todas as cartas visíveis dessa opção já estão marcadas.';
+      $('#fn-bulk-go').disabled = !n;
+    };
+    $('#fn-bulk-r').addEventListener('change', upd); upd();
+  }
+  async function runBulk() {
+    var sel = $('#fn-bulk-r'); if (!sel) return; var rare = sel.value, id = st.set, keys = [], seen = {};
+    var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
+    bulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
+      var mkKey = bulkSlotKey(id, c, bid);
+      slotsOf(id, c).forEach(function (x) {
+        var k = mkKey(x.ver);
+        if (!seen[k] && !has(k)) { seen[k] = true; keys.push(k); }
+      });
+    });
+    if (!keys.length) { toast('Já estão todas marcadas.'); closeSheet(); return; }
+    var go = $('#fn-bulk-go'); if (go) { go.disabled = true; go.textContent = 'Marcando…'; }
+    if (DEMO) { keys.forEach(function (k) { demoSet.add(k); }); closeSheet(); renderAll(); bulkDone(keys, keys.length, false); return; }
+    if (!loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); closeSheet(); return; }
+    var mb = activeManualBinder(id);
+    if (mb) {
+      var mapBulk = Object.assign({}, manualMapOf(mb));
+      keys.forEach(function (k) { mapBulk[k] = { qty: 1, origins: [] }; });
+      var okBulk = await saveManualMapBatch(mb, mapBulk);
+      closeSheet(); progCache = {}; renderAll();
+      bulkDone(okBulk ? keys : [], keys.length, !okBulk);
+      return;
+    }
+
+    var done = 0, failed = false, okKeys = [];
+    for (var i = 0; i < keys.length; i += 50) {
+      var chunk = keys.slice(i, i + 50);
+      chunk.forEach(function (k) { collected.add(k); collectedQty.set(k, { qty: 1, origins: [] }); });
+      var res; try { res = await sbClient.from('collection').upsert(chunk.map(function (k) { return { slot_key: k, user_id: uid(), quantity: 1, origins: [] }; }), { onConflict: 'user_id,slot_key' }); } catch (e) { res = { error: e }; }
+      if (res && res.error) { chunk.forEach(function (k) { collected.delete(k); collectedQty.delete(k); }); failed = true; console.error(res.error); break; }
+      done += chunk.length; okKeys = okKeys.concat(chunk); if (go) go.textContent = 'Marcando… ' + done + '/' + keys.length;
+    }
+    closeSheet(); progCache = {}; renderAll();
+    bulkDone(okKeys, keys.length, failed);
+  }
+  var lastBulk = null;
+  function bulkDone(okKeys, total, failed) {
+    lastBulk = okKeys.slice();
+    if (!okKeys.length) { toast('Não foi possível marcar. Tente de novo.'); return; }
+    openSheet('<div class="fn-form"><p class="fn-note"><b>' + okKeys.length + (okKeys.length === 1 ? ' versão marcada' : ' versões marcadas') + ' como coletadas.</b>' + (failed ? '<br>Houve um erro e só marquei ' + okKeys.length + ' de ' + total + '. Você pode tentar de novo.' : '') +
+      '<br>Se foi sem querer, dá para desfazer agora: só tira o que esta marcação adicionou.</p>' +
+      '<button type="button" class="fn-btn is-alt" data-act="bulkundo">' + I('undo', 14) + ' Desfazer esta marcação</button><button type="button" class="fn-btn" data-close>Fechar</button></div>', 'Marcação concluída');
+  }
+  async function runUndoBulk() {
+    var keys = lastBulk || []; if (!keys.length) { closeSheet(); return; }
+    var btn = $('#fn-overlay [data-act="bulkundo"]'); if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
+
+    if (String(keys[0]).indexOf('mcb:') === 0) {
+      var bid = String(keys[0]).split(':')[1];
+      var mb = cbById(bid);
+      if (mb) {
+        var mapUndo = Object.assign({}, manualMapOf(mb));
+        keys.forEach(function (k) { delete mapUndo[k]; });
+        var savedUndo = await saveManualMapBatch(mb, mapUndo);
+        if (savedUndo) {
+          lastBulk = null;
+          closeSheet(); progCache = {}; renderAll();
+          toast('Marcação desfeita (' + keys.length + (keys.length === 1 ? ' versão' : ' versões') + ').');
+        } else {
+          closeSheet();
+          toast('Não foi possível desfazer. Tente de novo.');
+        }
+      } else {
+        closeSheet();
+      }
+      return;
+    }
+
+    if (DEMO) { keys.forEach(function (k) { demoSet.delete(k); demoQty.delete(k); }); lastBulk = null; closeSheet(); progCache = {}; renderAll(); toast('Marcação desfeita.'); return; }
+    if (!loggedIn()) { closeSheet(); return; }
+    var removed = [], failed = false;
+    for (var i = 0; i < keys.length; i += 50) {
+      var chunk = keys.slice(i, i + 50), res;
+      try { res = await sbClient.from('collection').delete().eq('user_id', uid()).in('slot_key', chunk); } catch (e) { res = { error: e }; }
+      if (res && res.error) { failed = true; console.error(res.error); break; }
+      chunk.forEach(function (k) { collected.delete(k); collectedQty.delete(k); }); removed = removed.concat(chunk);
+    }
+    lastBulk = failed ? keys.filter(function (k) { return removed.indexOf(k) < 0; }) : null;
+    closeSheet(); progCache = {}; renderAll();
+    toast(failed ? 'Desfiz ' + removed.length + ' de ' + keys.length + '. Houve um erro.' : 'Marcação desfeita (' + removed.length + (removed.length === 1 ? ' versão' : ' versões') + ').');
+  }
+
+  function unbulkVisibleCards() {
+    if (isDex(st.set)) {
+      return dexVisible().map(function (x) { return x.c; }).filter(Boolean);
+    }
+    return cur.view || [];
+  }
+
+  function doUnbulk() {
+  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+  var mb = activeManualBinder(st.set);
+  if (mb && !DEMO && !loggedIn()) { toast('Entre no MyDeck para desmarcar suas cartas.'); return; }
+
+  var cardsList = unbulkVisibleCards();
+    if (!cardsList.length) { toast('Nenhuma carta visível para desmarcar.'); return; }
+
+    var rs = {};
+    cardsList.forEach(function (c) { if (c.rare) rs[c.rare] = (rs[c.rare] || 0) + 1; });
+    var keys = Object.keys(rs).sort(function (a, b) { return rareRank(b) - rareRank(a); });
+    var nBase = cardsList.filter(bulkMatch('g:base')).length;
+    var nSec = cardsList.filter(bulkMatch('g:sec')).length;
+    var pl = function (n) { return ' (' + n + ' carta' + (n > 1 ? 's' : '') + ')'; };
+
+    var opts = '';
+    if (!isDex(st.set) && nBase && nSec) {
+      opts += '<option value="g:base">Base set inteiro' + pl(nBase) + '</option>' +
+              '<option value="g:sec">Secretas' + pl(nSec) + '</option>';
+    }
+    opts += '<option value="g:all">Tudo que está na tela' + pl(cardsList.length) + '</option>';
+    if (keys.length) {
+      opts += '<option disabled>— ou por raridade —</option>' +
+        keys.map(function (k) { return '<option value="r:' + esc(k) + '">' + esc(rareLabel(k)) + pl(rs[k]) + '</option>'; }).join('');
+    }
+
+    var body = '<div class="fn-form"><label>O que desmarcar<select id="fn-unbulk-r">' + opts + '</select></label>' +
+      '<div class="fn-warn" id="fn-unbulk-info"></div>' +
+      '<button type="button" class="fn-btn" id="fn-unbulk-go" data-act="unbulkrun">Desmarcar como coletadas</button>' +
+      '<button type="button" class="fn-btn is-alt" data-close>Cancelar</button></div>';
+    openSheet(body, 'Desmarcar várias de uma vez');
+
+    var bid = isDex(st.set) ? ((cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared') : '';
+    var upd = function () {
+      var r = $('#fn-unbulk-r').value, n = 0, cards = 0;
+      cardsList.filter(bulkMatch(r)).forEach(function (c) {
+        var t = 0;
+        var sid = c._set || sidOf(st.set, c);
+        slotsOf(st.set, c).forEach(function (x) {
+          var k = isDex(st.set) ? (resolveDexKey(bid, sid, c.n, x.ver) || keyOf(st.set, c, x.ver)) : keyOf(st.set, c, x.ver);
+          if (has(k)) t++;
+        });
+        if (t) cards++;
+        n += t;
+      });
+      $('#fn-unbulk-info').innerHTML = n
+        ? 'Vai desmarcar <b>' + n + (n > 1 ? ' versões' : ' versão') + '</b> em <b>' + cards + ' carta' + (cards > 1 ? 's' : '') + '</b> coletadas. Só as cartas que estão visíveis agora, respeitando busca e filtros.'
+        : 'Nenhuma carta visível dessa opção está marcada como coletada.';
+      $('#fn-unbulk-go').disabled = !n;
+    };
+    $('#fn-unbulk-r').addEventListener('change', upd);
+    upd();
+  }
+
+  async function runUnbulk() {
+  var sel = $('#fn-unbulk-r'); if (!sel) return;
+
+  var rare = sel.value, id = st.set, snapshots = [], seen = {};
+  var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
+
+  unbulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
+    var sid = c._set || sidOf(id, c);
+    slotsOf(id, c).forEach(function (x) {
+      var k = isDex(id) ? (resolveDexKey(bid, sid, c.n, x.ver) || keyOf(id, c, x.ver)) : keyOf(id, c, x.ver);
+      if (seen[k] || !has(k)) return;
+      seen[k] = true;
+      var e = entryOf(k);
+      snapshots.push({
+        key: k,
+        qty: Math.max(1, Number(e.qty) || 1),
+        origins: Array.isArray(e.origins) ? e.origins.slice() : []
+      });
+    });
+  });
+
+  if (!snapshots.length) { toast('Nenhuma carta marcada para desmarcar.'); closeSheet(); return; }
+  var go = $('#fn-unbulk-go'); if (go) { go.disabled = true; go.textContent = 'Desmarcando…'; }
+
+  if (DEMO) {
+    snapshots.forEach(function (it) { demoSet.delete(it.key); demoQty.delete(it.key); });
+    var mbDemo = activeManualBinder(id);
+    if (mbDemo) {
+      var mapDemo = Object.assign({}, manualMapOf(mbDemo));
+      snapshots.forEach(function (it) { delete mapDemo[it.key]; });
+      applyManualBinderLocal(mbDemo, mapDemo);
+    }
+    closeSheet(); progCache = {}; renderAll();
+    unbulkDone(snapshots, snapshots.length, false);
+    return;
+  }
+
+  if (!loggedIn()) { toast('Entre no MyDeck para desmarcar suas cartas.'); closeSheet(); return; }
+
+  var mb = activeManualBinder(id);
+  if (mb) {
+    var mapUnbulk = Object.assign({}, manualMapOf(mb));
+    snapshots.forEach(function (it) { delete mapUnbulk[it.key]; });
+    var okUnbulk = await saveManualMapBatch(mb, mapUnbulk);
+    closeSheet(); progCache = {}; renderAll();
+    unbulkDone(okUnbulk ? snapshots : [], snapshots.length, !okUnbulk);
+    return;
+  }
+
+    var done = 0, failed = false, okItems = [];
+    for (var i = 0; i < snapshots.length; i += 50) {
+      var chunk = snapshots.slice(i, i + 50);
+      var chunkKeys = chunk.map(function (it) { return it.key; });
+      var prevChunk = chunk.map(function (it) {
+        return collectedQty.has(it.key)
+          ? Object.assign({}, collectedQty.get(it.key), { origins: (collectedQty.get(it.key).origins || []).slice() })
+          : null;
+      });
+
+      chunkKeys.forEach(function (k) { collected.delete(k); collectedQty.delete(k); });
+
+      var res;
+      try {
+        res = await sbClient.from('collection').delete().eq('user_id', uid()).in('slot_key', chunkKeys);
+      } catch (e) { res = { error: e }; }
+
+      if (res && res.error) {
+        chunk.forEach(function (it, idx) {
+          collected.add(it.key);
+          if (prevChunk[idx]) collectedQty.set(it.key, prevChunk[idx]);
+          else collectedQty.set(it.key, { qty: it.qty, origins: it.origins });
+        });
+        failed = true;
+        console.error(res.error);
+        break;
+      }
+
+      done += chunk.length;
+      okItems = okItems.concat(chunk);
+      if (go) go.textContent = 'Desmarcando… ' + done + '/' + snapshots.length;
+    }
+
+    closeSheet(); progCache = {}; renderAll();
+    unbulkDone(okItems, snapshots.length, failed);
+  }
+
+  var lastUnbulk = null;
+  function unbulkDone(okItems, total, failed) {
+    lastUnbulk = okItems.slice();
+    if (!okItems.length) { toast('Não foi possível desmarcar. Tente de novo.'); return; }
+    openSheet('<div class="fn-form"><p class="fn-note"><b>' + okItems.length + (okItems.length === 1 ? ' versão desmarcada.' : ' versões desmarcadas.') + '</b>' +
+      (failed ? '<br>Houve um erro e só desmarquei ' + okItems.length + ' de ' + total + '. Você pode tentar de novo.' : '') +
+      '<br>Se foi sem querer, dá para desfazer agora e restaurar as marcações (junto com quantidades, qualidades e origens).</p>' +
+      '<button type="button" class="fn-btn is-alt" data-act="unbulkundo">' + I('undo', 14) + ' Desfazer esta desmarcação</button>' +
+      '<button type="button" class="fn-btn" data-close>Fechar</button></div>', 'Desmarcação concluída');
+  }
+
+  async function runUndoUnbulk() {
+  var items = lastUnbulk || [];
+  if (!items.length) { closeSheet(); return; }
+  var btn = $('#fn-overlay [data-act="unbulkundo"]');
+  if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
+
+  if (DEMO) {
+    items.forEach(function (it) {
+      demoSet.add(it.key);
+      demoQty.set(it.key, { qty: it.qty, origins: it.origins });
+    });
+    var firstKeyDemo = String(items[0].key || '');
+    if (firstKeyDemo.indexOf('mcb:') === 0) {
+      var bidDemo = firstKeyDemo.split(':')[1];
+      var mbDemo = cbById(bidDemo);
+      if (mbDemo) {
+        var mapUndoDemo = Object.assign({}, manualMapOf(mbDemo));
+        items.forEach(function (it) {
+          mapUndoDemo[it.key] = {
+            qty: Math.max(1, Number(it.qty) || 1),
+            origins: Array.isArray(it.origins) ? it.origins.slice() : []
+          };
+        });
+        applyManualBinderLocal(mbDemo, mapUndoDemo);
+      }
+    }
+    lastUnbulk = null; closeSheet(); progCache = {}; renderAll();
+    toast('Desmarcação desfeita.');
+    return;
+  }
+
+  if (!loggedIn()) { closeSheet(); return; }
+
+  if (String(items[0].key).indexOf('mcb:') === 0) {
+    var bid = String(items[0].key).split(':')[1];
+    var mb = cbById(bid);
+    if (mb) {
+      var mapUndo = Object.assign({}, manualMapOf(mb));
+      items.forEach(function (it) {
+        mapUndo[it.key] = {
+          qty: Math.max(1, Number(it.qty) || 1),
+          origins: Array.isArray(it.origins) ? it.origins.slice() : []
+        };
+      });
+      var savedUndo = await saveManualMapBatch(mb, mapUndo);
+      if (savedUndo) {
+        lastUnbulk = null;
+        closeSheet(); progCache = {}; renderAll();
+        toast('Desmarcação desfeita (' + items.length + (items.length === 1 ? ' versão' : ' versões') + ').');
+      } else {
+        if (btn) { btn.disabled = false; btn.innerHTML = I('undo', 14) + ' Desfazer esta desmarcação'; }
+        toast('Não foi possível desfazer. Tente de novo.');
+      }
+    } else {
+      closeSheet();
+    }
+    return;
+  }
+
+    var restored = [], failed = false;
+    for (var i = 0; i < items.length; i += 50) {
+      var chunk = items.slice(i, i + 50), res;
+      chunk.forEach(function (it) {
+        collected.add(it.key);
+        collectedQty.set(it.key, { qty: it.qty, origins: it.origins });
+      });
+      try {
+        res = await sbClient.from('collection').upsert(chunk.map(function (it) {
+          return { slot_key: it.key, user_id: uid(), quantity: it.qty, origins: it.origins };
+        }), { onConflict: 'user_id,slot_key' });
+      } catch (e) { res = { error: e }; }
+
+      if (res && res.error) {
+        chunk.forEach(function (it) { collected.delete(it.key); collectedQty.delete(it.key); });
+        failed = true;
+        console.error(res.error);
+        break;
+      }
+      restored = restored.concat(chunk);
+    }
+
+    lastUnbulk = failed ? items.filter(function (it) { return !restored.some(function (r) { return r.key === it.key; }); }) : null;
+    closeSheet(); progCache = {}; renderAll();
+    toast(failed ? 'Restaurei ' + restored.length + ' de ' + items.length + '. Houve um erro.' : 'Desmarcação desfeita (' + restored.length + (restored.length === 1 ? ' versão' : ' versões') + ').');
+  }
+
+  var lastBulkCond = null;
+
+function bulkCondTargets() {
+  var id = st.set, targets = [], seen = {};
+  function pushTarget(key, kId) {
+    if (!key || seen[key]) return;
+    var e = entryOf(key);
+    var lots = lotsOf(key);
+    var hasBase = e && e.qty > 0;
+    var activeLots = lots.filter(function (l) { return (Number(l.qty) || 0) > 0; });
+    if (!hasBase && !activeLots.length) return;
+    seen[key] = true;
+    var totalCopies = (hasBase ? e.qty : 0) + activeLots.reduce(function (acc, l) { return acc + (Number(l.qty) || 0); }, 0);
+    targets.push({ key: key, kId: kId || '', copies: totalCopies });
+  }
+
+  if (isDex(id)) {
+    var bid = (cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared';
+    dexVisible().forEach(function (x) {
+      var c = x.c;
+      if (!c) return;
+      var sid = c._set || sidOf(id, c);
+      slotsOf(id, c).forEach(function (s) {
+        var rk = resolveDexKey(bid, sid, c.n, s.ver) || keyOf(id, c, s.ver);
+        pushTarget(rk, ck(c));
+      });
+    });
+  } else {
+    (cur.view || []).forEach(function (c) {
+      slotsOf(id, c).forEach(function (s) {
+        pushTarget(keyOf(id, c, s.ver), ck(c));
+      });
+    });
+  }
+  return targets;
+}
+
+function buildCondOriginsForTarget(key, code) {
+  var e = entryOf(key);
+  var meta = parseOriginsMeta(e.origins);
+  var nextCond = e.qty > 0 ? code : meta.cond;
+  var nextLots = meta.lots.map(function (l) {
+    if ((Number(l.qty) || 0) <= 0) return l;
+    return Object.assign({}, l, { cond: code });
+  });
+  return buildOriginsMeta(meta.plain, nextCond, nextLots);
+}
+
+function doBulkCond() {
+  if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+  var targets = bulkCondTargets();
+  if (!targets.length) { toast('Nenhuma carta/cópia coletada visível para atualizar qualidade.'); return; }
+  var totCopies = targets.reduce(function (acc, t) { return acc + t.copies; }, 0);
+  var opts = CARD_CONDITIONS.map(function (q) {
+    return '<option value="' + esc(q.code) + '">' + esc(q.code + ' · ' + q.label) + '</option>';
+  }).join('');
+  var body = '<div class="fn-form"><label>Nova qualidade<select id="fn-bulkcond-r">' + opts + '</select></label>' +
+    '<div class="fn-warn">Vai aplicar em <b>' + targets.length + '</b> slot' + (targets.length === 1 ? '' : 's') +
+    ' (<b>' + totCopies + '</b> cópia' + (totCopies === 1 ? '' : 's') + ' no total) visíveis agora, mantendo quantidades e origens.</div>' +
+    '<button type="button" class="fn-btn" id="fn-bulkcond-go" data-act="bulkcondrun">Aplicar qualidade</button>' +
+    '<button type="button" class="fn-btn is-alt" data-close>Cancelar</button></div>';
+  openSheet(body, 'Qualidade em lote');
+}
+
+async function runBulkCond() {
+  var sel = $('#fn-bulkcond-r'); if (!sel) return;
+  var code = sel.value;
+  if (!isValidCond(code)) { toast('Escolha uma qualidade válida.'); return; }
+  var targets = bulkCondTargets();
+  if (!targets.length) { closeSheet(); return; }
+
+  var go = $('#fn-bulkcond-go'); if (go) { go.disabled = true; go.textContent = 'Salvando…'; }
+
+  var snapshots = targets.map(function (t) {
+    var e = entryOf(t.key);
+    return {
+      key: t.key,
+      kId: t.kId,
+      qty: Math.max(1, e.qty || 0),
+      origins: (e.origins || []).slice(),
+      nextOrigins: buildCondOriginsForTarget(t.key, code)
+    };
+  });
+
+  if (DEMO) {
+    snapshots.forEach(function (s) {
+      demoSet.add(s.key);
+      demoQty.set(s.key, { qty: s.qty, origins: s.nextOrigins });
+    });
+    closeSheet(); progCache = {}; renderAll();
+    bulkCondDone(snapshots, snapshots.length, false);
+    return;
+  }
+
+  var mb = activeManualBinder(st.set);
+  if (mb) {
+    if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); closeSheet(); return; }
+    var mapCond = Object.assign({}, manualMapOf(mb));
+    snapshots.forEach(function (it) {
+      mapCond[it.key] = { qty: it.qty, origins: it.nextOrigins };
+    });
+    var okCond = await saveManualMapBatch(mb, mapCond);
+    closeSheet(); progCache = {}; renderAll();
+    bulkCondDone(okCond ? snapshots.map(function (it) {
+      return { key: it.key, kId: it.kId, qty: it.qty, origins: it.origins };
+    }) : [], snapshots.length, !okCond);
+    return;
+  }
+
+  if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); closeSheet(); return; }
+  if (typeof saveSlot !== 'function') { toast('Não foi possível salvar agora. Recarregue a página.'); closeSheet(); return; }
+
+  var done = 0, failed = false, okItems = [];
+  for (var i = 0; i < snapshots.length; i += 50) {
+    var chunk = snapshots.slice(i, i + 50);
+    var prevChunk = chunk.map(function (it) {
+      return collectedQty.has(it.key) ? Object.assign({}, collectedQty.get(it.key), { origins: (collectedQty.get(it.key).origins || []).slice() }) : null;
+    });
+
+    chunk.forEach(function (it) {
+      collected.add(it.key);
+      collectedQty.set(it.key, { qty: it.qty, origins: it.nextOrigins });
+    });
+
+    var res;
+    try {
+      res = await sbClient.from('collection').upsert(chunk.map(function (it) {
+        return { slot_key: it.key, user_id: uid(), quantity: it.qty, origins: it.nextOrigins };
+      }), { onConflict: 'user_id,slot_key' });
+    } catch (e) { res = { error: e }; }
+
+    if (res && res.error) {
+      chunk.forEach(function (it, idx) {
+        if (prevChunk[idx]) collectedQty.set(it.key, prevChunk[idx]);
+        else collectedQty.delete(it.key);
+      });
+      failed = true;
+      console.error(res.error);
+      break;
+    }
+
+    done += chunk.length;
+    okItems = okItems.concat(chunk.map(function (it) {
+      return { key: it.key, kId: it.kId, qty: it.qty, origins: it.origins };
+    }));
+    if (go) go.textContent = 'Salvando… ' + done + '/' + snapshots.length;
+  }
+
+  closeSheet(); progCache = {}; renderAll();
+  bulkCondDone(okItems, snapshots.length, failed);
+}
+
+function bulkCondDone(okItems, total, failed) {
+  lastBulkCond = okItems.slice();
+  if (!okItems.length) { toast('Não foi possível atualizar a qualidade. Tente de novo.'); return; }
+  openSheet('<div class="fn-form"><p class="fn-note"><b>' + okItems.length + (okItems.length === 1 ? ' slot atualizado.' : ' slots atualizados.') + '</b>' +
+    (failed ? '<br>Houve um erro e só atualizei ' + okItems.length + ' de ' + total + '.' : '') +
+    '<br>Se quiser, dá para desfazer esta alteração agora.</p>' +
+    '<button type="button" class="fn-btn is-alt" data-act="bulkcondundo">' + I('undo', 14) + ' Desfazer qualidade em lote</button>' +
+    '<button type="button" class="fn-btn" data-close>Fechar</button></div>', 'Qualidade atualizada');
+}
+
+async function runUndoBulkCond() {
+  var items = lastBulkCond || []; if (!items.length) { closeSheet(); return; }
+  var btn = $('#fn-overlay [data-act="bulkcondundo"]'); if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
+
+  if (String(items[0].key).indexOf('mcb:') === 0) {
+    var bid = String(items[0].key).split(':')[1];
+    var mb = cbById(bid);
+    if (mb) {
+      var mapUndo = Object.assign({}, manualMapOf(mb));
+      items.forEach(function (it) {
+        mapUndo[it.key] = { qty: it.qty, origins: it.origins };
+      });
+      var savedUndo = await saveManualMapBatch(mb, mapUndo);
+      if (savedUndo) {
+        lastBulkCond = null;
+        closeSheet(); progCache = {}; renderAll();
+        toast('Qualidade em lote desfeita (' + items.length + (items.length === 1 ? ' slot' : ' slots') + ').');
+      } else {
+        closeSheet();
+        toast('Não foi possível desfazer. Tente de novo.');
+      }
+    } else {
+      closeSheet();
+    }
+    return;
+  }
+
+  if (DEMO) {
+    items.forEach(function (it) {
+      demoSet.add(it.key);
+      demoQty.set(it.key, { qty: it.qty, origins: it.origins });
+    });
+    lastBulkCond = null; closeSheet(); progCache = {}; renderAll();
+    toast('Qualidade em lote desfeita.');
+    return;
+  }
+
+  if (!loggedIn()) { closeSheet(); return; }
+
+  var restored = [], failed = false;
+  for (var i = 0; i < items.length; i += 50) {
+    var chunk = items.slice(i, i + 50), res;
+    try {
+      res = await sbClient.from('collection').upsert(chunk.map(function (it) {
+        return { slot_key: it.key, user_id: uid(), quantity: it.qty, origins: it.origins };
+      }), { onConflict: 'user_id,slot_key' });
+    } catch (e) { res = { error: e }; }
+
+    if (res && res.error) { failed = true; console.error(res.error); break; }
+    chunk.forEach(function (it) {
+      collected.add(it.key);
+      collectedQty.set(it.key, { qty: it.qty, origins: it.origins });
+    });
+    restored = restored.concat(chunk);
+  }
+
+  lastBulkCond = failed ? items.filter(function (it) { return !restored.some(function (r) { return r.key === it.key; }); }) : null;
+  closeSheet(); progCache = {}; renderAll();
+  toast(failed ? 'Restaurei ' + restored.length + ' de ' + items.length + '. Houve um erro.' : 'Qualidade em lote desfeita (' + restored.length + (restored.length === 1 ? ' slot' : ' slots') + ').');
+}
+
+  // ── folhas ─────────────────────────────────────────────────
+  function openSheet(inner, title, extra) {
+    var ov = $('#fn-overlay'); ov.hidden = false; ov.dataset.detail = ''; ov.classList.remove('is-drawer');
+    ov.innerHTML = '<div class="fn-sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="fn-sheet-h"><h3>' + esc(title) + '</h3><button class="fn-x" type="button" data-close aria-label="Fechar">×</button></div><div class="fn-sheet-b">' + inner + '</div></div>';
+    document.body.style.overflow = 'hidden';
+    if (extra) extra(ov);
+  }
+  function closeSheet() { closeZoom(); var ov = $('#fn-overlay'); ov.hidden = true; ov.innerHTML = ''; ov.dataset.detail = ''; ov.classList.remove('is-drawer'); document.body.style.overflow = ''; }
+  // carta em foco: toque na imagem do detalhe para ver grande. A tela de trás fica travada:
+  // rolar ou beliscar aproxima, arrastar move, tocar na carta alterna 100% / 250%, tocar fora (ou Esc) volta.
+  var zoomOff = null;
+  function openZoom(img) {
+    if (!img) return;
+    closeZoom();
+    var MAX = 5, TOQUE = 2.5;
+    var z = document.createElement('div');
+    z.id = 'fn-zoom'; z.tabIndex = -1;
+    z.setAttribute('role', 'dialog'); z.setAttribute('aria-modal', 'true'); z.setAttribute('aria-label', 'Carta ampliada');
+    z.innerHTML = '<img draggable="false" alt="">' +
+      '<button type="button" class="fn-zoom-x" data-z="close" aria-label="Fechar a carta ampliada">×</button>' +
+      '<div class="fn-zoom-bar"><button type="button" data-z="out" aria-label="Afastar">−</button><output aria-live="polite">100%</output><button type="button" data-z="in" aria-label="Aproximar">+</button></div>';
+    var big = z.querySelector('img'), out = z.querySelector('output');
+    big.alt = img.alt; big.src = img.currentSrc || img.src;
+    // coleções antigas: a imagem do detalhe é pequena; troca pela versão grande quando ela chegar
+    if (/images\.pokemontcg\.io\/.+\.png$/.test(big.src) && !/_hires\.png$/.test(big.src)) {
+      var hi = new Image(); hi.onload = function () { big.src = hi.src; }; hi.src = big.src.replace(/\.png$/, '_hires.png');
+    }
+    var s = 1, x = 0, y = 0, dedos = new Map(), arrastou = false;
+    // não deixa a carta sair da tela: menor que a tela fica no lugar; maior, anda só até a borda
+    function limite(v, tam, centro, tela) { return tam <= tela ? 0 : Math.max(tela - centro - tam / 2, Math.min(tam / 2 - centro, v)); }
+    function centro() { return { x: big.offsetLeft + big.offsetWidth / 2, y: big.offsetTop + big.offsetHeight / 2 }; }
+    function aplica(suave) {
+      var c = centro();
+      x = limite(x, big.offsetWidth * s, c.x, z.clientWidth); y = limite(y, big.offsetHeight * s, c.y, z.clientHeight);
+      z.classList.toggle('is-smooth', !!suave); z.classList.toggle('is-in', s > 1.001);
+      big.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')';
+      out.textContent = Math.round(s * 100) + '%';
+    }
+    function ponto(px, py) { var r = z.getBoundingClientRect(), c = centro(); return { x: px - r.left - c.x, y: py - r.top - c.y }; }
+    // aproxima mantendo parado o ponto p (onde está o mouse ou os dedos)
+    function aproxima(novo, p, suave) {
+      novo = Math.max(1, Math.min(MAX, novo)); p = p || { x: 0, y: 0 };
+      x = p.x - (p.x - x) * novo / s; y = p.y - (p.y - y) * novo / s; s = novo; aplica(suave);
+    }
+    function inteira() { s = 1; x = y = 0; aplica(true); }
+    function par() { var v = Array.from(dedos.values()); return { d: Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y), x: (v[0].x + v[1].x) / 2, y: (v[0].y + v[1].y) / 2 }; }
+
+    z.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var dy = Math.max(-200, Math.min(200, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY));
+      aproxima(s * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002)), ponto(e.clientX, e.clientY));
+    }, { passive: false });
+    z.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button') || e.button > 0) return;
+      arrastou = dedos.size > 0;
+      dedos.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+      try { z.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+    z.addEventListener('pointermove', function (e) {
+      var p = dedos.get(e.pointerId); if (!p) return;
+      if (dedos.size > 1) { // beliscar
+        var a = par(); p.x = e.clientX; p.y = e.clientY; var b = par();
+        arrastou = true; x += b.x - a.x; y += b.y - a.y;
+        aproxima(a.d ? s * b.d / a.d : s, ponto(b.x, b.y));
+        return;
+      }
+      if (!arrastou && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 6) return;
+      var dx = e.clientX - p.x, dy = e.clientY - p.y;
+      arrastou = true; p.x = e.clientX; p.y = e.clientY;
+      if (s > 1) { x += dx; y += dy; z.classList.add('is-drag'); aplica(); }
+    });
+    function solta(e) { dedos.delete(e.pointerId); if (!dedos.size) z.classList.remove('is-drag'); }
+    z.addEventListener('pointerup', solta);
+    z.addEventListener('pointercancel', solta);
+    z.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var bt = e.target.closest('[data-z]');
+      if (bt) { if (bt.dataset.z === 'close') closeZoom(true); else aproxima(bt.dataset.z === 'in' ? s * 1.5 : s / 1.5, null, true); return; }
+      if (arrastou) { arrastou = false; return; }
+      var r = big.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) closeZoom(true);
+      else if (s > 1.001) inteira();
+      else aproxima(TOQUE, ponto(e.clientX, e.clientY), true);
+    });
+    z.addEventListener('keydown', function (e) {
+      var k = e.key;
+      if (k === '+' || k === '=') aproxima(s * 1.5, null, true);
+      else if (k === '-') aproxima(s / 1.5, null, true);
+      else if (k === '0') inteira();
+      else if (k.indexOf('Arrow') === 0) { x += k === 'ArrowLeft' ? 60 : k === 'ArrowRight' ? -60 : 0; y += k === 'ArrowUp' ? 60 : k === 'ArrowDown' ? -60 : 0; aplica(true); }
+      else return;
+      e.preventDefault();
+    });
+    var redimensionou = function () { aplica(); };
+    window.addEventListener('resize', redimensionou);
+    zoomOff = function () { window.removeEventListener('resize', redimensionou); };
+    document.body.appendChild(z);
+    z.focus({ preventScroll: true });
+  }
+  function closeZoom(voltaFoco) {
+    var z = $('#fn-zoom'); if (!z) return;
+    if (zoomOff) { zoomOff(); zoomOff = null; }
+    z.remove();
+    if (voltaFoco) { var b = $('#fn-overlay [data-act="zoomcard"]'); if (b) b.focus({ preventScroll: true }); }
+  }
+  function openDetail(n, keep) {
+    var c = findCard(n); if (!c) return;
+    var id = st.set, kId = ck(c), info = i18n(c, id), r = rareCls(c.rare), title = info.name + ' · ' + cardNumFmt(c, id);
+    var sub = [rareLabel(c.rare), c.type, c.artist ? 'ilustração: ' + c.artist : ''].filter(Boolean).join(' · ');
+
+    // Só habilita remoção em fichários personalizados (manuais/favoritos) ou Pokédex; nunca em coleções normais
+    var isCustomManualBinder = isCb(id) && cur.binder && cbType(cur.binder) === 'manual';
+    var isDexBinder = isDex(id) && cur.binder && c._dex != null;
+    var canRemoveFromBinder = !SHARE && (isCustomManualBinder || isDexBinder);
+
+    var favBtnHtml = '<button type="button" class="fn-btn is-alt" data-act="favtoggle" data-n="' + esc(kId) + '">' +
+      (isFav(c) ? I('star', 14, { fill: true }) + ' Favorita — toque para tirar' : I('star') + ' Favoritar') +
+    '</button>';
+
+    var secondaryBtnHtml = canRemoveFromBinder
+      ? '<button type="button" class="fn-btn is-alt" style="color:var(--accent, #ff5d73)" data-act="binderremove" data-n="' + esc(kId) + '"' +
+          (isDexBinder ? ' data-dex="' + esc(c._dex) + '"' : '') + '>' +
+          I('trash', 14) + ' Remover de “' + esc(plainName(cur.binder.name)) + '”' +
+        '</button>'
+      : '<button type="button" class="fn-btn is-alt" data-act="cbmember" data-n="' + esc(kId) + '">' +
+          I('folder', 14) + ' Guardar em fichário…' +
+        '</button>';
+
+    var detailActionsHtml = (!SHARE && (loggedIn() || DEMO))
+      ? '<div class="fn-dexact">' + favBtnHtml + secondaryBtnHtml + '</div>'
+      : '';
+
+    var html = '<div class="fn-detail">' +
+      '<div class="fn-detail-top">' +
+        '<button type="button" class="fn-detail-img" data-act="zoomcard" aria-label="Ampliar a carta"><img alt="' + esc(info.name) + '" src="' + esc(imgSrc(cur.d, id, c, true)) + '"></button>' +
+        '<div class="fn-detail-info">' +
+          '<h4>' + esc(info.name) + '</h4>' +
+          '<p>' + (sub ? '<span class="' + r + '">' + esc(sub) + '</span><br>' : '') +
+            'Preço de referência: <b>' + esc(priceFmt(c, id)) + '</b>' +
+            (isCb(id) ? '<br>Coleção: <b>' + esc(setLabelOf(c._set)) + '</b>' : '') +
+          '</p>' +
+        '</div>' +
+      '</div>' +
+      (SHARE ? verRO(id, c) : verBlocks(id, c)) +
+      detailActionsHtml +
+      (!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact"><p class="fn-note">Vaga #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '">' + I('repeat', 14) + ' Trocar a carta desta vaga</button></div>' : '') +
+    '</div>';
+
+    if (keep) {
+      var b = $('#fn-overlay .fn-sheet-b');
+      if (b) {
+        b.innerHTML = html;
+        var h3 = $('#fn-overlay .fn-sheet-h h3'); if (h3) h3.textContent = title;
+        var shKeep = $('#fn-overlay .fn-sheet'); if (shKeep) shKeep.classList.add('fn-sheet-detail');
+        return;
+      }
+    }
+    openSheet(html, title, function (ov) {
+      ov.dataset.detail = String(kId);
+      var sh = ov.querySelector('.fn-sheet');
+      if (sh) sh.classList.add('fn-sheet-detail');
+    });
+    $('#fn-overlay').dataset.detail = String(kId);
+  }
+
+  // ── navegação por blocos (eras) e expansões ──────────────
+  var progCache = {};
+  function progOf(id) {
+    var mode = getProgMode(id);
+    var cacheKey = id + ':' + mode;
+    if (progCache[cacheKey] !== undefined) return progCache[cacheKey];
+    var d = setData(id); if (!d || !d.cards || !d.cards.length) return null;
+    var tot = 0, got = 0;
+    if (mode === 'cards') {
+      d.cards.forEach(function (c) {
+        tot++;
+        if (slotsOf(id, c).some(function (x) { return has(keyOf(id, c, x.ver)); })) got++;
+      });
+    } else {
+      d.cards.forEach(function (c) { slotsOf(id, c).forEach(function (x) { tot++; if (has(keyOf(id, c, x.ver))) got++; }); });
+    }
+    return (progCache[cacheKey] = tot ? { got: got, tot: tot, pct: Math.round(got / tot * 100) } : null);
+  }
+  function seriesOrder() {
+    var meta = (typeof SERIES_META !== 'undefined' && SERIES_META) || {}, keys = Object.keys(meta);
+    SET_CATALOG.forEach(function (s) { var k = s.series || 'Outros'; if (keys.indexOf(k) < 0) keys.push(k); });
+    return keys;
+  }
+  function blockTitle(k) {
+    var meta = (typeof SERIES_META !== 'undefined' && SERIES_META && SERIES_META[k]) || null;
+    return plainName(meta ? (meta.sub || meta.t) : (GROUP_NAME[k] || k));
+  }
+function openBlocks() {
+  var v = LS.get('open', null);
+  if (v) return v;
+  if (isHome(st.set)) return ['__cb', '__dex'];
+  return [(SET_CATALOG.filter(function (s) { return s.id === st.set; })[0] || {}).series];
+}
+  function treeHtml() {
+    var open = openBlocks(), by = {};
+    SET_CATALOG.forEach(function (s) { (by[s.series || 'Outros'] = by[s.series || 'Outros'] || []).push(s); });
+    var html = seriesOrder().filter(function (k) { return by[k] && by[k].length; }).map(function (k) {
+      var sets = by[k], got = 0, tot = 0;
+      var rows = sets.map(function (s) {
+        var p = progOf(s.id); if (p) { got += p.got; tot += p.tot; }
+        var nm = (s.label || '').split('—').slice(1).join('—').trim() || s.label, code = (s.label || '').split('—')[0].trim();
+        return '<button type="button" class="fn-set' + (s.id === setKey(st.set) ? ' is-cur' : '') + '" data-pick="' + esc(s.id) + '" data-find="' + esc((nm + ' ' + code).toLowerCase()) + '">' +
+          '<span class="em has-ico">' + setIco(s.id, s.emoji) + '</span><span class="tx"><b>' + esc(nm) + '</b><small>' + esc(code) + (s.upcoming ? ' · em breve' : '') + '</small>' +
+          (p ? '<div class="mini"><i style="width:' + p.pct + '%"></i></div>' : '') + '</span>' +
+          '<span class="pc' + (p && p.pct ? '' : ' z') + '">' + (p ? p.pct + '%' : '—') + '</span></button>';
+      }).join('');
+      var isOpen = open.indexOf(k) >= 0, bp = tot ? Math.round(got / tot * 100) : null;
+      return '<section class="fn-blk' + (isOpen ? ' is-open' : '') + '" data-blk-id="' + esc(k) + '">' +
+        '<button type="button" class="fn-blk-h" data-blk="' + esc(k) + '" aria-expanded="' + isOpen + '"><span class="ch">▸</span><span class="t">' + esc(blockTitle(k)) + '</span>' +
+        '<span class="n">' + (bp != null ? '<b>' + bp + '%</b> · ' : '') + sets.length + '</span></button><div class="fn-blk-b">' + rows + '</div></section>';
+    }).join('');
+    var homeRow = '<button type="button" class="fn-set fn-home-row' + (isHome(st.set) ? ' is-cur' : '') + '" data-pick="home" data-find="meus fichários personalizados início home"><span class="em">' + MD_ICO('home', { size: 18 }) + '</span><span class="tx"><b>Meus fichários</b><small>Visão geral</small></span></button>';
+    return homeRow + cbTreeHtml() + dexTreeHtml() + artTreeHtml() + (html || '<div class="fn-tree-empty">Nenhuma coleção encontrada.</div>');
+  }
+  function ensureSideToggle() {
+    if (SHARE || $('#fn-side-toggle')) return;
+    var top = $('.fn-top');
+    if (!top) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'fn-side-toggle';
+    btn.className = 'fn-side-toggle';
+    btn.dataset.act = 'sidetoggle';
+    var back = $('.fn-back', top);
+    if (back && back.nextSibling) top.insertBefore(btn, back.nextSibling);
+    else top.prepend(btn);
+  }
+
+  function applySideCollapsed() {
+    ensureSideToggle();
+    var collapsed = !!st.sideCollapsed;
+    document.body.classList.toggle('fn-side-collapsed', collapsed);
+    var btn = $('#fn-side-toggle');
+    if (btn) {
+      btn.setAttribute('aria-expanded', String(!collapsed));
+      btn.setAttribute('aria-label', collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral');
+      btn.title = collapsed ? 'Mostrar coleções e fichários' : 'Recolher barra lateral';
+      btn.innerHTML = (collapsed ? I('panel-left-open', 16) || '▸' : I('panel-left-close', 16) || '◂') +
+        '<span>' + (collapsed ? 'Coleções' : 'Recolher') + '</span>';
+    }
+  }
+
+  function toggleSideCollapsed() {
+    st.sideCollapsed = !st.sideCollapsed;
+    LS.set('sideCollapsed', st.sideCollapsed);
+    applySideCollapsed();
+  }
+
+  function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar coleção…" autocomplete="off" aria-label="Buscar coleção"><div class="fn-tree">' + treeHtml() + '</div>'; }
+  function renderSide() {
+    applySideCollapsed();
+    var side = $('#fn-side'); if (!side) return;
+    if (!$('.fn-tsearch', side)) side.innerHTML = sideHtml(); else $('.fn-tree', side).innerHTML = treeHtml();
+    applyTreeFilter(side);
+    var cur = $('.fn-set.is-cur', side);
+    if (cur && innerWidth >= 1000) { var r = cur.getBoundingClientRect(), sr = side.getBoundingClientRect(); if (r.top < sr.top + 40 || r.bottom > sr.bottom - 40) side.scrollTop += (r.top - sr.top) - sr.height / 3; }
+  }
+  function applyTreeFilter(root) {
+    if (!root) return; var inp = $('.fn-tsearch', root); if (!inp) return; var q = inp.value.trim().toLowerCase();
+    $$('.fn-blk', root).forEach(function (b) {
+      var any = false;
+      $$('.fn-set', b).forEach(function (r) { var ok = !q || r.dataset.find.indexOf(q) >= 0; r.hidden = !ok; if (ok) any = true; });
+      b.hidden = !!q && !any; if (q && any) b.classList.add('is-open');
+    });
+  }
+  function toggleBlock(k) {
+    var open = openBlocks().slice(), i = open.indexOf(k); if (i >= 0) open.splice(i, 1); else open.push(k);
+    LS.set('open', open);
+    $$('.fn-blk[data-blk-id="' + CSS.escape(String(k)) + '"]').forEach(function (b) { b.classList.toggle('is-open', i < 0); var h = $('.fn-blk-h', b); if (h) h.setAttribute('aria-expanded', String(i < 0)); });
+  }
+  function openDrawer() {
+    var ov = $('#fn-overlay'); ov.hidden = false; ov.dataset.detail = ''; ov.classList.add('is-drawer');
+    ov.innerHTML = '<div class="fn-drawer" role="dialog" aria-modal="true" aria-label="Escolher coleção"><div class="fn-sheet-h"><h3>Coleções</h3><button class="fn-x" type="button" data-close aria-label="Fechar">×</button></div><div class="fn-sheet-b">' + sideHtml() + '</div></div>';
+    document.body.style.overflow = 'hidden';
+    var cur = $('.fn-drawer .fn-set.is-cur'), body = $('.fn-drawer .fn-sheet-b'); if (cur && body) body.scrollTop = Math.max(0, cur.offsetTop - body.clientHeight / 3);
+  }
+  function pickSet(id) {
+    if (!isPk(id) || String(id) !== String(st.set)) pkEdit = false;
+    pkSpecies = false;
+    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
+    try { history.replaceState(null, '', '#' + id); } catch (e) { }
+    $('#fn-q').value = '';
+    var langs = langsOf(id); if (langs && langs.indexOf(st.lang) < 0) st.lang = 'en';
+    var bObj = isCb(id) ? cbBinder(id) : null;
+    var ser = isDex(id) ? '__dex'
+      : isPk(id) ? '__cb'
+        : bObj ? (cbType(bObj) === 'artist' ? '__art' : '__cb')
+          : (SET_CATALOG.filter(function (x) { return x.id === setKey(id); })[0] || {}).series;
+    var ob = openBlocks();
+    if (ser && ob.indexOf(ser) < 0) { ob.push(ser); LS.set('open', ob); }
+    closeSheet(); renderAll(); window.scrollTo({ top: 0 });
+  }
+
+  // ── avisos ─────────────────────────────────────────────────
+  var toastT;
+  function toast(msg) { var t = $('#fn-toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
+  function banner() {
+    var b = $('#fn-banner');
+    if (SHARE) { b.hidden = false; b.innerHTML = '<b>Coleção compartilhada</b> — somente leitura. Mostra o que a pessoa tinha quando gerou o link. <a href="./">Entrar no MyDeck</a>'; return; }
+    if (DEMO) { b.hidden = false; b.innerHTML = '<b>Modo demonstração</b> — coleção fictícia só nesta tela. Nada é salvo.'; return; }
+    if (!loggedIn()) { b.hidden = false; b.innerHTML = 'Você ainda não entrou. <a href="./">Entre no MyDeck</a> e volte aqui para ver e marcar a sua coleção.'; }
+    else b.hidden = true;
+    var u = $('#fn-user'); try { var cu = currentUser; u.textContent = cu ? ((cu.user_metadata && (cu.user_metadata.name || cu.user_metadata.full_name)) || (cu.email || '').split('@')[0]) : ''; } catch (e) { }
+  }
+
+  // ── helper origem ──────────────────────────────────────────
+  function applyOriginValue(dataset, chosenVal) {
+    var cSel = findCard(dataset.n);
+    if (!cSel) return;
+    var val = chosenVal || '';
+    if (dataset.lot != null) {
+      var kLotO = keyOf(st.set, cSel, dataset.ver);
+      var listO = lotsOf(kLotO);
+      var idxO = Number(dataset.lot);
+      if (listO[idxO]) {
+        listO[idxO].origins = val ? [val] : [];
+        saveLots(kLotO, listO);
+        patchOne(ck(cSel));
+      }
+    } else {
+      var kBase = keyOf(st.set, cSel, dataset.ver);
+      var eBase = entryOf(kBase);
+      var meta = parseOriginsMeta(eBase.origins);
+      var nextOrigins = buildOriginsMeta(val ? [val] : [], meta.cond, meta.lots);
+      setEntry(dataset.n, dataset.ver, Math.max(1, eBase.qty), nextOrigins);
+    }
+  }
+
+  function closeAllOriginMenus() {
+    $$('.origem-menu').forEach(function (m) { m.hidden = true; });
+    $$('.origem-trigger').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+  }
+
+  // ── eventos ────────────────────────────────────────────────
+  var qT;
+  function bind() {
+    $('#fn-q').addEventListener('input', function (e) { clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { st.q = v; st.bpage = 0; renderBody(); }, 120); });
+    $$('.fn-chip[data-status]').forEach(function (b) { b.addEventListener('click', function () { st.status = b.dataset.status; st.bpage = 0; renderControls(); renderBody(); }); });
+    $$('#fn-lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
+    $('#fn-sort').addEventListener('change', function (e) { st.sort = e.target.value; renderBody(); });
+    $$('#fn-view button').forEach(function (b) { b.addEventListener('click', function () { st.view = b.dataset.view; LS.set('view', st.view); renderControls(); renderBody(); }); });
+    $('#fn-cols-minus').addEventListener('click', function () { st.cols = Math.max(2, st.cols - 1); LS.set('cols', st.cols); renderControls(); });
+    $('#fn-cols-plus').addEventListener('click', function () { st.cols = Math.min(10, st.cols + 1); LS.set('cols', st.cols); renderControls(); });
+    $('#fn-setbtn').addEventListener('click', openDrawer);
+    $('#fn-more').addEventListener('click', openActions);
+    $('#fn-focus').addEventListener('click', function () {
+      if (st.view === 'table') {
+        st.tableFocus = !st.tableFocus;
+        LS.set('tableFocus', st.tableFocus);
+        applyFocus();
+        window.scrollTo({ top: 0 });
+        if (st.tableFocus) toast('Modo foco na tabela: pressione Esc para sair.');
+      } else {
+        st.focus = !st.focus;
+        LS.set('focus', st.focus);
+        applyFocus();
+        window.scrollTo({ top: 0 });
+        if (st.focus) toast('Modo foco: use as setas ← → para trocar de página e Esc para sair.');
+      }
+    });
+    window.addEventListener('resize', applyFocus);
+    $('#fn-artist').addEventListener('change', function (e) { st.artist = e.target.value; st.bpage = 0; renderBody(); });
+    $('#fn-theme').addEventListener('click', function () {
+      var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', n); try { localStorage.setItem('mydeck-theme', n); } catch (e) { }
+    });
+
+      function toggleSec(key) {
+      if (!key) return;
+      if (!st.collapsedSecs) st.collapsedSecs = {};
+      st.collapsedSecs[key] = !st.collapsedSecs[key];
+      renderBody();
+    }
+
+    document.addEventListener('click', function (e) {
+      // Sai do modo foco (fichário ou tabela) ao clicar no "‹ MyDeck" do topo esquerdo
+      var backBtn = e.target.closest ? e.target.closest('.fn-back') : null;
+      if (backBtn && (document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus'))) {
+        e.preventDefault();
+        exitFocus();
+        return;
+      }
+
+      var secBtn = e.target.closest ? e.target.closest('[data-sec-toggle]') : null;
+      if (secBtn) {
+        e.preventDefault();
+        toggleSec(secBtn.dataset.secToggle);
+        return;
+      }
+
+      // 1. Tratamento do dropdown customizado de origem
+
+      // 1. Tratamento do dropdown customizado de origem
+      var origTrigger = e.target.closest ? e.target.closest('.origem-trigger') : null;
+      var origOpcao = e.target.closest ? e.target.closest('.origem-opcao') : null;
+
+      if (origTrigger) {
+        e.preventDefault();
+        e.stopPropagation();
+        var box = origTrigger.closest('.origem-control');
+        var menu = box ? box.querySelector('.origem-menu') : null;
+        var willOpen = menu ? menu.hidden : false;
+
+        closeAllOriginMenus();
+
+        if (menu && willOpen) {
+          menu.hidden = false;
+          origTrigger.setAttribute('aria-expanded', 'true');
+        }
+        return;
+      }
+
+      if (origOpcao) {
+        e.preventDefault();
+        e.stopPropagation();
+        var boxOp = origOpcao.closest('.origem-control');
+        if (boxOp) {
+          var valSpan = boxOp.querySelector('.origem-valor');
+          if (valSpan) valSpan.textContent = origOpcao.textContent;
+          $$('.origem-opcao', boxOp).forEach(function (li) {
+            var sel = li === origOpcao;
+            li.classList.toggle('is-selected', sel);
+            li.setAttribute('aria-selected', sel ? 'true' : 'false');
+          });
+        }
+        closeAllOriginMenus();
+        applyOriginValue(origOpcao.dataset, origOpcao.dataset.value);
+        return;
+      }
+
+      if (!e.target.closest || !e.target.closest('[data-origem-select]')) {
+        closeAllOriginMenus();
+      }
+
+      async function removeFromCurrentBinder(n, dexNum) {
+        var c = findCard(n);
+        if (!c || !cur.binder || cbBusy || dexBusy) return;
+        if (!DEMO && !loggedIn()) {
+          toast('Entre no MyDeck para alterar seus fichários.');
+          return;
+        }
+
+        var id = st.set;
+        var b = cur.binder;
+
+        if (isDex(id)) {
+          var d = dexNum != null && dexNum !== '' ? Number(dexNum) : Number(c._dex);
+          if (!d) return;
+          dexBusy = true;
+          try {
+            var idsDex = (b.card_ids || []).filter(function (r) {
+              return Number(r.dex) !== d;
+            });
+            var nb = Object.assign({}, b, { card_ids: idsDex });
+            if (!DEMO) {
+              var savedDex = await saveCustomBinder(nb);
+              if (!savedDex) {
+                toast('Não foi possível salvar. Tente de novo.');
+                return;
+              }
+              var idxB = (customBinders || []).findIndex(function (x) { return String(x.id) === String(b.id); });
+              if (idxB >= 0) customBinders[idxB] = nb;
+            } else if (Array.isArray(demoBinders) && demoBinders[0]) {
+              demoBinders[0] = nb;
+            }
+            closeSheet();
+            progCache = {};
+            loadCur();
+            renderHero();
+            renderBody();
+            renderSide();
+            toast('Carta removida da vaga da Pokédex.');
+          } finally {
+            dexBusy = false;
+          }
+          return;
+        }
+
+        if (isCb(id) && cbType(b) === 'manual') {
+          cbBusy = true;
+          try {
+            var sid = sidOf(id, c);
+            var cLang = normCardLang(sid, c._lang);
+            var targetDupIdx = c._dupIdx || 0;
+            var seenCount = 0;
+            var nextIds = (b.card_ids || []).filter(function (r) {
+              if (r.set === sid && String(r.n) === String(c.n) && normCardLang(sid, r.lang) === cLang) {
+                var isTarget = seenCount === targetDupIdx;
+                seenCount++;
+                return !isTarget;
+              }
+              return true;
+            });
+
+            // Reindexa as chaves mcb: das cópias restantes dessa carta para manter alinhado com _dupIdx
+            var nextOwned = Object.assign({}, manualMapOf(b));
+            var basePrefix = 'mcb:' + String(b.id) + ':' + sid + ':' + String(c.n);
+            var oldByDup = {};
+            Object.keys(nextOwned).forEach(function (k) {
+              if (k.indexOf(basePrefix + ':') === 0) {
+                var verPart = k.slice((basePrefix + ':').length);
+                (oldByDup[0] = oldByDup[0] || {})[verPart] = nextOwned[k];
+                delete nextOwned[k];
+              } else if (k.indexOf(basePrefix + '#d') === 0) {
+                var rest = k.slice((basePrefix + '#d').length);
+                var colonPos = rest.indexOf(':');
+                if (colonPos > 0) {
+                  var dIdx = Number(rest.slice(0, colonPos));
+                  var verPart2 = rest.slice(colonPos + 1);
+                  (oldByDup[dIdx] = oldByDup[dIdx] || {})[verPart2] = nextOwned[k];
+                }
+                delete nextOwned[k];
+              }
+            });
+
+            var newIdx = 0;
+            for (var oldIdx = 0; oldIdx < seenCount; oldIdx++) {
+              if (oldIdx === targetDupIdx) continue;
+              var entriesForCopy = oldByDup[oldIdx];
+              if (entriesForCopy) {
+                var dupSuffix = newIdx > 0 ? ('#d' + newIdx) : '';
+                Object.keys(entriesForCopy).forEach(function (verKey) {
+                  nextOwned[basePrefix + dupSuffix + ':' + verKey] = entriesForCopy[verKey];
+                });
+              }
+              newIdx++;
+            }
+
+            var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
+            var savedCb = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
+            if (!savedCb) {
+              toast('Não foi possível salvar. Tente de novo.');
+              return;
+            }
+            manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
+            lastManualSaveTs = Date.now();
+            closeSheet();
+            dropMultiProg();
+            refreshAfterCb();
+            toast('Carta tirada de “' + plainName(b.name) + '”.');
+          } finally {
+            cbBusy = false;
+          }
+        }
+      }
+      // 2. Tratamento dos demais controles da interface
+      var t = e.target.closest('[data-mark],[data-open],[data-pick],[data-close],[data-bnav],[data-pocket],[data-blk],[data-qty],[data-act],[data-dexpick],[data-progmode],[data-lotqty],[data-dellot]');
+      if (!t) { if (e.target.id === 'fn-overlay') closeSheet(); return; }
+if (t.dataset.progmode != null) {
+        e.preventDefault();
+        e.stopPropagation();
+        setProgMode(st.set, t.dataset.progmode);
+        progCache = {};
+        renderHero();
+        renderSide();
+        renderBody();
+        return;
+      } 
+      if (t.dataset.mark != null) { e.preventDefault(); mark(t.dataset.mark, t.dataset.ver); }
+      else if (t.dataset.open != null) openDetail(t.dataset.open);
+      else if (t.dataset.dexpick != null) { if (!SHARE) openDexPicker(Number(t.dataset.dexpick)); }
+      else if (t.dataset.qty != null) {
+        var cc = findCard(t.dataset.n);
+        if (cc) {
+          var kQty = keyOf(st.set, cc, t.dataset.ver), ee = entryOf(kQty), q = Math.max(0, ee.qty + Number(t.dataset.qty));
+          var metaQ = parseOriginsMeta(ee.origins);
+          if (q === 0 && metaQ.lots.length > 0) {
+            var promoted = metaQ.lots.shift();
+            var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots);
+            setEntry(t.dataset.n, t.dataset.ver, promoted.qty, nextOrig);
+          } else {
+            var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots) : [];
+            setEntry(t.dataset.n, t.dataset.ver, q, nextOrigQ);
+          }
+        }
+      }
+      else if (t.dataset.lotqty != null) {
+        var cLot = findCard(t.dataset.n);
+        if (cLot) {
+          var kLot = keyOf(st.set, cLot, t.dataset.ver);
+          var list = lotsOf(kLot);
+          var idx = Number(t.dataset.lot);
+          if (list[idx]) {
+            var nq = list[idx].qty + Number(t.dataset.lotqty);
+            if (nq <= 0) list.splice(idx, 1);
+            else list[idx].qty = nq;
+            saveLots(kLot, list);
+            patchOne(ck(cLot));
+          }
+        }
+      }
+      else if (t.dataset.dellot != null) {
+        var cDel = findCard(t.dataset.n);
+        if (cDel) {
+          var kDel = keyOf(st.set, cDel, t.dataset.ver);
+          var listDel = lotsOf(kDel);
+          listDel.splice(Number(t.dataset.lot), 1);
+          saveLots(kDel, listDel);
+          patchOne(ck(cDel));
+        }
+      }
+      else if (t.dataset.act) {
+        var a = t.dataset.act;
+        if (a === 'addlot') {
+          var cAdd = findCard(t.dataset.n);
+          if (cAdd) {
+            var kAdd = keyOf(st.set, cAdd, t.dataset.ver);
+            var eAdd = entryOf(kAdd);
+            var metaAdd = parseOriginsMeta(eAdd.origins);
+            metaAdd.lots.push({ qty: 1, cond: '', origins: [] });
+            var nextOrigAdd = buildOriginsMeta(metaAdd.plain, metaAdd.cond, metaAdd.lots);
+            setEntry(t.dataset.n, t.dataset.ver, Math.max(1, eAdd.qty), nextOrigAdd);
+          }
+        }
+        else if (a === 'setcond') {
+          if (t.dataset.lot != null) {
+            var cSc = findCard(t.dataset.n);
+            if (cSc) {
+              var kSc = keyOf(st.set, cSc, t.dataset.ver);
+              var lSc = lotsOf(kSc);
+              var iSc = Number(t.dataset.lot);
+              if (lSc[iSc]) {
+                lSc[iSc].cond = lSc[iSc].cond === t.dataset.cond ? '' : t.dataset.cond;
+                saveLots(kSc, lSc);
+                patchOne(ck(cSc));
+              }
+            }
+          } else {
+            setCondSync(t.dataset.n, t.dataset.ver, t.dataset.cond);
+          }
+        }
+        else if (a === 'share') doShare();
+        else if (a === 'sharerun') runShare();
+        else if (a === 'sharecopy') copyShare();
+        else if (a === 'sharewa') waShare();
+        else if (a === 'copy') doCopy();
+        else if (a === 'copyrun') runCopy();
+        else if (a === 'print') doPrint();
+        else if (a === 'bulk') doBulk();
+        else if (a === 'bulkrun') runBulk();
+        else if (a === 'bulkundo') runUndoBulk();
+        else if (a === 'unbulk') doUnbulk();
+        else if (a === 'unbulkrun') runUnbulk();
+        else if (a === 'unbulkundo') runUndoUnbulk();
+        else if (a === 'bulkcond') doBulkCond();
+        else if (a === 'bulkcondrun') runBulkCond();
+        else if (a === 'bulkcondundo') runUndoBulkCond();
+        else if (a === 'progcard') progressCard();
+        else if (a === 'dexmore') { dexLimit += 300; renderBody(); }
+        else if (a === 'dexnew') openDexNew();
+        else if (a === 'dexcreate') dexCreate(t.dataset.kind);
+        else if (a === 'dexchoose') dexAssign(Number(t.dataset.dex), t.dataset.dset, t.dataset.dn);
+        else if (a === 'dexclear') dexAssign(Number(t.dataset.dex), null, null);
+        else if (a === 'dexfill') dexAutoFill();
+        else if (a === 'dexaskdelete') askDexDelete(t.dataset.bid);
+        else if (a === 'dexdelete') dexDelete(t.dataset.bid);
+        else if (a === 'zoomcard') openZoom(t.querySelector('img'));
+        else if (a === 'favtoggle') toggleFav(t.dataset.n);
+        else if (a === 'binderremove') removeFromCurrentBinder(t.dataset.n, t.dataset.dex);
+        else if (a === 'cbmember') openCbMember(t.dataset.n);
+        else if (a === 'cbtoggle') cbToggleFromSheet(t.dataset.bid, t.dataset.n);
+        else if (a === 'cbnew') openCbNew(t.dataset.withn);
+        else if (a === 'cbcreate') cbCreate(t.dataset.withn);
+        else if (a === 'cbpreset') cbPreset(t.dataset.key);
+        else if (a === 'cbedit') openCbEdit();
+        else if (a === 'cbdexpick') setCbIconDex(t.dataset.dex);
+        else if (a === 'cbdexclear') setCbIconDex(0);
+        else if (a === 'cbcolorreset') {
+          var inp1 = $('#fn-cb-color'), inp2 = $('#fn-cb-color-2');
+          var hex1 = $('#fn-cb-color-hex'), hex2 = $('#fn-cb-color-2-hex');
+          if (inp1) inp1.value = '#a855f7';
+          if (hex1) hex1.value = '#a855f7';
+          if (inp2) inp2.value = '#06d6a0';
+          if (hex2) hex2.value = '#06d6a0';
+          t.dataset.reset = '1';
+          toast('Cores redefinidas para o padrão.');
+        }
+        else if (a === 'cbsave') cbSaveEdit();
+        else if (a === 'cbaskdelete') askCbDelete();
+        else if (a === 'cbdelete') cbDelete();
+        else if (a === 'cbadd') openCbAdd();
+        else if (a === 'cbaddlang') {
+          cbAddLang = t.dataset.lang || 'pt';
+          cbAddLimit = 60;
+          $$('#fn-cp-lang button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === t); });
+          renderCbAdd((($('#fn-cp-q') || {}).value || ''));
+        }
+        else if (a === 'cbaddmore') { cbAddLimit += 60; renderCbAdd((($('#fn-cp-q') || {}).value || '')); }
+        else if (a === 'cbpick') cbPick(t.dataset.set, t.dataset.cn, t.dataset.lang);
+        else if (a === 'cbbatch') openCbBatchAdd(t.dataset.bid);
+        else if (a === 'cbbatchrun') runCbBatchAdd();
+        else if (a === 'cbbatchrem') openCbBatchRemove(t.dataset.bid);
+        else if (a === 'cbbatchremrun') runCbBatchRemove();
+        else if (a === 'cbbatchremundo') runUndoBatchRemove();
+        else if (a === 'artists') openArtists();
+        else if (a === 'artbinder') artistBinder(t.dataset.artist);
+        else if (a === 'pksize') { $$('#fn-pk-size button').forEach(function (b) { b.classList.toggle('is-on', b === t); }); }
+        else if (a === 'pkcreate') pkCreate();
+        else if (a === 'pkedit') { pkEdit = !pkEdit; closeSheet(); renderHero(); renderBody(); }
+        else if (a === 'pkaddpage') pkAddPage();
+        else if (a === 'pkslot') pkSlotTap(Number(t.dataset.pkpage), Number(t.dataset.pkslot));
+        else if (a === 'pkchange') openPkPicker();
+        else if (a === 'pkremove') pkRemove();
+        else if (a === 'pkspecies') openPkSpecies();
+        else if (a === 'pkspecpick') pkPickSpecies(Number(t.dataset.dex), t.dataset.name);
+        else if (a === 'pkplace') pkPlace(t.dataset.set, t.dataset.cn, t.dataset.ver);
+        else if (a === 'sidetoggle') toggleSideCollapsed();
+      }
+      else if (t.dataset.pick != null) pickSet(t.dataset.pick);
+      else if (t.dataset.blk != null) toggleBlock(t.dataset.blk);
+      else if (t.dataset.close != null) closeSheet();
+      else if (t.dataset.bnav != null) { var step = innerWidth >= 700 ? 2 : 1; st.bpage = Math.max(0, st.bpage + Number(t.dataset.bnav) * step); renderBody(); }
+      else if (t.dataset.pocket != null) { st.pocket = t.dataset.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderBody(); }
+    });
+    document.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'fn-home-sort') {
+        st.homeSort = e.target.value;
+        LS.set('homeSort', st.homeSort);
+        renderBody();
+        return;
+      }
+      if (e.target && (e.target.id === 'fn-cb-color-hex' || e.target.id === 'fn-cb-color-2-hex')) {
+        var fixed = normHex(e.target.value);
+        if (fixed) {
+          e.target.value = fixed;
+        } else {
+          // Se digitou algo inválido, restaura o valor atual do input color
+          var pair = e.target.id === 'fn-cb-color-hex' ? $('#fn-cb-color') : $('#fn-cb-color-2');
+          if (pair) e.target.value = pair.value;
+        }
+        return;
+      }
+ if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) {
+ commitQtyInput(e.target);
+ return;
+ }
+ if (e.target && e.target.id === 'fn-dp-sort' && picker) { picker.sort = e.target.value; renderDexPicker(($('#fn-dp-q') || {}).value || ''); }
+ else if (e.target && e.target.id === 'fn-dp-own' && picker) { picker.own = e.target.checked; renderDexPicker(($('#fn-dp-q') || {}).value || ''); }
+ });
+ document.addEventListener('focusout', function (e) {
+ if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) {
+ commitQtyInput(e.target);
+ }
+ });
+
+ document.addEventListener('input', function (e) {
+      if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) {
+        e.target.dataset.typed = '1';
+        return;
+      }
+      if (e.target && (
+        e.target.id === 'fn-cb-color' || e.target.id === 'fn-cb-color-2' ||
+        e.target.id === 'fn-cb-color-hex' || e.target.id === 'fn-cb-color-2-hex'
+      )) {
+        var rst = $('#fn-overlay [data-act="cbcolorreset"]');
+        if (rst) rst.dataset.reset = '0';
+
+        // Sincroniza Seletor Visual -> Campo Hexadecimal
+        if (e.target.id === 'fn-cb-color' && $('#fn-cb-color-hex')) {
+          $('#fn-cb-color-hex').value = e.target.value;
+        } else if (e.target.id === 'fn-cb-color-2' && $('#fn-cb-color-2-hex')) {
+          $('#fn-cb-color-2-hex').value = e.target.value;
+        }
+
+        // Sincroniza Campo Hexadecimal -> Seletor Visual (se o hex digitado for válido)
+        if (e.target.id === 'fn-cb-color-hex') {
+          var valid1 = normHex(e.target.value);
+          if (valid1 && $('#fn-cb-color')) $('#fn-cb-color').value = valid1;
+        } else if (e.target.id === 'fn-cb-color-2-hex') {
+          var valid2 = normHex(e.target.value);
+          if (valid2 && $('#fn-cb-color-2')) $('#fn-cb-color-2').value = valid2;
+        }
+        return;
+      }
+      if (e.target && e.target.classList && e.target.classList.contains('fn-tsearch')) applyTreeFilter(e.target.closest('.fn-drawer') || $('#fn-side'));
+      else if (e.target && e.target.id === 'fn-cb-dex-q') renderCbIconResults(e.target.value);
+      else if (e.target && e.target.id === 'fn-dp-q') renderDexPicker(e.target.value);
+      else if (e.target && e.target.id === 'fn-cp-q') { cbAddLimit = 60; renderCbAdd(e.target.value); }
+      else if (e.target && e.target.id === 'fn-ar-q') renderArtists(e.target.value);
+      else if (e.target && e.target.id === 'fn-pks-q') renderPkSpecies(e.target.value);
+    });
+
+    document.addEventListener('keydown', function (e) {
+if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[data-sec-toggle]')) {
+        e.preventDefault();
+        toggleSec(e.target.dataset.secToggle);
+        return;
+      }
+ if (e.key === 'Escape' && $('#fn-zoom')) { e.preventDefault(); closeZoom(true); return; } // fecha só a carta ampliada
+ if (e.target && e.target.matches && e.target.matches('.fn-qty-input[data-qty-input]')) {
+ if (e.key === 'Enter') {
+ e.preventDefault();
+ commitQtyInput(e.target);
+ e.target.blur();
+ return;
+ }
+ if (e.key === 'Escape') {
+ e.preventDefault();
+ e.stopPropagation();
+ delete e.target.dataset.typed; // cancelou: nada a gravar
+ var cEsc = findCard(e.target.dataset.n);
+ if (cEsc) {
+ var kEsc = keyOf(st.set, cEsc, e.target.dataset.ver);
+ if (e.target.dataset.qtyInput === 'lot') {
+ var lotEsc = lotsOf(kEsc)[Number(e.target.dataset.lot)];
+ e.target.value = lotEsc ? lotEsc.qty : 0;
+ } else {
+ e.target.value = entryOf(kEsc).qty || 0;
+ }
+ }
+ e.target.blur();
+ return;
+ }
+ }
+ if (e.key === 'Escape') {
+ var hasOpenOrig = $$('.origem-menu').some(function (m) { return !m.hidden; });
+ if (hasOpenOrig) {
+ closeAllOriginMenus();
+ return;
+ }
+ if (!$('#fn-overlay').hidden) { closeSheet(); return; }
+ if (document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus')) { exitFocus(); return; }
+ }
+ if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.view === 'binder' && $('#fn-overlay').hidden && document.activeElement.tagName !== 'INPUT') {
+ var step = innerWidth >= 700 ? 2 : 1; st.bpage = Math.max(0, st.bpage + (e.key === 'ArrowRight' ? step : -step)); renderBody();
+ }
+ });
+  }
+
+  // ── carregamento de link compartilhado (?s=token) ──────────
   async function loadShare(tok) {
     try {
       var r = await sbClient.rpc('get_share_collection', { p_token: tok }); // o nome do parâmetro é o da função no banco
@@ -4932,7 +5810,7 @@
       var raw = row.set_key || '';
       var ids = row.card_ids;
       var hasCards = Array.isArray(ids) && ids.length > 0;
-      var isDexShare = hasCards && ids.some(function (x) { return x && (x.dex != null || x.dexKey != null || x.empty || x._dex_meta); });
+      var isDexShare = hasCards && ids.some(function (x) { return x && (x.dex != null || x.empty || x._dex_meta); });
       var metaItem = hasCards ? ids.filter(function (x) { return x && x._manual_meta; })[0] : null;
       var dexMetaItem = hasCards ? ids.filter(function (x) { return x && x._dex_meta; })[0] : null;
 
@@ -4945,30 +5823,16 @@
       }
 
       var dexFromVal = 1, dexToVal = 1025;
-      var dexFormsVal = false;
       if (isDexShare) {
-        if (dexMetaItem) {
-          if (dexMetaItem.dexFrom != null && dexMetaItem.dexTo != null) {
-            dexFromVal = Number(dexMetaItem.dexFrom);
-            dexToVal = Number(dexMetaItem.dexTo);
-          }
-          if (dexMetaItem.includeForms != null) {
-            dexFormsVal = !!dexMetaItem.includeForms;
-          }
+        if (dexMetaItem && dexMetaItem.dexFrom != null && dexMetaItem.dexTo != null) {
+          dexFromVal = Number(dexMetaItem.dexFrom);
+          dexToVal = Number(dexMetaItem.dexTo);
         } else {
-          var dexNums = ids.map(function (x) {
-            if (!x) return NaN;
-            if (x.dex != null) return Number(x.dex);
-            if (x.dexKey != null) return Number(String(x.dexKey).split('-')[0]);
-            return NaN;
-          }).filter(function (n) { return isFinite(n) && n > 0; });
+          var dexNums = ids.map(function (x) { return x && Number(x.dex); }).filter(function (n) { return isFinite(n) && n > 0; });
           if (dexNums.length) {
             dexFromVal = Math.min.apply(null, dexNums);
             dexToVal = Math.max.apply(null, dexNums);
           }
-        }
-        if (!dexFormsVal && ids.some(function (x) { return x && x.dexKey && String(x.dexKey).indexOf('-') > 0; })) {
-          dexFormsVal = true;
         }
       }
 
@@ -4977,7 +5841,7 @@
         name: row.binder_name || (isDexShare ? 'Pokédex compartilhada' : 'Fichário compartilhado'),
         emoji: isDexShare ? '🌐' : '📚',
         filter_config: isDexShare
-          ? { type: 'masterdex', dexFrom: dexFromVal, dexTo: dexToVal, includeForms: dexFormsVal }
+          ? { type: 'masterdex', dexFrom: dexFromVal, dexTo: dexToVal }
           : { type: 'manual', manual_owned: sharedManualOwned },
         card_ids: ids.filter(function (x) { return x && !x.empty && !x._manual_meta && !x._dex_meta && x.set; })
       } : null;
@@ -5137,8 +6001,7 @@
       var cbSig = cbs.map(function (b) {
         var len = Array.isArray(b.card_ids) ? b.card_ids.length : (Array.isArray(b.pages) ? b.pages.length : 0);
         var mLen = (b.filter_config && b.filter_config.manual_owned) ? Object.keys(b.filter_config.manual_owned).length : 0;
-        var fFlag = (b.filter_config && b.filter_config.includeForms) ? '1' : '0';
-        return b.id + ':' + (b.name || '') + ':' + len + ':' + mLen + ':' + fFlag;
+        return b.id + ':' + (b.name || '') + ':' + len + ':' + mLen;
       }).join('|');
       var mapKeys = 0;
       var loadedCards = 0;
@@ -5186,7 +6049,7 @@
     }, 250);
 
     // Também escuta mudança de sessão do Supabase (essencial no reload da página)
-    try {
+  try {
       if (typeof sbClient !== 'undefined' && sbClient && sbClient.auth && typeof sbClient.auth.onAuthStateChange === 'function') {
         sbClient.auth.onAuthStateChange(function (_event, session) {
           if (session && session.user) {
