@@ -828,11 +828,13 @@ function keyOf(id, c, ver) {
     openSheet(html, title);
   }
 
-  // ── dados da tela atual ────────────────────────────────────
+// ── dados da tela atual ────────────────────────────────────
   var cur = { d: null, cards: [], view: [] };
   var REGION_META = { 1: ['🔴', '#E53935'], 2: ['🟡', '#FDD835'], 3: ['🟢', '#43A047'], 4: ['💎', '#5C6BC0'], 5: ['⚫', '#424242'], 6: ['🌸', '#EC407A'], 7: ['🌺', '#FF7043'], 8: ['⚔️', '#7E57C2'], 9: ['🍇', '#8E24AA'] };
   function isDex(id) { return /^dex:/.test(String(id)); }
-  function isRegionalDexBinder(b) { return !!(b && b.filter_config && (b.filter_config.dexFrom != null || b.filter_config.dexTo != null)); }
+  function isFormasDexBinder(b) { return !!(b && b.filter_config && b.filter_config.type === 'formasdex'); }
+  function isRegionalDexBinder(b) { return !!(b && b.filter_config && !isFormasDexBinder(b) && (b.filter_config.dexFrom != null || b.filter_config.dexTo != null)); }
+  function formasCatalog() { return (typeof POKEDEX_FORMAS !== 'undefined' && Array.isArray(POKEDEX_FORMAS)) ? POKEDEX_FORMAS : []; }
   function binderCardCount(b) { return (b && Array.isArray(b.card_ids)) ? b.card_ids.length : 0; }
   var demoBinders = null, dexIdx = null, picker = null, dexLimit = 300;
   function normTxt(s) { return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
@@ -963,10 +965,17 @@ function keyOf(id, c, ver) {
       return demoBinders;
     }
     try {
-      var list = (customBinders || []).filter(function (b) { return b && b.filter_config && b.filter_config.type === 'masterdex'; });
+      var list = (customBinders || []).filter(function (b) {
+        var t = b && b.filter_config && b.filter_config.type;
+        return t === 'masterdex' || t === 'formasdex';
+      });
       list.sort(function (a, b) {
-        var aNat = !isRegionalDexBinder(a), bNat = !isRegionalDexBinder(b);
+        var aNat = !isRegionalDexBinder(a) && !isFormasDexBinder(a);
+        var bNat = !isRegionalDexBinder(b) && !isFormasDexBinder(b);
         if (aNat && bNat) return binderCardCount(b) - binderCardCount(a);
+        if (aNat !== bNat) return aNat ? -1 : 1;
+        var aForm = isFormasDexBinder(a), bForm = isFormasDexBinder(b);
+        if (aForm !== bForm) return aForm ? -1 : 1;
         return 0;
       });
       return list;
@@ -997,21 +1006,40 @@ var DEX_GEN_FALLBACK = [
       return { gen: g.gen, title: title, items: items };
     }).filter(function (s) { return s.items.length > 0; });
   }
-  function dexRange(b) { var f = b.filter_config || {}; return { from: f.dexFrom || 1, to: f.dexTo || (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL.length : 1025) }; }  function dexResolve(b) {
-    var memo = {}, cards = [], byDex = {}, miss = 0;
+  function dexSlotKeyOf(item) {
+    return item && item.formId ? String(item.formId) : String(item && item.dex != null ? item.dex : '');
+  }
+  function dexRange(b) { var f = b.filter_config || {}; return { from: f.dexFrom || 1, to: f.dexTo || (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL.length : 1025) }; }
+  function dexResolve(b) {
+    var memo = {}, cards = [], byDex = {}, miss = 0, isForm = isFormasDexBinder(b);
     (b.card_ids || []).forEach(function (r) {
       if (!(r.set in memo)) { try { memo[r.set] = SET_CARDS_MAP[r.set]() || []; } catch (e) { memo[r.set] = []; } }
       var card = memo[r.set].filter(function (x) { return String(x.n) === String(r.n); })[0];
       if (!card) { miss++; return; }
-      var c = Object.assign({}, card, { _set: r.set, _k: r.set + '~' + card.n, _dex: Number(r.dex) });
-      cards.push(c); byDex[c._dex] = c;
+      var slotKey = isForm && r.formId ? String(r.formId) : String(r.dex);
+      var c = Object.assign({}, card, {
+        _set: r.set,
+        _k: r.set + '~' + card.n + (isForm && r.formId ? '~' + r.formId : ''),
+        _dex: Number(r.dex),
+        _formId: r.formId || null
+      });
+      cards.push(c);
+      byDex[slotKey] = c;
     });
     return { cards: cards, byDex: byDex, pending: miss };
   }
   function loadDex() {
     var b = dexBinder(st.set);
     cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.species = [];
-    if (!b || typeof POKEDEX_NACIONAL === 'undefined') { cur.d = null; cur.cards = []; return; }
+    if (!b) { cur.d = null; cur.cards = []; return; }
+    if (isFormasDexBinder(b)) {
+      var rF = dexResolve(b);
+      cur.cards = rF.cards; cur.byDex = rF.byDex; cur.pending = rF.pending;
+      cur.species = formasCatalog();
+      cur.d = { label: b.name, cards: rF.cards, sections: [], dex: true, formas: true };
+      return;
+    }
+    if (typeof POKEDEX_NACIONAL === 'undefined') { cur.d = null; cur.cards = []; return; }
     var r = dexResolve(b), rg = dexRange(b);
     cur.cards = r.cards; cur.byDex = r.byDex; cur.pending = r.pending;
     cur.species = POKEDEX_NACIONAL.filter(function (sp) { return sp.dex >= rg.from && sp.dex <= rg.to; });
@@ -1027,7 +1055,8 @@ var DEX_GEN_FALLBACK = [
     });
   }
   function dexCalc(b) {
-    var r = dexResolve(b), rg = dexRange(b), totSp = rg.to - rg.from + 1;
+    var isForm = isFormasDexBinder(b);
+    var r = dexResolve(b), rg = dexRange(b), totSp = isForm ? formasCatalog().length : (rg.to - rg.from + 1);
     var ownSp = 0, completeSp = 0, filled = 0, gotSlots = 0, totSlots = 0;
     var bid = b.id || 'shared';
 
@@ -1090,14 +1119,25 @@ var DEX_GEN_FALLBACK = [
     if (c.pending) return out;
     return (progCache[key] = out);
   }
-  function dexArt(d) { return d <= 151 ? 'assets/wild/' + d + '.webp' : 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/' + d + '.png'; }
-  window.__fnArtFb = function (img, d) {
+  function dexArt(d, spriteId) {
+    var id = spriteId || d;
+    return (!spriteId && d <= 151)
+      ? 'assets/wild/' + d + '.webp'
+      : 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/' + id + '.png';
+  }
+  window.__fnArtFb = function (img, d, spriteId) {
+    var id = spriteId || d;
     var s = img.dataset.fb || '0';
-    if (s === '0') { img.dataset.fb = '1'; img.src = 'https://raw.githubusercontent.com/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/' + d + '.png'; }
-    else if (s === '1') { img.dataset.fb = '2'; img.src = 'https://raw.githubusercontent.com/PokeAPI/sprites@master/sprites/pokemon/' + d + '.png'; }
+    if (s === '0') { img.dataset.fb = '1'; img.src = 'https://raw.githubusercontent.com/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/' + id + '.png'; }
+    else if (s === '1') { img.dataset.fb = '2'; img.src = 'https://raw.githubusercontent.com/PokeAPI/sprites@master/sprites/pokemon/' + id + '.png'; }
+    else if (s === '2' && spriteId && d && String(spriteId) !== String(d)) { img.dataset.fb = '3'; img.src = dexArt(d); }
     else img.style.display = 'none';
   };
-  function artImg(d) { return '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(dexArt(d)) + '"' + (d > 151 ? ' onerror="__fnArtFb(this,' + d + ')"' : '') + '>'; }
+  function artImg(d, spriteId) {
+    var hasFb = spriteId || d > 151;
+    var fbAttr = hasFb ? ' onerror="__fnArtFb(this,' + d + (spriteId ? ',' + spriteId : '') + ')"' : '';
+    return '<img loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" src="' + esc(dexArt(d, spriteId)) + '"' + fbAttr + '>';
+  }
   function dexCardCollected(c) {
     if (!c) return false;
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
@@ -1112,10 +1152,10 @@ var DEX_GEN_FALLBACK = [
   function dexVisible() {
     var parsed = parseCardNumberQuery(st.q), hasQuery = !!(parsed.targetNum || parsed.words.length), out = [];
     cur.species.forEach(function (sp) {
-      var c = cur.byDex[sp.dex], col = dexCardCollected(c);
+      var c = cur.byDex[dexSlotKeyOf(sp)], col = dexCardCollected(c);
       if (hasQuery) {
         if (parsed.targetNum && !c) return;
-        var hay = sp.name + ' ' + sp.dex + (c ? ' ' + c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + c._set + ' ' + setLabelOf(c._set) : '');
+        var hay = sp.name + ' ' + sp.dex + (sp.category ? ' ' + sp.category : '') + (c ? ' ' + c.name + ' ' + (c.nameEn || '') + ' ' + c.n + ' ' + c._set + ' ' + setLabelOf(c._set) : '');
         var setTot = c ? setTotalOf(c._set) : '';
         if (!matchCardSearch(parsed, hay, c ? c.n : '', setTot)) return;
       }
@@ -1128,15 +1168,50 @@ var DEX_GEN_FALLBACK = [
   function dexTile(x) {
     if (x.c) return cardHtml(x.c);
     var sp = x.sp;
-    return '<article class="fn-card is-miss fn-ph" data-dexph="' + sp.dex + '"><button type="button" class="fn-img" data-dexpick="' + sp.dex + '" aria-label="Escolher a carta de ' + esc(sp.name) + '">' + artImg(sp.dex) +
-      '<span class="fn-dexn">#' + sp.dex + '</span></button><div class="fn-meta"><span class="fn-name">' + esc(sp.name) + '</span></div>' +
-      '<div class="fn-sub"><span>sem carta escolhida</span></div><div class="fn-vers"><button type="button" class="fn-ver" data-dexpick="' + sp.dex + '">+ Escolher carta</button></div></article>';
+    var fAttr = sp.formId ? ' data-dexform="' + esc(sp.formId) + '"' : '';
+    return '<article class="fn-card is-miss fn-ph" data-dexph="' + sp.dex + '"' + fAttr + '>' +
+      '<button type="button" class="fn-img" data-dexpick="' + sp.dex + '"' + fAttr + ' aria-label="Escolher a carta de ' + esc(sp.name) + '">' +
+        artImg(sp.dex, sp.sprite) +
+        '<span class="fn-dexn">#' + sp.dex + '</span>' +
+      '</button>' +
+      '<div class="fn-meta"><span class="fn-name">' + esc(sp.name) + '</span></div>' +
+      '<div class="fn-sub"><span>' + esc(sp.category || 'sem carta escolhida') + '</span></div>' +
+      '<div class="fn-vers"><button type="button" class="fn-ver" data-dexpick="' + sp.dex + '"' + fAttr + '>+ Escolher carta</button></div>' +
+    '</article>';
+  }
+  function formasSections(vis) {
+    var order = [], map = {};
+    vis.forEach(function (x) {
+      var cat = (x.sp && x.sp.category) || 'Outras Formas';
+      if (!map[cat]) { map[cat] = []; order.push(cat); }
+      map[cat].push(x);
+    });
+    return order.map(function (cat) { return { title: cat, items: map[cat] }; });
   }
   function renderDex() {
     if (!cur.binder) return '<div class="fn-empty">' + (loggedIn() || DEMO ? 'Carregando a sua Pokédex…' : 'Entre no MyDeck para ver a sua Pokédex.') + '</div>';
     var vis = dexVisible(); if (!vis.length) return '<div class="fn-empty">Nenhuma espécie com esse filtro.</div>';
     if (st.view === 'binder') return renderBinder(vis);
     if (st.view === 'table') return renderTable(vis);
+
+    if (isFormasDexBinder(cur.binder)) {
+      var fSecs = formasSections(vis);
+      var isCardModeForm = getProgMode(st.set) === 'cards';
+      return fSecs.map(function (s) {
+        var isCollapsed = !!(st.collapsedSecs && st.collapsedSecs[s.title]);
+        var got = 0, tot = s.items.length;
+        s.items.forEach(function (x) { if (x.c && dexCardCollected(x.c)) got++; });
+        var headHtml =
+          '<div class="fn-sec' + (isCollapsed ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec-toggle="' + esc(s.title) + '" aria-expanded="' + (!isCollapsed) + '">' +
+          '<span class="fn-sec-ch" aria-hidden="true">' + (isCollapsed ? '▸' : '▾') + '</span>' +
+          '<h2>' + esc(s.title) + '</h2>' +
+          '<span>' + got + '/' + tot + (isCardModeForm ? ' formas' : ' completas') + '</span>' +
+          '<i></i>' +
+          '</div>';
+        var gridHtml = isCollapsed ? '' : '<div class="fn-grid">' + s.items.map(dexTile).join('') + '</div>';
+        return headHtml + gridHtml;
+      }).join('');
+    }
 
     if (!isRegionalDexBinder(cur.binder)) {
       var secs = dexSections(vis);
@@ -1164,12 +1239,13 @@ var DEX_GEN_FALLBACK = [
       (vis.length > shown.length ? '<div class="fn-more"><button type="button" class="fn-btn" data-act="dexmore">Mostrar mais (' + (vis.length - shown.length) + ' espécies)</button></div>' : '');
   }
   function renderDexHero() {
-    var b = cur.binder, t = cur.species.length, own = 0, empty = 0, gotSlots = 0, totSlots = 0;
+    var b = cur.binder, isForm = isFormasDexBinder(b), unitPl = isForm ? 'formas' : 'espécies';
+    var t = cur.species.length, own = 0, empty = 0, gotSlots = 0, totSlots = 0;
     var bid = (b && b.id) || String(st.set).replace(/^dex:/, '') || 'shared';
     var isCardMode = getProgMode(st.set) === 'cards';
 
     cur.species.forEach(function (sp) {
-      var c = cur.byDex[sp.dex];
+      var c = cur.byDex[dexSlotKeyOf(sp)];
       if (!c) { empty++; return; }
       var sl = slotsOf(st.set, c), any = false;
       sl.forEach(function (s) {
@@ -1201,7 +1277,7 @@ var DEX_GEN_FALLBACK = [
       '<div class="fn-hero-top">' +
         '<div>' +
           '<h1>' + esc(name) + '</h1>' +
-          '<p class="fn-hero-sub">Pokédex · ' + t + ' espécies · progresso isolado desta Pokédex</p>' +
+          '<p class="fn-hero-sub">' + (isForm ? 'Pokédex de Formas · ' : 'Pokédex · ') + t + ' ' + unitPl + ' · progresso isolado desta Pokédex</p>' +
         '</div>' +
         '<div class="fn-hero-right">' +
           '<div class="fn-pct">' + pct + '<small>%</small></div>' +
@@ -1210,25 +1286,26 @@ var DEX_GEN_FALLBACK = [
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fn-stats">' +
         (b ? (
-          '<span class="is-active-metric"><b>' + own + '</b>/' + t + ' espécies</span>' +
+          '<span class="is-active-metric"><b>' + own + '</b>/' + t + ' ' + unitPl + '</span>' +
           '<span>Com carta escolhida <b>' + chosen + '</b></span>' +
           (empty ? '<span>Vagas sem carta <b>' + empty + '</b></span>' : '') +
-          (done ? '<span><b style="color:var(--teal)">Pokédex completa</b></span>' : '<span><b>' + rem + '</b> espécies restantes</span>')
+          (done ? '<span><b style="color:var(--teal)">Pokédex completa</b></span>' : '<span><b>' + rem + '</b> ' + unitPl + ' restantes</span>')
         ) : '<span>' + (loggedIn() || DEMO ? 'Carregando a sua Pokédex…' : 'Entre no MyDeck para carregar a sua Pokédex.') + '</span>') +
         condCountsHtml({ kind: 'dex', id: st.set, bid: bid, species: cur.species, byDex: cur.byDex }) +
       '</div>' +
       (b && !SHARE ? '<div class="fn-hero-links"><a href="#" data-act="cbedit">' + I('pencil', 14) + ' Editar fichário</a></div>' : '');
 
     $('#fn-setbtn-emoji').innerHTML = b ? bIco(b, 22, 'masterdex') : MD_ICO('pokedex', { size: 22 });
-    $('#fn-setbtn-code').textContent = 'Pokédex';
+    $('#fn-setbtn-code').textContent = isForm ? 'Formas' : 'Pokédex';
     $('#fn-setbtn-name').textContent = name;
   }
 
   function dexTreeHtml() {
     var bs = dexBinders();
     var isOpen = openBlocks().indexOf('__dex') >= 0 || isDex(st.set);
-    var isNat = function (b) { return !isRegionalDexBinder(b); };
+    var isNat = function (b) { return !isRegionalDexBinder(b) && !isFormasDexBinder(b); };
     var natBinders = bs.filter(isNat);
+    var formasBinders = bs.filter(isFormasDexBinder);
     var genRanges = typeof POKEDEX_GEN_RANGES !== 'undefined' ? POKEDEX_GEN_RANGES : [];
 
     var rows = [];
@@ -1250,10 +1327,27 @@ var DEX_GEN_FALLBACK = [
         '<span class="em">' + MD_ICO('pokedex', { size: 18 }) + '</span><span class="tx"><b>Master Set Nacional (#1–1025)</b><small>Nacional · 1025 espécies</small></span><span class="pc z">0%</span></button>');
     }
 
-    bs.filter(function (b) { return !isNat(b); }).forEach(function (b) {
+    var totalFormas = formasCatalog().length;
+    if (formasBinders.length) {
+      formasBinders.forEach(function (fb) {
+        var pForm = dexProg(fb);
+        var nmForm = fb.name.replace(/^[^\wÀ-ú(]+/, '') || 'Pokédex de Formas';
+        var subForm = 'Formas · ' + (totalFormas || pForm.tot) + ' variações';
+        rows.push('<button type="button" class="fn-set has-custom-color is-manual-color' + ('dex:' + fb.id === st.set ? ' is-cur' : '') + '"' + binderColors(fb) +
+          ' data-pick="dex:' + esc(fb.id) + '" data-find="' + esc(normTxt(nmForm + ' formas mega alola galar hisui paldea gigantamax pokedex')) + '">' +
+          '<span class="em">' + bIco(fb, 18, 'masterdex') + '</span>' +
+          '<span class="tx"><b>' + esc(nmForm) + '</b><small>' + esc(subForm) + '</small>' +
+          '<div class="mini"><i style="width:' + pForm.pct + '%"></i></div></span>' +
+          '<span class="pc' + (pForm.pct ? '' : ' z') + '">' + pForm.pct + '%</span></button>');
+      });
+    } else {
+      rows.push('<button type="button" class="fn-set" data-act="dexcreate" data-kind="formas" data-find="pokedex de formas mega alola galar hisui paldea gigantamax">' +
+        '<span class="em">' + MD_ICO('sparkles', { size: 18 }) + '</span><span class="tx"><b>Pokédex de Formas</b><small>Mega, Regionais &amp; Alternativas' + (totalFormas ? ' · ' + totalFormas + ' formas' : '') + '</small></span><span class="pc z">0%</span></button>');
+    }
+
+    bs.filter(function (b) { return isRegionalDexBinder(b); }).forEach(function (b) {
       var rg = dexRange(b);
       var g = genRanges.filter(function (x) { return x.from === rg.from && x.to === rg.to; })[0];
-      var m = (g && REGION_META[g.gen]) || ['🗺️'];
       var p = dexProg(b);
       var nm = b.name.replace(/^[^\wÀ-ú(]+/, '') || (g ? 'Master Set ' + g.label : 'Pokédex regional');
       var sub = g ? (g.label + ' · ' + (g.to - g.from + 1) + ' espécies') : ('#' + rg.from + '–#' + rg.to);
@@ -1265,10 +1359,10 @@ var DEX_GEN_FALLBACK = [
         '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>');
     });
 
-    rows.push('<button type="button" class="fn-set" data-act="dexnew" data-find="nova pokedex regiao criar kanto johto hoenn sinnoh unova kalos alola galar paldea">' +
-      '<span class="em">' + MD_ICO('plus', { size: 18 }) + '</span><span class="tx"><b>Nova Pokédex regional</b><small>Criar por região</small></span></button>');
+    rows.push('<button type="button" class="fn-set" data-act="dexnew" data-find="nova pokedex regiao criar kanto johto hoenn sinnoh unova kalos alola galar paldea formas">' +
+      '<span class="em">' + MD_ICO('plus', { size: 18 }) + '</span><span class="tx"><b>Nova Pokédex</b><small>Formas ou por região</small></span></button>');
 
-    var countShown = natBinders.length + bs.filter(function (b) { return !isNat(b); }).length;
+    var countShown = natBinders.length + formasBinders.length + bs.filter(function (b) { return isRegionalDexBinder(b); }).length;
 
     return '<section class="fn-blk' + (isOpen ? ' is-open' : '') + '" data-blk-id="__dex">' +
       '<button type="button" class="fn-blk-h" data-blk="__dex" aria-expanded="' + isOpen + '">' +
@@ -1279,11 +1373,16 @@ var DEX_GEN_FALLBACK = [
 
   function openDexNew() {
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para criar a sua Pokédex.'); return; }
-    var have = dexBinders(), isNat = function (b) { return !isRegionalDexBinder(b); };
-    var natList = have.filter(isNat);
-    var opts = [{ k: 'nat', t: 'Master Set Nacional', s: '1025 vagas (#1–#1025)', done: natList.length > 0, existing: natList[0] || null }];
+    var have = dexBinders();
+    var natList = have.filter(function (b) { return !isRegionalDexBinder(b) && !isFormasDexBinder(b); });
+    var formasList = have.filter(isFormasDexBinder);
+    var totalFormas = formasCatalog().length;
+    var opts = [
+      { k: 'nat', t: 'Master Set Nacional', s: '1025 vagas (#1–#1025)', done: natList.length > 0, existing: natList[0] || null },
+      { k: 'formas', t: 'Pokédex de Formas', s: (totalFormas ? totalFormas + ' vagas · ' : '') + 'Mega Evoluções, Alola, Galar, Hisui, Paldea e Alternativas', done: formasList.length > 0, existing: formasList[0] || null }
+    ];
     (typeof POKEDEX_GEN_RANGES !== 'undefined' ? POKEDEX_GEN_RANGES : []).forEach(function (g) {
-      var ex = have.filter(function (b) { return b.filter_config.dexFrom === g.from && b.filter_config.dexTo === g.to; })[0] || null;
+      var ex = have.filter(function (b) { return isRegionalDexBinder(b) && b.filter_config.dexFrom === g.from && b.filter_config.dexTo === g.to; })[0] || null;
       opts.push({ k: String(g.gen), t: g.label, s: (g.to - g.from + 1) + ' vagas (#' + g.from + '–#' + g.to + ')', done: !!ex, existing: ex });
     });
     openSheet('<p class="fn-note">Cada vaga começa com a arte do Pokémon. Você escolhe a carta que quer em cada uma.</p><div class="fn-acts">' + opts.map(function (o) {
@@ -1292,7 +1391,7 @@ var DEX_GEN_FALLBACK = [
         : '';
       return '<div class="fn-dp-item' + (o.done ? ' is-on' : '') + '">' +
         '<button type="button" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;flex:1" data-act="dexcreate" data-kind="' + o.k + '"' + (o.done ? ' disabled' : '') + '>' +
-        '<span class="em" style="width:30px;text-align:center">' + MD_ICO('pokedex', { size: 20 }) + '</span>' +
+        '<span class="em" style="width:30px;text-align:center">' + MD_ICO(o.k === 'formas' ? 'sparkles' : 'pokedex', { size: 20 }) + '</span>' +
         '<span class="tx"><b>' + esc(o.t) + '</b><small>' + (o.done ? 'Você já tem esta Pokédex' : esc(o.s)) + '</small></span>' +
         '</button>' + delBtn + '</div>';
     }).join('') + '</div>', 'Criar Pokédex');
@@ -1300,7 +1399,10 @@ var DEX_GEN_FALLBACK = [
   async function dexCreate(kind) {
     var payload;
     if (kind === 'nat') payload = { name: '🌐 Master Set Nacional (1025)', emoji: '🌐', layout: 3, filter_config: { type: 'masterdex' }, card_ids: [], cover_color: '#118ab2' };
-    else {
+    else if (kind === 'formas') {
+      if (!formasCatalog().length) { toast('Catálogo de formas ainda carregando. Tente de novo em instantes.'); return; }
+      payload = { name: '✨ Pokédex de Formas', emoji: '✨', layout: 3, filter_config: { type: 'formasdex' }, card_ids: [], cover_color: '#9b5de5' };
+    } else {
       var g = (typeof POKEDEX_GEN_RANGES !== 'undefined' ? POKEDEX_GEN_RANGES : []).filter(function (x) { return String(x.gen) === String(kind); })[0]; if (!g) return;
       var m = REGION_META[g.gen] || ['🗺️', '#118ab2'];
       payload = { name: m[0] + ' Master Set ' + g.label + ' (#' + g.from + '-' + g.to + ')', emoji: m[0], layout: 3, filter_config: { type: 'masterdex', dexFrom: g.from, dexTo: g.to }, card_ids: [], cover_color: m[1] };
@@ -1396,15 +1498,33 @@ var DEX_GEN_FALLBACK = [
     list.sort(function (a, b) { var ra = rank(a), rb = rank(b); if (ra !== rb) return ra - rb; var pa = a.c.price || 1e9, pb = b.c.price || 1e9; return ra === 0 ? (b.c.price || 0) - (a.c.price || 0) : pa - pb; });
     return list;
   }
-  function openDexPicker(d) {
+  function formCardScore(c, sp) {
+    if (!sp || !sp.formId) return 0;
+    var hay = normTxt((c.name || '') + ' ' + (c.nameEn || ''));
+    var kws = Array.isArray(sp.keywords) ? sp.keywords : [];
+    return kws.some(function (k) { return hay.indexOf(normTxt(k)) >= 0; }) ? 1 : 0;
+  }
+  function openDexPicker(d, formId) {
     if (!cur.binder) return;
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para escolher cartas.'); return; }
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
-    var sp = cur.species.filter(function (x) { return x.dex === d; })[0] || { dex: d, name: '#' + d };
-    picker = { dex: d, list: dexCands(d), name: sp.name, sort: 'price-asc', own: false };
+    var sp = cur.species.filter(function (x) {
+      return formId ? String(x.formId) === String(formId) : x.dex === d;
+    })[0] || { dex: d, formId: formId || null, name: '#' + d };
+    var list = dexCands(d);
+    if (formId) {
+      list.sort(function (a, b) {
+        var sa = formCardScore(a.c, sp), sb = formCardScore(b.c, sp);
+        if (sa !== sb) return sb - sa;
+        return 0;
+      });
+    }
+    picker = { dex: d, formId: formId || null, sp: sp, list: list, name: sp.name, sort: formId ? 'form' : 'price-asc', own: false };
+    var sortOpts = (formId ? '<option value="form">Mais relevante (forma)</option>' : '') +
+      '<option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option><option value="set">Coleção</option><option value="num">Número</option>';
     openSheet('<p class="fn-dp-sub" id="fn-dp-count"></p>' +
       '<div class="fn-dp-bar"><input id="fn-dp-q" type="search" placeholder="Buscar: sv3 125, obf 125, ex…" autocomplete="off" enterkeyhint="search" aria-label="Buscar nesta espécie">' +
-      '<select id="fn-dp-sort" aria-label="Ordenar"><option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option><option value="set">Coleção</option><option value="num">Número</option></select>' +
+      '<select id="fn-dp-sort" aria-label="Ordenar">' + sortOpts + '</select>' +
       '<label class="fn-dp-own"><input type="checkbox" id="fn-dp-own">Só as que tenho</label></div>' +
       '<div class="fn-dp" id="fn-dp"></div><div class="fn-dp-foot" id="fn-dp-foot"></div>', '#' + d + ' ' + sp.name, function (ov) { var sh = ov.querySelector('.fn-sheet'); if (sh) sh.classList.add('fn-sheet-wide'); });
     renderDexPicker('');
@@ -1412,13 +1532,15 @@ var DEX_GEN_FALLBACK = [
   function renderDexPicker(q) {
     var box = $('#fn-dp'); if (!box || !picker) return;
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var parsed = parseCardNumberQuery(q), cur0 = cur.byDex[picker.dex];
+    var parsed = parseCardNumberQuery(q);
+    var cur0 = cur.byDex[picker.formId ? String(picker.formId) : String(picker.dex)];
     var order = {}; SET_CATALOG.forEach(function (x, i) { order[x.id] = i; });
     var rows = picker.list.map(function (x) {
       var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n });
       return {
         x: x,
         c: c,
+        fScore: formCardScore(x.c, picker.sp),
         own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }),
         hay: normTxt(x.c.name + ' ' + (x.c.nameEn || '') + ' ' + x.c.n + ' ' + x.set + ' ' + setLabelOf(x.set) + ' ' + (x.c.rare || '')),
         setTot: setTotalOf(x.set)
@@ -1431,6 +1553,7 @@ var DEX_GEN_FALLBACK = [
     var num = function (r) { var v = parseInt(r.x.c.n, 10); return isFinite(v) ? v : 1e9; };
     var ord = function (r) { return order[r.x.set] == null ? 9999 : order[r.x.set]; };
     items.sort(function (a, b) {
+      if (picker.sort === 'form') return (b.fScore - a.fScore) || ((pr(a) == null ? 1e12 : pr(a)) - (pr(b) == null ? 1e12 : pr(b))) || ord(a) - ord(b);
       if (picker.sort === 'price-desc') return (pr(b) == null ? -1 : pr(b)) - (pr(a) == null ? -1 : pr(a));
       if (picker.sort === 'set') return ord(a) - ord(b) || num(a) - num(b);
       if (picker.sort === 'num') return num(a) - num(b) || ord(a) - ord(b);
@@ -1440,26 +1563,33 @@ var DEX_GEN_FALLBACK = [
     if (cnt) cnt.textContent = (items.length === picker.list.length ? picker.list.length + ' carta(s) desta espécie em todas as coleções do site.' : items.length + ' de ' + picker.list.length + ' carta(s) com esse filtro.') + ' Toque na carta para escolher qual ocupa a vaga.';
     var html = '';
     if (!items.length) html += '<div class="fn-empty">' + (picker.list.length ? 'Nenhuma carta com essa busca. Tente só o código da coleção (ex: <b>sv3</b>) ou só o número.' : 'Ainda não há carta cadastrada dessa espécie.') + '</div>';
+    var fAttr = picker.formId ? ' data-dexform="' + esc(picker.formId) + '"' : '';
     html += items.slice(0, 120).map(function (r) {
       var x = r.x, c = r.c, on = cur0 && cur0._set === x.set && String(cur0.n) === String(x.c.n);
       var im = ''; try { var raw = imgRaw(null, '', c); im = typeof imgMedium === 'function' ? imgMedium(raw) : raw; } catch (e) { im = imgSrc(null, '', c); }
-      return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="dexchoose" data-dex="' + picker.dex + '" data-dset="' + esc(x.set) + '" data-dn="' + esc(x.c.n) + '" title="' + esc(i18n(c, '').name) + ' — ' + esc(x.set.toUpperCase()) + ' ' + esc(cardNumFmt(c)) + '">' +
+      return '<button type="button" class="fn-dp-item' + (on ? ' is-on' : '') + '" data-act="dexchoose" data-dex="' + picker.dex + '"' + fAttr + ' data-dset="' + esc(x.set) + '" data-dn="' + esc(x.c.n) + '" title="' + esc(i18n(c, '').name) + ' — ' + esc(x.set.toUpperCase()) + ' ' + esc(cardNumFmt(c)) + '">' +
         '<span class="im"><img loading="lazy" decoding="async" alt="' + esc(i18n(c, '').name) + '" src="' + esc(im) + '">' + (on || r.own ? '<span class="bdg">' + (on ? '<em class="cur">atual</em>' : '') + (r.own ? '<em class="own">tenho</em>' : '') + '</span>' : '') + '</span>' +
         '<span class="tx"><b>' + esc(i18n(c, '').name) + '</b><small>' + esc(setLabelOf(x.set).split('—')[0].trim()) + ' · ' + esc(cardNumFmt(c)) + '</small><small>' + esc(rareLabel(x.c.rare)) + '</small></span><span class="pr">' + esc(priceFmt(c, '')) + '</span></button>';
     }).join('');
     if (items.length > 120) html += '<div class="fn-empty">Mostrando 120 de ' + items.length + '. Refine a busca.</div>';
     box.innerHTML = html;
     var foot = $('#fn-dp-foot');
-    if (foot) foot.innerHTML = cur0 ? '<button type="button" class="fn-dp-clear" data-act="dexclear" data-dex="' + picker.dex + '">' + I('trash', 14) + ' deixar esta vaga vazia (volta para a imagem padrão)</button>' : '';
+    if (foot) foot.innerHTML = cur0 ? '<button type="button" class="fn-dp-clear" data-act="dexclear" data-dex="' + picker.dex + '"' + fAttr + '>' + I('trash', 14) + ' deixar esta vaga vazia (volta para a imagem padrão)</button>' : '';
   }
   var dexBusy = false;
-  async function dexAssign(d, set, n) {
+  async function dexAssign(d, set, n, formId) {
     var b = cur.binder; if (!b || dexBusy) return;
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
     dexBusy = true;
     try {
-      var ids = (b.card_ids || []).filter(function (r) { return Number(r.dex) !== Number(d); });
-      if (set) ids.push({ set: set, n: n, dex: d });
+      var ids = (b.card_ids || []).filter(function (r) {
+        return formId ? String(r.formId || '') !== String(formId) : Number(r.dex) !== Number(d);
+      });
+      if (set) {
+        var entry = { set: set, n: n, dex: d };
+        if (formId) entry.formId = String(formId);
+        ids.push(entry);
+      }
       var nb = Object.assign({}, b, { card_ids: ids });
       if (!DEMO) {
         var saved = await saveCustomBinder(nb);
@@ -1471,21 +1601,34 @@ var DEX_GEN_FALLBACK = [
     } finally { dexBusy = false; }
   }
   function dexListText() {
-    var b = cur.binder, vis = dexVisible(), got = 0;
+    var b = cur.binder, vis = dexVisible(), got = 0, isForm = isFormasDexBinder(b);
     var rows = vis.map(function (x) {
       var own = dexOwned(x.c); if (own) got++;
-return (own ? '✅' : '❌') + ' *' + x.sp.dex + '* ' + x.sp.name + (x.c ? ' — ' + i18n(x.c, st.set).name + ' _(' + setLabelOf(x.c._set).split('—')[0].trim() + ' ' + cardNumFmt(x.c) + ')_' : '');    });
-    return '🎩✨ *' + (b ? b.name : 'Pokédex') + '* ✨🎩\n' + filterLabel() + '\n📅 ' + new Date().toLocaleDateString('pt-BR') + '\n━━━━━━━━━━━━━━━━━━\n' + rows.join('\n') + '\n━━━━━━━━━━━━━━━━━━\n📦 Espécies: *' + got + '/' + vis.length + '*';
+      return (own ? '✅' : '❌') + ' *' + x.sp.dex + '* ' + x.sp.name + (x.c ? ' — ' + i18n(x.c, st.set).name + ' _(' + setLabelOf(x.c._set).split('—')[0].trim() + ' ' + cardNumFmt(x.c) + ')_' : '');
+    });
+    return '🎩✨ *' + (b ? b.name : 'Pokédex') + '* ✨🎩\n' + filterLabel() + '\n📅 ' + new Date().toLocaleDateString('pt-BR') + '\n━━━━━━━━━━━━━━━━━━\n' + rows.join('\n') + '\n━━━━━━━━━━━━━━━━━━\n📦 ' + (isForm ? 'Formas' : 'Espécies') + ': *' + got + '/' + vis.length + '*';
   }
   function dexShareRefs() {
+    var isForm = isFormasDexBinder(cur.binder);
     var byDex = {};
-    (cur.binder.card_ids || []).forEach(function (r) { byDex[Number(r.dex)] = r; });
+    (cur.binder.card_ids || []).forEach(function (r) {
+      var k = isForm && r.formId ? String(r.formId) : String(r.dex);
+      byDex[k] = r;
+    });
     var rg = dexRange(cur.binder);
     var list = cur.species.map(function (sp) {
-      var r = byDex[sp.dex];
-      return r ? { set: r.set, n: r.n, dex: sp.dex } : { dex: sp.dex, name: sp.name, empty: true };
+      var k = isForm && sp.formId ? String(sp.formId) : String(sp.dex);
+      var r = byDex[k];
+      if (r) {
+        var outRef = { set: r.set, n: r.n, dex: sp.dex };
+        if (sp.formId) outRef.formId = sp.formId;
+        return outRef;
+      }
+      var emptyRef = { dex: sp.dex, name: sp.name, empty: true };
+      if (sp.formId) emptyRef.formId = sp.formId;
+      return emptyRef;
     });
-    list.push({ _dex_meta: true, dexFrom: rg.from, dexTo: rg.to });
+    list.push({ _dex_meta: true, dexFrom: rg.from, dexTo: rg.to, formas: isForm });
     return list;
   }
 
@@ -3064,13 +3207,26 @@ async function runUndoBatchRemove() {
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
     var bid = (b && b.id) || String(st.set).replace(/^dex:/, '') || 'shared';
     var ids = (b.card_ids || []).slice(), added = 0, idx = dexIndex();
+    var isForm = isFormasDexBinder(b);
     cur.species.forEach(function (sp) {
-      if (cur.byDex[sp.dex]) return;
-      var cands = (idx[sp.dex] || []).map(function (x) { var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n }); return { set: x.set, c: c, own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }) }; });
+      var slotKey = dexSlotKeyOf(sp);
+      if (cur.byDex[slotKey]) return;
+      var allCands = (idx[sp.dex] || []).map(function (x) {
+        var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n });
+        return {
+          set: x.set,
+          c: c,
+          fScore: formCardScore(x.c, sp),
+          own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); })
+        };
+      });
+      var cands = isForm ? allCands.filter(function (x) { return x.fScore > 0; }) : allCands;
       if (!cands.length) return;
       var owned = cands.filter(function (x) { return x.own; }), pr = function (x) { return (typeof x.c.price === 'number' && x.c.price > 0) ? x.c.price : Infinity; };
       var pick = owned.length ? owned.reduce(function (m, x) { return pr(x) > pr(m) ? x : m; }, owned[0]) : cands.reduce(function (m, x) { return pr(x) < pr(m) ? x : m; }, cands[0]);
-      ids.push({ set: pick.set, n: String(pick.c.n), dex: sp.dex }); added++;
+      var ref = { set: pick.set, n: String(pick.c.n), dex: sp.dex };
+      if (sp.formId) ref.formId = String(sp.formId);
+      ids.push(ref); added++;
     });
     if (!added) { toast('Nenhuma vaga vazia com carta disponível para preencher.'); return; }
     if (!confirm('Preencher ' + added + ' vaga' + (added > 1 ? 's' : '') + ' vazia' + (added > 1 ? 's' : '') + '? Em cada uma entra a carta mais valiosa que você já tem daquela espécie ou, se não tiver nenhuma, a mais barata. As vagas que você já escolheu não mudam.')) return;
@@ -3581,12 +3737,13 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
         shownDex.map(function (x) {
           var sp = x.sp, c = x.c;
           if (!c) {
-            return '<tr class="t-miss fn-ph" data-dexph="' + sp.dex + '">' +
-              '<td class="t-thumb t-col-img">' + artImg(sp.dex) + '</td>' +
+            var tfAttr = sp.formId ? ' data-dexform="' + esc(sp.formId) + '"' : '';
+            return '<tr class="t-miss fn-ph" data-dexph="' + sp.dex + '"' + tfAttr + '>' +
+              '<td class="t-thumb t-col-img">' + artImg(sp.dex, sp.sprite) + '</td>' +
               '<td class="t-col-num">#' + sp.dex + '</td>' +
-              '<td class="t-col-name"><button type="button" class="t-name-btn" data-dexpick="' + sp.dex + '">' + esc(sp.name) + '</button><br><small style="color:var(--muted)">sem carta escolhida</small></td>' +
+              '<td class="t-col-name"><button type="button" class="t-name-btn" data-dexpick="' + sp.dex + '"' + tfAttr + '>' + esc(sp.name) + '</button><br><small style="color:var(--muted)">' + esc(sp.category || 'sem carta escolhida') + '</small></td>' +
               '<td class="t-col-rare">—</td>' +
-              '<td colspan="' + (dVers.length * 3) + '" class="t-grp-start"><button type="button" class="fn-ver" data-dexpick="' + sp.dex + '">+ Escolher carta</button></td></tr>';
+              '<td colspan="' + (dVers.length * 3) + '" class="t-grp-start"><button type="button" class="fn-ver" data-dexpick="' + sp.dex + '"' + tfAttr + '>+ Escolher carta</button></td></tr>';
           }
           var own = dexOwned(c), kId = ck(c), nm0 = i18n(c, id).name;
           return '<tr data-n="' + esc(kId) + '" class="' + (!own ? 't-miss' : '') + '">' +
@@ -3681,8 +3838,9 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
         chunk.map(function (it, idx) {
           if (!it) return emptyPocket(idx, i);
           if (dexVis && !it.c) {
-            return '<button type="button" class="fn-pocket is-miss fn-ph" data-dexpick="' + it.sp.dex + '" aria-label="Escolher a carta de ' + esc(it.sp.name) + '">' +
-              artImg(it.sp.dex) + '<span class="fn-slotn">#' + it.sp.dex + '</span></button>';
+            var bfAttr = it.sp.formId ? ' data-dexform="' + esc(it.sp.formId) + '"' : '';
+            return '<button type="button" class="fn-pocket is-miss fn-ph" data-dexpick="' + it.sp.dex + '"' + bfAttr + ' aria-label="Escolher a carta de ' + esc(it.sp.name) + '">' +
+              artImg(it.sp.dex, it.sp.sprite) + '<span class="fn-slotn">#' + it.sp.dex + '</span></button>';
           }
           if (dexVis) {
             var cd = it.c;
@@ -5046,9 +5204,10 @@ async function runUndoBulkCond() {
       (isFav(c) ? I('star', 14, { fill: true }) + ' Favorita — toque para tirar' : I('star') + ' Favoritar') +
     '</button>';
 
+    var dexFormAttr = (isDexBinder && c._formId) ? ' data-dexform="' + esc(c._formId) + '"' : '';
     var secondaryBtnHtml = canRemoveFromBinder
       ? '<button type="button" class="fn-btn is-alt" style="color:var(--accent, #ff5d73)" data-act="binderremove" data-n="' + esc(kId) + '"' +
-          (isDexBinder ? ' data-dex="' + esc(c._dex) + '"' : '') + '>' +
+          (isDexBinder ? ' data-dex="' + esc(c._dex) + '"' + dexFormAttr : '') + '>' +
           I('trash', 14) + ' Remover de “' + esc(plainName(cur.binder.name)) + '”' +
         '</button>'
       : '<button type="button" class="fn-btn is-alt" data-act="cbmember" data-n="' + esc(kId) + '">' +
@@ -5072,8 +5231,7 @@ async function runUndoBulkCond() {
       '</div>' +
       (SHARE ? verRO(id, c) : verBlocks(id, c)) +
       detailActionsHtml +
-      (!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact"><p class="fn-note">Vaga #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '">' + I('repeat', 14) + ' Trocar a carta desta vaga</button></div>' : '') +
-    '</div>';
+(!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact"><p class="fn-note">Vaga #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '"' + dexFormAttr + '>' + I('repeat', 14) + ' Trocar a carta desta vaga</button></div>' : '') +    '</div>';
 
     if (keep) {
       var b = $('#fn-overlay .fn-sheet-b');
@@ -5366,7 +5524,7 @@ function openBlocks() {
         closeAllOriginMenus();
       }
 
-      async function removeFromCurrentBinder(n, dexNum) {
+      async function removeFromCurrentBinder(n, dexNum, dexFormId) {
         var c = findCard(n);
         if (!c || !cur.binder || cbBusy || dexBusy) return;
         if (!DEMO && !loggedIn()) {
@@ -5379,11 +5537,12 @@ function openBlocks() {
 
         if (isDex(id)) {
           var d = dexNum != null && dexNum !== '' ? Number(dexNum) : Number(c._dex);
-          if (!d) return;
+          var fId = dexFormId || c._formId || null;
+          if (!d && !fId) return;
           dexBusy = true;
           try {
             var idsDex = (b.card_ids || []).filter(function (r) {
-              return Number(r.dex) !== d;
+              return fId ? String(r.formId || '') !== String(fId) : Number(r.dex) !== d;
             });
             var nb = Object.assign({}, b, { card_ids: idsDex });
             if (!DEMO) {
@@ -5492,7 +5651,7 @@ if (t.dataset.progmode != null) {
       } 
       if (t.dataset.mark != null) { e.preventDefault(); mark(t.dataset.mark, t.dataset.ver); }
       else if (t.dataset.open != null) openDetail(t.dataset.open);
-      else if (t.dataset.dexpick != null) { if (!SHARE) openDexPicker(Number(t.dataset.dexpick)); }
+      else if (t.dataset.dexpick != null) { if (!SHARE) openDexPicker(Number(t.dataset.dexpick), t.dataset.dexform || null); }
       else if (t.dataset.qty != null) {
         var cc = findCard(t.dataset.n);
         if (cc) {
@@ -5583,14 +5742,14 @@ if (t.dataset.progmode != null) {
         else if (a === 'dexmore') { dexLimit += 300; renderBody(); }
         else if (a === 'dexnew') openDexNew();
         else if (a === 'dexcreate') dexCreate(t.dataset.kind);
-        else if (a === 'dexchoose') dexAssign(Number(t.dataset.dex), t.dataset.dset, t.dataset.dn);
-        else if (a === 'dexclear') dexAssign(Number(t.dataset.dex), null, null);
+        else if (a === 'dexchoose') dexAssign(Number(t.dataset.dex), t.dataset.dset, t.dataset.dn, t.dataset.dexform || null);
+        else if (a === 'dexclear') dexAssign(Number(t.dataset.dex), null, null, t.dataset.dexform || null);
         else if (a === 'dexfill') dexAutoFill();
         else if (a === 'dexaskdelete') askDexDelete(t.dataset.bid);
         else if (a === 'dexdelete') dexDelete(t.dataset.bid);
         else if (a === 'zoomcard') openZoom(t.querySelector('img'));
         else if (a === 'favtoggle') toggleFav(t.dataset.n);
-        else if (a === 'binderremove') removeFromCurrentBinder(t.dataset.n, t.dataset.dex);
+        else if (a === 'binderremove') removeFromCurrentBinder(t.dataset.n, t.dataset.dex, t.dataset.dexform || null);
         else if (a === 'cbmember') openCbMember(t.dataset.n);
         else if (a === 'cbtoggle') cbToggleFromSheet(t.dataset.bid, t.dataset.n);
         else if (a === 'cbnew') openCbNew(t.dataset.withn);
@@ -5812,7 +5971,8 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
       var hasCards = Array.isArray(ids) && ids.length > 0;
       var isDexShare = hasCards && ids.some(function (x) { return x && (x.dex != null || x.empty || x._dex_meta); });
       var metaItem = hasCards ? ids.filter(function (x) { return x && x._manual_meta; })[0] : null;
-      var dexMetaItem = hasCards ? ids.filter(function (x) { return x && x._dex_meta; })[0] : null;
+var dexMetaItem = hasCards ? ids.filter(function (x) { return x && x._dex_meta; })[0] : null;
+var isFormasShare = isDexShare && ((dexMetaItem && dexMetaItem.formas) || ids.some(function (x) { return x && x.formId; }));
 
       var sharedManualOwned = {};
       if (metaItem && metaItem.owned && typeof metaItem.owned === 'object') {
@@ -5838,10 +5998,10 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
 
       var binder = hasCards ? {
         id: 'shared',
-        name: row.binder_name || (isDexShare ? 'Pokédex compartilhada' : 'Fichário compartilhado'),
-        emoji: isDexShare ? '🌐' : '📚',
+        name: row.binder_name || (isFormasShare ? 'Pokédex de Formas compartilhada' : isDexShare ? 'Pokédex compartilhada' : 'Fichário compartilhado'),
+        emoji: isFormasShare ? '✨' : isDexShare ? '🌐' : '📚',
         filter_config: isDexShare
-          ? { type: 'masterdex', dexFrom: dexFromVal, dexTo: dexToVal }
+          ? (isFormasShare ? { type: 'formasdex' } : { type: 'masterdex', dexFrom: dexFromVal, dexTo: dexToVal })
           : { type: 'manual', manual_owned: sharedManualOwned },
         card_ids: ids.filter(function (x) { return x && !x.empty && !x._manual_meta && !x._dex_meta && x.set; })
       } : null;
