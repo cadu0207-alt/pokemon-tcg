@@ -4147,8 +4147,16 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
         }
       }
     }
-    renderHero(); delete progCache[st.set]; dropMultiProg(); renderSide();
-    var ov = $('#fn-overlay'); if (!ov.hidden && ov.dataset.detail === String(kId)) openDetail(kId, true);
+    delete progCache[st.set];
+    dropMultiProg();
+    var ov = $('#fn-overlay');
+    if (!ov.hidden && ov.dataset.detail === String(kId)) openDetail(kId, true);
+
+    cancelAnimationFrame(patchOne._raf);
+    patchOne._raf = requestAnimationFrame(function () {
+      renderHero();
+      renderSide();
+    });
   }
 
   // ── marcar ─────────────────────────────────────────────────
@@ -4182,6 +4190,48 @@ function mark(n, ver) {
   Promise.resolve(p).then(function () { patchOne(kId); }, function () { toast('Não foi possível salvar. Tente de novo.'); patchOne(kId); }).then(function () { busy[key] = false; });
 }
 
+var slotSaveQueues = {};
+
+function applyCollectionLocal(key, qty, origins) {
+  if (qty <= 0) {
+    if (typeof collected !== 'undefined') collected.delete(key);
+    if (typeof collectedQty !== 'undefined') collectedQty.delete(key);
+  } else {
+    if (typeof collected !== 'undefined') collected.add(key);
+    if (typeof collectedQty !== 'undefined') {
+      collectedQty.set(key, { qty: qty, origins: Array.isArray(origins) ? origins.slice() : [] });
+    }
+  }
+}
+
+function flushSlotQueue(key) {
+  var q = slotSaveQueues[key];
+  if (!q || q.inFlight) return;
+
+  q.inFlight = true;
+  q.dirty = false;
+
+  var snapQty = q.targetQty;
+  var snapOrigins = q.targetOrigins.slice();
+  var kId = q.kId;
+
+  Promise.resolve(saveSlot(key, snapQty, snapOrigins)).then(function () {
+    q.lastConfirmed = { qty: snapQty, origins: snapOrigins };
+  }, function () {
+    // Só reverte se não houver outra alteração mais recente na fila
+    if (!q.dirty && q.lastConfirmed) {
+      applyCollectionLocal(key, q.lastConfirmed.qty, q.lastConfirmed.origins);
+      if (kId) patchOne(kId);
+    }
+    toast('Não foi possível salvar. Tente de novo.');
+  }).finally(function () {
+    q.inFlight = false;
+    if (q.dirty) {
+      flushSlotQueue(key);
+    }
+  });
+}
+
 function setEntryByKey(key, qty, origins, kIdOpt) {
   if (SHARE) return;
   if (String(key).indexOf('mcb:') === 0) {
@@ -4201,12 +4251,33 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
   }
   if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); return; }
   if (typeof saveSlot !== 'function') { toast('Não foi possível salvar agora. Recarregue a página.'); return; }
-  if (busy[key]) return; busy[key] = true;
-  Promise.resolve(saveSlot(key, qty, origins || [])).then(function () {
-    if (kIdOpt) patchOne(kIdOpt);
-  }, function () {
-    toast('Não foi possível salvar. Tente de novo.');
-  }).then(function () { busy[key] = false; });
+
+  var nextQty = Math.max(0, Number(qty) || 0);
+  var nextOrigins = Array.isArray(origins) ? origins.slice() : [];
+
+  if (!slotSaveQueues[key]) {
+    var prev = entryOf(key);
+    slotSaveQueues[key] = {
+      inFlight: false,
+      dirty: false,
+      kId: kIdOpt || null,
+      targetQty: nextQty,
+      targetOrigins: nextOrigins,
+      lastConfirmed: { qty: prev.qty || 0, origins: (prev.origins || []).slice() }
+    };
+  } else {
+    if (kIdOpt) slotSaveQueues[key].kId = kIdOpt;
+    slotSaveQueues[key].targetQty = nextQty;
+    slotSaveQueues[key].targetOrigins = nextOrigins;
+  }
+
+  // 1. Atualiza estado em memória e redesenha a UI na hora (0ms de espera)
+  applyCollectionLocal(key, nextQty, nextOrigins);
+  if (kIdOpt) patchOne(kIdOpt);
+
+  // 2. Enfileira o envio ao Supabase em segundo plano
+  slotSaveQueues[key].dirty = true;
+  flushSlotQueue(key);
 }
 
   function setLang(l) {
@@ -6142,16 +6213,22 @@ var isFormasShare = isDexShare && ((dexMetaItem && dexMetaItem.formas) || ids.so
   }
   var dataT;
   function hasAnyManualQueueBusy() {
-    return Object.keys(manualSaveQueues).some(function (bid) {
-      return manualSaveQueues[bid] && (manualSaveQueues[bid].inFlight || manualSaveQueues[bid].dirty);
-    });
-  }
+  return Object.keys(manualSaveQueues).some(function (bid) {
+    return manualSaveQueues[bid] && (manualSaveQueues[bid].inFlight || manualSaveQueues[bid].dirty);
+  });
+}
 
-  function onData() {
-    clearTimeout(dataT);
-    dataT = setTimeout(function () {
-      if (new URLSearchParams(location.search).get('s') && !SHARE) return;
-      if (cbBusy || dexBusy || hasAnyManualQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; })) return;
+function hasAnySlotQueueBusy() {
+  return Object.keys(slotSaveQueues).some(function (k) {
+    return slotSaveQueues[k] && (slotSaveQueues[k].inFlight || slotSaveQueues[k].dirty);
+  });
+}
+
+ function onData() {
+  clearTimeout(dataT);
+  dataT = setTimeout(function () {
+    if (new URLSearchParams(location.search).get('s') && !SHARE) return;
+    if (cbBusy || dexBusy || hasAnyManualQueueBusy() || hasAnySlotQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; })) return;
       if (Date.now() - lastManualSaveTs < 1500) return;
       banner();
       if (engineReady()) { cleanupAndEnsureNatDex(); resetDexIconCache(); progCache = {}; loadCur(); renderHero(); renderBody(); renderSide(); }
@@ -6277,11 +6354,11 @@ var isFormasShare = isDexShare && ((dexMetaItem && dexMetaItem.formas) || ids.so
     }
 
     function hasActiveBusy() {
-      var manualInFlight = Object.keys(manualSaveQueues).some(function (bid) {
-        return manualSaveQueues[bid] && (manualSaveQueues[bid].inFlight || manualSaveQueues[bid].dirty);
-      });
-      return !!(cbBusy || dexBusy || manualInFlight || Object.keys(busy).some(function (k) { return !!busy[k]; }));
-    }
+  var manualInFlight = Object.keys(manualSaveQueues).some(function (bid) {
+    return manualSaveQueues[bid] && (manualSaveQueues[bid].inFlight || manualSaveQueues[bid].dirty);
+  });
+  return !!(cbBusy || dexBusy || manualInFlight || hasAnySlotQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; }));
+}
 
     function syncTick() {
       banner();
