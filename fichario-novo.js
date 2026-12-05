@@ -1032,32 +1032,57 @@ var DEX_GEN_FALLBACK = [
       return { gen: g.gen, title: title, items: items };
     }).filter(function (s) { return s.items.length > 0; });
   }
-  function dexSlotKeyOf(item) {
-    return item && item.formId ? String(item.formId) : String(item && item.dex != null ? item.dex : '');
+  function normFormId(item, fallbackIdx) {
+    if (!item) return null;
+    if (item.formId) return String(item.formId);
+    if (item._slotKey && String(item._slotKey) !== String(item.dex)) return String(item._slotKey);
+    // Se for uma forma/variação sem formId explícito no catálogo, gera um ID determinístico
+    if (item.category || item.sprite || fallbackIdx != null) {
+      var slug = normTxt(item.name || '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      return String(item.dex) + ':var:' + (slug || fallbackIdx || 1);
+    }
+    return null;
   }
+
+  function dexSlotKeyOf(item) {
+    if (!item) return '';
+    if (item._slotKey) return String(item._slotKey);
+    var fId = normFormId(item);
+    return fId ? String(fId) : String(item.dex != null ? item.dex : '');
+  }
+
   function dexRange(b) { var f = b.filter_config || {}; return { from: f.dexFrom || 1, to: f.dexTo || (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL.length : 1025) }; }
 
   // Monta a lista de vagas de uma Pokédex (Originais ou Originais + Variações)
   function dexSpeciesForBinder(b) {
     if (!b) return [];
-    if (isFormasDexBinder(b)) return formasCatalog();
+    if (isFormasDexBinder(b)) {
+      return formasCatalog().map(function (f, idx) {
+        var fId = normFormId(f, idx + 1);
+        return Object.assign({}, f, { formId: fId, _slotKey: fId });
+      });
+    }
     if (typeof POKEDEX_NACIONAL === 'undefined') return [];
 
     var rg = dexRange(b);
     var baseList = POKEDEX_NACIONAL.filter(function (sp) {
       return sp.dex >= rg.from && sp.dex <= rg.to;
+    }).map(function (sp) {
+      return Object.assign({}, sp, { formId: null, _slotKey: String(sp.dex) });
     });
 
     if (getDexMode('dex:' + b.id) !== 'var') {
       return baseList;
     }
 
-    // Agrupa as formas alternativas pelo número da Pokédex (sp.dex)
+    // Agrupa as formas alternativas pelo número da Pokédex (sp.dex) garantindo formId único em cada uma
     var formasByDex = {};
-    formasCatalog().forEach(function (f) {
+    formasCatalog().forEach(function (f, idx) {
       var d = Number(f.dex);
       if (d >= rg.from && d <= rg.to) {
-        (formasByDex[d] = formasByDex[d] || []).push(f);
+        var fId = normFormId(f, idx + 1);
+        var cloned = Object.assign({}, f, { formId: fId, _slotKey: fId });
+        (formasByDex[d] = formasByDex[d] || []).push(cloned);
       }
     });
 
@@ -1089,9 +1114,10 @@ var DEX_GEN_FALLBACK = [
       var slotKey = r.formId ? String(r.formId) : String(r.dex);
       var c = Object.assign({}, card, {
         _set: r.set,
-        _k: r.set + '~' + card.n + (r.formId ? '~' + r.formId : ''),
+        _k: r.set + '~' + card.n + '~slot:' + slotKey,
         _dex: Number(r.dex),
-        _formId: r.formId || null
+        _formId: r.formId ? String(r.formId) : null,
+        _slotKey: slotKey
       });
       cards.push(c);
       byDex[slotKey] = c;
@@ -1565,11 +1591,20 @@ var DEX_GEN_FALLBACK = [
     } finally { natCleanBusy = false; }
   }
 
-  function dexCands(d) {
+  function dexCands(d, formId) {
     var list = (dexIndex()[d] || []).slice();
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var rank = function (x) { var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n }), own = slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }); return own ? 0 : 1; };
-    list.sort(function (a, b) { var ra = rank(a), rb = rank(b); if (ra !== rb) return ra - rb; var pa = a.c.price || 1e9, pb = b.c.price || 1e9; return ra === 0 ? (b.c.price || 0) - (a.c.price || 0) : pa - pb; });
+    var rank = function (x) {
+      var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n }),
+          own = slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver, formId); });
+      return own ? 0 : 1;
+    };
+    list.sort(function (a, b) {
+      var ra = rank(a), rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      var pa = a.c.price || 1e9, pb = b.c.price || 1e9;
+      return ra === 0 ? (b.c.price || 0) - (a.c.price || 0) : pa - pb;
+    });
     return list;
   }
   function formCardScore(c, sp) {
@@ -1583,10 +1618,11 @@ var DEX_GEN_FALLBACK = [
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para escolher cartas.'); return; }
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
     var sp = cur.species.filter(function (x) {
-      return formId ? String(x.formId) === String(formId) : x.dex === d;
-    })[0] || { dex: d, formId: formId || null, name: '#' + d };
-    var list = dexCands(d);
-    if (formId) {
+      return formId ? String(x.formId || '') === String(formId) : (!x.formId && Number(x.dex) === Number(d));
+    })[0] || { dex: d, formId: formId || null, _slotKey: formId ? String(formId) : String(d), name: '#' + d };
+    var resolvedFormId = sp.formId || formId || null;
+    var list = dexCands(d, resolvedFormId);
+    if (resolvedFormId) {
       var formOnly = list.filter(function (x) { return formCardScore(x.c, sp) > 0; });
       if (formOnly.length) list = formOnly;
       list.sort(function (a, b) {
@@ -1595,7 +1631,7 @@ var DEX_GEN_FALLBACK = [
         return 0;
       });
     }
-    picker = { dex: d, formId: formId || null, sp: sp, list: list, name: sp.name, sort: formId ? 'form' : 'price-asc', own: false };
+    picker = { dex: d, formId: resolvedFormId, sp: sp, list: list, name: sp.name, sort: resolvedFormId ? 'form' : 'price-asc', own: false };
     var sortOpts = (formId ? '<option value="form">Mais relevante (forma)</option>' : '') +
       '<option value="price-asc">Menor preço</option><option value="price-desc">Maior preço</option><option value="set">Coleção</option><option value="num">Número</option>';
     openSheet('<p class="fn-dp-sub" id="fn-dp-count"></p>' +
@@ -1609,7 +1645,7 @@ var DEX_GEN_FALLBACK = [
     var box = $('#fn-dp'); if (!box || !picker) return;
     var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
     var parsed = parseCardNumberQuery(q);
-    var cur0 = cur.byDex[picker.formId ? String(picker.formId) : String(picker.dex)];
+    var cur0 = cur.byDex[dexSlotKeyOf(picker.sp)];
     var order = {}; SET_CATALOG.forEach(function (x, i) { order[x.id] = i; });
     var rows = picker.list.map(function (x) {
       var c = Object.assign({}, x.c, { _set: x.set, _k: x.set + '~' + x.c.n });
@@ -1617,7 +1653,7 @@ var DEX_GEN_FALLBACK = [
         x: x,
         c: c,
         fScore: formCardScore(x.c, picker.sp),
-        own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); }),
+        own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver, picker.formId); }),
         hay: normTxt(x.c.name + ' ' + (x.c.nameEn || '') + ' ' + x.c.n + ' ' + x.set + ' ' + setLabelOf(x.set) + ' ' + (x.c.rare || '')),
         setTot: setTotalOf(x.set)
       };
@@ -1658,8 +1694,10 @@ var DEX_GEN_FALLBACK = [
     if (cur.pending > 0) { toast('Ainda carregando todas as coleções. Tente de novo em instantes.'); return; }
     dexBusy = true;
     try {
+      var targetSlotKey = formId ? String(formId) : String(d);
       var ids = (b.card_ids || []).filter(function (r) {
-        return formId ? String(r.formId || '') !== String(formId) : Number(r.dex) !== Number(d);
+        var rSlotKey = r.formId ? String(r.formId) : String(r.dex);
+        return rSlotKey !== targetSlotKey;
       });
       if (set) {
         var entry = { set: set, n: n, dex: d };
@@ -5688,10 +5726,12 @@ function openBlocks() {
           var d = dexNum != null && dexNum !== '' ? Number(dexNum) : Number(c._dex);
           var fId = dexFormId || c._formId || null;
           if (!d && !fId) return;
+          var targetSlotKey = fId ? String(fId) : String(d);
           dexBusy = true;
           try {
             var idsDex = (b.card_ids || []).filter(function (r) {
-              return fId ? String(r.formId || '') !== String(fId) : Number(r.dex) !== d;
+              var rSlotKey = r.formId ? String(r.formId) : String(r.dex);
+              return rSlotKey !== targetSlotKey;
             });
             var nb = Object.assign({}, b, { card_ids: idsDex });
             if (!DEMO) {
