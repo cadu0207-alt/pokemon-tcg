@@ -5000,9 +5000,9 @@ var shareCards = cbRefs();
         ctx.clip();
 
         // No modo "Todas", deixa as faltantes levemente opacas para destacar as coletadas
-        if (mode === 'all' && !it.owned) {
-          ctx.globalAlpha = 0.42;
-        }
+        //if (mode === 'all' && !it.owned) {
+        //  ctx.globalAlpha = 0.42;
+        //}
 
         if (img) {
           ctx.drawImage(img, x, y, cardW, cardImgH);
