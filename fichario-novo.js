@@ -4662,6 +4662,25 @@ var shareCards = cbRefs();
   function collectItemsForImage(filterMode) {
     var id = st.set;
     var items = [];
+    var condRank = { M: 0, NM: 1, SP: 2, MP: 3, HP: 4, D: 5 };
+
+    function metaFromKeys(keys) {
+      var qty = 0;
+      var conds = [];
+      (keys || []).forEach(function (k) {
+        if (!k) return;
+        qty += totalQtyOf(k);
+        var cd = condOf(k);
+        if (cd && conds.indexOf(cd) < 0) conds.push(cd);
+        lotsOf(k).forEach(function (l) {
+          if (l.cond && conds.indexOf(l.cond) < 0) conds.push(l.cond);
+        });
+      });
+      conds.sort(function (a, b) {
+        return (condRank[a] != null ? condRank[a] : 99) - (condRank[b] != null ? condRank[b] : 99);
+      });
+      return { qty: qty, conds: conds };
+    }
 
     if (isDex(id)) {
       var bid = (cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared';
@@ -4672,12 +4691,22 @@ var shareCards = cbRefs();
         if (filterMode === 'miss' && owned) return;
         var imgUrl = c ? imgSrc(cur.d, id, c, false) : dexArt(sp.dex, sp.sprite);
         var code = '#' + sp.dex + (c ? ' · ' + setLabelOf(c._set).split('—')[0].trim() : '');
+        var keys = [];
+        if (c) {
+          var sid = c._set || sidOf(id, c);
+          slotsOf(id, c).forEach(function (s) {
+            keys.push(resolveDexKey(bid, sid, c.n, s.ver, c._formId) || keyOf(id, c, s.ver));
+          });
+        }
+        var meta = metaFromKeys(keys);
         items.push({
           name: c ? i18n(c, id).name : sp.name,
           code: code,
           img: imgUrl,
           owned: owned,
-          isEmptyDex: !c
+          isEmptyDex: !c,
+          qty: meta.qty,
+          conds: meta.conds
         });
       });
       return items;
@@ -4687,14 +4716,18 @@ var shareCards = cbRefs();
       cur.pk.pages.forEach(function (pg) {
         pg.forEach(function (sl) {
           if (!sl || !sl.c) return;
-          var owned = has(keyOf('', sl.c, sl.r.ver));
+          var k = keyOf('', sl.c, sl.r.ver);
+          var owned = has(k);
           if (filterMode === 'have' && !owned) return;
           if (filterMode === 'miss' && owned) return;
+          var meta = metaFromKeys([k]);
           items.push({
             name: i18n(sl.c, '').name,
             code: setLabelOf(sl.c._set).split('—')[0].trim() + ' ' + cardNumFmt(sl.c) + ' · ' + sl.r.ver,
             img: imgSrc(null, '', sl.c, false),
-            owned: owned
+            owned: owned,
+            qty: meta.qty,
+            conds: meta.conds
           });
         });
       });
@@ -4709,16 +4742,19 @@ var shareCards = cbRefs();
       if (filterMode === 'miss' && owned) return;
       var sid = sidOf(id, c);
       var setPrefix = isCb(id) ? (setLabelOf(sid).split('—')[0].trim() + ' ') : '';
+      var keys = slotsOf(id, c).map(function (sl) { return keyOf(id, c, sl.ver); });
+      var meta = metaFromKeys(keys);
       items.push({
         name: i18n(c, id).name,
         code: setPrefix + cardNumFmt(c, id),
         img: imgSrc(cur.d, id, c, false),
-        owned: owned
+        owned: owned,
+        qty: meta.qty,
+        conds: meta.conds
       });
     });
     return items;
   }
-
   function calcSquareGridCols(totalItems) {
     if (totalItems <= 1) return 1;
     if (totalItems === 2) return 2;
@@ -4744,6 +4780,16 @@ var shareCards = cbRefs();
             '<option value="all"' + (st.status === 'all' ? ' selected' : '') + '>📚 Todas (coletadas e faltantes)</option>' +
           '</select>' +
         '</label>' +
+        '<div id="fn-simg-opts" style="display:flex;flex-direction:column;gap:8px">' +
+          '<label class="fn-dp-own" style="display:flex;align-items:center;gap:8px;cursor:pointer">' +
+            '<input type="checkbox" id="fn-simg-qty" checked>' +
+            '<span>Mostrar quantidade de cartas (ex.: ×2)</span>' +
+          '</label>' +
+          '<label class="fn-dp-own" style="display:flex;align-items:center;gap:8px;cursor:pointer">' +
+            '<input type="checkbox" id="fn-simg-cond" checked>' +
+            '<span>Mostrar tag de qualidade (M, NM, SP…)</span>' +
+          '</label>' +
+        '</div>' +
         '<div class="fn-warn" id="fn-simg-info"></div>' +
         '<button type="button" class="fn-btn" id="fn-simg-go" data-act="shareimgrun">' + I('image', 14) + ' Gerar imagem</button>' +
       '</div>';
@@ -4755,6 +4801,15 @@ var shareCards = cbRefs();
       var list = collectItemsForImage(mode);
       var info = $('#fn-simg-info');
       var go = $('#fn-simg-go');
+      var optsBox = $('#fn-simg-opts');
+      var qtyChk = $('#fn-simg-qty');
+      var condChk = $('#fn-simg-cond');
+
+      var isMissOnly = mode === 'miss';
+      if (optsBox) optsBox.style.opacity = isMissOnly ? '0.45' : '1';
+      if (qtyChk) qtyChk.disabled = isMissOnly;
+      if (condChk) condChk.disabled = isMissOnly;
+
       if (!list.length) {
         info.innerHTML = 'Nenhuma carta encontrada neste filtro.';
         go.disabled = true;
@@ -4828,6 +4883,16 @@ var shareCards = cbRefs();
     if (!filterSel || !go) return;
 
     var mode = filterSel.value;
+    var showQty = mode !== 'miss' && !!(($('#fn-simg-qty') || {}).checked);
+    var showCond = mode !== 'miss' && !!(($('#fn-simg-cond') || {}).checked);
+    var COND_COLORS = {
+      M:  { bg: '#06d6a0', fg: '#0a0b10' },
+      NM: { bg: '#22c55e', fg: '#0a0b10' },
+      SP: { bg: '#3b82f6', fg: '#ffffff' },
+      MP: { bg: '#f59e0b', fg: '#0a0b10' },
+      HP: { bg: '#f97316', fg: '#0a0b10' },
+      D:  { bg: '#ef4444', fg: '#ffffff' }
+    };
     var items = collectItemsForImage(mode);
     if (!items.length) { toast('Nenhuma carta para gerar.'); return; }
 
@@ -4966,6 +5031,64 @@ var shareCards = cbRefs();
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(it.owned ? '✓' : '✕', bx, by + 1);
+          ctx.textBaseline = 'top';
+          ctx.textAlign = 'left';
+        }
+
+        // Badge de quantidade no canto superior esquerdo (troque > 1 por > 0 se quiser mostrar ×1)
+        if (showQty && it.qty > 0) {
+          var qScale = cardW / 180;
+          var qFont = Math.max(9, Math.round(12 * qScale));
+          var qTxt = '×' + it.qty;
+          ctx.font = "700 " + qFont + "px 'Space Mono', monospace";
+          var qPadX = Math.max(5, Math.round(7 * qScale));
+          var qH = Math.max(16, Math.round(20 * qScale));
+          var qW = Math.ceil(ctx.measureText(qTxt).width) + qPadX * 2;
+          var qx = x + 6;
+          var qy = y + 6;
+
+          rrect(ctx, qx, qy, qW, qH, Math.round(6 * qScale));
+          ctx.fillStyle = 'rgba(10, 11, 16, 0.88)';
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(255, 209, 102, 0.55)';
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffd166';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(qTxt, qx + qW / 2, qy + qH / 2 + 0.5);
+          ctx.textBaseline = 'top';
+          ctx.textAlign = 'left';
+        }
+
+        // Tags de qualidade no canto inferior esquerdo da carta
+        if (showCond && it.conds && it.conds.length) {
+          var cScale = cardW / 180;
+          var cFont = Math.max(8, Math.round(10 * cScale));
+          var cPadX = Math.max(4, Math.round(6 * cScale));
+          var cH = Math.max(14, Math.round(18 * cScale));
+          var cGap = Math.max(3, Math.round(4 * cScale));
+          var cx = x + 6;
+          var cy = y + cardImgH - cH - 6;
+
+          ctx.font = "700 " + cFont + "px 'Space Mono', monospace";
+          it.conds.forEach(function (cd) {
+            var pal = COND_COLORS[cd] || { bg: '#2b3048', fg: '#ffffff' };
+            var cW = Math.ceil(ctx.measureText(cd).width) + cPadX * 2;
+            if (cx + cW > x + cardW - 6) return;
+
+            rrect(ctx, cx, cy, cW, cH, Math.round(5 * cScale));
+            ctx.fillStyle = pal.bg;
+            ctx.fill();
+
+            ctx.fillStyle = pal.fg;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(cd, cx + cW / 2, cy + cH / 2 + 0.5);
+
+            cx += cW + cGap;
+          });
           ctx.textBaseline = 'top';
           ctx.textAlign = 'left';
         }
