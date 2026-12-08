@@ -968,13 +968,6 @@ function keyOf(id, c, ver) {
   }
 
   function setLabelOf(sid) { var s = SET_CATALOG.filter(function (x) { return x.id === sid; })[0]; return s ? (s.label || sid) : sid; }
-
-  // Nova função para pegar apenas o nome completo da coleção (sem a sigla antes do "—")
-function setNameOf(sid) {
-  var lbl = setLabelOf(sid);
-  return lbl.indexOf('—') >= 0 ? lbl.split('—').slice(1).join('—').trim() : lbl;
-}
-  
   function dexIndex() {
     if (dexIdx) return dexIdx;
     var by = {};
@@ -5914,7 +5907,7 @@ async function runUndoBulkCond() {
           '<h4>' + esc(info.name) + '</h4>' +
           '<p>' + (sub ? '<span class="' + r + '">' + esc(sub) + '</span><br>' : '') +
             'Preço de referência: <b>' + esc(priceFmt(c, id)) + '</b>' +
-            (isCb(id) ? '<br>Coleção: <b>' + esc(setNameOf(c._set)) + '</b>' : '') +
+            (isCb(id) ? '<br>Coleção: <b>' + esc(setLabelOf(c._set)) + '</b>' : '') +
           '</p>' +
         '</div>' +
       '</div>' +
