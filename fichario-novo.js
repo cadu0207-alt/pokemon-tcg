@@ -4539,11 +4539,18 @@ var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><spa
 
  var unbulkToolBtn = '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: desmarca as cartas visíveis coletadas (dá para desfazer)</small></span></button>';
 
-  if (isDex(st.set)) {
-    var nv = dexVisible().length;
-    openSheet('<div class="fn-acts">' +
-      '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; as vagas que faltam aparecem com a arte do Pokémon</small></span></button>' +
-      '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + nv + ' espécie' + (nv === 1 ? '' : 's') + ' como estão na tela, com ✅ e ❌, pronto para colar no WhatsApp</small></span></button>' +
+  function openActions() {
+    var n = cur.view.length;
+    var shareImgBtn = '<button type="button" class="fn-act" data-act="shareimg"><span class="em">' + I('image', 20) + '</span><span><b>Gerar imagem do fichário</b><small>Cria uma imagem única com as cartas (coletadas, faltantes ou todas) para baixar ou enviar</small></span></button>';
+    var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><span class="em">' + I('tag', 20) + '</span><span><b>Qualidade em lote</b><small>Define M, NM, SP, MP, HP ou D nas cópias visíveis que você já tem (dá para desfazer)</small></span></button>';
+    var unbulkToolBtn = '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: desmarca as cartas visíveis coletadas (dá para desfazer)</small></span></button>';
+
+    if (isDex(st.set)) {
+      var nv = dexVisible().length;
+      openSheet('<div class="fn-acts">' +
+        '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; as vagas que faltam aparecem com a arte do Pokémon</small></span></button>' +
+        '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + nv + ' espécie' + (nv === 1 ? '' : 's') + ' como estão na tela, com ✅ e ❌, pronto para colar no WhatsApp</small></span></button>' +
+        shareImgBtn +
       '<button type="button" class="fn-act" data-act="dexfill"><span class="em">' + I('sparkles', 20) + '</span><span><b>Preencher vagas vazias</b><small>Escolhe uma carta para cada vaga sem carta (a mais valiosa que você tem, ou a mais barata). Não mexe nas que você já escolheu</small></span></button>' +
       '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Tudo ou uma raridade: marca como coletadas as cartas visíveis nesta Pokédex (dá para desfazer)</small></span></button>' +
       '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Tudo ou uma raridade: desmarca as cartas visíveis coletadas nesta Pokédex (dá para desfazer)</small></span></button>' +
@@ -4652,6 +4659,314 @@ var shareCards = cbRefs();
     var done = function () { toast('Lista copiada! Cole no WhatsApp.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, function () { ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Selecione o texto e copie.'); } });
     else { ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Selecione o texto e copie.'); } }
+  }
+
+  // ── Compartilhar como Imagem Única (Grade de Cartas) ──────────
+  function collectItemsForImage(filterMode) {
+    var id = st.set;
+    var items = [];
+
+    if (isDex(id)) {
+      var bid = (cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared';
+      cur.species.forEach(function (sp) {
+        var c = cur.byDex[dexSlotKeyOf(sp)];
+        var owned = c ? dexOwned(c) : false;
+        if (filterMode === 'have' && !owned) return;
+        if (filterMode === 'miss' && owned) return;
+        var imgUrl = c ? imgSrc(cur.d, id, c, false) : dexArt(sp.dex, sp.sprite);
+        var code = '#' + sp.dex + (c ? ' · ' + setLabelOf(c._set).split('—')[0].trim() : '');
+        items.push({
+          name: c ? i18n(c, id).name : sp.name,
+          code: code,
+          img: imgUrl,
+          owned: owned,
+          isEmptyDex: !c
+        });
+      });
+      return items;
+    }
+
+    if (isPk(id) && cur.pk) {
+      cur.pk.pages.forEach(function (pg) {
+        pg.forEach(function (sl) {
+          if (!sl || !sl.c) return;
+          var owned = has(keyOf('', sl.c, sl.r.ver));
+          if (filterMode === 'have' && !owned) return;
+          if (filterMode === 'miss' && owned) return;
+          items.push({
+            name: i18n(sl.c, '').name,
+            code: setLabelOf(sl.c._set).split('—')[0].trim() + ' ' + cardNumFmt(sl.c) + ' · ' + sl.r.ver,
+            img: imgSrc(null, '', sl.c, false),
+            owned: owned
+          });
+        });
+      });
+      return items;
+    }
+
+    var isCardMode = getProgMode(id) === 'cards';
+    cur.cards.forEach(function (c) {
+      var s = stateOf(id, c);
+      var owned = isCardMode ? (s.have > 0) : (s.tot > 0 && s.st === 'have');
+      if (filterMode === 'have' && !owned) return;
+      if (filterMode === 'miss' && owned) return;
+      var sid = sidOf(id, c);
+      var setPrefix = isCb(id) ? (setLabelOf(sid).split('—')[0].trim() + ' ') : '';
+      items.push({
+        name: i18n(c, id).name,
+        code: setPrefix + cardNumFmt(c, id),
+        img: imgSrc(cur.d, id, c, false),
+        owned: owned
+      });
+    });
+    return items;
+  }
+
+  function doShareImg() {
+    var cat = SET_CATALOG.filter(function (x) { return x.id === setKey(st.set); })[0] || {};
+    var title = (isDex(st.set) || isCb(st.set) || isPk(st.set)) && cur.binder
+      ? plainName(cur.binder.name)
+      : (cat.label || st.set);
+
+    var html =
+      '<div class="fn-form">' +
+        '<p class="fn-note">Gera uma imagem única em alta qualidade com as cartas de <b>' + esc(title) + '</b> (como uma folha de fichário).</p>' +
+        '<label>Quais cartas incluir' +
+          '<select id="fn-simg-filter">' +
+            '<option value="miss"' + (st.status === 'miss' ? ' selected' : '') + '>🔍 Só faltantes</option>' +
+            '<option value="have"' + (st.status === 'have' ? ' selected' : '') + '>✅ Só coletadas</option>' +
+            '<option value="all"' + (st.status === 'all' ? ' selected' : '') + '>📚 Todas (coletadas e faltantes)</option>' +
+          '</select>' +
+        '</label>' +
+        '<label>Colunas na grade' +
+          '<select id="fn-simg-cols">' +
+            '<option value="3">3 colunas (ideal para poucas cartas)</option>' +
+            '<option value="4" selected>4 colunas (padrão fichário)</option>' +
+            '<option value="5">5 colunas</option>' +
+            '<option value="6">6 colunas (fichários grandes)</option>' +
+          '</select>' +
+        '</label>' +
+        '<div class="fn-warn" id="fn-simg-info"></div>' +
+        '<button type="button" class="fn-btn" id="fn-simg-go" data-act="shareimgrun">' + I('image', 14) + ' Gerar imagem</button>' +
+      '</div>';
+
+    openSheet(html, 'Gerar imagem do fichário');
+
+    var upd = function () {
+      var mode = $('#fn-simg-filter').value;
+      var list = collectItemsForImage(mode);
+      var info = $('#fn-simg-info');
+      var go = $('#fn-simg-go');
+      if (!list.length) {
+        info.innerHTML = 'Nenhuma carta encontrada neste filtro.';
+        go.disabled = true;
+      } else {
+        info.innerHTML = 'Serão renderizadas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') + ' na imagem.';
+        go.disabled = false;
+      }
+    };
+    $('#fn-simg-filter').addEventListener('change', upd);
+    upd();
+  }
+
+  function loadImgForCanvas(url) {
+    return new Promise(function (resolve) {
+      if (!url) { resolve(null); return; }
+      var img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = function () { resolve(img); };
+      img.onerror = function () {
+        // Fallback caso o servidor bloqueie CORS com crossOrigin
+        var img2 = new Image();
+        img2.onload = function () { resolve(img2); };
+        img2.onerror = function () { resolve(null); };
+        img2.src = url;
+      };
+      img.src = url;
+    });
+  }
+
+  async function runShareImg() {
+    var filterSel = $('#fn-simg-filter');
+    var colsSel = $('#fn-simg-cols');
+    var go = $('#fn-simg-go');
+    if (!filterSel || !colsSel || !go) return;
+
+    var mode = filterSel.value;
+    var cols = Math.max(2, Math.min(8, Number(colsSel.value) || 4));
+    var items = collectItemsForImage(mode);
+    if (!items.length) { toast('Nenhuma carta para gerar.'); return; }
+
+    go.disabled = true;
+    go.textContent = 'Carregando imagens (0/' + items.length + ')…';
+
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+
+      // Carrega imagens em lotes de 12 para não travar a rede
+      var loadedImgs = new Array(items.length);
+      for (var i = 0; i < items.length; i += 12) {
+        var batch = items.slice(i, i + 12);
+        var resBatch = await Promise.all(batch.map(function (it) { return loadImgForCanvas(it.img); }));
+        for (var j = 0; j < resBatch.length; j++) {
+          loadedImgs[i + j] = resBatch[j];
+        }
+        go.textContent = 'Carregando imagens (' + Math.min(items.length, i + 12) + '/' + items.length + ')…';
+      }
+
+      go.textContent = 'Montando grade…';
+
+      // Dimensões da grade (estilo folha de fichário)
+      var pad = 28;
+      var headerH = 82;
+      var footerH = 38;
+      var gapX = 14;
+      var gapY = 18;
+      var cardW = 180;
+      var cardImgH = Math.round(cardW * 1.395); // Proporção padrão carta Pokémon (63x88mm)
+      var labelH = 34;
+      var cellH = cardImgH + labelH;
+
+      var rows = Math.ceil(items.length / cols);
+      var cw = pad * 2 + cols * cardW + (cols - 1) * gapX;
+      var ch = headerH + rows * cellH + (rows - 1) * gapY + footerH;
+
+      var cv = document.createElement('canvas');
+      cv.width = cw;
+      cv.height = ch;
+      var ctx = cv.getContext('2d');
+
+      // Fundo escuro elegante
+      var bg = ctx.createLinearGradient(0, 0, 0, ch);
+      bg.addColorStop(0, '#141726');
+      bg.addColorStop(1, '#0a0b10');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Cabeçalho
+      var cat = SET_CATALOG.filter(function (x) { return x.id === setKey(st.set); })[0] || {};
+      var title = (isDex(st.set) || isCb(st.set) || isPk(st.set)) && cur.binder
+        ? plainName(cur.binder.name)
+        : (cat.label || st.set);
+      var filterTxt = mode === 'have' ? 'COLETADAS' : mode === 'miss' ? 'FALTANTES' : 'TODAS AS CARTAS';
+
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffffff';
+      ctx.font = "700 28px 'Bebas Neue', sans-serif";
+      ctx.fillText(String(title).toUpperCase().slice(0, 48), pad, 22);
+
+      ctx.fillStyle = mode === 'have' ? '#06d6a0' : mode === 'miss' ? '#ff5d73' : '#ffd166';
+      ctx.font = "700 14px 'Space Mono', monospace";
+      ctx.fillText(filterTxt + ' · ' + items.length + (items.length === 1 ? ' CARTA' : ' CARTAS'), pad, 54);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#8b92ab';
+      ctx.font = "700 14px 'Space Mono', monospace";
+      ctx.fillText('MYDECK TCG', cw - pad, 28);
+      ctx.textAlign = 'left';
+
+      // Desenha cada carta na grade
+      items.forEach(function (it, idx) {
+        var col = idx % cols;
+        var row = Math.floor(idx / cols);
+        var x = pad + col * (cardW + gapX);
+        var y = headerH + row * (cellH + gapY);
+
+        // Moldura / slot da carta
+        rrect(ctx, x, y, cardW, cardImgH, 10);
+        ctx.fillStyle = '#1c2033';
+        ctx.fill();
+
+        var img = loadedImgs[idx];
+        ctx.save();
+        rrect(ctx, x, y, cardW, cardImgH, 10);
+        ctx.clip();
+
+        // No modo "Todas", deixa as faltantes levemente opacas para destacar as coletadas
+        if (mode === 'all' && !it.owned) {
+          ctx.globalAlpha = 0.42;
+        }
+
+        if (img) {
+          ctx.drawImage(img, x, y, cardW, cardImgH);
+        } else {
+          ctx.fillStyle = '#252a42';
+          ctx.fillRect(x, y, cardW, cardImgH);
+          ctx.fillStyle = '#9aa1b9';
+          ctx.font = "12px sans-serif";
+          ctx.textAlign = 'center';
+          ctx.fillText(it.name.slice(0, 20), x + cardW / 2, y + cardImgH / 2);
+          ctx.textAlign = 'left';
+        }
+        ctx.restore();
+
+        // Selo de status no canto superior direito quando exibir "Todas"
+        if (mode === 'all') {
+          var badgeR = 12;
+          var bx = x + cardW - badgeR - 6;
+          var by = y + badgeR + 6;
+          ctx.beginPath();
+          ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+          ctx.fillStyle = it.owned ? '#06d6a0' : '#ff5d73';
+          ctx.fill();
+          ctx.fillStyle = '#0a0b10';
+          ctx.font = "700 13px sans-serif";
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(it.owned ? '✓' : '✕', bx, by + 1);
+          ctx.textBaseline = 'top';
+          ctx.textAlign = 'left';
+        }
+
+        // Legenda abaixo da carta (Número/Código + Nome)
+        ctx.fillStyle = '#e2e6f3';
+        ctx.font = "700 11px 'Space Mono', monospace";
+        ctx.textAlign = 'center';
+        ctx.fillText(String(it.code).slice(0, 24), x + cardW / 2, y + cardImgH + 6);
+
+        ctx.fillStyle = '#8b92ab';
+        ctx.font = "11px sans-serif";
+        ctx.fillText(String(it.name).slice(0, 26), x + cardW / 2, y + cardImgH + 20);
+        ctx.textAlign = 'left';
+      });
+
+      // Rodapé
+      ctx.fillStyle = '#565d74';
+      ctx.font = "12px 'Space Mono', monospace";
+      ctx.fillText('mydecktcg.com.br · ' + new Date().toLocaleDateString('pt-BR'), pad, ch - 24);
+
+      var blob = await new Promise(function (r) { cv.toBlob(r, 'image/png'); });
+      if (!blob) throw new Error('Falha ao exportar PNG');
+
+      var fileName = 'mydeck-' + String(st.set).replace(/[^\w-]/g, '_') + '-' + mode + '.png';
+      closeSheet();
+
+      // Compartilhamento nativo (celular) ou download direto (desktop)
+      try {
+        var file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: title + ' — MyDeck' });
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      toast('Imagem gerada e salva!');
+    } catch (err) {
+      console.error('[shareimg]', err);
+      toast('Não foi possível gerar a imagem (bloqueio de imagem externa ou excesso de cartas).');
+      go.disabled = false;
+      go.innerHTML = I('image', 14) + ' Gerar imagem';
+    }
   }
   function doPrint() {
     if (DEMO) { toast('Imprimir não funciona no modo demonstração.'); return; }
@@ -5929,6 +6244,8 @@ function openBlocks() {
         else if (a === 'sharewa') waShare();
         else if (a === 'copy') doCopy();
         else if (a === 'copyrun') runCopy();
+        else if (a === 'shareimg') doShareImg();
+        else if (a === 'shareimgrun') runShareImg();
         else if (a === 'print') doPrint();
         else if (a === 'bulk') doBulk();
         else if (a === 'bulkrun') runBulk();
