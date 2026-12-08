@@ -4766,20 +4766,56 @@ var shareCards = cbRefs();
     upd();
   }
 
+  function toCorsSafeCanvasUrl(url) {
+    if (!url) return '';
+    // URLs relativas, data: ou blob: já estão na mesma origem
+    if (!/^https?:\/\//i.test(url)) return url;
+    try {
+      var u = new URL(url, location.href);
+      if (u.origin === location.origin) return u.href;
+      // Roteia imagens externas via proxy público com CORS habilitado (wsrv.nl)
+      return 'https://wsrv.nl/?url=' + encodeURIComponent(u.href) + '&output=png';
+    } catch (e) {
+      return url;
+    }
+  }
+
+  function withCacheBust(src) {
+    if (!src || /^(data:|blob:)/i.test(src)) return src;
+    return src + (src.indexOf('?') >= 0 ? '&' : '?') + '_cors=1';
+  }
+
   function loadImgForCanvas(url) {
     return new Promise(function (resolve) {
       if (!url) { resolve(null); return; }
-      var img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = function () { resolve(img); };
-      img.onerror = function () {
-        // Fallback caso o servidor bloqueie CORS com crossOrigin
-        var img2 = new Image();
-        img2.onload = function () { resolve(img2); };
-        img2.onerror = function () { resolve(null); };
-        img2.src = url;
-      };
-      img.src = url;
+
+      function tryLoad(src, nextFallback) {
+        var img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.referrerPolicy = 'no-referrer';
+        img.onload = function () {
+          if (img.naturalWidth > 0 && img.naturalHeight > 0) resolve(img);
+          else if (nextFallback) nextFallback();
+          else resolve(null);
+        };
+        img.onerror = function () {
+          if (nextFallback) nextFallback();
+          else resolve(null);
+        };
+        // Adiciona _cors=1 para o navegador não reaproveitar a mesma URL já em cache sem headers CORS
+        img.src = withCacheBust(src);
+      }
+
+      var proxied = toCorsSafeCanvasUrl(url);
+      if (proxied && proxied !== url) {
+        // 1º tenta via proxy CORS; se falhar, tenta URL original com CORS
+        tryLoad(proxied, function () {
+          tryLoad(url, null);
+        });
+      } else {
+        // Mesma origem ou relativa: carrega direto com CORS
+        tryLoad(url, null);
+      }
     });
   }
 
@@ -4813,18 +4849,32 @@ var shareCards = cbRefs();
 
       go.textContent = 'Montando grade…';
 
-      // Dimensões da grade (estilo folha de fichário)
+      // Dimensões base da grade (estilo folha de fichário)
       var pad = 28;
       var headerH = 82;
       var footerH = 38;
       var gapX = 14;
       var gapY = 18;
       var cardW = 180;
-      var cardImgH = Math.round(cardW * 1.395); // Proporção padrão carta Pokémon (63x88mm)
       var labelH = 34;
-      var cellH = cardImgH + labelH;
 
       var rows = Math.ceil(items.length / cols);
+
+      // Protege contra limite máximo de altura do <canvas> em navegadores (16384px no Safari/Chrome mobile)
+      var maxCanvasH = 15000;
+      var estCellH = Math.round(cardW * 1.395) + labelH;
+      var estCh = headerH + rows * estCellH + (rows - 1) * gapY + footerH;
+      if (estCh > maxCanvasH && rows > 0) {
+        var availForRows = maxCanvasH - headerH - footerH - (rows - 1) * gapY;
+        var maxCellH = Math.max(80, Math.floor(availForRows / rows));
+        cardW = Math.max(54, Math.floor((maxCellH - labelH) / 1.395));
+        gapX = Math.max(6, Math.round(gapX * (cardW / 180)));
+        gapY = Math.max(8, Math.round(gapY * (cardW / 180)));
+      }
+
+      var cardImgH = Math.round(cardW * 1.395); // Proporção padrão carta Pokémon (63x88mm)
+      var cellH = cardImgH + labelH;
+
       var cw = pad * 2 + cols * cardW + (cols - 1) * gapX;
       var ch = headerH + rows * cellH + (rows - 1) * gapY + footerH;
 
@@ -4899,7 +4949,7 @@ var shareCards = cbRefs();
 
         // Selo de status no canto superior direito quando exibir "Todas"
         if (mode === 'all') {
-          var badgeR = 12;
+          var badgeR = Math.max(8, Math.round(12 * (cardW / 180)));
           var bx = x + cardW - badgeR - 6;
           var by = y + badgeR + 6;
           ctx.beginPath();
@@ -4907,7 +4957,7 @@ var shareCards = cbRefs();
           ctx.fillStyle = it.owned ? '#06d6a0' : '#ff5d73';
           ctx.fill();
           ctx.fillStyle = '#0a0b10';
-          ctx.font = "700 13px sans-serif";
+          ctx.font = '700 ' + Math.max(10, Math.round(13 * (cardW / 180))) + 'px sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText(it.owned ? '✓' : '✕', bx, by + 1);
@@ -4916,13 +4966,14 @@ var shareCards = cbRefs();
         }
 
         // Legenda abaixo da carta (Número/Código + Nome)
+        var codeFontSize = Math.max(9, Math.round(11 * (cardW / 180)));
         ctx.fillStyle = '#e2e6f3';
-        ctx.font = "700 11px 'Space Mono', monospace";
+        ctx.font = "700 " + codeFontSize + "px 'Space Mono', monospace";
         ctx.textAlign = 'center';
         ctx.fillText(String(it.code).slice(0, 24), x + cardW / 2, y + cardImgH + 6);
 
         ctx.fillStyle = '#8b92ab';
-        ctx.font = "11px sans-serif";
+        ctx.font = codeFontSize + "px sans-serif";
         ctx.fillText(String(it.name).slice(0, 26), x + cardW / 2, y + cardImgH + 20);
         ctx.textAlign = 'left';
       });
