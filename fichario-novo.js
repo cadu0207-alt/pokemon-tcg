@@ -5035,23 +5035,24 @@ var shareCards = cbRefs();
           ctx.textAlign = 'left';
         }
 
-        // Badge de quantidade no canto superior esquerdo (troque > 1 por > 0 se quiser mostrar ×1)
+        // Badge de quantidade no canto inferior direito (troque > 0 por > 1 se não quiser mostrar ×1)
+        var reservedRightW = 0;
         if (showQty && it.qty > 0) {
           var qScale = cardW / 180;
-          var qFont = Math.max(9, Math.round(12 * qScale));
+          var qFont = Math.max(11, Math.round(14 * qScale));
           var qTxt = '×' + it.qty;
           ctx.font = "700 " + qFont + "px 'Space Mono', monospace";
-          var qPadX = Math.max(5, Math.round(7 * qScale));
-          var qH = Math.max(16, Math.round(20 * qScale));
+          var qPadX = Math.max(6, Math.round(8 * qScale));
+          var qH = Math.max(20, Math.round(24 * qScale));
           var qW = Math.ceil(ctx.measureText(qTxt).width) + qPadX * 2;
-          var qx = x + 6;
-          var qy = y + 6;
+          var qx = x + cardW - qW - 6;
+          var qy = y + cardImgH - qH - 6;
 
           rrect(ctx, qx, qy, qW, qH, Math.round(6 * qScale));
-          ctx.fillStyle = 'rgba(10, 11, 16, 0.88)';
+          ctx.fillStyle = 'rgba(10, 11, 16, 0.9)';
           ctx.fill();
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = 'rgba(255, 209, 102, 0.55)';
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = 'rgba(255, 209, 102, 0.6)';
           ctx.stroke();
 
           ctx.fillStyle = '#ffd166';
@@ -5060,23 +5061,26 @@ var shareCards = cbRefs();
           ctx.fillText(qTxt, qx + qW / 2, qy + qH / 2 + 0.5);
           ctx.textBaseline = 'top';
           ctx.textAlign = 'left';
+
+          reservedRightW = qW + 6;
         }
 
         // Tags de qualidade no canto inferior esquerdo da carta
         if (showCond && it.conds && it.conds.length) {
           var cScale = cardW / 180;
-          var cFont = Math.max(8, Math.round(10 * cScale));
-          var cPadX = Math.max(4, Math.round(6 * cScale));
-          var cH = Math.max(14, Math.round(18 * cScale));
-          var cGap = Math.max(3, Math.round(4 * cScale));
+          var cFont = Math.max(10, Math.round(12.5 * cScale));
+          var cPadX = Math.max(5, Math.round(7 * cScale));
+          var cH = Math.max(19, Math.round(23 * cScale));
+          var cGap = Math.max(4, Math.round(5 * cScale));
           var cx = x + 6;
           var cy = y + cardImgH - cH - 6;
+          var maxRightX = x + cardW - 6 - reservedRightW;
 
           ctx.font = "700 " + cFont + "px 'Space Mono', monospace";
           it.conds.forEach(function (cd) {
             var pal = COND_COLORS[cd] || { bg: '#2b3048', fg: '#ffffff' };
             var cW = Math.ceil(ctx.measureText(cd).width) + cPadX * 2;
-            if (cx + cW > x + cardW - 6) return;
+            if (cx + cW > maxRightX) return;
 
             rrect(ctx, cx, cy, cW, cH, Math.round(5 * cScale));
             ctx.fillStyle = pal.bg;
