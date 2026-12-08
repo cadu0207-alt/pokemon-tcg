@@ -4775,9 +4775,9 @@ var shareCards = cbRefs();
         '<p class="fn-note">Gera uma imagem única em alta qualidade com as cartas de <b>' + esc(title) + '</b> em grade quadrada automática.</p>' +
         '<label>Quais cartas incluir' +
           '<select id="fn-simg-filter">' +
-            '<option value="miss"' + (st.status === 'miss' ? ' selected' : '') + '>🔍 Só faltantes</option>' +
-            '<option value="have"' + (st.status === 'have' ? ' selected' : '') + '>✅ Só coletadas</option>' +
-            '<option value="all"' + (st.status === 'all' ? ' selected' : '') + '>📚 Todas (coletadas e faltantes)</option>' +
+            '<option value="miss"' + (st.status === 'miss' ? ' selected' : '') + '>Só faltantes</option>' +
+            '<option value="have"' + (st.status === 'have' ? ' selected' : '') + '>Só coletadas</option>' +
+            '<option value="all"' + (st.status === 'all' ? ' selected' : '') + '>Todas (coletadas e faltantes)</option>' +
           '</select>' +
         '</label>' +
         '<div id="fn-simg-opts" style="display:flex;flex-direction:column;gap:8px">' +
