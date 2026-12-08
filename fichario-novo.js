@@ -428,201 +428,13 @@ function secKey(lbl) {
   function loggedIn() { try { return !!uid(); } catch (e) { return false; } }
   var SHARE = null;
 
-  var manualOwnedMemory = {};
-var manualSaveQueues = {};
-var lastManualSaveTs = 0;
-
-function manualMapOf(b) {
-  if (!b) return {};
-  var bid = String(b.id);
-  if (!SHARE && manualOwnedMemory[bid]) {
-    return manualOwnedMemory[bid];
-  }
-  var cfg = b.filter_config || {};
-  return (cfg.manual_owned && typeof cfg.manual_owned === 'object') ? cfg.manual_owned : {};
-}
-
-function manualEntryByKey(b, key) {
-  var map = manualMapOf(b);
-  var raw = map[key];
-  if (!raw) return null;
-  var q = Number(raw.qty);
-  if (!isFinite(q) || q <= 0) q = 1;
-  return { qty: q, origins: Array.isArray(raw.origins) ? raw.origins.slice() : [] };
-}
-
-function applyManualBinderLocal(b, nextMap) {
-  var bid = String(b.id);
-  manualOwnedMemory[bid] = Object.assign({}, nextMap);
-
-  var latest = cbById(bid) || b;
-  var cfg = Object.assign({}, (latest && latest.filter_config) || {}, { manual_owned: manualOwnedMemory[bid] });
-  var nb = Object.assign({}, latest, { filter_config: cfg });
-
-  if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-    var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
-    if (idx >= 0) customBinders[idx] = nb;
-  }
-  if (cur.binder && String(cur.binder.id) === bid) {
-    cur.binder = nb;
-  }
-  return nb;
-}
-
-async function persistManualFilterConfig(target, nextCfg) {
-  if (DEMO) {
-    return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
-  }
-  if (typeof sbClient !== 'undefined' && sbClient && loggedIn()) {
-    var res = await sbClient
-      .from('custom_binders')
-      .update({ filter_config: nextCfg })
-      .eq('id', target.id)
-      .eq('user_id', uid())
-      .select('*')
-      .single();
-    if (!res.error && res.data) {
-      return res.data;
-    }
-  }
-  return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
-}
-
-function flushManualBinderQueue(bid) {
-  var q = manualSaveQueues[bid];
-  if (!q || q.inFlight) return;
-
-  q.inFlight = true;
-  q.dirty = false;
-
-  var target = cbById(bid);
-  if (!target) {
-    q.inFlight = false;
-    return;
-  }
-
-  var snapshotMap = Object.assign({}, manualMapOf(target));
-  var nextCfg = Object.assign({}, target.filter_config || {}, { manual_owned: snapshotMap });
-
-  persistManualFilterConfig(target, nextCfg).then(function (saved) {
-    lastManualSaveTs = Date.now();
-    if (saved) {
-      var freshest = cbById(bid) || target;
-      var freshestMap = Object.assign({}, manualMapOf(freshest));
-      manualOwnedMemory[bid] = freshestMap;
-
-      var merged = Object.assign({}, freshest, saved, {
-        filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
-      });
-      if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-        var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
-        if (idx >= 0) customBinders[idx] = merged;
-      }
-      if (cur.binder && String(cur.binder.id) === bid) {
-        cur.binder = merged;
-      }
-      q.lastConfirmedMap = Object.assign({}, snapshotMap);
-    } else {
-      if (!q.dirty && q.lastConfirmedMap) {
-        applyManualBinderLocal(target, Object.assign({}, q.lastConfirmedMap));
-        if (isCb(st.set) && cur.binder && String(cur.binder.id) === bid) {
-          progCache = {};
-          renderHero();
-          renderBody();
-          renderSide();
-        }
-      }
-      toast('Não foi possível salvar. Tente de novo.');
-    }
-  }).finally(function () {
-    q.inFlight = false;
-    lastManualSaveTs = Date.now();
-    if (q.dirty) {
-      flushManualBinderQueue(bid);
-    }
-  });
-}
-
-function enqueueManualEntry(b, key, qty, origins) {
-  if (!b || SHARE) return;
-  var bid = String(b.id);
-  var latest = cbById(bid) || b;
-
-  if (!manualSaveQueues[bid]) {
-    manualSaveQueues[bid] = {
-      inFlight: false,
-      dirty: false,
-      lastConfirmedMap: Object.assign({}, manualMapOf(latest))
-    };
-  }
-
-  var nextMap = Object.assign({}, manualMapOf(latest));
-  if (qty <= 0) {
-    delete nextMap[key];
-  } else {
-    nextMap[key] = { qty: Number(qty) || 1, origins: Array.isArray(origins) ? origins.slice() : [] };
-  }
-
-  applyManualBinderLocal(latest, nextMap);
-  manualSaveQueues[bid].dirty = true;
-  flushManualBinderQueue(bid);
-}
-
 function has(key) {
-  if (String(key).indexOf('mcb:') === 0) {
-    var parts = String(key).split(':');
-    var b = cbById(parts[1]);
-    return !!(b && manualEntryByKey(b, key));
-  }
   if (DEMO) return demoSet.has(key);
   if (SHARE) return SHARE.keys.has(key);
   return typeof collected !== 'undefined' && collected.has(key);
 }
 
-async function saveManualMapBatch(b, nextMap) {
-  if (!b || SHARE) return null;
-  var bid = String(b.id);
-  var latest = cbById(bid) || b;
-  var prevMap = Object.assign({}, manualMapOf(latest));
-
-  if (!manualSaveQueues[bid]) {
-    manualSaveQueues[bid] = { inFlight: false, dirty: false, lastConfirmedMap: prevMap };
-  }
-  manualSaveQueues[bid].dirty = false;
-
-  applyManualBinderLocal(latest, nextMap);
-  var nextCfg = Object.assign({}, latest.filter_config || {}, { manual_owned: Object.assign({}, nextMap) });
-
-  var saved = await persistManualFilterConfig(latest, nextCfg);
-  lastManualSaveTs = Date.now();
-
-  if (saved) {
-    manualSaveQueues[bid].lastConfirmedMap = Object.assign({}, nextMap);
-    var freshest = cbById(bid) || latest;
-    var freshestMap = Object.assign({}, manualMapOf(freshest));
-    var merged = Object.assign({}, freshest, saved, {
-      filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
-    });
-    if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-      var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
-      if (idx >= 0) customBinders[idx] = merged;
-    }
-    if (cur.binder && String(cur.binder.id) === bid) {
-      cur.binder = merged;
-    }
-    return merged;
-  } else {
-    applyManualBinderLocal(latest, prevMap);
-    return null;
-  }
-}
-
 function entryOf(key) {
-  if (String(key).indexOf('mcb:') === 0) {
-    var parts = String(key).split(':');
-    var b = cbById(parts[1]);
-    return (b && manualEntryByKey(b, key)) || { qty: 0, origins: [] };
-  }
   if (SHARE) {
     if (SHARE.entries && SHARE.entries.has(key)) {
       var se = SHARE.entries.get(key);
@@ -709,7 +521,7 @@ function keyOf(id, c, ver) {
   }
   var mb = activeManualBinder(id);
   if (mb) {
-    return 'mcb:' + String(mb.id) + ':' + manualSlotKey(sid, c, ver);
+    return 'mcb-' + String(mb.id) + ':' + manualSlotKey(sid, c, ver);
   }
   // Favoritos (cb:*) e Pokémon (pk:*) continuam usando a chave da coleção principal
   if (isCb(id) || isPk(id)) {
@@ -1892,27 +1704,12 @@ function hasRef(b, sid, n, lang) {
     if (!b) { cur.d = null; cur.cards = []; return; }
     var r = cbResolve(b); cur.cards = r.cards; cur.pending = r.pending;
     cur.d = { label: b.name, cards: r.cards, sections: cbSections(r.cards), cb: true };
-    if (DEMO && cur.cards.length) {
-      if (isManualStandaloneBinder(b)) {
-        var cfg = b.filter_config || {};
-        if (!cfg.manual_owned) {
-          var map = {};
-          cur.cards.forEach(function (c) {
-            slotsOf(st.set, c).forEach(function (s) {
-              if (window.__fnSeed() < 0.4) {
-                map[keyOf(st.set, c, s.ver)] = { qty: 1, origins: [] };
-              }
-            });
-          });
-          b.filter_config = Object.assign({}, cfg, { manual_owned: map });
-        }
-      } else if (!demoSet.size) {
-        cur.cards.forEach(function (c) {
-          slotsOf(st.set, c).forEach(function (s) {
-            if (window.__fnSeed() < 0.4) demoSet.add(keyOf(st.set, c, s.ver));
-          });
+    if (DEMO && !demoSet.size && cur.cards.length) {
+      cur.cards.forEach(function (c) {
+        slotsOf(st.set, c).forEach(function (s) {
+          if (window.__fnSeed() < 0.4) demoSet.add(keyOf(st.set, c, s.ver));
         });
-      }
+      });
     }
   }
  function cbProg(b) {
@@ -3099,17 +2896,25 @@ async function runCbBatchRemove() {
   var prevIdsSnapshot = rawIds.map(function (r) { return Object.assign({}, r); });
   var nextIds = rawIds.filter(function (_r, i) { return !removeSet.has(i); });
 
-  // Guarda snapshot profundo das marcações manuais (mcb:) para permitir desfazer
-  var prevOwnedRaw = manualMapOf(b);
+  var binderPrefix = 'mcb-' + String(b.id) + ':';
   var prevOwned = {};
-  Object.keys(prevOwnedRaw).forEach(function (k) {
-    var entry = prevOwnedRaw[k];
-    prevOwned[k] = entry
-      ? { qty: Number(entry.qty) || 1, origins: Array.isArray(entry.origins) ? entry.origins.slice() : [] }
-      : entry;
-  });
+  if (DEMO) {
+    demoSet.forEach(function (k) {
+      if (String(k).indexOf(binderPrefix) === 0) {
+        var de = demoQty.get(k) || { qty: 1, origins: [] };
+        prevOwned[k] = { qty: Number(de.qty) || 1, origins: (de.origins || []).slice() };
+      }
+    });
+  } else if (typeof collected !== 'undefined') {
+    collected.forEach(function (k) {
+      if (String(k).indexOf(binderPrefix) === 0) {
+        var ce = (typeof collectedQty !== 'undefined' && collectedQty.get(k)) || { qty: 1, origins: [] };
+        prevOwned[k] = { qty: Number(ce.qty) || 1, origins: (ce.origins || []).slice() };
+      }
+    });
+  }
 
-  // Limpa marcações manuais (mcb:) das cartas removidas e reindexa duplicadas restantes
+  // Limpa marcações manuais (mcb-<bid>:) das cartas removidas e reindexa duplicadas restantes
   var nextOwned = {};
   var oldDupSeen = {};
   var newDupSeen = {};
@@ -3127,8 +2932,8 @@ async function runCbBatchRemove() {
     var newIdx = newDupSeen[pairKey] || 0;
     newDupSeen[pairKey] = newIdx + 1;
 
-    var oldPrefix = 'mcb:' + String(b.id) + ':' + pairKey + (oldIdx > 0 ? '#d' + oldIdx : '') + ':';
-    var newPrefix = 'mcb:' + String(b.id) + ':' + pairKey + (newIdx > 0 ? '#d' + newIdx : '') + ':';
+    var oldPrefix = binderPrefix + pairKey + (oldIdx > 0 ? '#d' + oldIdx : '') + ':';
+    var newPrefix = binderPrefix + pairKey + (newIdx > 0 ? '#d' + newIdx : '') + ':';
 
     Object.keys(prevOwned).forEach(function (k) {
       if (k.indexOf(oldPrefix) === 0) {
@@ -3143,16 +2948,35 @@ async function runCbBatchRemove() {
 
   cbBusy = true;
   try {
-    var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
-    var saved = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
+    var saved = await cbSave(Object.assign({}, b, { card_ids: nextIds }));
     if (!saved) {
       toast('Não foi possível remover o lote. Tente de novo.');
       if (goBtn) { goBtn.disabled = false; goBtn.textContent = 'Remover cartas selecionadas'; }
       return;
     }
-    manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
-    lastManualSaveTs = Date.now();
-    var finalBinder = Object.assign({}, b, saved, { card_ids: nextIds, filter_config: nextCfg });
+
+    var keysToDelete = Object.keys(prevOwned).filter(function (k) { return !nextOwned[k]; });
+    var keysToUpsert = Object.keys(nextOwned).filter(function (k) { return !prevOwned[k]; });
+
+    if (DEMO) {
+      keysToDelete.forEach(function (k) { demoSet.delete(k); demoQty.delete(k); });
+      keysToUpsert.forEach(function (k) { demoSet.add(k); demoQty.set(k, nextOwned[k]); });
+    } else if (loggedIn() && typeof sbClient !== 'undefined' && sbClient) {
+      for (var d = 0; d < keysToDelete.length; d += 50) {
+        var delChunk = keysToDelete.slice(d, d + 50);
+        await sbClient.from('collection').delete().eq('user_id', uid()).in('slot_key', delChunk);
+        delChunk.forEach(function (k) { collected.delete(k); collectedQty.delete(k); });
+      }
+      for (var u = 0; u < keysToUpsert.length; u += 50) {
+        var upChunk = keysToUpsert.slice(u, u + 50);
+        await sbClient.from('collection').upsert(upChunk.map(function (k) {
+          return { slot_key: k, user_id: uid(), quantity: nextOwned[k].qty, origins: nextOwned[k].origins };
+        }), { onConflict: 'user_id,slot_key' });
+        upChunk.forEach(function (k) { collected.add(k); collectedQty.set(k, nextOwned[k]); });
+      }
+    }
+
+    var finalBinder = Object.assign({}, b, saved, { card_ids: nextIds });
     if (!DEMO && Array.isArray(customBinders)) {
       var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
       if (idx >= 0) customBinders[idx] = finalBinder;
@@ -3172,7 +2996,8 @@ async function runCbBatchRemove() {
       binderName: plainName(b.name),
       removedCount: idxs.length,
       prevIds: prevIdsSnapshot,
-      prevOwned: prevOwned
+      prevOwned: prevOwned,
+      afterOwned: nextOwned
     });
   } finally {
     cbBusy = false;
@@ -3205,18 +3030,37 @@ async function runUndoBatchRemove() {
 
   cbBusy = true;
   try {
-    var restoredOwned = Object.assign({}, snap.prevOwned);
-    var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: restoredOwned });
-    var saved = await cbSave(Object.assign({}, b, { card_ids: snap.prevIds, filter_config: nextCfg }));
+    var saved = await cbSave(Object.assign({}, b, { card_ids: snap.prevIds }));
     if (!saved) {
       toast('Não foi possível desfazer. Tente de novo.');
       if (btn) { btn.disabled = false; btn.innerHTML = I('undo', 14) + ' Desfazer remoção em lote'; }
       return;
     }
 
-    manualOwnedMemory[String(b.id)] = Object.assign({}, restoredOwned);
-    lastManualSaveTs = Date.now();
-    var finalBinder = Object.assign({}, b, saved, { card_ids: snap.prevIds, filter_config: nextCfg });
+    var afterOwned = snap.afterOwned || {};
+    var prevOwned = snap.prevOwned || {};
+    var keysToDelete = Object.keys(afterOwned).filter(function (k) { return !prevOwned[k]; });
+    var keysToUpsert = Object.keys(prevOwned);
+
+    if (DEMO) {
+      keysToDelete.forEach(function (k) { demoSet.delete(k); demoQty.delete(k); });
+      keysToUpsert.forEach(function (k) { demoSet.add(k); demoQty.set(k, prevOwned[k]); });
+    } else if (loggedIn() && typeof sbClient !== 'undefined' && sbClient) {
+      for (var d = 0; d < keysToDelete.length; d += 50) {
+        var delChunk = keysToDelete.slice(d, d + 50);
+        await sbClient.from('collection').delete().eq('user_id', uid()).in('slot_key', delChunk);
+        delChunk.forEach(function (k) { collected.delete(k); collectedQty.delete(k); });
+      }
+      for (var u = 0; u < keysToUpsert.length; u += 50) {
+        var upChunk = keysToUpsert.slice(u, u + 50);
+        await sbClient.from('collection').upsert(upChunk.map(function (k) {
+          return { slot_key: k, user_id: uid(), quantity: prevOwned[k].qty, origins: prevOwned[k].origins };
+        }), { onConflict: 'user_id,slot_key' });
+        upChunk.forEach(function (k) { collected.add(k); collectedQty.set(k, prevOwned[k]); });
+      }
+    }
+
+    var finalBinder = Object.assign({}, b, saved, { card_ids: snap.prevIds });
     if (!DEMO && Array.isArray(customBinders)) {
       var idx = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); });
       if (idx >= 0) customBinders[idx] = finalBinder;
@@ -4206,15 +4050,6 @@ function mark(n, ver) {
   var key = keyOf(st.set, c, ver), totQ = totalQtyOf(key);
   if (totQ > 1) { toast('Você tem ' + totQ + ' cópias. Ajuste a quantidade no detalhe da carta.'); openDetail(kId); return; }
 
-  var mb = activeManualBinder(st.set);
-  if (mb) {
-    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); return; }
-    var nextQty = has(key) ? 0 : 1;
-    enqueueManualEntry(mb, key, nextQty, []);
-    patchOne(kId);
-    return;
-  }
-
   if (DEMO) {
     if (demoSet.has(key)) { demoSet.delete(key); demoQty.delete(key); }
     else { demoSet.add(key); demoQty.set(key, { qty: 1, origins: [] }); }
@@ -4272,15 +4107,6 @@ function flushSlotQueue(key) {
 
 function setEntryByKey(key, qty, origins, kIdOpt) {
   if (SHARE) return;
-  if (String(key).indexOf('mcb:') === 0) {
-    var parts = String(key).split(':');
-    var mb = cbById(parts[1]);
-    if (!mb) return;
-    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); return; }
-    enqueueManualEntry(mb, key, qty, origins || []);
-    if (kIdOpt) patchOne(kIdOpt);
-    return;
-  }
   if (DEMO) {
     if (qty <= 0) { demoSet.delete(key); demoQty.delete(key); }
     else { demoSet.add(key); demoQty.set(key, { qty: qty, origins: origins || [] }); }
@@ -4616,7 +4442,22 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     try {
 var shareCards = cbRefs();
       if (isCb(st.set)) {
-        var mOwned = isManualStandaloneBinder(cur.binder) ? manualMapOf(cur.binder) : {};
+        var mOwned = {};
+        if (isManualStandaloneBinder(cur.binder)) {
+          var mPrefix = 'mcb-' + String(cur.binder.id) + ':';
+          if (DEMO) {
+            demoSet.forEach(function (k) {
+              if (String(k).indexOf(mPrefix) === 0) mOwned[k] = demoQty.get(k) || { qty: 1, origins: [] };
+            });
+          } else if (typeof collected !== 'undefined') {
+            collected.forEach(function (k) {
+              if (String(k).indexOf(mPrefix) === 0) {
+                var e = (typeof collectedQty !== 'undefined' && collectedQty.get(k)) || { qty: 1, origins: [] };
+                mOwned[k] = { qty: e.qty || 1, origins: (e.origins || []).slice() };
+              }
+            });
+          }
+        }
         shareCards = shareCards.concat([{
           _manual_meta: true,
           bid: String(cur.binder.id),
@@ -5232,15 +5073,6 @@ var shareCards = cbRefs();
     var go = $('#fn-bulk-go'); if (go) { go.disabled = true; go.textContent = 'Marcando…'; }
     if (DEMO) { keys.forEach(function (k) { demoSet.add(k); }); closeSheet(); renderAll(); bulkDone(keys, keys.length, false); return; }
     if (!loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); closeSheet(); return; }
-    var mb = activeManualBinder(id);
-    if (mb) {
-      var mapBulk = Object.assign({}, manualMapOf(mb));
-      keys.forEach(function (k) { mapBulk[k] = { qty: 1, origins: [] }; });
-      var okBulk = await saveManualMapBatch(mb, mapBulk);
-      closeSheet(); progCache = {}; renderAll();
-      bulkDone(okBulk ? keys : [], keys.length, !okBulk);
-      return;
-    }
 
     var done = 0, failed = false, okKeys = [];
     for (var i = 0; i < keys.length; i += 50) {
@@ -5264,27 +5096,6 @@ var shareCards = cbRefs();
   async function runUndoBulk() {
     var keys = lastBulk || []; if (!keys.length) { closeSheet(); return; }
     var btn = $('#fn-overlay [data-act="bulkundo"]'); if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
-
-    if (String(keys[0]).indexOf('mcb:') === 0) {
-      var bid = String(keys[0]).split(':')[1];
-      var mb = cbById(bid);
-      if (mb) {
-        var mapUndo = Object.assign({}, manualMapOf(mb));
-        keys.forEach(function (k) { delete mapUndo[k]; });
-        var savedUndo = await saveManualMapBatch(mb, mapUndo);
-        if (savedUndo) {
-          lastBulk = null;
-          closeSheet(); progCache = {}; renderAll();
-          toast('Marcação desfeita (' + keys.length + (keys.length === 1 ? ' versão' : ' versões') + ').');
-        } else {
-          closeSheet();
-          toast('Não foi possível desfazer. Tente de novo.');
-        }
-      } else {
-        closeSheet();
-      }
-      return;
-    }
 
     if (DEMO) { keys.forEach(function (k) { demoSet.delete(k); demoQty.delete(k); }); lastBulk = null; closeSheet(); progCache = {}; renderAll(); toast('Marcação desfeita.'); return; }
     if (!loggedIn()) { closeSheet(); return; }
@@ -5387,28 +5198,12 @@ var shareCards = cbRefs();
 
   if (DEMO) {
     snapshots.forEach(function (it) { demoSet.delete(it.key); demoQty.delete(it.key); });
-    var mbDemo = activeManualBinder(id);
-    if (mbDemo) {
-      var mapDemo = Object.assign({}, manualMapOf(mbDemo));
-      snapshots.forEach(function (it) { delete mapDemo[it.key]; });
-      applyManualBinderLocal(mbDemo, mapDemo);
-    }
     closeSheet(); progCache = {}; renderAll();
     unbulkDone(snapshots, snapshots.length, false);
     return;
   }
 
   if (!loggedIn()) { toast('Entre no MyDeck para desmarcar suas cartas.'); closeSheet(); return; }
-
-  var mb = activeManualBinder(id);
-  if (mb) {
-    var mapUnbulk = Object.assign({}, manualMapOf(mb));
-    snapshots.forEach(function (it) { delete mapUnbulk[it.key]; });
-    var okUnbulk = await saveManualMapBatch(mb, mapUnbulk);
-    closeSheet(); progCache = {}; renderAll();
-    unbulkDone(okUnbulk ? snapshots : [], snapshots.length, !okUnbulk);
-    return;
-  }
 
     var done = 0, failed = false, okItems = [];
     for (var i = 0; i < snapshots.length; i += 50) {
@@ -5469,53 +5264,12 @@ var shareCards = cbRefs();
       demoSet.add(it.key);
       demoQty.set(it.key, { qty: it.qty, origins: it.origins });
     });
-    var firstKeyDemo = String(items[0].key || '');
-    if (firstKeyDemo.indexOf('mcb:') === 0) {
-      var bidDemo = firstKeyDemo.split(':')[1];
-      var mbDemo = cbById(bidDemo);
-      if (mbDemo) {
-        var mapUndoDemo = Object.assign({}, manualMapOf(mbDemo));
-        items.forEach(function (it) {
-          mapUndoDemo[it.key] = {
-            qty: Math.max(1, Number(it.qty) || 1),
-            origins: Array.isArray(it.origins) ? it.origins.slice() : []
-          };
-        });
-        applyManualBinderLocal(mbDemo, mapUndoDemo);
-      }
-    }
     lastUnbulk = null; closeSheet(); progCache = {}; renderAll();
     toast('Desmarcação desfeita.');
     return;
   }
 
   if (!loggedIn()) { closeSheet(); return; }
-
-  if (String(items[0].key).indexOf('mcb:') === 0) {
-    var bid = String(items[0].key).split(':')[1];
-    var mb = cbById(bid);
-    if (mb) {
-      var mapUndo = Object.assign({}, manualMapOf(mb));
-      items.forEach(function (it) {
-        mapUndo[it.key] = {
-          qty: Math.max(1, Number(it.qty) || 1),
-          origins: Array.isArray(it.origins) ? it.origins.slice() : []
-        };
-      });
-      var savedUndo = await saveManualMapBatch(mb, mapUndo);
-      if (savedUndo) {
-        lastUnbulk = null;
-        closeSheet(); progCache = {}; renderAll();
-        toast('Desmarcação desfeita (' + items.length + (items.length === 1 ? ' versão' : ' versões') + ').');
-      } else {
-        if (btn) { btn.disabled = false; btn.innerHTML = I('undo', 14) + ' Desfazer esta desmarcação'; }
-        toast('Não foi possível desfazer. Tente de novo.');
-      }
-    } else {
-      closeSheet();
-    }
-    return;
-  }
 
     var restored = [], failed = false;
     for (var i = 0; i < items.length; i += 50) {
@@ -5638,21 +5392,6 @@ async function runBulkCond() {
     return;
   }
 
-  var mb = activeManualBinder(st.set);
-  if (mb) {
-    if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); closeSheet(); return; }
-    var mapCond = Object.assign({}, manualMapOf(mb));
-    snapshots.forEach(function (it) {
-      mapCond[it.key] = { qty: it.qty, origins: it.nextOrigins };
-    });
-    var okCond = await saveManualMapBatch(mb, mapCond);
-    closeSheet(); progCache = {}; renderAll();
-    bulkCondDone(okCond ? snapshots.map(function (it) {
-      return { key: it.key, kId: it.kId, qty: it.qty, origins: it.origins };
-    }) : [], snapshots.length, !okCond);
-    return;
-  }
-
   if (!loggedIn()) { toast('Entre no MyDeck para salvar suas cartas.'); closeSheet(); return; }
   if (typeof saveSlot !== 'function') { toast('Não foi possível salvar agora. Recarregue a página.'); closeSheet(); return; }
 
@@ -5709,29 +5448,6 @@ function bulkCondDone(okItems, total, failed) {
 async function runUndoBulkCond() {
   var items = lastBulkCond || []; if (!items.length) { closeSheet(); return; }
   var btn = $('#fn-overlay [data-act="bulkcondundo"]'); if (btn) { btn.disabled = true; btn.textContent = 'Desfazendo…'; }
-
-  if (String(items[0].key).indexOf('mcb:') === 0) {
-    var bid = String(items[0].key).split(':')[1];
-    var mb = cbById(bid);
-    if (mb) {
-      var mapUndo = Object.assign({}, manualMapOf(mb));
-      items.forEach(function (it) {
-        mapUndo[it.key] = { qty: it.qty, origins: it.origins };
-      });
-      var savedUndo = await saveManualMapBatch(mb, mapUndo);
-      if (savedUndo) {
-        lastBulkCond = null;
-        closeSheet(); progCache = {}; renderAll();
-        toast('Qualidade em lote desfeita (' + items.length + (items.length === 1 ? ' slot' : ' slots') + ').');
-      } else {
-        closeSheet();
-        toast('Não foi possível desfazer. Tente de novo.');
-      }
-    } else {
-      closeSheet();
-    }
-    return;
-  }
 
   if (DEMO) {
     items.forEach(function (it) {
@@ -6065,7 +5781,18 @@ function openBlocks() {
     closeSheet(); renderAll(); window.scrollTo({ top: 0 });
   }
 
-  // ── avisos ─────────────────────────────────────────────────
+ 
+  function closeAllOriginMenus() {
+    $$('.origem-menu').forEach(function (m) { m.hidden = true; });
+    $$('.origem-trigger').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+  }
+
+  // ── eventos ────────────────────────────────────────────────
+  var qT;
+  function bind() {
+    $('#fn-q').addEventListener('input', function (e) { clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { st.q = v; st.bpage = 0; renderBody(); }, 120); });
+    $$('.fn-chip[data-status]').forEach(function (b) { b.addEventListener('click', function () { st.status = b.dataset.status; st.bpage = 0; renderControls(); renderBody(); }); });
+    $$('#fn-lang button').forEach(func // ── avisos ─────────────────────────────────────────────────
   var toastT;
   function toast(msg) { var t = $('#fn-toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
   function banner() {
@@ -6099,18 +5826,7 @@ function openBlocks() {
       setEntry(dataset.n, dataset.ver, Math.max(1, eBase.qty), nextOrigins);
     }
   }
-
-  function closeAllOriginMenus() {
-    $$('.origem-menu').forEach(function (m) { m.hidden = true; });
-    $$('.origem-trigger').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
-  }
-
-  // ── eventos ────────────────────────────────────────────────
-  var qT;
-  function bind() {
-    $('#fn-q').addEventListener('input', function (e) { clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { st.q = v; st.bpage = 0; renderBody(); }, 120); });
-    $$('.fn-chip[data-status]').forEach(function (b) { b.addEventListener('click', function () { st.status = b.dataset.status; st.bpage = 0; renderControls(); renderBody(); }); });
-    $$('#fn-lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
+tion (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
     $('#fn-sort').addEventListener('change', function (e) { st.sort = e.target.value; renderBody(); });
     $$('#fn-view button').forEach(function (b) { b.addEventListener('click', function () { st.view = b.dataset.view; LS.set('view', st.view); renderControls(); renderBody(); }); });
     $('#fn-cols-minus').addEventListener('click', function () { st.cols = Math.max(2, st.cols - 1); LS.set('cols', st.cols); renderControls(); });
@@ -6259,57 +5975,114 @@ function openBlocks() {
             var sid = sidOf(id, c);
             var cLang = normCardLang(sid, c._lang);
             var targetDupIdx = c._dupIdx || 0;
-            var seenCount = 0;
+            var totalCopies = 0;
             var nextIds = (b.card_ids || []).filter(function (r) {
               if (r.set === sid && String(r.n) === String(c.n) && normCardLang(sid, r.lang) === cLang) {
-                var isTarget = seenCount === targetDupIdx;
-                seenCount++;
+                var isTarget = totalCopies === targetDupIdx;
+                totalCopies++;
                 return !isTarget;
               }
               return true;
             });
 
-            // Reindexa as chaves mcb: das cópias restantes dessa carta para manter alinhado com _dupIdx
-            var nextOwned = Object.assign({}, manualMapOf(b));
-            var basePrefix = 'mcb:' + String(b.id) + ':' + sid + ':' + String(c.n);
-            var oldByDup = {};
-            Object.keys(nextOwned).forEach(function (k) {
-              if (k.indexOf(basePrefix + ':') === 0) {
-                var verPart = k.slice((basePrefix + ':').length);
-                (oldByDup[0] = oldByDup[0] || {})[verPart] = nextOwned[k];
-                delete nextOwned[k];
-              } else if (k.indexOf(basePrefix + '#d') === 0) {
-                var rest = k.slice((basePrefix + '#d').length);
-                var colonPos = rest.indexOf(':');
-                if (colonPos > 0) {
-                  var dIdx = Number(rest.slice(0, colonPos));
-                  var verPart2 = rest.slice(colonPos + 1);
-                  (oldByDup[dIdx] = oldByDup[dIdx] || {})[verPart2] = nextOwned[k];
-                }
-                delete nextOwned[k];
-              }
-            });
-
-            var newIdx = 0;
-            for (var oldIdx = 0; oldIdx < seenCount; oldIdx++) {
-              if (oldIdx === targetDupIdx) continue;
-              var entriesForCopy = oldByDup[oldIdx];
-              if (entriesForCopy) {
-                var dupSuffix = newIdx > 0 ? ('#d' + newIdx) : '';
-                Object.keys(entriesForCopy).forEach(function (verKey) {
-                  nextOwned[basePrefix + dupSuffix + ':' + verKey] = entriesForCopy[verKey];
-                });
-              }
-              newIdx++;
-            }
-
-            var nextCfg = Object.assign({}, b.filter_config || {}, { manual_owned: nextOwned });
-            var savedCb = await cbSave(Object.assign({}, b, { card_ids: nextIds, filter_config: nextCfg }));
+            var savedCb = await cbSave(Object.assign({}, b, { card_ids: nextIds }));
             if (!savedCb) {
               toast('Não foi possível salvar. Tente de novo.');
               return;
             }
-            manualOwnedMemory[String(b.id)] = Object.assign({}, nextOwned);
+
+            // Atualiza chaves mcb-<bid>: na tabela collection para alinhar com _dupIdx
+            var bidStr = String(b.id);
+            var basePrefix = 'mcb-' + bidStr + ':' + sid + ':' + String(c.n);
+            var verList = slotsOf(id, c).map(function (x) { return x.ver; });
+
+            function copyPrefix(dupIndex) {
+              return basePrefix + (dupIndex > 0 ? ('#d' + dupIndex) : '') + ':';
+            }
+
+            function snapshotCopy(dupIndex) {
+              var pfx = copyPrefix(dupIndex);
+              var out = {};
+              verList.forEach(function (ver) {
+                var k = pfx + ver;
+                if (has(k)) {
+                  var e = entryOf(k);
+                  out[ver] = {
+                    qty: Math.max(1, Number(e.qty) || 1),
+                    origins: Array.isArray(e.origins) ? e.origins.slice() : []
+                  };
+                }
+              });
+              return out;
+            }
+
+            var oldByDup = {};
+            for (var idxCopy = 0; idxCopy < totalCopies; idxCopy++) {
+              oldByDup[idxCopy] = snapshotCopy(idxCopy);
+            }
+
+            var keysToDelete = [];
+            var upserts = [];
+            var newIdx = 0;
+
+            for (var oldIdx = 0; oldIdx < totalCopies; oldIdx++) {
+              var oldPfx = copyPrefix(oldIdx);
+              if (oldIdx === targetDupIdx) {
+                verList.forEach(function (ver) {
+                  var kDel = oldPfx + ver;
+                  if (has(kDel)) keysToDelete.push(kDel);
+                });
+                continue;
+              }
+
+              var newPfx = copyPrefix(newIdx);
+              var copyData = oldByDup[oldIdx] || {};
+              verList.forEach(function (ver) {
+                var oldKey = oldPfx + ver;
+                var newKey = newPfx + ver;
+                var data = copyData[ver];
+
+                if (oldKey !== newKey && has(oldKey)) {
+                  keysToDelete.push(oldKey);
+                }
+                if (data) {
+                  upserts.push({
+                    key: newKey,
+                    qty: data.qty,
+                    origins: data.origins
+                  });
+                }
+              });
+              newIdx++;
+            }
+
+            // Aplica no estado local
+            keysToDelete.forEach(function (k) {
+              if (!upserts.some(function (u) { return u.key === k; })) {
+                collected.delete(k);
+                collectedQty.delete(k);
+              }
+            });
+            upserts.forEach(function (u) {
+              collected.add(u.key);
+              collectedQty.set(u.key, { qty: u.qty, origins: u.origins });
+            });
+
+            // Persiste no Supabase (se logado e não for DEMO)
+            if (!DEMO && loggedIn()) {
+              var realDeletes = keysToDelete.filter(function (k) {
+                return !upserts.some(function (u) { return u.key === k; });
+              });
+              if (realDeletes.length) {
+                await sbClient.from('collection').delete().eq('user_id', uid()).in('slot_key', realDeletes);
+              }
+              if (upserts.length) {
+                await sbClient.from('collection').upsert(upserts.map(function (u) {
+                  return { slot_key: u.key, user_id: uid(), quantity: u.qty, origins: u.origins };
+                }), { onConflict: 'user_id,slot_key' });
+              }
+            }
+
             lastManualSaveTs = Date.now();
             closeSheet();
             dropMultiProg();
@@ -6658,12 +6431,26 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
         }
       });
 
+      function registerSharedManualSlot(slotKeyStr, qtyVal, originsVal) {
+        if (!slotKeyStr) return;
+        var k = String(slotKeyStr);
+        registerSlot(k, qtyVal, originsVal);
+
+        // Se vier como "mcb-<idOriginal>:<resto>", também espelha como "mcb-shared:<resto>"
+        var m = k.match(/^mcb-([^:]+):(.+)$/);
+        if (m && m[1] !== 'shared') {
+          registerSlot('mcb-shared:' + m[2], qtyVal, originsVal);
+        }
+      }
+
       // 2. Se a RPC também retornar registros detalhados (slots / collection / items / slot_details), mescla quantidade e origins (qualidade e lotes)
       var richList = row.slots || row.collection || row.items || row.slot_details || [];
       if (Array.isArray(richList)) {
         richList.forEach(function (it) {
           if (!it || typeof it !== 'object') return;
-          registerSlot(it.slot_key || it.key, it.quantity != null ? it.quantity : it.qty, it.origins);
+          var rk = it.slot_key || it.key;
+          var rfn = String(rk || '').indexOf('mcb-') === 0 ? registerSharedManualSlot : registerSlot;
+          rfn(rk, it.quantity != null ? it.quantity : it.qty, it.origins);
         });
       }
 
@@ -6672,15 +6459,34 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
       var hasCards = Array.isArray(ids) && ids.length > 0;
       var isDexShare = hasCards && ids.some(function (x) { return x && (x.dex != null || x.empty || x._dex_meta); });
       var metaItem = hasCards ? ids.filter(function (x) { return x && x._manual_meta; })[0] : null;
-var dexMetaItem = hasCards ? ids.filter(function (x) { return x && x._dex_meta; })[0] : null;
-var isFormasShare = isDexShare && ((dexMetaItem && dexMetaItem.formas) || ids.some(function (x) { return x && x.formId; }));
+      var dexMetaItem = hasCards ? ids.filter(function (x) { return x && x._dex_meta; })[0] : null;
+      var isFormasShare = isDexShare && ((dexMetaItem && dexMetaItem.formas) || ids.some(function (x) { return x && x.formId; }));
 
-      var sharedManualOwned = {};
-      if (metaItem && metaItem.owned && typeof metaItem.owned === 'object') {
-        Object.keys(metaItem.owned).forEach(function (k) {
-          var suffix = String(k).replace(/^mcb:[^:]+:/, '');
-          sharedManualOwned['mcb:shared:' + suffix] = metaItem.owned[k];
-        });
+      // 3. Lê metaItem.owned (array ou mapa de chaves mcb-<bid>:...)
+      if (metaItem && metaItem.owned) {
+        if (Array.isArray(metaItem.owned)) {
+          metaItem.owned.forEach(function (it) {
+            if (typeof it === 'string') {
+              registerSharedManualSlot(it, 1, []);
+            } else if (it && typeof it === 'object') {
+              registerSharedManualSlot(it.slot_key || it.key, it.quantity != null ? it.quantity : it.qty, it.origins);
+            }
+          });
+        } else if (typeof metaItem.owned === 'object') {
+          Object.keys(metaItem.owned).forEach(function (k) {
+            var val = metaItem.owned[k];
+            if (val && typeof val === 'object') {
+              registerSharedManualSlot(k, val.quantity != null ? val.quantity : val.qty, val.origins);
+            } else {
+              registerSharedManualSlot(k, val, []);
+            }
+          });
+        }
+      }
+
+      var manualCfg = { type: 'manual' };
+      if (metaItem && metaItem.progMode) {
+        manualCfg.progMode = metaItem.progMode;
       }
 
       var dexFromVal = 1, dexToVal = 1025;
@@ -6703,7 +6509,7 @@ var isFormasShare = isDexShare && ((dexMetaItem && dexMetaItem.formas) || ids.so
         emoji: isFormasShare ? '✨' : isDexShare ? '🌐' : '📚',
         filter_config: isDexShare
           ? (isFormasShare ? { type: 'formasdex' } : { type: 'masterdex', dexFrom: dexFromVal, dexTo: dexToVal })
-          : { type: 'manual', manual_owned: sharedManualOwned },
+          : manualCfg,
         card_ids: ids.filter(function (x) { return x && !x.empty && !x._manual_meta && !x._dex_meta && x.set; })
       } : null;
 
@@ -6871,8 +6677,7 @@ function hasAnySlotQueueBusy() {
       var cbs = (typeof customBinders !== 'undefined' && Array.isArray(customBinders)) ? customBinders : [];
       var cbSig = cbs.map(function (b) {
         var len = Array.isArray(b.card_ids) ? b.card_ids.length : (Array.isArray(b.pages) ? b.pages.length : 0);
-        var mLen = (b.filter_config && b.filter_config.manual_owned) ? Object.keys(b.filter_config.manual_owned).length : 0;
-        return b.id + ':' + (b.name || '') + ':' + len + ':' + mLen;
+        return b.id + ':' + (b.name || '') + ':' + len;
       }).join('|');
       var mapKeys = 0;
       var loadedCards = 0;
