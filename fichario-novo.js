@@ -4719,6 +4719,15 @@ var shareCards = cbRefs();
     return items;
   }
 
+  function calcSquareGridCols(totalItems) {
+    if (totalItems <= 1) return 1;
+    if (totalItems === 2) return 2;
+    if (totalItems <= 4) return 2;
+    // Compensa a altura maior da carta (~1.57x a largura) para aproximar largura e altura do canvas (1:1)
+    var idealCols = Math.round(Math.sqrt(totalItems * 1.45));
+    return Math.max(3, Math.min(12, idealCols));
+  }
+
   function doShareImg() {
     var cat = SET_CATALOG.filter(function (x) { return x.id === setKey(st.set); })[0] || {};
     var title = (isDex(st.set) || isCb(st.set) || isPk(st.set)) && cur.binder
@@ -4727,20 +4736,12 @@ var shareCards = cbRefs();
 
     var html =
       '<div class="fn-form">' +
-        '<p class="fn-note">Gera uma imagem única em alta qualidade com as cartas de <b>' + esc(title) + '</b> (como uma folha de fichário).</p>' +
+        '<p class="fn-note">Gera uma imagem única em alta qualidade com as cartas de <b>' + esc(title) + '</b> em grade quadrada automática.</p>' +
         '<label>Quais cartas incluir' +
           '<select id="fn-simg-filter">' +
             '<option value="miss"' + (st.status === 'miss' ? ' selected' : '') + '>🔍 Só faltantes</option>' +
             '<option value="have"' + (st.status === 'have' ? ' selected' : '') + '>✅ Só coletadas</option>' +
             '<option value="all"' + (st.status === 'all' ? ' selected' : '') + '>📚 Todas (coletadas e faltantes)</option>' +
-          '</select>' +
-        '</label>' +
-        '<label>Colunas na grade' +
-          '<select id="fn-simg-cols">' +
-            '<option value="3">3 colunas (ideal para poucas cartas)</option>' +
-            '<option value="4" selected>4 colunas (padrão fichário)</option>' +
-            '<option value="5">5 colunas</option>' +
-            '<option value="6">6 colunas (fichários grandes)</option>' +
           '</select>' +
         '</label>' +
         '<div class="fn-warn" id="fn-simg-info"></div>' +
@@ -4758,14 +4759,16 @@ var shareCards = cbRefs();
         info.innerHTML = 'Nenhuma carta encontrada neste filtro.';
         go.disabled = true;
       } else {
-        info.innerHTML = 'Serão renderizadas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') + ' na imagem.';
+        var autoCols = calcSquareGridCols(list.length);
+        var autoRows = Math.ceil(list.length / autoCols);
+        info.innerHTML = 'Serão renderizadas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') +
+          ' (grade automática <b>' + autoCols + '×' + autoRows + '</b>).';
         go.disabled = false;
       }
     };
     $('#fn-simg-filter').addEventListener('change', upd);
     upd();
   }
-
   function toCorsSafeCanvasUrl(url) {
     if (!url) return '';
     // URLs relativas, data: ou blob: já estão na mesma origem
@@ -4821,14 +4824,14 @@ var shareCards = cbRefs();
 
   async function runShareImg() {
     var filterSel = $('#fn-simg-filter');
-    var colsSel = $('#fn-simg-cols');
     var go = $('#fn-simg-go');
-    if (!filterSel || !colsSel || !go) return;
+    if (!filterSel || !go) return;
 
     var mode = filterSel.value;
-    var cols = Math.max(2, Math.min(8, Number(colsSel.value) || 4));
     var items = collectItemsForImage(mode);
     if (!items.length) { toast('Nenhuma carta para gerar.'); return; }
+
+    var cols = calcSquareGridCols(items.length);
 
     go.disabled = true;
     go.textContent = 'Carregando imagens (0/' + items.length + ')…';
@@ -4849,7 +4852,7 @@ var shareCards = cbRefs();
 
       go.textContent = 'Montando grade…';
 
-      // Dimensões base da grade (proporção e espaçamento com maior respiro)
+      // Dimensões base da grade (proporção mais quadrada e espaçamento com maior respiro)
       var pad = 36;
       var headerH = 88;
       var footerH = 44;
@@ -4860,16 +4863,18 @@ var shareCards = cbRefs();
 
       var rows = Math.ceil(items.length / cols);
 
-      // Protege contra limite máximo de altura do <canvas> em navegadores (16384px no Safari/Chrome mobile)
-      var maxCanvasH = 15000;
+      // Protege contra limite máximo de largura/altura do <canvas> em navegadores
+      var maxCanvasSide = 15000;
       var estCellH = Math.round(cardW * 1.395) + labelH;
+      var estCw = pad * 2 + cols * cardW + (cols - 1) * gapX;
       var estCh = headerH + rows * estCellH + (rows - 1) * gapY + footerH;
-      if (estCh > maxCanvasH && rows > 0) {
-        var availForRows = maxCanvasH - headerH - footerH - (rows - 1) * gapY;
-        var maxCellH = Math.max(80, Math.floor(availForRows / rows));
-        cardW = Math.max(54, Math.floor((maxCellH - labelH) / 1.395));
-        gapX = Math.max(8, Math.round(gapX * (cardW / 200)));
-        gapY = Math.max(10, Math.round(gapY * (cardW / 200)));
+      var maxEst = Math.max(estCw, estCh);
+
+      if (maxEst > maxCanvasSide && rows > 0 && cols > 0) {
+        var scale = maxCanvasSide / maxEst;
+        cardW = Math.max(54, Math.floor(cardW * scale));
+        gapX = Math.max(8, Math.round(gapX * scale));
+        gapY = Math.max(10, Math.round(gapY * scale));
       }
 
       var cardImgH = Math.round(cardW * 1.395); // Proporção padrão carta Pokémon (63x88mm)
