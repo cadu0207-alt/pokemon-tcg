@@ -4849,14 +4849,14 @@ var shareCards = cbRefs();
 
       go.textContent = 'Montando grade…';
 
-      // Dimensões base da grade (estilo folha de fichário)
-      var pad = 28;
-      var headerH = 82;
-      var footerH = 38;
-      var gapX = 14;
-      var gapY = 18;
-      var cardW = 180;
-      var labelH = 34;
+      // Dimensões base da grade (proporção e espaçamento com maior respiro)
+      var pad = 36;
+      var headerH = 88;
+      var footerH = 44;
+      var gapX = 24;
+      var gapY = 28;
+      var cardW = 200;
+      var labelH = 36;
 
       var rows = Math.ceil(items.length / cols);
 
@@ -4868,8 +4868,8 @@ var shareCards = cbRefs();
         var availForRows = maxCanvasH - headerH - footerH - (rows - 1) * gapY;
         var maxCellH = Math.max(80, Math.floor(availForRows / rows));
         cardW = Math.max(54, Math.floor((maxCellH - labelH) / 1.395));
-        gapX = Math.max(6, Math.round(gapX * (cardW / 180)));
-        gapY = Math.max(8, Math.round(gapY * (cardW / 180)));
+        gapX = Math.max(8, Math.round(gapX * (cardW / 200)));
+        gapY = Math.max(10, Math.round(gapY * (cardW / 200)));
       }
 
       var cardImgH = Math.round(cardW * 1.395); // Proporção padrão carta Pokémon (63x88mm)
