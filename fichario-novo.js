@@ -1839,6 +1839,7 @@ function hasRef(b, sid, n, lang) {
 
     sids.forEach(function (sid) {
       var setLabel = setLabelOf(sid);
+      var setCode = setLabel.split('—')[0].trim();
       var sd = setData(sid);
       var nativeSecs = (sd && Array.isArray(sd.sections)) ? sd.sections : [];
 
@@ -1848,7 +1849,7 @@ function hasRef(b, sid, n, lang) {
         nativeSecs.forEach(function (sec) {
           var subTitle = secKey(sec.lbl);
           var lbl = multiSet
-            ? (setLabel + (subTitle ? ' · ' + subTitle : ''))
+            ? (setCode + ' · ' + (subTitle || setLabel))
             : (subTitle || setLabel);
 
           out.push({
