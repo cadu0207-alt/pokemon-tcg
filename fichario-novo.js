@@ -5322,7 +5322,8 @@ var shareCards = cbRefs();
       var r = $('#fn-bulk-r').value, n = 0, cards = 0;
       cardsList.filter(bulkMatch(r)).forEach(function (c) {
         var t = 0, mkKey = bulkSlotKey(st.set, c, bid);
-        slotsOf(st.set, c).forEach(function (x) { if (!has(mkKey(x.ver))) t++; });
+        var slotSetId = isDex(st.set) ? (c._set || sidOf(st.set, c)) : st.set;
+        slotsOf(slotSetId, c).forEach(function (x) { if (!has(mkKey(x.ver))) t++; });
         if (t) cards++; n += t;
       });
       $('#fn-bulk-info').innerHTML = n ? 'Vai marcar <b>' + n + (n > 1 ? ' versões' : ' versão') + '</b> em <b>' + cards + ' ' + (cards > 1 ? itemLabelPl : itemLabel) + '</b> como coletadas (1 cópia cada). Só as cartas que estão visíveis agora, respeitando busca e filtros.' : 'Todas as cartas visíveis dessa opção já estão marcadas.';
@@ -5332,7 +5333,10 @@ var shareCards = cbRefs();
   }
   function scopePrefix(setId, binderObj) {
     if ((typeof isFavBinder === 'function' && isFavBinder(binderObj)) || String(setId) === 'fav') return 'fav:';
-    if (isDex(setId)) return 'dex:' + ((binderObj && binderObj.id) || String(setId).replace(/^dex:/, '') || 'shared') + ':';
+    if (isDex(setId)) {
+      var dBid = (binderObj && binderObj.id) || String(setId).replace(/^dex:/, '') || 'shared';
+      return 'dex-' + dBid + '@';
+    }
     if (isCb(setId)) return 'cb:' + ((binderObj && binderObj.id) || String(setId).replace(/^cb:/, '') || 'shared') + ':';
     return 'col:' + setKey(setId) + ':';
   }
@@ -5345,11 +5349,14 @@ var shareCards = cbRefs();
     return baseKey.indexOf(pfx) === 0 ? baseKey : (pfx + baseKey);
   }
 
-function bulkSlotKey(id, c, bid) {
+  function bulkSlotKey(id, c, bid) {
     var sid = c._set || sidOf(id, c);
     return function (ver) {
       if (isDex(id)) {
-        return resolveDexKey(bid, sid, c.n, ver, c._formId) || scopedSlotKey(id, c, ver, cur.binder);
+        var existing = resolveDexKey(bid, sid, c.n, ver, c._formId);
+        if (existing) return existing;
+        var formTag = c._formId ? ('#' + c._formId) : '';
+        return 'dex-' + bid + '@' + sid + ':' + c.n + formTag + ':' + ver;
       }
       return scopedSlotKey(id, c, ver, cur.binder);
     };
@@ -5385,10 +5392,11 @@ async function runBulk() {
     }
 
     try {
-      var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
+    var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
       bulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
         var mkKey = bulkSlotKey(id, c, bid);
-        slotsOf(id, c).forEach(function (x) {
+        var slotSetId = isDex(id) ? (c._set || sidOf(id, c)) : id;
+        slotsOf(slotSetId, c).forEach(function (x) {
           var k = mkKey(x.ver);
           if (k && !seen[k] && !has(k)) { seen[k] = true; keys.push(k); }
         });
