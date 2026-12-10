@@ -470,27 +470,7 @@ function applyManualBinderLocal(b, nextMap) {
 }
 
 async function persistManualFilterConfig(target, nextCfg) {
-  try {
-    if (DEMO) {
-      return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
-    }
-    if (typeof sbClient !== 'undefined' && sbClient && loggedIn()) {
-      var res = await sbClient
-        .from('custom_binders')
-        .update({ filter_config: nextCfg })
-        .eq('id', target.id)
-        .eq('user_id', uid())
-        .select('*')
-        .single();
-      if (!res.error && res.data) {
-        return res.data;
-      }
-    }
-    return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
-  } catch (e) {
-    console.error('[persistManualFilterConfig]', e);
-    return null;
-  }
+  return await persistCustomBinder(Object.assign({}, target, { filter_config: nextCfg }));
 }
 
 function flushManualBinderQueue(bid) {
@@ -587,73 +567,6 @@ function has(key) {
   if (DEMO) return demoSet.has(key);
   if (SHARE) return SHARE.keys.has(key);
   return typeof collected !== 'undefined' && collected.has(key);
-}
-
-async function waitManualQueueIdle(bid) {
-  var q = manualSaveQueues[bid];
-  if (!q) return;
-  var tries = 0;
-  while (q.inFlight && tries < 60) {
-    await new Promise(function (r) { setTimeout(r, 50); });
-    tries++;
-  }
-}
-
-async function saveManualMapBatch(b, nextMap) {
-  if (!b || SHARE) return null;
-  var bid = String(b.id);
-
-  // Aguarda qualquer clique avulso que ainda esteja em voo para não sobrescrever o lote
-  await waitManualQueueIdle(bid);
-
-  var latest = anyCustomBinderById(bid) || b;
-  var prevMap = Object.assign({}, manualMapOf(latest));
-  var cleanNextMap = Object.assign({}, nextMap);
-
-  if (!manualSaveQueues[bid]) {
-    manualSaveQueues[bid] = { inFlight: false, dirty: false, lastConfirmedMap: prevMap };
-  }
-  manualSaveQueues[bid].dirty = false;
-  manualSaveQueues[bid].inFlight = true;
-
-  try {
-    applyManualBinderLocal(latest, cleanNextMap);
-    var nextCfg = Object.assign({}, latest.filter_config || {}, { manual_owned: cleanNextMap });
-
-    var saved = await persistManualFilterConfig(latest, nextCfg);
-    lastManualSaveTs = Date.now();
-
-    if (saved) {
-      manualOwnedMemory[bid] = Object.assign({}, cleanNextMap);
-      manualSaveQueues[bid].lastConfirmedMap = Object.assign({}, cleanNextMap);
-
-      var freshest = anyCustomBinderById(bid) || latest;
-      var merged = Object.assign({}, freshest, saved, {
-        filter_config: Object.assign(
-          {},
-          freshest.filter_config || {},
-          (saved && saved.filter_config) || {},
-          { manual_owned: manualOwnedMemory[bid] }
-        )
-      });
-      if (!DEMO && typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
-        var idx = customBinders.findIndex(function (x) { return String(x.id) === bid; });
-        if (idx >= 0) customBinders[idx] = merged;
-      }
-      if (cur.binder && String(cur.binder.id) === bid) {
-        cur.binder = merged;
-      }
-      return merged;
-    } else {
-      applyManualBinderLocal(latest, prevMap);
-      return null;
-    }
-  } finally {
-    manualSaveQueues[bid].inFlight = false;
-    if (manualSaveQueues[bid].dirty) {
-      flushManualBinderQueue(bid);
-    }
-  }
 }
 
 function entryOf(key) {
@@ -1764,9 +1677,8 @@ var DEX_GEN_FALLBACK = [
       }
       var nb = Object.assign({}, b, { card_ids: ids });
       if (!DEMO) {
-        var saved = await saveCustomBinder(nb);
+        var saved = await persistCustomBinder(nb);
         if (!saved) { toast('Não foi possível salvar. Tente de novo.'); return; }
-        var i = (customBinders || []).findIndex(function (x) { return x.id === b.id; }); if (i >= 0) customBinders[i] = nb;
       } else demoBinders[0] = nb;
       closeSheet(); picker = null; dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide();
       toast(set ? 'Carta da vaga atualizada.' : 'Vaga sem carta.');
@@ -1851,18 +1763,9 @@ function hasRef(b, sid, n, lang) {
       return r.set === sid && String(r.n) === String(n) && normCardLang(sid, r.lang) === targetLang;
     });
   } 
- async function cbSave(p) {
+async function cbSave(p) {
     try {
-      if (DEMO) {
-        var isP = p.filter_config && p.filter_config.type === 'pokemon', arr = isP ? (pkBinders(), demoPk) : demoCb;
-        if (!p.id) { p = Object.assign({}, p, { id: 'demo' + (++demoSeq), created_at: new Date().toISOString() }); arr.unshift(p); }
-        else { var i = arr.findIndex(function (x) { return x.id === p.id; }); if (i >= 0) arr[i] = p; }
-        return p;
-      }
-      if (typeof saveCustomBinder !== 'function') return null;
-      var res = await saveCustomBinder(p);
-      if (res && !res.created_at) res.created_at = p.created_at || new Date().toISOString();
-      return res;
+      return await persistCustomBinder(p);
     } catch (e) {
       console.error('[cbSave]', e);
       return null;
@@ -3417,12 +3320,10 @@ async function runUndoBatchRemove() {
         var di = (demoBinders || []).findIndex(function (x) { return String(x.id) === String(b.id); });
         if (di >= 0) demoBinders[di] = nb;
       } else {
-  var saved = await saveCustomBinder(nb);
-  if (!saved) { toast('Não foi possível salvar. Tente de novo.'); return; }
-  var ci = (customBinders || []).findIndex(function (x) { return String(x.id) === String(b.id); });
-  if (ci >= 0) customBinders[ci] = nb;
-}
-closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide(); toast(added + ' vaga' + (added > 1 ? 's preenchidas.' : ' preenchida.'));
+        var saved = await persistCustomBinder(nb);
+        if (!saved) { toast('Não foi possível salvar. Tente de novo.'); return; }
+      }
+      closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide(); toast(added + ' vaga' + (added > 1 ? 's preenchidas.' : ' preenchida.'));
     } finally { dexBusy = false; }
   }
 
@@ -6501,20 +6402,19 @@ function openBlocks() {
               var rSlotKey = r.formId ? String(r.formId) : String(r.dex);
               return rSlotKey !== targetSlotKey;
             });
-            var nb = Object.assign({}, b, { card_ids: idsDex });
+           var nb = Object.assign({}, b, { card_ids: idsDex });
             if (!DEMO) {
-              var savedDex = await saveCustomBinder(nb);
+              var savedDex = await persistCustomBinder(nb);
               if (!savedDex) {
                 toast('Não foi possível salvar. Tente de novo.');
                 return;
               }
-              var idxB = (customBinders || []).findIndex(function (x) { return String(x.id) === String(b.id); });
-              if (idxB >= 0) customBinders[idxB] = nb;
             } else if (Array.isArray(demoBinders) && demoBinders[0]) {
               demoBinders[0] = nb;
             }
             closeSheet();
-            progCache = {};
+            clearProgFor(id);
+            dropMultiProg();
             loadCur();
             renderHero();
             renderBody();
@@ -6907,6 +6807,64 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
  });
   }
 
+async function persistCustomBinder(nb) {
+  if (!nb || !nb.id) return false;
+
+  if (DEMO) {
+    if (typeof cbApplyLocal === 'function') cbApplyLocal(nb);
+    return true;
+  }
+
+  if (!loggedIn() || typeof sbClient === 'undefined' || !sbClient) return false;
+
+  try {
+    var payload = {
+      name: nb.name,
+      emoji: nb.emoji || '📚',
+      filter_config: nb.filter_config || {},
+      card_ids: Array.isArray(nb.card_ids) ? nb.card_ids : []
+    };
+    if (nb.pages !== undefined) payload.pages = nb.pages;
+
+    var res = await sbClient
+      .from('custom_binders')
+      .update(payload)
+      .eq('id', nb.id)
+      .eq('user_id', uid())
+      .select()
+      .single();
+
+    if (res.error) {
+      if (payload.pages !== undefined) {
+        delete payload.pages;
+        var retry = await sbClient
+          .from('custom_binders')
+          .update(payload)
+          .eq('id', nb.id)
+          .eq('user_id', uid())
+          .select()
+          .single();
+        if (retry.error) {
+          console.error('[fichario] erro no retry ao salvar custom_binders:', retry.error);
+          return false;
+        }
+        var mergedRetry = Object.assign({}, nb, retry.data || {});
+        if (typeof cbApplyLocal === 'function') cbApplyLocal(mergedRetry);
+        return true;
+      }
+      console.error('[fichario] erro ao salvar custom_binders:', res.error);
+      return false;
+    }
+
+    var merged = Object.assign({}, nb, res.data || {});
+    if (typeof cbApplyLocal === 'function') cbApplyLocal(merged);
+    return true;
+  } catch (err) {
+    console.error('[fichario] exceção em persistCustomBinder:', err);
+    return false;
+  }
+}
+
   // ── carregamento de link compartilhado (?s=token) ──────────
   async function loadShare(tok) {
     try {
@@ -7050,14 +7008,21 @@ function hasAnySlotQueueBusy() {
   });
 }
 
- function onData() {
-  clearTimeout(dataT);
-  dataT = setTimeout(function () {
-    if (new URLSearchParams(location.search).get('s') && !SHARE) return;
-    if (cbBusy || dexBusy || hasAnyManualQueueBusy() || hasAnySlotQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; })) return;
+function onData() {
+    clearTimeout(dataT);
+    dataT = setTimeout(function () {
+      if (new URLSearchParams(location.search).get('s') && !SHARE) return;
+      if (cbBusy || dexBusy || hasAnyManualQueueBusy() || hasAnySlotQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; })) return;
       if (Date.now() - lastManualSaveTs < 1500) return;
       banner();
-      if (engineReady()) { cleanupAndEnsureNatDex(); resetDexIconCache(); progCache = {}; loadCur(); renderHero(); renderBody(); renderSide(); }
+      if (engineReady()) {
+        resetDexIconCache();
+        progCache = {};
+        loadCur();
+        renderHero();
+        renderBody();
+        renderSide();
+      }
     }, 60);
   }
  // FAB para criação de fichários ───────────────────────────────
@@ -7102,25 +7067,16 @@ function hasAnySlotQueueBusy() {
     var bindersFetchedForUid = null;
     var bindersFetching = false;
 
-    async function ensureCustomBindersLoaded(force) {
+async function ensureCustomBindersLoaded(force) {
       if (DEMO || SHARE || !loggedIn() || bindersFetching) return;
       var currentUid = uid();
       if (!currentUid) return;
-
-      var alreadyHas = typeof customBinders !== 'undefined' && Array.isArray(customBinders) && customBinders.length > 0;
-      if (!force && alreadyHas) return;
       if (!force && bindersFetchedForUid === currentUid) return;
+      if (hasAnyManualQueueBusy() || cbBusy || dexBusy) return;
 
       bindersFetching = true;
       try {
-        // Tenta primeiro a função nativa do app.js, se existir
-        if (typeof loadCustomBinders === 'function') {
-          await Promise.resolve(loadCustomBinders());
-        }
-
-        // Se ainda estiver vazio (ex.: app.js não carregou nesta página), busca direto no Supabase
-        var stillEmpty = typeof customBinders === 'undefined' || !Array.isArray(customBinders) || customBinders.length === 0;
-        if (stillEmpty && typeof sbClient !== 'undefined' && sbClient) {
+        if (typeof sbClient !== 'undefined' && sbClient) {
           var res = await sbClient
             .from('custom_binders')
             .select('*')
@@ -7134,14 +7090,22 @@ function hasAnySlotQueueBusy() {
             } else {
               window.customBinders = res.data;
             }
+
+            bindersFetchedForUid = currentUid;
+            if (typeof cleanupAndEnsureNatDex === 'function') {
+              await Promise.resolve(cleanupAndEnsureNatDex());
+            }
+            progCache = {};
+            renderAll();
+            return;
           }
         }
 
-        bindersFetchedForUid = currentUid;
-        progCache = {};
-        renderAll();
-        if (typeof customBinders !== 'undefined' && customBinders.length > 0) {
-          cleanupAndEnsureNatDex();
+        if (typeof loadCustomBinders === 'function') {
+          await Promise.resolve(loadCustomBinders());
+          bindersFetchedForUid = currentUid;
+          progCache = {};
+          renderAll();
         }
       } catch (e) {
         console.error('[fichario] erro ao carregar fichários:', e);
@@ -7210,10 +7174,12 @@ function hasAnySlotQueueBusy() {
 
     // Também escuta mudança de sessão do Supabase (essencial no reload da página)
   try {
-      if (typeof sbClient !== 'undefined' && sbClient && sbClient.auth && typeof sbClient.auth.onAuthStateChange === 'function') {
+     if (typeof sbClient !== 'undefined' && sbClient && sbClient.auth && typeof sbClient.auth.onAuthStateChange === 'function') {
         sbClient.auth.onAuthStateChange(function (_event, session) {
           if (session && session.user) {
-            bindersFetchedForUid = null;
+            if (!hasActiveBusy()) {
+              bindersFetchedForUid = null;
+            }
             syncTick();
           }
         });
