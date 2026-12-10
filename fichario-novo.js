@@ -910,6 +910,12 @@ function keyOf(id, c, ver) {
 
   function setTotalOf(sid) {
     var key = setKey(sid);
+    // total impresso na carta (set_totais.js); null = a carta não imprime total, então mostra só o número
+    var impresso = window.SET_PRINTED_TOTAL;
+    if (impresso) {
+      if (impresso.hasOwnProperty(sid)) return impresso[sid] ? String(impresso[sid]) : '';
+      if (impresso.hasOwnProperty(key)) return impresso[key] ? String(impresso[key]) : '';
+    }
     var meta = (typeof SET_META !== 'undefined' && SET_META && SET_META[key]) || {};
     var cat = (typeof SET_CATALOG !== 'undefined' && Array.isArray(SET_CATALOG))
       ? (SET_CATALOG.filter(function (x) { return x.id === sid || x.id === key; })[0] || {})
@@ -964,6 +970,9 @@ function keyOf(id, c, ver) {
     var tot = setTotalOf(sid);
     var totPad = tot ? padLigaNum(tot, 3) : '';
     var numPad = padLigaNum(raw, totPad ? totPad.length : 3);
+    // galerias imprimem o prefixo nos dois lados: TG01/TG30, GG01/GG70, SV001/SV122
+    var gal = /^(TG|GG|SV)(\d+)$/i.exec(raw);
+    if (gal && tot) totPad = gal[1] + padLigaNum(tot, gal[2].length).slice(-gal[2].length);
 
     return totPad ? '(' + numPad + '/' + totPad + ')' : '(' + numPad + ')';
   }
@@ -5470,10 +5479,24 @@ function bulkSlotKey(id, c, bid) {
       $('#fn-unbulk-info').innerHTML = n
         ? 'Vai desmarcar <b>' + n + (n > 1 ? ' versões' : ' versão') + '</b> em <b>' + cards + ' ' + (cards > 1 ? itemLabelPl : itemLabel) + '</b>. Só o que está visível agora, respeitando busca e filtros.'
         : 'Nenhuma ' + itemLabel + ' visível dessa opção está marcada como coletada.';
-      $('#fn-unbulk-go').disabled = !n;
+      var go = $('#fn-unbulk-go');
+      go.disabled = !n; go.dataset.n = n; go.textContent = 'Desmarcar como coletadas'; delete go.dataset.confirmar; // trocou a opção: pede confirmação de novo
     };
     $('#fn-unbulk-r').addEventListener('change', upd);
     upd();
+  }
+
+  // 1º toque só pergunta; o 2º desmarca. O intervalo evita que um toque duplo confirme sozinho.
+  function confirmUnbulk(bt) {
+    if (!bt.dataset.confirmar) {
+      var n = Number(bt.dataset.n) || 0;
+      bt.dataset.confirmar = Date.now();
+      bt.textContent = 'Sim, desmarcar ' + n + (n === 1 ? ' versão' : ' versões');
+      $('#fn-unbulk-info').innerHTML = '<b>Tem certeza?</b> ' + n + (n === 1 ? ' versão vai ser desmarcada' : ' versões vão ser desmarcadas') + '. Depois de fechar a próxima janela não dá mais para desfazer.';
+      return;
+    }
+    if (Date.now() - Number(bt.dataset.confirmar) < 600) return;
+    runUnbulk();
   }
 
   async function runUnbulk() {
@@ -6574,7 +6597,7 @@ function openBlocks() {
         else if (a === 'bulkrun') runBulk();
         else if (a === 'bulkundo') runUndoBulk();
         else if (a === 'unbulk') doUnbulk();
-        else if (a === 'unbulkrun') runUnbulk();
+        else if (a === 'unbulkrun') confirmUnbulk(t);
         else if (a === 'unbulkundo') runUndoUnbulk();
         else if (a === 'bulkcond') doBulkCond();
         else if (a === 'bulkcondrun') runBulkCond();
