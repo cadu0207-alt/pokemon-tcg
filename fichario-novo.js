@@ -908,23 +908,6 @@ function keyOf(id, c, ver) {
     };
   }
 
-  function setTotalOf(sid) {
-    var key = setKey(sid);
-    var meta = (typeof SET_META !== 'undefined' && SET_META && SET_META[key]) || {};
-    var tot = meta.total || meta.cardCount || meta.baseCount;
-    if (tot != null && tot !== '') {
-      var cleanTot = String(tot).split('/')[0];
-      return normalizeCardNumToken(cleanTot);
-    }
-    try {
-      if (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP[sid]) {
-        var arr = SET_CARDS_MAP[sid]() || [];
-        if (arr.length) return normalizeCardNumToken(arr.length);
-      }
-    } catch (e) { }
-    return '';
-  }
-
   function padLigaNum(val, minDigits) {
     var s = String(val == null ? '' : val).replace(/^#/, '').trim();
     if (!s) return '';
@@ -939,7 +922,7 @@ function keyOf(id, c, ver) {
     return s;
   }
 
-  function cardNumFmt(c, idOpt) {
+ function cardNumFmt(c, idOpt) {
     if (!c || c.n == null) return '';
     var raw = String(c.n).replace(/^#/, '').trim();
     if (!raw) return '';
@@ -947,10 +930,34 @@ function keyOf(id, c, ver) {
 
     var sid = c._set || c._setId || idOpt || st.set;
     var tot = setTotalOf(sid);
-    var totPad = tot ? padLigaNum(tot, 3) : '';
-    var numPad = padLigaNum(raw, totPad ? totPad.length : 3);
 
-    return totPad ? '(' + numPad + '/' + totPad + ')' : '(' + numPad + ')';
+    // Se setTotalOf ainda não encontrou (ou retornou maior que o base set explícito),
+    // calcula o maior número entre as cartas com base !== false
+    try {
+      if (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP[sid]) {
+        var arr = SET_CARDS_MAP[sid]() || [];
+        var hasExplicitSec = arr.some(function (x) { return x && x.base === false; });
+        if (hasExplicitSec) {
+          var maxBase = 0;
+          arr.forEach(function (x) {
+            if (!x || x.base === false) return;
+            var num = parseInt(String(x.n || '').replace(/\D+/g, ''), 10);
+            if (isFinite(num) && num > maxBase) maxBase = num;
+          });
+          if (maxBase > 0) tot = String(maxBase);
+        }
+      }
+    } catch (e) { }
+
+    // Preserva prefixos especiais (ex.: TG01, GG15, SV045) sem adicionar "/217" indevido
+    var isPureDigits = /^\d+$/.test(raw);
+    if (tot && isPureDigits) {
+      var totPad = padLigaNum(tot, 3);
+      var numPad = padLigaNum(raw, totPad.length);
+      return '(' + numPad + '/' + totPad + ')';
+    }
+
+    return '(' + padLigaNum(raw, 3) + ')';
   }
 
   function matchCardSearch(parsed, hayText, cardNum, setTotalOpt) {
@@ -4759,7 +4766,8 @@ var shareCards = cbRefs();
     });
     return items;
   }
-  function calcSquareGridCols(totalItems) {
+
+function calcSquareGridCols(totalItems) {
     if (totalItems <= 1) return 1;
     if (totalItems === 2) return 2;
     if (totalItems <= 4) return 2;
