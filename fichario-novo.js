@@ -4774,7 +4774,7 @@ var shareCards = cbRefs();
     });
     return items;
   }
-
+	
 	function calcSquareGridCols(totalItems) {
     if (totalItems <= 1) return 1;
     if (totalItems === 2) return 2;
@@ -4811,7 +4811,10 @@ var shareCards = cbRefs();
           '</label>' +
         '</div>' +
         '<div class="fn-warn" id="fn-simg-info"></div>' +
-        '<button type="button" class="fn-btn" id="fn-simg-go" data-act="shareimgrun">' + I('image', 14) + ' Gerar imagem</button>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+          '<button type="button" class="fn-btn" id="fn-simg-go" data-act="shareimgrun">' + I('download', 14) + ' Baixar PNG</button>' +
+          '<button type="button" class="fn-btn is-alt" id="fn-simg-copy" data-act="shareimgcopy">' + I('copy', 14) + ' Copiar imagem</button>' +
+        '</div>' +
       '</div>';
 
     openSheet(html, 'Gerar imagem do fichário');
@@ -4830,15 +4833,18 @@ var shareCards = cbRefs();
       if (qtyChk) qtyChk.disabled = isMissOnly;
       if (condChk) condChk.disabled = isMissOnly;
 
+    var copyBtn = $('#fn-simg-copy');
       if (!list.length) {
         info.innerHTML = 'Nenhuma carta encontrada neste filtro.';
         go.disabled = true;
+        if (copyBtn) copyBtn.disabled = true;
       } else {
         var autoCols = calcSquareGridCols(list.length);
         var autoRows = Math.ceil(list.length / autoCols);
         info.innerHTML = 'Serão renderizadas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') +
           ' (grade automática <b>' + autoCols + '×' + autoRows + '</b>).';
         go.disabled = false;
+        if (copyBtn) copyBtn.disabled = false;
       }
     };
     $('#fn-simg-filter').addEventListener('change', upd);
@@ -4858,48 +4864,79 @@ var shareCards = cbRefs();
     }
   }
 
-  function withCacheBust(src) {
+  function withCorsTag(src, attempt) {
     if (!src || /^(data:|blob:)/i.test(src)) return src;
-    return src + (src.indexOf('?') >= 0 ? '&' : '?') + '_cors=1';
+    var sep = src.indexOf('?') >= 0 ? '&' : '?';
+    return attempt > 0 ? (src + sep + '_cors_retry=' + attempt) : (src + sep + '_cors=1');
   }
 
   function loadImgForCanvas(url) {
     return new Promise(function (resolve) {
       if (!url) { resolve(null); return; }
 
-      function tryLoad(src, nextFallback) {
+      function tryLoad(src, timeoutMs, nextFallback) {
+        var done = false;
         var img = new Image();
         img.crossOrigin = 'anonymous';
         img.referrerPolicy = 'no-referrer';
+
+        var timer = setTimeout(function () {
+          if (done) return;
+          done = true;
+          img.onload = img.onerror = null;
+          if (nextFallback) nextFallback();
+          else resolve(null);
+        }, timeoutMs);
+
         img.onload = function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
           if (img.naturalWidth > 0 && img.naturalHeight > 0) resolve(img);
           else if (nextFallback) nextFallback();
           else resolve(null);
         };
         img.onerror = function () {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
           if (nextFallback) nextFallback();
           else resolve(null);
         };
-        // Adiciona _cors=1 para o navegador não reaproveitar a mesma URL já em cache sem headers CORS
-        img.src = withCacheBust(src);
+        img.src = src;
       }
 
       var proxied = toCorsSafeCanvasUrl(url);
       if (proxied && proxied !== url) {
-        // 1º tenta via proxy CORS; se falhar, tenta URL original com CORS
-        tryLoad(proxied, function () {
-          tryLoad(url, null);
+        // 1º tenta via proxy CORS (timeout 6s); se falhar/atrasar, tenta URL original com CORS
+        tryLoad(withCorsTag(proxied, 0), 6000, function () {
+          tryLoad(withCorsTag(url, 1), 6000, null);
         });
       } else {
-        // Mesma origem ou relativa: carrega direto com CORS
-        tryLoad(url, null);
+        tryLoad(withCorsTag(url, 0), 6000, null);
       }
     });
   }
 
-  async function runShareImg() {
+  function triggerBlobDownload(blob, fileName) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 10000);
+  }
+
+  async function runShareImg(outputMode) {
+    var actionMode = outputMode || 'download'; // 'download' | 'copy'
     var filterSel = $('#fn-simg-filter');
     var go = $('#fn-simg-go');
+    var copyBtn = $('#fn-simg-copy');
     if (!filterSel || !go) return;
 
     var mode = filterSel.value;
@@ -5135,37 +5172,43 @@ var shareCards = cbRefs();
       ctx.font = "12px 'Space Mono', monospace";
       ctx.fillText('mydecktcg.com.br · ' + new Date().toLocaleDateString('pt-BR'), pad, ch - 24);
 
-      var blob = await new Promise(function (r) { cv.toBlob(r, 'image/png'); });
-      if (!blob) throw new Error('Falha ao exportar PNG');
+      var blob = await new Promise(function (r) {
+        try { cv.toBlob(r, 'image/png'); } catch (e) { r(null); }
+      });
+      if (!blob) throw new Error('Falha ao exportar PNG (imagem bloqueada por CORS ou canvas grande demais)');
 
       var fileName = 'mydeck-' + String(st.set).replace(/[^\w-]/g, '_') + '-' + mode + '.png';
-      closeSheet();
 
-      // Compartilhamento nativo (celular) ou download direto (desktop)
-      try {
-        var file = new File([blob], fileName, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: title + ' — MyDeck' });
+      if (actionMode === 'copy') {
+        if (navigator.clipboard && typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          closeSheet();
+          toast('Imagem copiada para a área de transferência!');
           return;
         }
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
+        // Fallback caso o navegador não suporte copiar imagem binária
+        triggerBlobDownload(blob, fileName);
+        closeSheet();
+        toast('Seu navegador não permite copiar imagem direto — baixei o PNG.');
+        return;
       }
 
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-      toast('Imagem gerada e salva!');
+      // Modo download direto (funciona tanto no desktop quanto no celular sem abrir share sheet)
+      triggerBlobDownload(blob, fileName);
+      closeSheet();
+      toast('Imagem gerada e baixada!');
     } catch (err) {
       console.error('[shareimg]', err);
       toast('Não foi possível gerar a imagem (bloqueio de imagem externa ou excesso de cartas).');
-      go.disabled = false;
-      go.innerHTML = I('image', 14) + ' Gerar imagem';
+      var icoFn = typeof I === 'function' ? I : function () { return ''; };
+      if (go && document.body.contains(go)) {
+        go.disabled = false;
+        go.innerHTML = icoFn('download', 14) + ' Baixar PNG';
+      }
+      if (copyBtn && document.body.contains(copyBtn)) {
+        copyBtn.disabled = false;
+        copyBtn.innerHTML = icoFn('copy', 14) + ' Copiar imagem';
+      }
     }
   }
   function doPrint() {
@@ -5196,16 +5239,6 @@ var shareCards = cbRefs();
       return dexVisible().map(function (x) { return x.c; }).filter(Boolean);
     }
     return cur.view || [];
-  }
-
-  function bulkSlotKey(id, c, bid) {
-    var sid = c._set || sidOf(id, c);
-    return function (ver) {
-      if (isDex(id)) {
-        return resolveDexKey(bid, sid, c.n, ver, c._formId) || keyOf(id, c, ver);
-      }
-      return keyOf(id, c, ver);
-    };
   }
 
   function doBulk() {
@@ -5247,8 +5280,20 @@ var shareCards = cbRefs();
 
   function scopedSlotKey(setId, card, ver, binderObj) {
     var baseKey = keyOf(setId, card, ver);
+    // Se keyOf já retornou uma chave canônica com escopo (mcb:, dex-, col:, fav:, cb:), preserva intacta
+    if (/^(mcb:|dex-|col:|fav:|cb:)/.test(baseKey)) return baseKey;
     var pfx = scopePrefix(setId, binderObj);
     return baseKey.indexOf(pfx) === 0 ? baseKey : (pfx + baseKey);
+  }
+
+function bulkSlotKey(id, c, bid) {
+    var sid = c._set || sidOf(id, c);
+    return function (ver) {
+      if (isDex(id)) {
+        return resolveDexKey(bid, sid, c.n, ver, c._formId) || scopedSlotKey(id, c, ver, cur.binder);
+      }
+      return scopedSlotKey(id, c, ver, cur.binder);
+    };
   }
 
   function invalidateProgScope(scopeId) {
@@ -5559,27 +5604,41 @@ var shareCards = cbRefs();
     return;
   }
 
-    var restored = [], failed = false;
-    for (var i = 0; i < items.length; i += 50) {
-      var chunk = items.slice(i, i + 50), res;
-      chunk.forEach(function (it) {
-        collected.add(it.key);
-        collectedQty.set(it.key, { qty: it.qty, origins: it.origins });
-      });
-      try {
-        res = await sbClient.from('collection').upsert(chunk.map(function (it) {
-          return { slot_key: it.key, user_id: uid(), quantity: it.qty, origins: it.origins };
-        }), { onConflict: 'user_id,slot_key' });
-      } catch (e) { res = { error: e }; }
+  var restored = [], failed = false;
+  for (var i = 0; i < items.length; i += 50) {
+    var chunk = items.slice(i, i + 50), res;
+    var prevChunk = chunk.map(function (it) {
+      return {
+        hadSet: collected.has(it.key),
+        prevVal: collectedQty.has(it.key)
+          ? Object.assign({}, collectedQty.get(it.key), { origins: (collectedQty.get(it.key).origins || []).slice() })
+          : null
+      };
+    });
 
-      if (res && res.error) {
-        chunk.forEach(function (it) { collected.delete(it.key); collectedQty.delete(it.key); });
-        failed = true;
-        console.error(res.error);
-        break;
-      }
-      restored = restored.concat(chunk);
+    chunk.forEach(function (it) {
+      collected.add(it.key);
+      collectedQty.set(it.key, { qty: it.qty, origins: it.origins });
+    });
+
+    try {
+      res = await sbClient.from('collection').upsert(chunk.map(function (it) {
+        return { slot_key: it.key, user_id: uid(), quantity: it.qty, origins: it.origins };
+      }), { onConflict: 'user_id,slot_key' });
+    } catch (e) { res = { error: e }; }
+
+    if (res && res.error) {
+      chunk.forEach(function (it, idx) {
+        if (!prevChunk[idx].hadSet) collected.delete(it.key);
+        if (prevChunk[idx].prevVal) collectedQty.set(it.key, prevChunk[idx].prevVal);
+        else collectedQty.delete(it.key);
+      });
+      failed = true;
+      console.error(res.error);
+      break;
     }
+    restored = restored.concat(chunk);
+  }
 
    lastUnbulk = failed ? items.filter(function (it) { return !restored.some(function (r) { return r.key === it.key; }); }) : null;
     closeSheet(); dropMultiProg(); renderAll();
@@ -6299,20 +6358,26 @@ function openBlocks() {
           return;
         }
 
-        if (isCb(id) && cbType(b) === 'manual') {
+      if (isCb(id) && cbType(b) === 'manual') {
+          if (hasAnyManualQueueBusy()) {
+            toast('Aguarde o salvamento atual terminar antes de remover.');
+            return;
+          }
           cbBusy = true;
           try {
             var sid = sidOf(id, c);
             var cLang = normCardLang(sid, c._lang);
-            var targetDupIdx = c._dupIdx || 0;
-            var seenCount = 0;
-            var nextIds = (b.card_ids || []).filter(function (r) {
+            var matchingIndices = [];
+            (b.card_ids || []).forEach(function (r, idxR) {
               if (r.set === sid && String(r.n) === String(c.n) && normCardLang(sid, r.lang) === cLang) {
-                var isTarget = seenCount === targetDupIdx;
-                seenCount++;
-                return !isTarget;
+                matchingIndices.push(idxR);
               }
-              return true;
+            });
+            var seenCount = matchingIndices.length;
+            var targetDupIdx = Math.max(0, Math.min(seenCount - 1, Number(c._dupIdx) || 0));
+            var removeRawIndex = matchingIndices[targetDupIdx];
+            var nextIds = (b.card_ids || []).filter(function (_r, idxR) {
+              return idxR !== removeRawIndex;
             });
 
             // Reindexa as chaves mcb: das cópias restantes dessa carta para manter alinhado com _dupIdx
@@ -6471,8 +6536,9 @@ function openBlocks() {
         else if (a === 'sharewa') waShare();
         else if (a === 'copy') doCopy();
         else if (a === 'copyrun') runCopy();
-        else if (a === 'shareimg') doShareImg();
-        else if (a === 'shareimgrun') runShareImg();
+       else if (a === 'shareimg') doShareImg();
+        else if (a === 'shareimgrun') runShareImg('download');
+        else if (a === 'shareimgcopy') runShareImg('copy');
         else if (a === 'print') doPrint();
         else if (a === 'bulk') doBulk();
         else if (a === 'bulkrun') runBulk();
@@ -6665,7 +6731,9 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
  if (!$('#fn-overlay').hidden) { closeSheet(); return; }
  if (document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus')) { exitFocus(); return; }
  }
- if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.view === 'binder' && $('#fn-overlay').hidden && document.activeElement.tagName !== 'INPUT') {
+ var ae = document.activeElement;
+ var isTypingField = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable);
+ if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.view === 'binder' && $('#fn-overlay').hidden && !isTypingField) {
  var step = innerWidth >= 700 ? 2 : 1; st.bpage = Math.max(0, st.bpage + (e.key === 'ArrowRight' ? step : -step)); renderBody();
  }
  });
