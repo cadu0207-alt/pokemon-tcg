@@ -4190,23 +4190,33 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
         if (bdgHtml) el.insertAdjacentHTML('beforeend', bdgHtml);
       }
     });
-    if (st.view === 'grid') {
+   if (st.view === 'grid') {
       var cardEl = $('.fn-card[data-n="' + CSS.escape(String(kId)) + '"]', $('#fn-body'));
       var gridEl = cardEl && cardEl.closest('.fn-grid');
       var secEl = gridEl && gridEl.previousElementSibling;
       if (secEl && secEl.classList.contains('fn-sec')) {
         var totSec = $$('.fn-card', gridEl).length;
+        var gotSec = $$('.fn-card.is-have', gridEl).length;
         var spanSec = $('span:not(.fn-sec-ch)', secEl);
         if (spanSec) {
-          if (isDex(st.set) && !isRegionalDexBinder(cur.binder)) {
-            var isCardModeDex = getProgMode(st.set) === 'cards';
-            var gotDexSec = $$('.fn-card.is-have', gridEl).length;
-            spanSec.textContent = gotDexSec + '/' + totSec + (isCardModeDex ? ' espécies' : ' completas');
+          var isCardModeSec = getProgMode(st.set) === 'cards';
+          if (isDex(st.set) && isFormasDexBinder(cur.binder)) {
+            spanSec.textContent = gotSec + '/' + totSec + (isCardModeSec ? ' formas' : ' completas');
+          } else if (isDex(st.set) && !isRegionalDexBinder(cur.binder)) {
+            spanSec.textContent = gotSec + '/' + totSec + (isCardModeSec ? ' espécies' : ' completas');
+          } else {
+            spanSec.textContent = gotSec + '/' + totSec + ' cartas';
           }
         }
       }
     }
+    var baseSetId = setKey(st.set);
     delete progCache[st.set];
+    delete progCache[baseSetId];
+    delete progCache[baseSetId + ':slots'];
+    delete progCache[baseSetId + ':cards'];
+    delete progCache[st.set + ':slots'];
+    delete progCache[st.set + ':cards'];
     dropMultiProg();
     var ov = $('#fn-overlay');
     if (!ov.hidden && ov.dataset.detail === String(kId)) openDetail(kId, true);
@@ -4774,8 +4784,8 @@ var shareCards = cbRefs();
     });
     return items;
   }
-	
-	function calcSquareGridCols(totalItems) {
+
+ function calcSquareGridCols(totalItems) {
     if (totalItems <= 1) return 1;
     if (totalItems === 2) return 2;
     if (totalItems <= 4) return 2;
@@ -5223,6 +5233,10 @@ var shareCards = cbRefs();
     var listForPrint = useCardModeFilter ? cur.cards : cur.view;
     try {
       if (isCb(st.set)) Promise.resolve(printBinder(listForPrint.map(function (c) { return Object.assign({}, c, { _setId: c._set }); }), function (c) { return c._setId; }, cur.binder.name, only));
+      else if (isDex(st.set)) {
+        var dexCardsForPrint = dexVisible().map(function (x) { return x.c; }).filter(Boolean);
+        Promise.resolve(printBinder(dexCardsForPrint.map(function (c) { return Object.assign({}, c, { _setId: c._set }); }), function (c) { return c._setId; }, cur.binder.name, only));
+      }
       else Promise.resolve(printBinder(listForPrint.slice(), function () { return st.set; }, (cat.label || st.set) + (langSfx(st.set) ? ' (' + effLang(st.set).toUpperCase() + ')' : ''), only, { keySetOf: function () { return st.set + langSfx(st.set); }, lang: effLang(st.set) }));
     } catch (e) { toast('Não foi possível gerar o PDF.'); }
   }
@@ -5257,8 +5271,9 @@ var shareCards = cbRefs();
       '<div class="fn-warn" id="fn-bulk-info"></div><button type="button" class="fn-btn" id="fn-bulk-go" data-act="bulkrun">Marcar como coletadas</button><button type="button" class="fn-btn is-alt" data-close>Cancelar</button></div>';
     openSheet(body, 'Marcar várias de uma vez');
     var bid = isDex(st.set) ? ((cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared') : '';
-    var itemLabel = isDex(st.set) ? 'espécie' : 'carta';
-    var itemLabelPl = isDex(st.set) ? 'espécies' : 'cartas';
+    var isFormas = isDex(st.set) && cur.binder && cur.binder.filter_config && cur.binder.filter_config.type === 'formasdex';
+    var itemLabel = isDex(st.set) ? (isFormas ? 'forma' : 'espécie') : 'carta';
+    var itemLabelPl = isDex(st.set) ? (isFormas ? 'formas' : 'espécies') : 'cartas';
     var upd = function () {
       var r = $('#fn-bulk-r').value, n = 0, cards = 0;
       cardsList.filter(bulkMatch(r)).forEach(function (c) {
@@ -5302,6 +5317,17 @@ function bulkSlotKey(id, c, bid) {
     });
   }
 
+  function clearProgFor(setId) {
+    if (!setId) return;
+    var baseId = setKey(setId);
+    delete progCache[setId];
+    delete progCache[baseId];
+    delete progCache[setId + ':slots'];
+    delete progCache[setId + ':cards'];
+    delete progCache[baseId + ':slots'];
+    delete progCache[baseId + ':cards'];
+  }
+
   async function runBulk() {
     var sel = $('#fn-bulk-r'); if (!sel) return; var rare = sel.value, id = st.set, keys = [], seen = {};
     var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
@@ -5314,14 +5340,14 @@ function bulkSlotKey(id, c, bid) {
     });
     if (!keys.length) { toast('Já estão todas marcadas.'); closeSheet(); return; }
     var go = $('#fn-bulk-go'); if (go) { go.disabled = true; go.textContent = 'Marcando…'; }
-    if (DEMO) { keys.forEach(function (k) { demoSet.add(k); }); closeSheet(); dropMultiProg(); renderAll(); bulkDone(keys, keys.length, false); return; }
+    if (DEMO) { keys.forEach(function (k) { demoSet.add(k); }); closeSheet(); clearProgFor(id); dropMultiProg(); renderAll(); bulkDone(keys, keys.length, false); return; }
     if (!loggedIn()) { toast('Entre no MyDeck para marcar suas cartas.'); closeSheet(); return; }
     var mb = activeManualBinder(id);
     if (mb) {
       var mapBulk = Object.assign({}, manualMapOf(mb));
       keys.forEach(function (k) { mapBulk[k] = { qty: 1, origins: [] }; });
       var okBulk = await saveManualMapBatch(mb, mapBulk);
-      closeSheet(); dropMultiProg(); renderAll();
+      closeSheet(); clearProgFor(id); dropMultiProg(); renderAll();
       bulkDone(okBulk ? keys : [], keys.length, !okBulk);
       return;
     }
@@ -5334,7 +5360,7 @@ function bulkSlotKey(id, c, bid) {
       if (res && res.error) { chunk.forEach(function (k) { collected.delete(k); collectedQty.delete(k); }); failed = true; console.error(res.error); break; }
       done += chunk.length; okKeys = okKeys.concat(chunk); if (go) go.textContent = 'Marcando… ' + done + '/' + keys.length;
     }
-    closeSheet(); dropMultiProg(); renderAll();
+    closeSheet(); clearProgFor(id); dropMultiProg(); renderAll();
     bulkDone(okKeys, keys.length, failed);
   }
   var lastBulk = null;
@@ -5372,7 +5398,7 @@ function bulkSlotKey(id, c, bid) {
       return;
     }
 
-    if (DEMO) { keys.forEach(function (k) { demoSet.delete(k); demoQty.delete(k); }); lastBulk = null; closeSheet(); dropMultiProg(); renderAll(); toast('Marcação desfeita.'); return; }
+    if (DEMO) { keys.forEach(function (k) { demoSet.delete(k); demoQty.delete(k); }); lastBulk = null; closeSheet(); clearProgFor(st.set); dropMultiProg(); renderAll(); toast('Marcação desfeita.'); return; }
     if (!loggedIn()) { closeSheet(); return; }
     var removed = [], failed = false;
     for (var i = 0; i < keys.length; i += 50) {
@@ -5382,7 +5408,7 @@ function bulkSlotKey(id, c, bid) {
       chunk.forEach(function (k) { collected.delete(k); collectedQty.delete(k); }); removed = removed.concat(chunk);
     }
     lastBulk = failed ? keys.filter(function (k) { return removed.indexOf(k) < 0; }) : null;
-    closeSheet(); dropMultiProg(); renderAll();
+    closeSheet(); clearProgFor(st.set); dropMultiProg(); renderAll();
     toast(failed ? 'Desfiz ' + removed.length + ' de ' + keys.length + '. Houve um erro.' : 'Marcação desfeita (' + removed.length + (removed.length === 1 ? ' versão' : ' versões') + ').');
   }
 
@@ -5425,7 +5451,10 @@ function bulkSlotKey(id, c, bid) {
       '<button type="button" class="fn-btn is-alt" data-close>Cancelar</button></div>';
     openSheet(body, 'Desmarcar várias de uma vez');
 
-    var bid = isDex(st.set) ? ((cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared') : '';
+  var bid = isDex(st.set) ? ((cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared') : '';
+    var isFormas = isDex(st.set) && cur.binder && cur.binder.filter_config && cur.binder.filter_config.type === 'formasdex';
+    var itemLabel = isDex(st.set) ? (isFormas ? 'forma' : 'espécie') : 'carta';
+    var itemLabelPl = isDex(st.set) ? (isFormas ? 'formas' : 'espécies') : 'cartas';
     var upd = function () {
       var r = $('#fn-unbulk-r').value, n = 0, cards = 0;
       cardsList.filter(bulkMatch(r)).forEach(function (c) {
@@ -5439,8 +5468,8 @@ function bulkSlotKey(id, c, bid) {
         n += t;
       });
       $('#fn-unbulk-info').innerHTML = n
-        ? 'Vai desmarcar <b>' + n + (n > 1 ? ' versões' : ' versão') + '</b> em <b>' + cards + ' carta' + (cards > 1 ? 's' : '') + '</b> coletadas. Só as cartas que estão visíveis agora, respeitando busca e filtros.'
-        : 'Nenhuma carta visível dessa opção está marcada como coletada.';
+        ? 'Vai desmarcar <b>' + n + (n > 1 ? ' versões' : ' versão') + '</b> em <b>' + cards + ' ' + (cards > 1 ? itemLabelPl : itemLabel) + '</b>. Só o que está visível agora, respeitando busca e filtros.'
+        : 'Nenhuma ' + itemLabel + ' visível dessa opção está marcada como coletada.';
       $('#fn-unbulk-go').disabled = !n;
     };
     $('#fn-unbulk-r').addEventListener('change', upd);
@@ -5471,7 +5500,7 @@ function bulkSlotKey(id, c, bid) {
   if (!snapshots.length) { toast('Nenhuma carta marcada para desmarcar.'); closeSheet(); return; }
   var go = $('#fn-unbulk-go'); if (go) { go.disabled = true; go.textContent = 'Desmarcando…'; }
 
-  if (DEMO) {
+if (DEMO) {
     snapshots.forEach(function (it) { demoSet.delete(it.key); demoQty.delete(it.key); });
     var mbDemo = activeManualBinder(id);
     if (mbDemo) {
@@ -5479,7 +5508,7 @@ function bulkSlotKey(id, c, bid) {
       snapshots.forEach(function (it) { delete mapDemo[it.key]; });
       applyManualBinderLocal(mbDemo, mapDemo);
     }
-    closeSheet(); dropMultiProg(); renderAll();
+    closeSheet(); clearProgFor(id); dropMultiProg(); renderAll();
     unbulkDone(snapshots, snapshots.length, false);
     return;
   }
@@ -5491,7 +5520,7 @@ function bulkSlotKey(id, c, bid) {
     var mapUnbulk = Object.assign({}, manualMapOf(mb));
     snapshots.forEach(function (it) { delete mapUnbulk[it.key]; });
     var okUnbulk = await saveManualMapBatch(mb, mapUnbulk);
-    closeSheet(); dropMultiProg(); renderAll();
+    closeSheet(); clearProgFor(id); dropMultiProg(); renderAll();
     unbulkDone(okUnbulk ? snapshots : [], snapshots.length, !okUnbulk);
     return;
   }
@@ -5529,7 +5558,7 @@ function bulkSlotKey(id, c, bid) {
       if (go) go.textContent = 'Desmarcando… ' + done + '/' + snapshots.length;
     }
 
-    closeSheet(); dropMultiProg(); renderAll();
+    closeSheet(); clearProgFor(id); dropMultiProg(); renderAll();
     unbulkDone(okItems, snapshots.length, failed);
   }
 
@@ -5570,7 +5599,7 @@ function bulkSlotKey(id, c, bid) {
         applyManualBinderLocal(mbDemo, mapUndoDemo);
       }
     }
-    lastUnbulk = null; closeSheet(); dropMultiProg(); renderAll();
+    lastUnbulk = null; closeSheet(); clearProgFor(st.set); dropMultiProg(); renderAll();
     toast('Desmarcação desfeita.');
     return;
   }
@@ -5641,7 +5670,7 @@ function bulkSlotKey(id, c, bid) {
   }
 
    lastUnbulk = failed ? items.filter(function (it) { return !restored.some(function (r) { return r.key === it.key; }); }) : null;
-    closeSheet(); dropMultiProg(); renderAll();
+    closeSheet(); clearProgFor(st.set); dropMultiProg(); renderAll();
     toast(failed ? 'Restaurei ' + restored.length + ' de ' + items.length + '. Houve um erro.' : 'Desmarcação desfeita (' + restored.length + (restored.length === 1 ? ' versão' : ' versões') + ').');
   }
 
@@ -5737,6 +5766,7 @@ async function runBulkCond() {
       }
     });
     closeSheet();
+    clearProgFor(st.set);
     dropMultiProg();
     renderAll();
     bulkCondDone(snapshots, snapshots.length, false);
@@ -5751,7 +5781,7 @@ async function runBulkCond() {
       mapCond[it.key] = { qty: it.qty, origins: it.nextOrigins };
     });
     var okCond = await saveManualMapBatch(mb, mapCond);
-    closeSheet(); dropMultiProg(); renderAll();
+    closeSheet(); clearProgFor(st.set); dropMultiProg(); renderAll();
     bulkCondDone(okCond ? snapshots.map(function (it) {
       return { key: it.key, kId: it.kId, qty: it.qty, origins: it.origins };
     }) : [], snapshots.length, !okCond);
@@ -5797,7 +5827,7 @@ async function runBulkCond() {
     if (go) go.textContent = 'Salvando… ' + done + '/' + snapshots.length;
   }
 
-  closeSheet(); dropMultiProg(); renderAll();
+closeSheet(); clearProgFor(st.set); dropMultiProg(); renderAll();
   bulkCondDone(okItems, snapshots.length, failed);
 }
 
@@ -5838,12 +5868,12 @@ async function runUndoBulkCond() {
     return;
   }
 
-  if (DEMO) {
+if (DEMO) {
     items.forEach(function (it) {
       demoSet.add(it.key);
       demoQty.set(it.key, { qty: it.qty, origins: it.origins });
     });
-    lastBulkCond = null; closeSheet(); dropMultiProg(); renderAll();
+    lastBulkCond = null; closeSheet(); clearProgFor(st.set); dropMultiProg(); renderAll();
     toast('Qualidade em lote desfeita.');
     return;
   }
@@ -5867,8 +5897,8 @@ async function runUndoBulkCond() {
     restored = restored.concat(chunk);
   }
 
-  lastBulkCond = failed ? items.filter(function (it) { return !restored.some(function (r) { return r.key === it.key; }); }) : null;
-  closeSheet(); dropMultiProg(); renderAll();
+lastBulkCond = failed ? items.filter(function (it) { return !restored.some(function (r) { return r.key === it.key; }); }) : null;
+  closeSheet(); clearProgFor(st.set); dropMultiProg(); renderAll();
   toast(failed ? 'Restaurei ' + restored.length + ' de ' + items.length + '. Houve um erro.' : 'Qualidade em lote desfeita (' + restored.length + (restored.length === 1 ? ' slot' : ' slots') + ').');
 }
 
