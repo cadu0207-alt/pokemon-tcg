@@ -283,17 +283,15 @@
     }
 
     if (scope && scope.kind === 'dex') {
-      var bid = scope.bid || 'shared';
       (scope.species || []).forEach(function (sp) {
         var c = scope.byDex && scope.byDex[dexSlotKeyOf(sp)];
         if (!c) return;
         slotsOf(scope.id, c).forEach(function (s) {
-          var sid = c._set || sidOf(scope.id, c);
-          var k = resolveDexKey(bid, sid, c.n, s.ver, c._formId);
-          if (k) tallyByKey(k);
+          tallyByKey(keyOf(scope.id, c, s.ver));
         });
       });
-    } else if (scope && scope.kind === 'pk') {
+    }
+else if (scope && scope.kind === 'pk') {
       (scope.pages || []).forEach(function (pg) {
         (pg || []).forEach(function (sl) {
           if (!sl || !sl.c || !sl.r) return;
@@ -662,10 +660,12 @@ function entryOf(key) {
       return null;
     }
     if (dexId && has('dex-' + String(dexId) + ':' + base)) return 'dex-' + String(dexId) + ':' + base;
-    if (has('dex-shared:' + base)) return 'dex-shared:' + base;
-    if (SHARE && SHARE.dexAnyKeys) {
-      var hit = SHARE.dexAnyKeys.get(base);
-      if (hit) return hit;
+    if (SHARE) {
+      if (has('dex-shared:' + base)) return 'dex-shared:' + base;
+      if (SHARE.dexAnyKeys) {
+        var hit = SHARE.dexAnyKeys.get(base);
+        if (hit) return hit;
+      }
     }
     return null;
   }
@@ -1145,10 +1145,8 @@ var DEX_GEN_FALLBACK = [
   }
   function dexOwned(c) {
     if (!c) return false;
-    var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var sid = c._set || sidOf(st.set, c);
-    return slotsOf('', c).some(function (s) {
-      return hasDexSlot(bid, sid, c.n, s.ver, c._formId) || has(keyOf(st.set, c, s.ver));
+    return slotsOf(st.set, c).some(function (s) {
+      return has(keyOf(st.set, c, s.ver));
     });
   }
   function dexCalc(b) {
@@ -1159,10 +1157,10 @@ var DEX_GEN_FALLBACK = [
 
     r.cards.forEach(function (c) {
       filled++;
-      var sl = slotsOf('', c), any = false, all = sl.length > 0;
+      var sl = slotsOf('dex:' + bid, c), any = false, all = sl.length > 0;
       sl.forEach(function (s) {
         totSlots++;
-        if (hasDexSlot(bid, c._set, c.n, s.ver, c._formId) || has(keyOf('dex:' + bid, c, s.ver))) {
+        if (has(keyOf('dex:' + bid, c, s.ver))) {
           gotSlots++;
           any = true;
         } else {
@@ -1238,12 +1236,10 @@ var DEX_GEN_FALLBACK = [
   }
   function dexCardCollected(c) {
     if (!c) return false;
-    var bid = (cur.binder && cur.binder.id) || String(st.set).replace(/^dex:/, '') || 'shared';
-    var sid = c._set || sidOf(st.set, c);
-    var sl = slotsOf('', c);
+    var sl = slotsOf(st.set, c);
     if (!sl.length) return false;
     var check = function (s) {
-      return hasDexSlot(bid, sid, c.n, s.ver, c._formId) || has(keyOf(st.set, c, s.ver));
+      return has(keyOf(st.set, c, s.ver));
     };
     return getProgMode(st.set) === 'cards' ? sl.some(check) : sl.every(check);
   }
@@ -1348,7 +1344,7 @@ var DEX_GEN_FALLBACK = [
       var sl = slotsOf(st.set, c), any = false;
       sl.forEach(function (s) {
         totSlots++;
-        if (hasDexSlot(bid, c._set || sidOf(st.set, c), c.n, s.ver, c._formId) || has(keyOf(st.set, c, s.ver))) {
+        if (has(keyOf(st.set, c, s.ver))) {
           gotSlots++;
           any = true;
         }
@@ -3332,7 +3328,7 @@ async function runUndoBatchRemove() {
           set: x.set,
           c: c,
           fScore: formCardScore(x.c, sp),
-          own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver); })
+          own: slotsOf('', c).some(function (s) { return hasDexSlot(bid, x.set, x.c.n, s.ver, sp.formId); })
         };
       });
       // Se a vaga tem formId (seja na Pokédex de Formas ou no modo Variações), filtra pela forma correspondente
@@ -4683,7 +4679,6 @@ var shareCards = cbRefs();
     }
 
     if (isDex(id)) {
-      var bid = (cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared';
       cur.species.forEach(function (sp) {
         var c = cur.byDex[dexSlotKeyOf(sp)];
         var owned = c ? dexOwned(c) : false;
@@ -4693,9 +4688,8 @@ var shareCards = cbRefs();
         var code = '#' + sp.dex + (c ? ' · ' + setLabelOf(c._set).split('—')[0].trim() : '');
         var keys = [];
         if (c) {
-          var sid = c._set || sidOf(id, c);
           slotsOf(id, c).forEach(function (s) {
-            keys.push(resolveDexKey(bid, sid, c.n, s.ver, c._formId) || keyOf(id, c, s.ver));
+            keys.push(keyOf(id, c, s.ver));
           });
         }
         var meta = metaFromKeys(keys);
@@ -4755,6 +4749,7 @@ var shareCards = cbRefs();
     });
     return items;
   }
+  
   function calcSquareGridCols(totalItems) {
     if (totalItems <= 1) return 1;
     if (totalItems === 2) return 2;
@@ -5218,6 +5213,25 @@ var shareCards = cbRefs();
     };
     $('#fn-bulk-r').addEventListener('change', upd); upd();
   }
+  function scopePrefix(setId, binderObj) {
+    if ((typeof isFavBinder === 'function' && isFavBinder(binderObj)) || String(setId) === 'fav') return 'fav:';
+    if (isDex(setId)) return 'dex:' + ((binderObj && binderObj.id) || String(setId).replace(/^dex:/, '') || 'shared') + ':';
+    if (isCb(setId)) return 'cb:' + ((binderObj && binderObj.id) || String(setId).replace(/^cb:/, '') || 'shared') + ':';
+    return 'col:' + setKey(setId) + ':';
+  }
+
+  function scopedSlotKey(setId, card, ver, binderObj) {
+    var baseKey = keyOf(setId, card, ver);
+    var pfx = scopePrefix(setId, binderObj);
+    return baseKey.indexOf(pfx) === 0 ? baseKey : (pfx + baseKey);
+  }
+
+  function invalidateProgScope(scopeId) {
+    Object.keys(progCache).forEach(function (k) {
+      if (!scopeId || k.indexOf(scopeId + ':') === 0) delete progCache[k];
+    });
+  }
+
   async function runBulk() {
     var sel = $('#fn-bulk-r'); if (!sel) return; var rare = sel.value, id = st.set, keys = [], seen = {};
     var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
@@ -5617,7 +5631,7 @@ async function runBulkCond() {
 
   var go = $('#fn-bulkcond-go'); if (go) { go.disabled = true; go.textContent = 'Salvando…'; }
 
-  var snapshots = targets.map(function (t) {
+ var snapshots = targets.map(function (t) {
     var e = entryOf(t.key);
     return {
       key: t.key,
@@ -5630,10 +5644,14 @@ async function runBulkCond() {
 
   if (DEMO) {
     snapshots.forEach(function (s) {
-      demoSet.add(s.key);
-      demoQty.set(s.key, { qty: s.qty, origins: s.nextOrigins });
+      if (s.qty > 0 || (s.nextOrigins && s.nextOrigins.length)) {
+        demoSet.add(s.key);
+        demoQty.set(s.key, { qty: s.qty, origins: s.nextOrigins });
+      }
     });
-    closeSheet(); progCache = {}; renderAll();
+    closeSheet();
+    invalidateProgScope(scopePrefix(st.set, cur.binder));
+    renderAll();
     bulkCondDone(snapshots, snapshots.length, false);
     return;
   }
