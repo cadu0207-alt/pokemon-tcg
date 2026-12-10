@@ -666,11 +666,8 @@ function keyOf(id, c, ver) {
       ? rawBid
       : String((cur.binder && cur.binder.id) || 'shared');
     var fId = (c && c._formId) || null;
-    if (SHARE) {
-      var resolved = resolveDexKey(bid, sid, String(c.n), ver, fId);
-      return resolved || dexSlotKey(bid, sid, String(c.n), ver, fId);
-    }
-    return dexSlotKey(bid, sid, String(c.n), ver, fId);
+    var resolved = resolveDexKey(bid, sid, String(c.n), ver, fId);
+    return resolved || dexSlotKey(bid, sid, String(c.n), ver, fId);
   }
   var mb = activeManualBinder(targetId);
   if (mb) {
@@ -5250,14 +5247,13 @@ var shareCards = cbRefs();
     return baseKey.indexOf(pfx) === 0 ? baseKey : (pfx + baseKey);
   }
 
-  function bulkSlotKey(id, c, bid) {
+function bulkSlotKey(id, c, bid) {
     var sid = c._set || sidOf(id, c);
     return function (ver) {
       if (isDex(id)) {
         var existing = resolveDexKey(bid, sid, c.n, ver, c._formId);
         if (existing) return existing;
-        var formTag = c._formId ? ('#' + c._formId) : '';
-        return 'dex-' + bid + '@' + sid + ':' + c.n + formTag + ':' + ver;
+        return keyOf(id, c, ver);
       }
       return scopedSlotKey(id, c, ver, cur.binder);
     };
@@ -5311,12 +5307,26 @@ async function runBulk() {
 
       if (go) { go.disabled = true; go.textContent = 'Marcando…'; }
 
+   function indexBulkDexKey(k) {
+        if (typeof dexAnyKeys !== 'undefined' && dexAnyKeys && String(k).indexOf('dex-') === 0) {
+          var colonIdx = k.indexOf(':');
+          if (colonIdx > 0) {
+            var headPart = k.slice(0, colonIdx);
+            var basePart = k.slice(colonIdx + 1);
+            var atIdx = headPart.indexOf('@');
+            var mapLookup = atIdx > 0 ? (headPart.slice(atIdx + 1) + '@' + basePart) : basePart;
+            if (!dexAnyKeys.has(mapLookup)) dexAnyKeys.set(mapLookup, k);
+          }
+        }
+      }
+
       if (DEMO) {
         keys.forEach(function (k) {
           demoSet.add(k);
           if (typeof demoQty !== 'undefined' && demoQty && typeof demoQty.set === 'function') {
             demoQty.set(k, { qty: 1, origins: [] });
           }
+          indexBulkDexKey(k);
         });
         closeSheet(); clearProgFor(id); dropMultiProg(); renderAll();
         bulkDone(keys, keys.length, false);
@@ -5365,6 +5375,7 @@ async function runBulk() {
         chunk.forEach(function (k) {
           collected.add(k);
           collectedQty.set(k, { qty: 1, origins: [] });
+          indexBulkDexKey(k);
         });
 
         var res;
@@ -5494,12 +5505,13 @@ async function runBulk() {
     var isFormas = isDex(st.set) && cur.binder && cur.binder.filter_config && cur.binder.filter_config.type === 'formasdex';
     var itemLabel = isDex(st.set) ? (isFormas ? 'forma' : 'espécie') : 'carta';
     var itemLabelPl = isDex(st.set) ? (isFormas ? 'formas' : 'espécies') : 'cartas';
-    var upd = function () {
+  var upd = function () {
       var r = $('#fn-unbulk-r').value, n = 0, cards = 0;
       cardsList.filter(bulkMatch(r)).forEach(function (c) {
         var t = 0;
         var sid = c._set || sidOf(st.set, c);
-        slotsOf(st.set, c).forEach(function (x) {
+        var slotSetId = isDex(st.set) ? sid : st.set;
+        slotsOf(slotSetId, c).forEach(function (x) {
           var k = isDex(st.set) ? (resolveDexKey(bid, sid, c.n, x.ver, c._formId) || keyOf(st.set, c, x.ver)) : keyOf(st.set, c, x.ver);
           if (has(k)) t++;
         });
@@ -5521,9 +5533,10 @@ async function runBulk() {
   var rare = sel.value, id = st.set, snapshots = [], seen = {};
   var bid = isDex(id) ? ((cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared') : '';
 
-  unbulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
+unbulkVisibleCards().filter(bulkMatch(rare)).forEach(function (c) {
     var sid = c._set || sidOf(id, c);
-    slotsOf(id, c).forEach(function (x) {
+    var slotSetId = isDex(id) ? sid : id;
+    slotsOf(slotSetId, c).forEach(function (x) {
       var k = isDex(id) ? (resolveDexKey(bid, sid, c.n, x.ver, c._formId) || keyOf(id, c, x.ver)) : keyOf(id, c, x.ver);
       if (seen[k] || !has(k)) return;
       seen[k] = true;
@@ -5729,18 +5742,19 @@ function bulkCondTargets() {
     targets.push({ key: key, kId: kId || '', copies: totalCopies });
   }
 
-  if (isDex(id)) {
+ if (isDex(id)) {
     var bid = (cur.binder && cur.binder.id) || String(id).replace(/^dex:/, '') || 'shared';
     dexVisible().forEach(function (x) {
       var c = x.c;
       if (!c) return;
       var sid = c._set || sidOf(id, c);
-      slotsOf(id, c).forEach(function (s) {
+      slotsOf(sid, c).forEach(function (s) {
         var rk = resolveDexKey(bid, sid, c.n, s.ver, c._formId) || keyOf(id, c, s.ver);
         pushTarget(rk, ck(c));
       });
     });
-  } else {
+  }
+else {
     (cur.view || []).forEach(function (c) {
       slotsOf(id, c).forEach(function (s) {
         pushTarget(keyOf(id, c, s.ver), ck(c));
