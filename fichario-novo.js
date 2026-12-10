@@ -911,15 +911,30 @@ function keyOf(id, c, ver) {
   function setTotalOf(sid) {
     var key = setKey(sid);
     var meta = (typeof SET_META !== 'undefined' && SET_META && SET_META[key]) || {};
-    var tot = meta.total || meta.cardCount || meta.baseCount;
+    var cat = (typeof SET_CATALOG !== 'undefined' && Array.isArray(SET_CATALOG))
+      ? (SET_CATALOG.filter(function (x) { return x.id === sid || x.id === key; })[0] || {})
+      : {};
+    var sd = (sid === st.set && cur && cur.d) ? cur.d : setData(sid);
+
+    // 1. Prioriza o total oficial do set (ex.: 128 em M2a) antes de contar o array completo
+    var tot = meta.baseTotal || meta.total || meta.cardCount || meta.baseCount
+      || cat.baseTotal || cat.total || cat.cardCount || cat.baseCount
+      || (sd && (sd.baseTotal || sd.total || sd.cardCount || sd.baseCount));
+
     if (tot != null && tot !== '') {
       var cleanTot = String(tot).split('/')[0];
       return normalizeCardNumToken(cleanTot);
     }
+
+    // 2. Se não houver metadado explícito, tenta contar apenas as cartas marcadas como base
     try {
-      if (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP[sid]) {
-        var arr = SET_CARDS_MAP[sid]() || [];
-        if (arr.length) return normalizeCardNumToken(arr.length);
+      var arr = (sd && Array.isArray(sd.cards))
+        ? sd.cards
+        : ((typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP[sid]) ? (SET_CARDS_MAP[sid]() || []) : []);
+      if (arr.length) {
+        var baseArr = arr.filter(function (c) { return c && c.base === true; });
+        var count = baseArr.length > 0 ? baseArr.length : arr.length;
+        return normalizeCardNumToken(count);
       }
     } catch (e) { }
     return '';
@@ -4716,7 +4731,7 @@ var shareCards = cbRefs();
       return items;
     }
 
-    if (isPk(id) && cur.pk) {
+ if (isPk(id) && cur.pk) {
       cur.pk.pages.forEach(function (pg) {
         pg.forEach(function (sl) {
           if (!sl || !sl.c) return;
@@ -4759,7 +4774,8 @@ var shareCards = cbRefs();
     });
     return items;
   }
-  function calcSquareGridCols(totalItems) {
+
+	function calcSquareGridCols(totalItems) {
     if (totalItems <= 1) return 1;
     if (totalItems === 2) return 2;
     if (totalItems <= 4) return 2;
