@@ -15,7 +15,10 @@ const q = (s) => JSON.stringify(s);
 const SUF = /( \((?:IR|UR|SAR|F)\))$/;
 const stats = { rows: 0, nameEn: 0, renamed: [], artistFix: 0, artistAdd: 0, artistDel: [], typeFix: [] };
 const out = raw.split(crlf ? '\r\n' : '\n').map((ln) => {
-  const m = ln.match(/^(\s*\{n:'(\d{3})',)((?:dex:\d+,)+)?(artist:(?:'[^']*'|"[^"]*"),)?name:('([^']*)'|"([^"]*)")(,.*)$/);
+  // 11/12/2026: aceita também artist ANTES do dex (formato do cards_meg.js)
+  const m0 = ln.match(/^(\s*\{n:'(\d{3})',)(artist:(?:'[^']*'|"[^"]*"),)?((?:dex:\d+,)+)?(artist:(?:'[^']*'|"[^"]*"),)?name:('([^']*)'|"([^"]*)")(,.*)$/);
+  const artFirst = !!(m0 && m0[3]);
+  const m = m0 && [m0[0], m0[1], m0[2], m0[4], m0[3] || m0[5], m0[6], m0[7], m0[8], m0[9]];
   if (!m) return ln;
   const n = +m[2]; const r = d[n];
   if (!r || !r.nameJp || !r.img) throw new Error('sem dado JP para ' + n);
@@ -37,7 +40,8 @@ const out = raw.split(crlf ? '\r\n' : '\n').map((ln) => {
   }
   stats.rows++;
   // dex repetido (ex.: "dex:167,dex:167,") vira um só
-  return m[1] + (m[3] ? m[3].match(/dex:\d+,/)[0] : '') + art + 'name:' + q(name) + nameEn + ',nameJp:' + q(r.nameJp) + ',img:' + q(r.img) + rest;
+  const dexPart = m[3] ? m[3].match(/dex:\d+,/)[0] : '';
+  return m[1] + (artFirst ? art + dexPart : dexPart + art) + 'name:' + q(name) + nameEn + ',nameJp:' + q(r.nameJp) + ',img:' + q(r.img) + rest;
 });
 fs.writeFileSync(FILE, out.join(crlf ? '\r\n' : '\n'));
 console.log(JSON.stringify(stats, null, 1));

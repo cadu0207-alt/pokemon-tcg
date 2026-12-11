@@ -477,7 +477,14 @@ function imgCel30Jp(n){
   const code=/^\d+$/.test(n)?parseInt(n,10):n;
   return`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M6a/M6a_${code}_R_JP_LG.png`;
 }
-function imgMeg(n,lang) {return imgLmt('meg',n,lang)||`https://images.scrydex.com/pokemon/me1-${parseInt(n)}/large`;}
+// 11/12/2026: aceita número OU carta (JP usa card.img, print M1L/M1S carta a carta — ver cabeçalho de cards_meg.js)
+function imgMeg(nOrCard,lang){
+  const isCard=nOrCard&&typeof nOrCard==='object';
+  const n=isCard?nOrCard.n:nOrCard;
+  if(lang==='jp')return(isCard&&nOrCard.img)||'';
+  const u=imgLmt('meg',n,lang);if(u)return u;
+  return`https://images.scrydex.com/pokemon/me1-${parseInt(n)}/large`;
+}
 // LOGO DA COLEÇÃO (12/08/2026) — pedido do Eduardo: mostrar a arte oficial de
 // cada set em vez do código (ME06/SV10/etc). Confirmado na doc pública da
 // Scrydex (scrydex.com/docs/pokemon/expansions) que o logo sempre segue esse
@@ -647,7 +654,7 @@ function getBinderImg(c,setId,lang){
   if(setId==='cel30cn') return c.img||'';
   const n=parseInt(c.n);
   // 19/11/2026: Limitless primeiro (ver bloco LMT_* acima). JP/CN dos sets que têm print japonês seguem no caminho antigo (c.img).
-  if(!((lang==='jp'||lang==='cn')&&(setId==='me2pt5'||setId==='me05'||setId==='me04'||setId==='me03'||setId==='me02'))){
+  if(!((lang==='jp'||lang==='cn')&&(setId==='me2pt5'||setId==='me05'||setId==='me04'||setId==='me03'||setId==='me02'||setId==='meg'))){
     const lu=imgLmt(setId,c.n,lang||(setId==='me2pt5'?'pt':undefined));
     if(lu)return lu;
   }
@@ -656,7 +663,7 @@ function getBinderImg(c,setId,lang){
   if(setId==='me05') return imgMe05(c,lang);
   if(setId==='me03') return imgMe03(c,lang);
   if(setId==='me02') return imgMe02(c,lang);
-  if(setId==='meg')  return imgMeg(n,lang);
+  if(setId==='meg')  return imgMeg(c,lang);
   if(setId==='mep')  return imgMep(n,lang);
   // svp usa o fallback genérico sv* logo abaixo (pokemontcg.io CDN)
   if(setId==='me04') return imgMe04(c,lang);
