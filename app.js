@@ -649,6 +649,9 @@ function handleCardImgError(img,setId,n){
   if(img.nextElementSibling)img.nextElementSibling.style.display='flex';
 }
 function getBinderImg(c,setId,lang){
+  // 11/12/2026: sets da era Escarlate e Violeta/Espada e Escudo (e qualquer um que tenha JP fechado carta a carta) guardam o print
+  // japonês em card.img (campos nameJp/img — ver cabeçalho do cards_*.js). Vale antes de qualquer fonte por set. cel30* tem fluxo próprio.
+  if(lang==='jp'&&c&&c.img&&!/^cel30/.test(setId))return c.img;
   // CORRIGIDO 30/09/2026: cel30 não estava nesta lista — como o `n` das
   // cartas dele não é numérico puro (RGB, "4/102" da Coleção Clássica, "MEE
   // 009" das energias), a função caía direto no fallback genérico do fim

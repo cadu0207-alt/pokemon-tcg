@@ -422,6 +422,8 @@ const FIC_LANG_SETS = {
   mep: ['pt', 'en', 'jp'],
   // ME06: JP carta a carta (M6 + MEE/MEM/MEZ/MP p/ cartas sem print M6; ver cabeçalho de cards_me06.js); sem chinês
   me06: ['pt', 'en', 'jp'],
+  // Era Espada e Escudo / Escarlate e Violeta (coletados em 11/12/2026 com scripts/idiomas_colecao_fetch_promo.js; JP via card.img)
+  pgo: ['pt', 'en', 'jp'],
 };
 
 function setFicLang(lang, onRefresh, ids) {

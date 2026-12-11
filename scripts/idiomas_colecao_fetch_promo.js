@@ -45,7 +45,8 @@ LIST.split(',').forEach((p) => { const m = p.match(/^(\d+)-(\d+)$/); if (m) for 
       const nameJp = ((h.match(/<title>([^<]*)<\/title>/) || [])[1] || '').split(' - ')[0].trim();
       const img = `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/${s}/${s}_${num}_R_JP_LG.png`;
       if (!fallback) fallback = { ref: o, nameJp, artistJp: a, img };
-      if (a && rec.artistIntl && norm(a) === norm(rec.artistIntl)) {
+      const refArt = rec.artistIntl || rec.artistTcgdex; // intl às vezes vem sem ilustrador (secretas/sets novos) — cai pro tcgdex
+      if (a && refArt && norm(a) === norm(refArt)) {
         try { const hh = await fetch(img, { method: 'HEAD' }); if (hh.ok && /image/.test(hh.headers.get('content-type') || '')) { found = { ref: o, nameJp, artistJp: a, img, imgOk: true }; break; } } catch (e) {}
       }
       await sleep(100);
