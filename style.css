@@ -3467,7 +3467,13 @@ body.share-view .btn-add { display: none !important; }
   display: inline-block; font-family: 'Space Mono', monospace; font-size: 10px; letter-spacing: .04em;
   color: var(--muted); margin-bottom: 8px;
 }
-.inicio-news-media { display: block; width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; }
+/* 11/12/2026 (pedido do Eduardo — "a foto sempre sai cortada"): antes a foto era forçada a uma faixa de 160px
+   (object-fit: cover), cortando 60–80% de qualquer imagem. Agora a foto aparece INTEIRA numa caixa 16:9
+   (object-fit: contain); o que sobra nas laterais é preenchido pela própria foto desfocada e escurecida
+   (<img class="inicio-news-media-bg">, só decorativa). Todas as notícias ficam com a mesma altura de foto. */
+.inicio-news-media-wrap { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; margin-bottom: 12px; background: #0b0d12; isolation: isolate; }
+.inicio-news-media-bg { position: absolute; inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-fit: cover; filter: blur(22px) brightness(.6) saturate(1.2); pointer-events: none; }
+.inicio-news-media { position: relative; display: block; width: 100%; height: 100%; object-fit: contain; }
 .inicio-news-title { font-size: 14.5px; font-weight: 700; color: var(--text); line-height: 1.35; margin-bottom: 4px; }
 .inicio-news-sub { font-size: 12.5px; color: var(--muted); line-height: 1.4; margin-bottom: 6px; }
 .inicio-news-snippet { font-size: 12.5px; color: var(--text2, var(--muted)); line-height: 1.5; margin-bottom: 4px; }

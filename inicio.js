@@ -464,7 +464,10 @@ function inicioFeedNewsCard(n) {
   // embutir (aí o card não mostra o vídeo e a etiqueta explica o que falta).
   const mediaTag = (n.media_type === 'video' && n.media_url && !videoEmbed) ? (INICIO_MEDIA_LABEL.video || '') : '';
   const thumbBlock = n.media_type === 'image' && n.media_url
-    ? '<img class="inicio-news-media" src="' + inicioSafeUrl(n.media_url) + '" alt="' + inicioEsc(n.title || '') + '" ' + inicioImgLoadAttrs() + ' decoding="async">'
+    ? '<div class="inicio-news-media-wrap">' +
+        '<img class="inicio-news-media-bg" src="' + inicioSafeUrl(n.media_url) + '" alt="" aria-hidden="true" loading="lazy" decoding="async">' +
+        '<img class="inicio-news-media" src="' + inicioSafeUrl(n.media_url) + '" alt="' + inicioEsc(n.title || '') + '" ' + inicioImgLoadAttrs() + ' decoding="async">' +
+      '</div>'
     : '';
   const commentN = INICIO_FEED_COMMENT_COUNTS[n.id] || 0;
   const title = n.title ? inicioEsc(inicioClean(n.title)) : inicioEsc(inicioTruncate(n.body, 70));
