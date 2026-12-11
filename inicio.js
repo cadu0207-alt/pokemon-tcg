@@ -370,6 +370,7 @@ async function loadInicioFeed() {
     holder.innerHTML = '<div class="inicio-feed"></div>';
     inicioRenderFeedPage();
     inicioSetupFeedObserver();
+    inicioOpenSharedNews();
     INICIO_LAST.ok = true; // feed carregado de verdade: liberado pro cache de renderInicio()
   } catch (e) {
     if (reqId !== INICIO_FEED_REQ) return;
@@ -501,7 +502,10 @@ function inicioFeedNewsCard(n) {
       snippetBlock +
       '<div class="inicio-news-foot">' +
         '<span class="inicio-news-date"' + inicioDateTitle(n.published_at) + '>' + dt + '</span>' +
-        '<span class="inicio-news-comment-toggle">' + inicioIco('message', 14) + ' ' + commentN + ' comentário' + (commentN === 1 ? '' : 's') + '</span>' +
+        '<span class="inicio-news-foot-right">' +
+          '<span class="inicio-news-comment-toggle">' + inicioIco('message', 14) + ' ' + commentN + ' comentário' + (commentN === 1 ? '' : 's') + '</span>' +
+          '<button type="button" class="inicio-news-share-btn" onclick="event.stopPropagation();inicioShareNews(\'' + n.id + '\')" title="Compartilhar esta notícia" aria-label="Compartilhar esta notícia">' + inicioIco('share', 14) + ' Compartilhar</button>' +
+        '</span>' +
       '</div>' +
     '</div>'
   );
@@ -609,6 +613,7 @@ async function openInicioArticle(newsId) {
     '<div class="inicio-modal-card" role="dialog" aria-modal="true">' +
       '<button type="button" class="inicio-modal-close" onclick="closeInicioArticle()" title="Fechar" aria-label="Fechar">✕</button>' +
       '<div class="inicio-article-tag-row">Notícia do Mundo Pokémon · ' + dt + '</div>' +
+      '<button type="button" class="inicio-news-share-btn inicio-article-share-btn" onclick="inicioShareNews(\'' + n.id + '\')" title="Compartilhar esta notícia">' + inicioIco('share', 14) + ' Compartilhar</button>' +
       '<h2 class="inicio-article-full-title">' + inicioEsc(inicioClean(n.title) || 'Notícia') + '</h2>' +
       (n.subtitle ? '<div class="inicio-article-full-sub">' + inicioEsc(n.subtitle) + '</div>' : '') +
       (mediaBlock ? '<div class="inicio-article-media-wrap">' + mediaBlock + '</div>' : '') +
@@ -627,6 +632,40 @@ async function openInicioArticle(newsId) {
   await loadInicioCommentsList(n.id);
 }
 window.openInicioArticle = openInicioArticle;
+
+// 11/12/2026 (pedido do Eduardo): compartilhar notícia. O link é <site>/?noticia=<id> — ao abrir, a matéria já aparece em tela
+// (ver inicioOpenSharedNews, chamada ao fim do loadInicioFeed). Celular: folha nativa de compartilhar; computador: copia o link.
+function inicioNewsShareUrl(newsId) {
+  return location.origin + location.pathname + '?noticia=' + encodeURIComponent(newsId);
+}
+async function inicioShareNews(newsId) {
+  const n = INICIO_NEWS_CACHE[newsId] || {};
+  const title = inicioClean(n.title || '') || 'Notícia do Mundo Pokémon';
+  const url = inicioNewsShareUrl(newsId);
+  if (navigator.share) {
+    try { await navigator.share({ title: title, text: title + ' — MyDeck', url: url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; /* cai pro copiar link */ }
+  }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(url);
+    else { const ta = document.createElement('textarea'); ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    if (typeof toast === 'function') toast('Link da notícia copiado!');
+  } catch (e) {
+    window.prompt('Copie o link da notícia:', url);
+  }
+}
+window.inicioShareNews = inicioShareNews;
+
+// Abre sozinha a matéria quando a pessoa chega por um link compartilhado (?noticia=<id>). Roda 1x por carregamento de página.
+let INICIO_SHARED_NEWS_DONE = false;
+function inicioOpenSharedNews() {
+  if (INICIO_SHARED_NEWS_DONE) return;
+  INICIO_SHARED_NEWS_DONE = true;
+  let id = null;
+  try { id = new URLSearchParams(location.search).get('noticia'); } catch (e) { }
+  if (!id || !/^[0-9a-fA-F-]{8,64}$/.test(id)) return;
+  openInicioArticle(id);
+}
 
 function inicioModalEscHandler(e) { if (e.key === 'Escape') closeInicioArticle(); }
 
