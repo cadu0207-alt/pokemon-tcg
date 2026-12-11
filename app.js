@@ -412,7 +412,19 @@ function imgMe03(nOrCard,lang){
   }
   return`https://images.scrydex.com/pokemon/me3-${parseInt(n)}/large`;
 }
-function imgMe02(n,lang){return imgLmt('me02',n,lang)||`https://images.scrydex.com/pokemon/me2-${parseInt(n)}/large`;}
+// me02: 11/12/2026 — mesmo padrão do me03/me04/me05 (tcgdex slug "me02"; jp = `img` da carta, set JP M2
+// "Inferno X" + algumas cartas dos decks MBD/MBG e promos — ver cards_me02.js). Aceita `n` OU a carta
+// inteira; sem `lang` cai no scrydex EN de antes (chamadores genéricos, hero card, etc.).
+function imgMe02(nOrCard,lang){
+  const isCard=nOrCard&&typeof nOrCard==='object';
+  const n=isCard?nOrCard.n:nOrCard;
+  if(lang==='jp')return(isCard&&nOrCard.img)||'';
+  {const u=imgLmt('me02',n,lang);if(u)return u;}
+  if(lang==='pt'||lang==='en'){
+    return`https://assets.tcgdex.net/${lang}/me/me02/${String(parseInt(n,10)).padStart(3,'0')}/high.png`;
+  }
+  return`https://images.scrydex.com/pokemon/me2-${parseInt(n)}/large`;
+}
 // me05: 03/10/2026 — mesma estrutura do me2pt5 (arte por idioma, tcgdex slug "me05"):
 // pt = arte em português da Copag, en = arte americana, jp = URL pronta no campo `img`
 // da carta (limitlesstcg, set JP M5; 3 cartas vêm do set MP — ver cards_me05.js).
@@ -635,7 +647,7 @@ function getBinderImg(c,setId,lang){
   if(setId==='cel30cn') return c.img||'';
   const n=parseInt(c.n);
   // 19/11/2026: Limitless primeiro (ver bloco LMT_* acima). JP/CN dos sets que têm print japonês seguem no caminho antigo (c.img).
-  if(!((lang==='jp'||lang==='cn')&&(setId==='me2pt5'||setId==='me05'||setId==='me04'||setId==='me03'))){
+  if(!((lang==='jp'||lang==='cn')&&(setId==='me2pt5'||setId==='me05'||setId==='me04'||setId==='me03'||setId==='me02'))){
     const lu=imgLmt(setId,c.n,lang||(setId==='me2pt5'?'pt':undefined));
     if(lu)return lu;
   }
@@ -643,7 +655,7 @@ function getBinderImg(c,setId,lang){
   if(setId==='me06') return imgMe06(n,lang);
   if(setId==='me05') return imgMe05(c,lang);
   if(setId==='me03') return imgMe03(c,lang);
-  if(setId==='me02') return imgMe02(n,lang);
+  if(setId==='me02') return imgMe02(c,lang);
   if(setId==='meg')  return imgMeg(n,lang);
   if(setId==='mep')  return imgMep(n,lang);
   // svp usa o fallback genérico sv* logo abaixo (pokemontcg.io CDN)

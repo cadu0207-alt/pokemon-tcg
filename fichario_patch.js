@@ -414,6 +414,8 @@ const FIC_LANG_SETS = {
   me04: ['pt', 'en', 'jp'],
   // ME03(POR): idem (JP via limitlesstcg, ver header de cards_me03.js); sem chinês
   me03: ['pt', 'en', 'jp'],
+  // ME02(PFL): idem (JP via limitlesstcg, ver header de cards_me02.js); sem chinês
+  me02: ['pt', 'en', 'jp'],
 };
 
 function setFicLang(lang, onRefresh, ids) {
