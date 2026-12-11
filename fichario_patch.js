@@ -418,6 +418,10 @@ const FIC_LANG_SETS = {
   me02: ['pt', 'en', 'jp'],
   // MEG: JP resolvido carta a carta (M1L/M1S, ver cabeçalho de cards_meg.js); sem chinês (CM1C só em 15/01/2027)
   meg: ['pt', 'en', 'jp'],
+  // MEP (promos): JP só onde há print com o mesmo ilustrador (90 de 118); o resto mostra a arte EN (ver cards_mep.js)
+  mep: ['pt', 'en', 'jp'],
+  // ME06: JP carta a carta (M6 + MEE/MEM/MEZ/MP p/ cartas sem print M6; ver cabeçalho de cards_me06.js); sem chinês
+  me06: ['pt', 'en', 'jp'],
 };
 
 function setFicLang(lang, onRefresh, ids) {

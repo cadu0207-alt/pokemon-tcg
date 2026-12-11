@@ -440,7 +440,14 @@ function imgMe05(nOrCard,lang){
   }
   return`https://images.scrydex.com/pokemon/me5-${parseInt(n)}/large`;
 }
-function imgMe06(n,lang){return imgLmt('me06',n,lang)||`https://images.scrydex.com/pokemon/me6-${parseInt(n)}/large`;}
+// 11/12/2026: aceita número OU carta (JP usa card.img, print M6/MEE/MEM/MEZ/MP carta a carta — ver cabeçalho de cards_me06.js)
+function imgMe06(nOrCard,lang){
+  const isCard=nOrCard&&typeof nOrCard==='object';
+  const n=isCard?nOrCard.n:nOrCard;
+  if(lang==='jp')return(isCard&&nOrCard.img)||'';
+  const u=imgLmt('me06',n,lang);if(u)return u;
+  return`https://images.scrydex.com/pokemon/me6-${parseInt(n)}/large`;
+}
 // me2pt5: CORRIGIDO 01/10/2026 (pedido do Eduardo: "fichário em português
 // mostrando foto em inglês") — trocado de scrydex (sem idioma, só arte EN)
 // pra tcgdex, que cataloga este set ("me02.5") com arte própria por idioma.
@@ -554,7 +561,15 @@ const MEP_IMG_OVERRIDE={
   106:'https://static.tcgcollector.com/content/images/55/47/48/554748fad514a556add0c8180b9eb1a423ff876ab7440b93d0115f75bb4c348f.webp',
 };
 
-function imgMep(n,lang) {
+// 11/12/2026: aceita número OU carta. JP = print japonês da carta (card.img, mesmo ilustrador — ver cabeçalho de cards_mep.js);
+// promos sem print JP equivalente caem na imagem EN em vez de ficar em branco.
+function imgMep(nOrCard,lang) {
+  const isCard=nOrCard&&typeof nOrCard==='object';
+  const n=isCard?nOrCard.n:nOrCard;
+  if(lang==='jp'){
+    if(isCard&&nOrCard.img)return nOrCard.img;
+    lang='en';
+  }
   const num=parseInt(n);
   // 140 (Snover IR) é entrada duplicada — a carta real já existe em cards_meg.js
   // com imagem funcionando via Scrydex (me1-140). Redireciona pra lá em vez de
@@ -654,17 +669,17 @@ function getBinderImg(c,setId,lang){
   if(setId==='cel30cn') return c.img||'';
   const n=parseInt(c.n);
   // 19/11/2026: Limitless primeiro (ver bloco LMT_* acima). JP/CN dos sets que têm print japonês seguem no caminho antigo (c.img).
-  if(!((lang==='jp'||lang==='cn')&&(setId==='me2pt5'||setId==='me05'||setId==='me04'||setId==='me03'||setId==='me02'||setId==='meg'))){
+  if(!((lang==='jp'||lang==='cn')&&(setId==='me2pt5'||setId==='me05'||setId==='me04'||setId==='me03'||setId==='me02'||setId==='meg'||setId==='mep'||setId==='me06'))){
     const lu=imgLmt(setId,c.n,lang||(setId==='me2pt5'?'pt':undefined));
     if(lu)return lu;
   }
   if(setId==='me2pt5') return imgMe2pt5(c,lang);
-  if(setId==='me06') return imgMe06(n,lang);
+  if(setId==='me06') return imgMe06(c,lang);
   if(setId==='me05') return imgMe05(c,lang);
   if(setId==='me03') return imgMe03(c,lang);
   if(setId==='me02') return imgMe02(c,lang);
   if(setId==='meg')  return imgMeg(c,lang);
-  if(setId==='mep')  return imgMep(n,lang);
+  if(setId==='mep')  return imgMep(c,lang);
   // svp usa o fallback genérico sv* logo abaixo (pokemontcg.io CDN)
   if(setId==='me04') return imgMe04(c,lang);
   // Raio Preto (Black Bolt) e Fogo Branco (White Flare) — EV10.5, jul/2025.

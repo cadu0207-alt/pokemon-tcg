@@ -8,6 +8,8 @@ const opt = (k) => (opts.find((o) => o.startsWith('--' + k + '=')) || '').split(
 const rename = new Set(opt('rename').split(',').filter(Boolean).map(Number));
 const keep = new Set(opt('keep-name').split(',').filter(Boolean).map(Number));
 const typeFix = Object.fromEntries(opt('type').split(';').filter(Boolean).map((x) => { const [n, t, c] = x.split(':'); return [+n, { t, c }]; }));
+const ALLOW_MISSING = opts.includes('--allow-missing'); // promos: cartas sem print JP ficam só com PT/EN
+const ART_ADD_ONLY = opts.includes('--artist-add-only'); // só preenche artist faltando; nunca troca/apaga
 const d = JSON.parse(fs.readFileSync(DATA, 'utf8'));
 const raw = fs.readFileSync(FILE, 'utf8');
 const crlf = raw.includes('\r\n');
@@ -21,18 +23,20 @@ const out = raw.split(crlf ? '\r\n' : '\n').map((ln) => {
   const m = m0 && [m0[0], m0[1], m0[2], m0[4], m0[3] || m0[5], m0[6], m0[7], m0[8], m0[9]];
   if (!m) return ln;
   const n = +m[2]; const r = d[n];
-  if (!r || !r.nameJp || !r.img) throw new Error('sem dado JP para ' + n);
+  const noJp = !r || !r.nameJp || !r.img;
+  if (noJp && !ALLOW_MISSING) throw new Error('sem dado JP para ' + n);
+  if (!r) return ln;
   const local = m[6] !== undefined ? m[6] : m[7];
   const suf = (local.match(SUF) || [''])[0];
   let name = local;
   if (rename.has(n)) { name = r.pt + suf; stats.renamed.push(m[2] + ': ' + local + ' -> ' + name); }
   let nameEn = '';
-  if (!keep.has(n) && r.en && r.en !== r.pt) { nameEn = ',nameEn:' + q(r.en + suf); stats.nameEn++; }
+  if (!keep.has(n) && r.en && r.en !== r.pt && r.en + suf !== name) { nameEn = ',nameEn:' + q(r.en + suf); stats.nameEn++; }
   // ilustrador (intl = jp = tcgdex na maioria; intl é a referência)
   const had = m[4] ? m[4].slice(7, -1).replace(/^['"]|['"]$/g, '') : null;
   const next = r.artistIntl || null;
   let art = m[4] || '';
-  if (had !== next) { art = next ? 'artist:' + q(next) + ',' : ''; if (!next) stats.artistDel.push(m[2]); else if (had) stats.artistFix++; else stats.artistAdd++; }
+  if (ART_ADD_ONLY && had) { /* mantém */ } else if (had !== next) { art = next ? 'artist:' + q(next) + ',' : ''; if (!next) stats.artistDel.push(m[2]); else if (had) stats.artistFix++; else stats.artistAdd++; }
   let rest = m[8];
   if (typeFix[n]) {
     rest = rest.replace(/,(\s*)type:'[^']*',(\s*)color:'#[0-9A-Fa-f]{6}'/, `,$1type:'${typeFix[n].t}',$2color:'${typeFix[n].c}'`);
@@ -41,7 +45,7 @@ const out = raw.split(crlf ? '\r\n' : '\n').map((ln) => {
   stats.rows++;
   // dex repetido (ex.: "dex:167,dex:167,") vira um só
   const dexPart = m[3] ? m[3].match(/dex:\d+,/)[0] : '';
-  return m[1] + (artFirst ? art + dexPart : dexPart + art) + 'name:' + q(name) + nameEn + ',nameJp:' + q(r.nameJp) + ',img:' + q(r.img) + rest;
+  return m[1] + (artFirst ? art + dexPart : dexPart + art) + 'name:' + q(name) + nameEn + (noJp ? '' : ',nameJp:' + q(r.nameJp) + ',img:' + q(r.img)) + rest;
 });
 fs.writeFileSync(FILE, out.join(crlf ? '\r\n' : '\n'));
 console.log(JSON.stringify(stats, null, 1));
