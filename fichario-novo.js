@@ -6258,7 +6258,7 @@ function openBlocks() {
   function pickSet(id) {
     if (!isPk(id) || String(id) !== String(st.set)) pkEdit = false;
     pkSpecies = false;
-    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
+    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = isCb(id) ? 'dex' : 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
     try { history.replaceState(null, '', '#' + id); } catch (e) { }
     $('#fn-q').value = '';
     var langs = langsOf(id); if (langs && langs.indexOf(st.lang) < 0) st.lang = 'en';
