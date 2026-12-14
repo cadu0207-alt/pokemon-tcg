@@ -4111,11 +4111,14 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
     if (isLangCopy(st.set)) return cur.d && cur.d.note ? ' · ' + cur.d.note : '';
     var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas; ' + (CUR === '$' ? 'numeração' : l === 'en' ? 'preços' : 'numeração e preços') + ' de referência do português)';
   }
-  // Data da última atualização de preços da coleção (price_updated_at.js); sem registro, não mostra nada.
+  // Data da atualização de preços escondida por enquanto (pedido de 14/12/2026). Para voltar: true.
+  var MOSTRAR_DATA_PRECO = false;
+  function dataPreco(iso) { return MOSTRAR_DATA_PRECO ? ' de ' + iso.split('-').reverse().join('/') : ''; }
+  // Origem dos preços em dólar e cotação; a data (price_updated_at.js, prices_*.js) só com a chave acima.
   function priceNote() {
     var l = effLang(st.set), src = usdTable(st.set, l) && usdSource(l);
-    if (CUR === '$' && src) return (l === 'jp' ? ' · preços das cartas japonesas nos EUA (TCGplayer) de ' : ' · preços dos EUA (TCGplayer) de ') + src.updated.split('-').reverse().join('/') + ' · US$ 1 = R$ ' + fmtBr(typeof USD_BRL === 'number' ? USD_BRL : 5.7);
-    if (typeof PRICE_UPDATED_AT === 'undefined' || !PRICE_UPDATED_AT[st.set] || typeof formatPriceUpdatedAt !== 'function') return '';
+    if (CUR === '$' && src) return (l === 'jp' ? ' · preços das cartas japonesas nos EUA (TCGplayer)' : ' · preços dos EUA (TCGplayer)') + dataPreco(src.updated) + ' · US$ 1 = R$ ' + fmtBr(typeof USD_BRL === 'number' ? USD_BRL : 5.7);
+    if (!MOSTRAR_DATA_PRECO || typeof PRICE_UPDATED_AT === 'undefined' || !PRICE_UPDATED_AT[st.set] || typeof formatPriceUpdatedAt !== 'function') return '';
     return ' · preços de ' + formatPriceUpdatedAt(st.set);
   }
   function applyHeroColors() {
