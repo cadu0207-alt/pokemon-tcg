@@ -441,6 +441,7 @@ const FIC_LANG_SETS = {
   sv1: ['pt', 'en', 'jp'],
   zsv10pt5: ['pt', 'en', 'jp'],
   rsv10pt5: ['pt', 'en', 'jp'],
+  svp: ['pt', 'en', 'jp'],
 };
 
 function setFicLang(lang, onRefresh, ids) {
