@@ -963,15 +963,18 @@ function slotKey(pfx,n,ver){return`${pfx}${n}:${ver}`;}
 // sensação de "já dei o lance" quando ele pode chegar tarde ou inválido —
 // lá o certo é erro imediato e claro, como já está.
 const MD_OUTBOX_KEY='md_collection_outbox_v1';
+// Sem rede o supabase-js não lança: devolve {error, status:0}.
+function mdIsNetworkError(res){return !!(res&&res.error)&&(res.status===0||navigator.onLine===false);}
 function mdOutboxRead(){
   try{return JSON.parse(localStorage.getItem(MD_OUTBOX_KEY)||'{}');}catch(e){return{};}
 }
 function mdOutboxWrite(ob){
   try{localStorage.setItem(MD_OUTBOX_KEY,JSON.stringify(ob));}catch(e){console.error('[outbox] falha ao salvar localStorage',e);}
 }
-function mdOutboxSet(slotKey,action){
+// A fila guarda de quem é a marcação (o mesmo aparelho pode ter outra conta) e a quantidade.
+function mdOutboxSet(slotKey,action,qty,origins){
   const ob=mdOutboxRead();
-  ob[slotKey]={action,ts:Date.now()};
+  ob[slotKey]={action,ts:Date.now(),user:uid(),qty,origins};
   mdOutboxWrite(ob);
 }
 function mdOutboxClear(slotKey){
@@ -986,7 +989,9 @@ function mdOutboxCount(){return Object.keys(mdOutboxRead()).length;}
 function mdOutboxApplyToLocalState(){
   const ob=mdOutboxRead();
   for(const slotKey in ob){
-    if(ob[slotKey].action==='add'){collected.add(slotKey);if(!collectedQty.has(slotKey))collectedQty.set(slotKey,{qty:1,origins:[]});}
+    const e=ob[slotKey];
+    if(e.user&&e.user!==uid()) continue;
+    if(e.action==='add'){collected.add(slotKey);if(e.qty)collectedQty.set(slotKey,{qty:e.qty,origins:e.origins||[]});else if(!collectedQty.has(slotKey))collectedQty.set(slotKey,{qty:1,origins:[]});}
     else{collected.delete(slotKey);collectedQty.delete(slotKey);}
   }
 }
@@ -999,13 +1004,18 @@ async function mdOutboxSync(){
   mdOutboxSyncing=true;
   for(const slotKey of keys){
     const entry=ob[slotKey];
+    if(entry.user&&entry.user!==uid()) continue;
     try{
-      let error;
+      let res;
       if(entry.action==='add'){
-        ({error}=await sbClient.from('collection').upsert({slot_key:slotKey,user_id:uid(),quantity:1},{onConflict:'user_id,slot_key'}));
+        const row={slot_key:slotKey,user_id:uid(),quantity:entry.qty||1};
+        if(entry.origins)row.origins=entry.origins;
+        res=await sbClient.from('collection').upsert(row,{onConflict:'user_id,slot_key'});
       }else{
-        ({error}=await sbClient.from('collection').delete().eq('slot_key',slotKey).eq('user_id',uid()));
+        res=await sbClient.from('collection').delete().eq('slot_key',slotKey).eq('user_id',uid());
       }
+      if(mdIsNetworkError(res))throw res.error; // ainda sem rede: fica na fila
+      const error=res.error;
       if(error){
         // chegou no servidor mas foi rejeitado (erro de negócio) — re-tentar
         // sozinho não resolve, reverte o estado otimista e avisa.
@@ -1189,11 +1199,14 @@ async function toggleSlot(key){
     collectedQty.set(key,{qty:1,origins:[]});
   }
   try{
+    let res;
     if(wasCollected){
-      ({error}=await sbClient.from('collection').delete().eq('slot_key',key).eq('user_id',uid()));
+      res=await sbClient.from('collection').delete().eq('slot_key',key).eq('user_id',uid());
     }else{
-      ({error}=await sbClient.from('collection').upsert({slot_key:key,user_id:uid(),quantity:1},{onConflict:'user_id,slot_key'}));
+      res=await sbClient.from('collection').upsert({slot_key:key,user_id:uid(),quantity:1},{onConflict:'user_id,slot_key'});
     }
+    error=res.error;
+    if(mdIsNetworkError(res))throw res.error;
   }catch(e){
     // queda de CONEXÃO (não erro de negócio) — guarda no outbox e mantém o
     // estado otimista na tela em vez de reverter; sincroniza sozinho quando
@@ -1204,6 +1217,7 @@ async function toggleSlot(key){
   if(networkFailure){
     mdOutboxSet(key,wasCollected?'remove':'add');
     setStatus('Salvando quando a conexão voltar...','warning');
+    if(typeof window.mdOnQueued==='function')window.mdOnQueued();
     renderBinder();updateDashProgress();
     return;
   }
@@ -3312,8 +3326,11 @@ async function toggleVerCard(key,ver){
   let networkFailure=false;
   if(isCol)collected.delete(key);else collected.add(key);
   try{
-    if(isCol){({error}=await sbClient.from('collection').delete().eq('slot_key',key).eq('user_id',uid()));}
-    else{({error}=await sbClient.from('collection').upsert({slot_key:key,user_id:uid()},{onConflict:'user_id,slot_key'}));}
+    const res=isCol
+      ?await sbClient.from('collection').delete().eq('slot_key',key).eq('user_id',uid())
+      :await sbClient.from('collection').upsert({slot_key:key,user_id:uid()},{onConflict:'user_id,slot_key'});
+    error=res.error;
+    if(mdIsNetworkError(res))throw res.error;
   }catch(e){
     // queda de conexão — mesma lógica de outbox do toggleSlot(), ver bloco
     // OUTBOX acima de loadAll()
@@ -3778,7 +3795,9 @@ async function loadCustomBinders(){
   let data,error;
   for(let attempt=1;attempt<=3;attempt++){
     try{
-      ({data,error}=await sbClient.from('custom_binders').select('*').eq('user_id',uid()).order('created_at',{ascending:false}));
+      const res=await sbClient.from('custom_binders').select('*').eq('user_id',uid()).order('created_at',{ascending:false});
+      if(mdIsNetworkError(res))throw res.error;
+      ({data,error}=res);
       break;
     }catch(e){
       console.error(`[loadCustomBinders] falha de conexão (tentativa ${attempt})`,e);

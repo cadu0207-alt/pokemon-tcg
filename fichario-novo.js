@@ -435,7 +435,9 @@ var lastManualSaveTs = 0;
 function manualMapOf(b) {
   if (!b) return {};
   var bid = String(b.id);
-  if (!SHARE && manualOwnedMemory[bid]) {
+  // A cópia em memória só vale enquanto há gravação em andamento; depois vale o que veio do banco.
+  var fila = manualSaveQueues[bid];
+  if (!SHARE && manualOwnedMemory[bid] && (DEMO || (fila && (fila.inFlight || fila.dirty)))) {
     return manualOwnedMemory[bid];
   }
   var cfg = b.filter_config || {};
@@ -469,23 +471,31 @@ function applyManualBinderLocal(b, nextMap) {
   return nb;
 }
 
-async function persistManualFilterConfig(target, nextCfg) {
-  if (DEMO) {
-    return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
+// Diferença entre o que já está confirmado (base) e o que a pessoa vê (next).
+function manualDelta(base, next) {
+  var set = {}, remove = [];
+  Object.keys(next).forEach(function (k) { if (JSON.stringify(base[k]) !== JSON.stringify(next[k])) set[k] = next[k]; });
+  Object.keys(base).forEach(function (k) { if (!(k in next)) remove.push(k); });
+  return { set: set, remove: remove };
+}
+
+// Manda só a diferença (função cb_apply_owned): o que outro aparelho marcou continua lá.
+async function persistManualOwned(target, base, next) {
+  if (!DEMO && typeof sbClient !== 'undefined' && sbClient && loggedIn()) {
+    var d = manualDelta(base, next);
+    var res = await sbClient.rpc('cb_apply_owned', { p_binder: target.id, p_set: d.set, p_remove: d.remove });
+    var row = Array.isArray(res.data) ? res.data[0] : res.data;
+    return (!res.error && row) ? row : null;
   }
-  if (typeof sbClient !== 'undefined' && sbClient && loggedIn()) {
-    var res = await sbClient
-      .from('custom_binders')
-      .update({ filter_config: nextCfg })
-      .eq('id', target.id)
-      .eq('user_id', uid())
-      .select('*')
-      .single();
-    if (!res.error && res.data) {
-      return res.data;
-    }
-  }
-  return await cbSave(Object.assign({}, target, { filter_config: nextCfg }));
+  return await cbSave(Object.assign({}, target, { filter_config: Object.assign({}, target.filter_config || {}, { manual_owned: next }) }));
+}
+
+// Marcações do servidor + o que foi tocado enquanto a gravação estava a caminho.
+function manualMerge(saved, sent, current) {
+  var map = Object.assign({}, (saved.filter_config && saved.filter_config.manual_owned) || {});
+  var d = manualDelta(sent, current);
+  d.remove.forEach(function (k) { delete map[k]; });
+  return Object.assign(map, d.set);
 }
 
 function flushManualBinderQueue(bid) {
@@ -502,13 +512,11 @@ var target = anyCustomBinderById(bid);
   }
 
   var snapshotMap = Object.assign({}, manualMapOf(target));
-  var nextCfg = Object.assign({}, target.filter_config || {}, { manual_owned: snapshotMap });
-
-  persistManualFilterConfig(target, nextCfg).then(function (saved) {
+  persistManualOwned(target, q.lastConfirmedMap || {}, snapshotMap).then(function (saved) {
     lastManualSaveTs = Date.now();
     if (saved) {
       var freshest = anyCustomBinderById(bid) || target;
-      var freshestMap = Object.assign({}, manualMapOf(freshest));
+      var freshestMap = manualMerge(saved, snapshotMap, manualMapOf(freshest));
       manualOwnedMemory[bid] = freshestMap;
 
       var merged = Object.assign({}, freshest, saved, {
@@ -521,7 +529,7 @@ var target = anyCustomBinderById(bid);
       if (cur.binder && String(cur.binder.id) === bid) {
         cur.binder = merged;
       }
-      q.lastConfirmedMap = Object.assign({}, snapshotMap);
+      q.lastConfirmedMap = Object.assign({}, (saved.filter_config && saved.filter_config.manual_owned) || snapshotMap);
     } else {
       if (!q.dirty && q.lastConfirmedMap) {
         applyManualBinderLocal(target, Object.assign({}, q.lastConfirmedMap));
@@ -555,6 +563,8 @@ function enqueueManualEntry(b, key, qty, origins) {
       lastConfirmedMap: Object.assign({}, manualMapOf(latest))
     };
   }
+  var qa = manualSaveQueues[bid];
+  if (!qa.inFlight && !qa.dirty) qa.lastConfirmedMap = Object.assign({}, manualMapOf(latest)); // parada: a base é o que está carregado
 
   var nextMap = Object.assign({}, manualMapOf(latest));
   if (qty <= 0) {
@@ -593,18 +603,20 @@ async function saveManualMapBatch(b, nextMap) {
   if (!manualSaveQueues[bid]) {
     manualSaveQueues[bid] = { inFlight: false, dirty: false, lastConfirmedMap: prevMap };
   }
-  manualSaveQueues[bid].dirty = false;
+  var fila = manualSaveQueues[bid];
+  var base = (fila.inFlight || fila.dirty) && fila.lastConfirmedMap ? fila.lastConfirmedMap : prevMap;
+  fila.dirty = false;
 
   applyManualBinderLocal(latest, nextMap);
-  var nextCfg = Object.assign({}, latest.filter_config || {}, { manual_owned: Object.assign({}, nextMap) });
 
-  var saved = await persistManualFilterConfig(latest, nextCfg);
+  var saved = await persistManualOwned(latest, base, Object.assign({}, nextMap));
   lastManualSaveTs = Date.now();
 
   if (saved) {
-    manualSaveQueues[bid].lastConfirmedMap = Object.assign({}, nextMap);
     var freshest = anyCustomBinderById(bid) || latest;
-    var freshestMap = Object.assign({}, manualMapOf(freshest));
+    var freshestMap = manualMerge(saved, nextMap, manualMapOf(freshest));
+    manualSaveQueues[bid].lastConfirmedMap = Object.assign({}, (saved.filter_config && saved.filter_config.manual_owned) || nextMap);
+    manualOwnedMemory[bid] = freshestMap;
     var merged = Object.assign({}, freshest, saved, {
       filter_config: Object.assign({}, freshest.filter_config || {}, (saved && saved.filter_config) || {}, { manual_owned: freshestMap })
     });
@@ -6968,6 +6980,15 @@ function hasAnySlotQueueBusy() {
     loadLazySets();
     return wait;
   }
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (DEMO || SHARE || !loggedIn() || !hiddenAt || Date.now() - hiddenAt < 15000) return;
+    if (cbBusy || dexBusy || ($('#fn-overlay') && !$('#fn-overlay').hidden) || hasAnyManualQueueBusy() || hasAnySlotQueueBusy()) return;
+    Promise.resolve(loadCustomBinders()).then(function () { manualOwnedMemory = {}; onData(); });
+  });
+  window.mdOnQueued = function () { toast('Sem conexão: guardei a marcação e envio quando a internet voltar.'); };
+
   var visitLogged = false;
   function logVisit() {
     if (visitLogged || DEMO || !sbClient || typeof uid !== 'function' || !uid()) return;

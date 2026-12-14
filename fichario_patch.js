@@ -210,6 +210,15 @@ function loadCollection() {
    grava quantity/origins na tabela `collection` do Supabase.
    localStorage continua sendo atualizado como cache local.
 ───────────────────────────────────────────── */
+// Sem conexão: mantém o que a pessoa marcou na tela e guarda para enviar depois.
+function queueSlot(key, qty, origins) {
+  if (qty <= 0) { mdOutboxSet(key, 'remove'); delete ficCollection[key]; }
+  else { mdOutboxSet(key, 'add', qty, origins); ficCollection[key] = { qty, origins }; }
+  if (typeof setStatus === 'function') setStatus('Salvando quando a conexão voltar...', 'warning');
+  if (typeof window.mdOnQueued === 'function') window.mdOnQueued();
+  return true;
+}
+
 async function saveSlot(key, qty, origins) {
   // CORRIGIDO 30/07/2026 (bug relatado: "marco a carta mas não salva" — num
   // caso testado com SV7/Coroas Estelares, mas a causa não é do set, é
@@ -226,12 +235,15 @@ async function saveSlot(key, qty, origins) {
   const wasCollected = collected.has(key);
   const prevEntry = (typeof collectedQty !== 'undefined') ? collectedQty.get(key) : null;
   let error = null;
+  let res = null;
   if (qty <= 0) {
     collected.delete(key);
     if (typeof collectedQty !== 'undefined') collectedQty.delete(key);
     // Apaga no banco SEMPRE: o fichário novo já tira a carta da memória antes de chamar aqui,
     // então "estava marcada?" não serve pra decidir (a carta voltava ao recarregar a página).
-    ({ error } = await sbClient.from('collection').delete().eq('slot_key', key).eq('user_id', uid()));
+    res = await sbClient.from('collection').delete().eq('slot_key', key).eq('user_id', uid());
+    error = res.error;
+    if (mdIsNetworkError(res)) return queueSlot(key, 0);
     if (error && wasCollected) {
       collected.add(key);
       if (typeof collectedQty !== 'undefined' && prevEntry) collectedQty.set(key, prevEntry);
@@ -242,10 +254,12 @@ async function saveSlot(key, qty, origins) {
     if (typeof collectedQty !== 'undefined') collectedQty.set(key, { qty, origins: origins || [] });
     // upsert SEMPRE que qty>0 — precisa atualizar quantity/origins mesmo
     // quando o slot já estava marcado (ex: subir de 1 pra 3 cópias)
-    ({ error } = await sbClient.from('collection').upsert(
+    res = await sbClient.from('collection').upsert(
       { slot_key: key, user_id: uid(), quantity: qty, origins: origins || [] },
       { onConflict: 'user_id,slot_key' }
-    ));
+    );
+    error = res.error;
+    if (mdIsNetworkError(res)) return queueSlot(key, qty, origins || []);
     if (error) {
       if (!wasCollected) collected.delete(key);
       if (typeof collectedQty !== 'undefined') {
@@ -260,6 +274,7 @@ async function saveSlot(key, qty, origins) {
     alert('Não foi possível salvar essa carta no fichário. Verifique sua conexão e tente de novo.');
     return false;
   }
+  mdOutboxClear(key); // gravou agora: não deixa pendência velha passar por cima
   // Cache local (fallback pra quando não houver conexão)
   const extras = JSON.parse(localStorage.getItem('fic_extras') || '{}');
   if (qty <= 0) delete extras[key];
