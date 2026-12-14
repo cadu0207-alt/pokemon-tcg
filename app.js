@@ -52,14 +52,13 @@ function toast(msg,type='success'){
   },3200);
 }
 
-// ── MODO COMPARTILHAMENTO (link público / QR code) ────────────────
-// Se a URL tiver ?share=<token>, o visitante entra direto no fichário
-// compartilhado, sem precisar de login — somente leitura.
-let shareMode=false, shareToken=null;
+// ── LINK PÚBLICO ANTIGO (?share=<token>) ──────────────────────────
+// Quem abre um link antigo vai para o visualizador do fichário novo (?s=). O visualizador antigo saiu em
+// 14/12/2026; shareMode fica fixo em false até a limpeza do código que ainda o consulta.
+const shareMode=false;
 (function(){
-  const qp=new URLSearchParams(location.search);
-  const t=qp.get('share');
-  if(t){shareMode=true;shareToken=t;}
+  const t=new URLSearchParams(location.search).get('share');
+  if(t) location.replace('fichario-novo.html?s='+encodeURIComponent(t));
 })();
 
 // ── ROTEAMENTO POR HASH (13/08/2026) ───────────────────────────────
@@ -4865,94 +4864,6 @@ function renderPatrimonio(){
 
 // ── COMPARTILHAMENTO PÚBLICO DE FICHÁRIO (link + QR code) ─────────
 let _shareCustomBinder=null; // {id,name,card_ids} quando compartilhando um fichário personalizado
-
-async function loadSharedBinder(){
-  _showAuth(false);
-  goPage('app');
-  setStatus('Coleção compartilhada · somente leitura','ok');
-  document.body.classList.add('share-view');
-  try{
-    const{data,error}=await sbClient.rpc('get_share_collection',{p_token:shareToken});
-    const row=Array.isArray(data)?data[0]:data;
-    if(error||!row||(!row.set_key&&!row.card_ids)){
-      setStatus('Link inválido ou expirado','error');
-      return;
-    }
-    collected=new Set(row.slot_keys||[]);
-    fetchCambio();
-    const fichTab=[...document.querySelectorAll('.tab')].find(t=>(t.getAttribute('onclick')||'').includes("'fichario'"));
-    go('fichario', fichTab||document.querySelector('.tab'));
-
-    if(row.card_ids){
-      // Fichário personalizado compartilhado (snapshot resolvido no momento do link)
-      renderSharedCustomBinder(row.card_ids, row.binder_name||'Fichário Compartilhado');
-    }else{
-      currentSet=row.set_key;
-      if(typeof setFicView==='function') setFicView(row.view_mode==='binder'?'binder':'grid');
-      if(row.view_mode==='binder' && typeof setBinderSize==='function') setBinderSize(row.layout||3);
-      else renderBinder();
-    }
-  }catch(e){console.error(e);setStatus('Erro ao carregar link','error');}
-}
-if(shareMode){
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',loadSharedBinder);
-  else loadSharedBinder();
-}
-
-// Renderiza (somente leitura) um fichário personalizado compartilhado, a partir
-// de um snapshot [{set,n}] resolvido no momento em que o link foi gerado.
-function renderSharedCustomBinder(cardIds, binderName){
-  ['fic-binder-controls','fic-set-info'].forEach(id=>{
-    const el=document.getElementById(id); if(el) el.style.display='none';
-  });
-  const bctl=document.querySelector('.bctl'); if(bctl) bctl.style.display='none';
-
-  const items=(cardIds||[]).map(ref=>{
-    if(ref&&ref.empty) return {_empty:true,dex:ref.dex,name:ref.name||''}; // vaga da Pokédex sem carta escolhida
-    const cards=SET_CARDS_MAP[ref.set]?.()??[];
-    const card=cards.find(c=>c.n===ref.n);
-    return card?{...card,_setId:ref.set}:null;
-  }).filter(Boolean);
-
-  let total=0,got=0,emptyN=0;
-  const cellsHtml=items.map(c=>{
-    if(c._empty){
-      total++; emptyN++;
-      const art=c.dex<=151?`assets/wild/${c.dex}.webp`:`https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${c.dex}.png`;
-      return `<div class="bc2 bc2-empty" title="#${c.dex} ${esc(c.name)} — falta">
-      <div class="bc2-in" style="position:relative;height:var(--ch);border-style:dashed;background:var(--surface2)">
-        <img src="${art}" alt="${esc(c.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${c.dex>151?`onerror="fmMdexNeutralFallback&&fmMdexNeutralFallback(this,${c.dex})"`:''}
-          style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:14% 8% 22%;opacity:.6;filter:grayscale(45%);border-radius:0">
-        <div style="position:absolute;top:3px;left:3px;background:rgba(0,0,0,.6);color:#fff;font-size:8px;padding:1px 4px;border-radius:4px;font-family:'Space Mono',monospace">#${c.dex}</div>
-        <div style="position:absolute;bottom:0;left:0;right:0;padding:8px 4px 3px;background:linear-gradient(transparent,rgba(0,0,0,.78));font-size:9px;color:#fff;text-align:center;line-height:1.2">${esc(c.name)}</div>
-      </div></div>`;
-    }
-    const slots=getSlots(c,c._setId);
-    const imgUrl=imgThumb(getBinderImg(c,c._setId)||'');
-    let anyCollected=false;
-    slots.forEach(s=>{ total++; if(collected.has(slotKey(c._setId+':',c.n,s.ver))){got++;anyCollected=true;} });
-    return `<div class="bc2${anyCollected?' collected':''}">
-      <div class="bc2-in"><img src="${imgUrl}" loading="lazy" decoding="async" alt="${c.name||''}" onerror="this.style.opacity=.15"></div>
-      <div class="chk">✓</div>
-    </div>`;
-  }).join('');
-
-  const pct=total>0?Math.round(got/total*100):0;
-  const bstats=document.getElementById('binder-stats');
-  if(bstats){
-    bstats.style.display='flex';
-    bstats.innerHTML=`<div><div class="bsv" style="color:var(--purple)">${esc(binderName)}</div><div class="bsl">Fichário compartilhado</div></div>
-      <div><div class="bsv">${pct}%</div><div class="bsl">Coletado</div></div>
-      <div><div class="bsv">${got}/${total}</div><div class="bsl">Slots</div></div>`
-      +(emptyN?`<div><div class="bsv">${emptyN}</div><div class="bsl">Vagas sem carta</div></div>`:'');
-  }
-
-  const wrap=document.getElementById('bwrap');
-  if(wrap) wrap.innerHTML = items.length
-    ? `<div class="bgrid">${cellsHtml}</div>`
-    : `<div style="color:var(--muted);font-size:11px;padding:20px">Este fichário está vazio.</div>`;
-}
-
 
 // Compartilhar um fichário personalizado específico (chamado pelo botão 🔗 no card dele)
 function shareCustomBinderPrompt(binder){

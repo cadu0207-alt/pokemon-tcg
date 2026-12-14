@@ -1423,7 +1423,7 @@ var DEX_GEN_FALLBACK = [
         (b ? (
           '<span class="is-active-metric"><b>' + own + '</b>/' + t + ' ' + unitPl + '</span>' +
           '<span>Com carta escolhida <b>' + chosen + '</b></span>' +
-          (empty ? '<span>Vagas sem carta <b>' + empty + '</b></span>' : '') +
+          (empty ? '<span>Slots sem carta <b>' + empty + '</b></span>' : '') +
           (done ? '<span><b style="color:var(--teal)">Pokédex completa</b></span>' : '<span><b>' + rem + '</b> ' + unitPl + ' restantes</span>')
         ) : '<span>' + (loggedIn() || DEMO ? 'Carregando a sua Pokédex…' : 'Entre no MyDeck para carregar a sua Pokédex.') + '</span>') +
         condCountsHtml({ kind: 'dex', id: st.set, bid: bid, species: cur.species, byDex: cur.byDex }) +
@@ -1512,9 +1512,9 @@ var DEX_GEN_FALLBACK = [
     ];
     (typeof POKEDEX_GEN_RANGES !== 'undefined' ? POKEDEX_GEN_RANGES : []).forEach(function (g) {
       var ex = have.filter(function (b) { return isRegionalDexBinder(b) && b.filter_config.dexFrom === g.from && b.filter_config.dexTo === g.to; })[0] || null;
-      opts.push({ k: String(g.gen), t: g.label, s: (g.to - g.from + 1) + ' vagas (#' + g.from + '–#' + g.to + ')', done: !!ex, existing: ex });
+      opts.push({ k: String(g.gen), t: g.label, s: (g.to - g.from + 1) + ' slots (#' + g.from + '–#' + g.to + ')', done: !!ex, existing: ex });
     });
-    openSheet('<p class="fn-note">Cada vaga começa com a arte do Pokémon. Você escolhe a carta que quer em cada uma.</p><div class="fn-acts">' + opts.map(function (o) {
+    openSheet('<p class="fn-note">Cada slot começa com a arte do Pokémon. Você escolhe a carta que quer em cada um.</p><div class="fn-acts">' + opts.map(function (o) {
       var delBtn = o.existing
         ? '<button type="button" class="fn-ver" data-act="dexaskdelete" data-bid="' + esc(o.existing.id) + '" title="Excluir esta Pokédex">' + I('trash', 14) + ' Excluir</button>'
         : '';
@@ -1572,7 +1572,7 @@ var DEX_GEN_FALLBACK = [
       title: isReg ? 'Excluir Pokédex regional' : 'Excluir Master Set Nacional',
       name: nm,
       kind: isReg ? 'Pokédex regional' : 'Pokédex nacional',
-      note: 'As suas coleções normais e as cartas escolhidas nas vagas não serão apagadas.',
+      note: 'As suas coleções normais e as cartas escolhidas nos slots não serão apagadas.',
       confirmAct: 'dexdelete',
       bid: b.id
     });
@@ -1701,7 +1701,7 @@ var DEX_GEN_FALLBACK = [
       return (pr(a) == null ? 1e12 : pr(a)) - (pr(b) == null ? 1e12 : pr(b)) || ord(a) - ord(b);
     });
     var cnt = $('#fn-dp-count');
-    if (cnt) cnt.textContent = (items.length === picker.list.length ? picker.list.length + ' carta(s) desta espécie em todas as coleções do site.' : items.length + ' de ' + picker.list.length + ' carta(s) com esse filtro.') + ' Toque na carta para escolher qual ocupa a vaga.';
+    if (cnt) cnt.textContent = (items.length === picker.list.length ? picker.list.length + ' carta(s) desta espécie em todas as coleções do site.' : items.length + ' de ' + picker.list.length + ' carta(s) com esse filtro.') + ' Toque na carta para escolher qual ocupa o slot.';
     var html = '';
     if (!items.length) html += '<div class="fn-empty">' + (picker.list.length ? 'Nenhuma carta com essa busca. Tente só o código da coleção (ex: <b>sv3</b>) ou só o número.' : 'Ainda não há carta cadastrada dessa espécie.') + '</div>';
     var fAttr = picker.formId ? ' data-dexform="' + esc(picker.formId) + '"' : '';
@@ -1715,7 +1715,7 @@ var DEX_GEN_FALLBACK = [
     if (items.length > 120) html += '<div class="fn-empty">Mostrando 120 de ' + items.length + '. Refine a busca.</div>';
     box.innerHTML = html;
     var foot = $('#fn-dp-foot');
-    if (foot) foot.innerHTML = cur0 ? '<button type="button" class="fn-dp-clear" data-act="dexclear" data-dex="' + picker.dex + '"' + fAttr + '>' + I('trash', 14) + ' deixar esta vaga vazia (volta para a imagem padrão)</button>' : '';
+    if (foot) foot.innerHTML = cur0 ? '<button type="button" class="fn-dp-clear" data-act="dexclear" data-dex="' + picker.dex + '"' + fAttr + '>' + I('trash', 14) + ' deixar este slot vazio (volta para a imagem padrão)</button>' : '';
   }
   var dexBusy = false;
   async function dexAssign(d, set, n, formId) {
@@ -1740,7 +1740,7 @@ var DEX_GEN_FALLBACK = [
         var i = (customBinders || []).findIndex(function (x) { return x.id === b.id; }); if (i >= 0) customBinders[i] = nb;
       } else demoBinders[0] = nb;
       closeSheet(); picker = null; dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide();
-      toast(set ? 'Carta da vaga atualizada.' : 'Vaga sem carta.');
+      toast(set ? 'Carta do slot atualizada.' : 'Slot sem carta.');
     } finally { dexBusy = false; }
   }
   function dexListText() {
@@ -3373,8 +3373,8 @@ async function runUndoBatchRemove() {
       if (sp.formId) ref.formId = String(sp.formId);
       ids.push(ref); added++;
     });
-    if (!added) { toast('Nenhuma vaga vazia com carta disponível para preencher.'); return; }
-    if (!confirm('Preencher ' + added + ' vaga' + (added > 1 ? 's' : '') + ' vazia' + (added > 1 ? 's' : '') + '? Em cada uma entra a carta mais valiosa que você já tem daquela espécie ou, se não tiver nenhuma, a mais barata. As vagas que você já escolheu não mudam.')) return;
+    if (!added) { toast('Nenhum slot vazio com carta disponível para preencher.'); return; }
+    if (!confirm('Preencher ' + added + ' slot' + (added > 1 ? 's' : '') + ' vazio' + (added > 1 ? 's' : '') + '? Em cada um entra a carta mais valiosa que você já tem daquela espécie ou, se não tiver nenhuma, a mais barata. Os slots que você já escolheu não mudam.')) return;
     dexBusy = true;
     try {
       var nb = Object.assign({}, b, { card_ids: ids });
@@ -3387,7 +3387,7 @@ async function runUndoBatchRemove() {
   var ci = (customBinders || []).findIndex(function (x) { return String(x.id) === String(b.id); });
   if (ci >= 0) customBinders[ci] = nb;
 }
-closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide(); toast(added + ' vaga' + (added > 1 ? 's preenchidas.' : ' preenchida.'));
+closeSheet(); dropMultiProg(); loadCur(); renderHero(); renderBody(); renderSide(); toast(added + ' slot' + (added > 1 ? 's preenchidos.' : ' preenchido.'));
     } finally { dexBusy = false; }
   }
 
@@ -3440,9 +3440,9 @@ function pkResolve(b) {
     if (!b) { $('#fn-hero').innerHTML = '<div class="fn-hero-top"><div><h1>Fichário de Pokémon</h1><p class="fn-hero-sub">' + (loggedIn() || DEMO ? 'Carregando…' : 'Entre no MyDeck para ver os seus fichários.') + '</p></div></div>'; $('#fn-setbtn-emoji').innerHTML = MD_ICO('pokeball', { size: 22 }); $('#fn-setbtn-code').textContent = 'Pokémon'; $('#fn-setbtn-name').textContent = 'Personalizados'; return; }
     var r = cur.pk, pages = pkPages(b), per = pages[0].length, total = pages.length * per, pct = r.filled ? Math.round(r.got / r.filled * 100) : 0, sp = (b.filter_config || {}).name;
     $('#fn-hero').innerHTML = '<div class="fn-hero-top"><div><h1><span class="h-ico">' + pkIco(b, 26) + '</span>' + esc(plainName(b.name) || 'Sem nome') + '</h1><p class="fn-hero-sub">Fichário de Pokémon' + (sp ? ' · ' + esc(sp) : '') + ' · ' + pages.length + ' página' + (pages.length === 1 ? '' : 's') + ' de ' + binderSizeLabel(b.layout || 3) + '</p></div><div class="fn-pct">' + pct + '<small>%</small></div></div>' +
-      '<div class="fn-progress"><i style="width:' + pct + '%"></i></div><div class="fn-stats"><span><b>' + r.got + '</b>/' + r.filled + ' cartas colocadas que você tem</span><span>Vagas preenchidas <b>' + r.filled + '</b>/' + total + '</span>' + condCountsHtml({ kind: 'pk', id: st.set, pages: r.pages }) + '</div>' +
+      '<div class="fn-progress"><i style="width:' + pct + '%"></i></div><div class="fn-stats"><span><b>' + r.got + '</b>/' + r.filled + ' cartas colocadas que você tem</span><span>Slots preenchidos <b>' + r.filled + '</b>/' + total + '</span>' + condCountsHtml({ kind: 'pk', id: st.set, pages: r.pages }) + '</div>' +
       (!SHARE ? '<div class="fn-hero-links"><a href="#" data-act="pkedit">' + (pkEdit ? I('check') + ' Terminar edição' : I('pencil') + ' Editar posições') + '</a><a href="#" data-act="cbedit">' + I('settings', 14) + ' Nome / excluir</a></div>' : '') +
-      (pkEdit ? '<div class="fn-warn" style="margin-top:10px">Modo edição: toque numa vaga vazia para escolher a carta, ou numa carta para trocá-la ou tirá-la. Tudo é salvo na hora.</div>' : '');
+      (pkEdit ? '<div class="fn-warn" style="margin-top:10px">Modo edição: toque num slot vazio para escolher a carta, ou numa carta para trocá-la ou tirá-la. Tudo é salvo na hora.</div>' : '');
     $('#fn-setbtn-emoji').innerHTML = pkIco(b, 22); $('#fn-setbtn-code').textContent = 'Pokémon'; $('#fn-setbtn-name').textContent = plainName(b.name) || 'Pokémon';
   }
   function renderPk() {
@@ -3456,7 +3456,7 @@ function pkResolve(b) {
         pg.map(function (sl, j) {
          if (!sl) {
             return !SHARE
-              ? '<button type="button" class="fn-pocket is-empty" data-act="pkslot" data-pkpage="' + i + '" data-pkslot="' + j + '" aria-label="Vaga ' + (j + 1) + ' vazia"><span class="fn-slotn">' + (j + 1) + '</span><span>+</span></button>'
+              ? '<button type="button" class="fn-pocket is-empty" data-act="pkslot" data-pkpage="' + i + '" data-pkslot="' + j + '" aria-label="Slot ' + (j + 1) + ' vazio"><span class="fn-slotn">' + (j + 1) + '</span><span>+</span></button>'
               : '<div class="fn-pocket is-empty is-placeholder" aria-hidden="true"><span class="fn-slotn">' + (j + 1) + '</span></div>';
           }
           var c = sl.c;
@@ -3496,9 +3496,9 @@ function pkResolve(b) {
     var b = cur.binder; if (!b) return; var sl = pkPages(b)[pg][j]; pkTarget = { page: pg, slot: j };
     if (!sl) { openPkPicker(); return; }
     var card = cur.pk.pages[pg][j] && cur.pk.pages[pg][j].c;
-openSheet('<p class="fn-note">' + esc(card ? i18n(card, '').name + ' · ' + cardNumFmt(card) + ' · ' + sl.ver : 'Vaga ' + (j + 1)) + '</p><div class="fn-acts">' +      '<button type="button" class="fn-act" data-act="pkchange"><span class="em">' + I('repeat', 20) + '</span><span><b>Trocar a carta</b><small>Escolher outra carta ou versão para esta vaga</small></span></button>' +
-      '<button type="button" class="fn-act" data-act="pkremove"><span class="em">' + I('x', 20) + '</span><span><b>Tirar da vaga</b><small>A vaga fica vazia (a sua marcação da carta não muda)</small></span></button>' +
-      (card ? '<button type="button" class="fn-act" data-open="' + esc(ck(card)) + '"><span class="em">' + I('search', 20) + '</span><span><b>Ver / marcar a carta</b><small>Quantidade, origem e versões</small></span></button>' : '') + '</div>', 'Vaga ' + (j + 1) + ' · página ' + (pg + 1));
+openSheet('<p class="fn-note">' + esc(card ? i18n(card, '').name + ' · ' + cardNumFmt(card) + ' · ' + sl.ver : 'Slot ' + (j + 1)) + '</p><div class="fn-acts">' +      '<button type="button" class="fn-act" data-act="pkchange"><span class="em">' + I('repeat', 20) + '</span><span><b>Trocar a carta</b><small>Escolher outra carta ou versão para este slot</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="pkremove"><span class="em">' + I('x', 20) + '</span><span><b>Tirar do slot</b><small>O slot fica vazio (a sua marcação da carta não muda)</small></span></button>' +
+      (card ? '<button type="button" class="fn-act" data-open="' + esc(ck(card)) + '"><span class="em">' + I('search', 20) + '</span><span><b>Ver / marcar a carta</b><small>Quantidade, origem e versões</small></span></button>' : '') + '</div>', 'Slot ' + (j + 1) + ' · página ' + (pg + 1));
   }
   function openPkPicker() {
     var b = cur.binder; if (!b || !pkTarget) return;
@@ -3506,7 +3506,7 @@ openSheet('<p class="fn-note">' + esc(card ? i18n(card, '').name + ' · ' + card
     var dex = (b.filter_config || {}).dex;
     if (dex == null || pkSpecies) { openPkSpecies(); return; }
     var sp = (typeof POKEDEX_NACIONAL !== 'undefined' ? POKEDEX_NACIONAL : []).filter(function (x) { return x.dex === dex; })[0];
-    openSheet('<div class="fn-form"><p class="fn-note"><b>#' + dex + ' ' + esc((sp && sp.name) || (b.filter_config.name || '')) + '</b> · vaga ' + (pkTarget.slot + 1) + ' da página ' + (pkTarget.page + 1) + ' · <a href="#" data-act="pkspecies">outro Pokémon</a></p></div><div class="fn-dp" id="fn-pkp"></div>', 'Escolher a carta');
+    openSheet('<div class="fn-form"><p class="fn-note"><b>#' + dex + ' ' + esc((sp && sp.name) || (b.filter_config.name || '')) + '</b> · slot ' + (pkTarget.slot + 1) + ' da página ' + (pkTarget.page + 1) + ' · <a href="#" data-act="pkspecies">outro Pokémon</a></p></div><div class="fn-dp" id="fn-pkp"></div>', 'Escolher a carta');
     renderPkPicker(dex);
   }
   function renderPkPicker(dex) {
@@ -3538,7 +3538,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
   }
   async function pkRemove() {
     var b = cur.binder; if (!b || !pkTarget) return; var pages = pkPages(b); pages[pkTarget.page][pkTarget.slot] = null;
-    if (await pkSavePages(pages)) { closeSheet(); pkRefresh(); toast('Vaga esvaziada.'); }
+    if (await pkSavePages(pages)) { closeSheet(); pkRefresh(); toast('Slot esvaziado.'); }
   }
   function openPkNew() {
     if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para criar fichários.'); return; }
@@ -3554,7 +3554,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     try {
       var saved = await cbSave({ name: name, emoji: '📍', layout: sz, filter_config: { type: 'pokemon', dex: null, name: null }, card_ids: [], cover_color: '#3b82f6', pages: [Array(n).fill(null)] });
       if (!saved) { toast('Não foi possível criar. Confira a conexão e tente de novo.'); return; }
-      closeSheet(); dropMultiProg(); pickSet('pk:' + saved.id); pkEdit = true; renderHero(); renderBody(); toast('Toque numa vaga vazia para escolher a carta.');
+      closeSheet(); dropMultiProg(); pickSet('pk:' + saved.id); pkEdit = true; renderHero(); renderBody(); toast('Toque num slot vazio para escolher a carta.');
     } finally { cbBusy = false; }
   }
 
@@ -3965,7 +3965,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       }
 
       if (canAddPk) {
-        return '<button type="button" class="fn-pocket is-empty" data-act="pkslot" data-pkpage="' + pageIdx + '" data-pkslot="' + idx + '" aria-label="Escolher carta para a vaga ' + (idx + 1) + '">' +
+        return '<button type="button" class="fn-pocket is-empty" data-act="pkslot" data-pkpage="' + pageIdx + '" data-pkslot="' + idx + '" aria-label="Escolher carta para o slot ' + (idx + 1) + '">' +
           '<span class="fn-slotn">' + (idx + 1) + '</span>' +
           '<span aria-hidden="true">+</span>' +
           '</button>';
@@ -4047,7 +4047,12 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
   }
   function langNote() {
     if (st.set === 'cel30jp' || st.set === 'cel30cn') return '';
-    var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas do português)';
+    var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas; ' + (l === 'en' ? 'preços' : 'numeração e preços') + ' de referência do português)';
+  }
+  // Data da última atualização de preços da coleção (price_updated_at.js); sem registro, não mostra nada.
+  function priceNote() {
+    if (typeof PRICE_UPDATED_AT === 'undefined' || !PRICE_UPDATED_AT[st.set] || typeof formatPriceUpdatedAt !== 'function') return '';
+    return ' · preços de ' + formatPriceUpdatedAt(st.set);
   }
   function applyHeroColors() {
     var hero = $('#fn-hero');
@@ -4087,7 +4092,7 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
     var label = (cat.label || (d && d.label) || st.set);
     var nameOnly = label.indexOf('—') >= 0 ? label.split('—')[1].trim() : label;
     $('#fn-hero').innerHTML =
-      '<div class="fn-hero-top"><div><h1>' + esc(nameOnly) + '</h1><p class="fn-hero-sub">' + esc(label.split('—')[0].trim()) + (meta.releaseDate ? ' · lançada em ' + esc(meta.releaseDate) : '') + ' · ' + t.cards + ' cartas' + langNote() + '</p></div>' +
+      '<div class="fn-hero-top"><div><h1>' + esc(nameOnly) + '</h1><p class="fn-hero-sub">' + esc(label.split('—')[0].trim()) + (meta.releaseDate ? ' · lançada em ' + esc(meta.releaseDate) : '') + ' · ' + t.cards + ' cartas' + priceNote() + langNote() + '</p></div>' +
       '<div class="fn-hero-right"><div class="fn-pct">' + pct + '<small>%</small></div>' +
       '<div class="fn-seg fn-seg-mini" role="group" aria-label="Base do progresso">' +
       '<button type="button" data-progmode="slots" class="' + (!isCardMode ? 'is-on' : '') + '" title="Contar cada versão (F e RH)">Slots</button>' +
@@ -4585,10 +4590,10 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     if (isDex(st.set)) {
       var nv = dexVisible().length;
       openSheet('<div class="fn-acts">' +
-        '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; as vagas que faltam aparecem com a arte do Pokémon</small></span></button>' +
+        '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; os slots que faltam aparecem com a arte do Pokémon</small></span></button>' +
         '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + nv + ' espécie' + (nv === 1 ? '' : 's') + ' como estão na tela, com ✅ e ❌, pronto para colar no WhatsApp</small></span></button>' +
         shareImgBtn +
-      '<button type="button" class="fn-act" data-act="dexfill"><span class="em">' + I('sparkles', 20) + '</span><span><b>Preencher vagas vazias</b><small>Escolhe uma carta para cada vaga sem carta (a mais valiosa que você tem, ou a mais barata). Não mexe nas que você já escolheu</small></span></button>' +
+      '<button type="button" class="fn-act" data-act="dexfill"><span class="em">' + I('sparkles', 20) + '</span><span><b>Preencher slots vazios</b><small>Escolhe uma carta para cada slot sem carta (a mais valiosa que você tem, ou a mais barata). Não mexe nas que você já escolheu</small></span></button>' +
       '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Tudo ou uma raridade: marca como coletadas as cartas visíveis nesta Pokédex (dá para desfazer)</small></span></button>' +
       '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Tudo ou uma raridade: desmarca as cartas visíveis coletadas nesta Pokédex (dá para desfazer)</small></span></button>' +
       bulkCondBtn +
@@ -4596,7 +4601,7 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     return;
   }
   if (isPk(st.set)) {
-    openSheet('<div class="fn-acts"><button type="button" class="fn-act" data-act="pkedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar posições</b><small>Escolher, trocar e tirar cartas das vagas, e adicionar páginas</small></span></button>' +
+    openSheet('<div class="fn-acts"><button type="button" class="fn-act" data-act="pkedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar posições</b><small>Escolher, trocar e tirar cartas dos slots, e adicionar páginas</small></span></button>' +
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       shareImgBtn +
       '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('settings', 20) + '</span><span><b>Nome / excluir</b><small>Renomear ou excluir este fichário</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
@@ -6059,7 +6064,7 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
       '</div>' +
       (SHARE ? verRO(id, c) : verBlocks(id, c)) +
       detailActionsHtml +
-(!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact"><p class="fn-note">Vaga #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '"' + dexFormAttr + '>' + I('repeat', 14) + ' Trocar a carta desta vaga</button></div>' : '') +    '</div>';
+(!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact"><p class="fn-note">Slot #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '"' + dexFormAttr + '>' + I('repeat', 14) + ' Trocar a carta deste slot</button></div>' : '') +    '</div>';
 
     if (keep) {
       var b = $('#fn-overlay .fn-sheet-b');
@@ -6392,7 +6397,7 @@ function openBlocks() {
             renderHero();
             renderBody();
             renderSide();
-            toast('Carta removida da vaga da Pokédex.');
+            toast('Carta removida do slot da Pokédex.');
           } finally {
             dexBusy = false;
           }
@@ -6924,6 +6929,7 @@ function hasAnySlotQueueBusy() {
 }
 
  function onData() {
+    logVisit();
   clearTimeout(dataT);
   dataT = setTimeout(function () {
     if (new URLSearchParams(location.search).get('s') && !SHARE) return;
@@ -6962,6 +6968,14 @@ function hasAnySlotQueueBusy() {
     loadLazySets();
     return wait;
   }
+  var visitLogged = false;
+  function logVisit() {
+    if (visitLogged || DEMO || !sbClient || typeof uid !== 'function' || !uid()) return;
+    visitLogged = true;
+    sbClient.from('tab_visits').upsert({ user_id: uid(), tab_id: 'fichario', visit_date: new Date().toISOString().slice(0, 10) },
+      { onConflict: 'user_id,tab_id,visit_date', ignoreDuplicates: true }).then(function () { }, function () { visitLogged = false; });
+  }
+
   function boot() {
     if (!engineReady()) { setTimeout(boot, 50); return; }
     if (!oldOff) { neutralizeOldRenderers(); oldOff = true; }
