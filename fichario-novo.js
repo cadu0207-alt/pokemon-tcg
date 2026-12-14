@@ -4678,7 +4678,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
  setEntry(dataset.n, dataset.ver, q, nextOrigQ);
  }
  }
-
+	
 function filterLabel() { return st.status === 'have' ? '✅ Só coletadas' : st.status === 'miss' ? '🔍 Só faltantes' : '📚 Todas'; }
   function listText() {
     var id = st.set, cat = SET_CATALOG.filter(function (x) { return x.id === setKey(id); })[0] || {}, label = isCb(id) && cur.binder ? cur.binder.name : (cat.label || id), multi = isCb(id);
@@ -6518,7 +6518,10 @@ function openBlocks() {
 
   // ── eventos ────────────────────────────────────────────────
   var qT;
+  var bound = false;
   function bind() {
+    if (bound) return;
+    bound = true;
     $('#fn-q').addEventListener('input', function (e) { clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { st.q = v; st.bpage = 0; renderBody(); }, 120); });
     $$('.fn-chip[data-status]').forEach(function (b) { b.addEventListener('click', function () { st.status = b.dataset.status; st.bpage = 0; renderControls(); renderBody(); }); });
     $$('#fn-lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
@@ -7095,6 +7098,16 @@ if (document.body.classList.contains('fn-focus') || document.body.classList.cont
  });
   }
 
+function renderAll() {
+  if (!engineReady()) return;
+  loadCur();
+  renderHero();
+  renderControls();
+  renderBody();
+  renderSide();
+  rotuloVoltar();
+}
+
   // ── carregamento de link compartilhado (?s=token) ──────────
   async function loadShare(tok) {
     try {
@@ -7343,11 +7356,10 @@ function hasAnySlotQueueBusy() {
         var stillEmpty = typeof customBinders === 'undefined' || !Array.isArray(customBinders) || customBinders.length === 0;
         if (stillEmpty && typeof sbClient !== 'undefined' && sbClient) {
           var res = await sbClient
-            .from('custom_binders')
-            .select('*')
-            .eq('user_id', currentUid)
-            .order('updated_at', { ascending: false, nullsFirst: false })
-            .order('created_at', { ascending: false });
+  .from('custom_binders')
+  .select('*')
+  .eq('user_id', currentUid)
+  .order('created_at', { ascending: false });
 
           if (!res.error && Array.isArray(res.data)) {
             if (typeof customBinders !== 'undefined' && Array.isArray(customBinders)) {
