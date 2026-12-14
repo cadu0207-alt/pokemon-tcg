@@ -207,11 +207,11 @@ function renderInicioWelcome(me) {
     '<section class="inicio-welcome" aria-label="Boas-vindas ao MyDeck">' +
       '<button type="button" class="inicio-welcome-x" aria-label="Dispensar" onclick="inicioWelcomeDismiss()">✕</button>' +
       '<div class="inicio-welcome-eyebrow">Bem-vindo ao MyDeck</div>' +
-      '<h2 class="inicio-welcome-title">Sua coleção de Pokémon TCG organizada, com preço de verdade</h2>' +
+      '<h2 class="inicio-welcome-title">Sua coleção de Pokémon TCG organizada em um só lugar</h2>' +
       '<ul class="inicio-welcome-list">' +
-        '<li><span>' + inicioIco('book', 18) + '</span><b>Fichário e master set</b> — marque cada carta e veja quanto falta para completar.</li>' +
-        '<li><span>' + inicioIco('chart', 18) + '</span><b>Dashboard e gastos</b> — quanto vale a coleção e quanto você já investiu.</li>' +
-        '<li><span>' + inicioIco('coins', 18) + '</span><b>Preço justo</b> — compare o preço de uma carta antes de comprar ou vender.</li>' +
+        '<li><span>' + inicioIco('book', 18) + '</span><div><b>Fichário e master set</b> — marque cada carta e veja quanto falta para completar.</div></li>' +
+        '<li><span>' + inicioIco('chart', 18) + '</span><div><b>Três idiomas</b> — cartas em português, inglês e japonês.</div></li>' +
+        '<li><span>' + inicioIco('link', 18) + '</span><div><b>Compartilhe</b> — mostre sua coleção por um link, e acompanhe a Pokédex.</div></li>' +
       '</ul>' +
       '<div class="inicio-welcome-actions">' +
         '<button type="button" class="inicio-welcome-cta" onclick="inicioWelcomeAuth(\'signup\')">Criar minha conta</button>' +

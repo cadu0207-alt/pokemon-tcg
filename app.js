@@ -139,7 +139,7 @@ function authTogglePw(id,btn){
   if(!inp) return;
   const show=inp.type==='password';
   inp.type=show?'text':'password';
-  if(btn) btn.textContent=show?'🙈':'👁';
+  if(btn){ btn.textContent=show?'🙈':'👁'; btn.setAttribute('aria-label',show?'Esconder senha':'Mostrar senha'); }
 }
 window.authTogglePw=authTogglePw;
 
@@ -224,8 +224,61 @@ function _showAuth(show){
   const ov=document.getElementById('auth-overlay');
   if(ov) ov.style.display=show?'flex':'none';
 }
+// Saída da tela de login (14/12/2026): antes o visitante só escapava recarregando a página.
+function authClose(){
+  _showAuth(false);
+  const pane=document.querySelector('.pane.active');
+  if(pane&&!uid()&&tabRequiresAuth(pane.id)){
+    const inicio=document.getElementById('nav-tab-inicio');
+    if(inicio)go('inicio',inicio);
+  }
+}
+window.authClose=authClose;
+document.addEventListener('keydown',e=>{
+  const ov=document.getElementById('auth-overlay');
+  if(e.key==='Escape'&&ov&&ov.style.display!=='none')authClose();
+});
+
+// "Esqueci minha senha": o link do e-mail volta para o site e é aqui que a pessoa digita a senha nova.
+function showNewPasswordModal(){
+  if(document.getElementById('newpw-overlay'))return;
+  const campo='width:100%;box-sizing:border-box;padding:13px 16px;margin-bottom:10px;border-radius:12px;border:1px solid #2c3150;background:#12152a;color:#fff;font:14px \'DM Sans\',sans-serif';
+  const d=document.createElement('div');
+  d.id='newpw-overlay';
+  d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-label','Criar nova senha');
+  d.style.cssText='position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,6,9,.9)';
+  d.innerHTML='<form style="width:100%;max-width:360px;background:#0b0d17;border:1px solid #2c3150;border-radius:20px;padding:28px 24px;color:#fff;font-family:\'DM Sans\',sans-serif">'+
+    '<h2 style="margin:0 0 6px;font-size:20px">Criar nova senha</h2>'+
+    '<p style="margin:0 0 16px;font-size:13px;color:#9aa0b8">Digite a senha que você vai usar para entrar.</p>'+
+    '<input type="password" name="a" autocomplete="new-password" minlength="6" required placeholder="Nova senha (mín. 6 caracteres)" aria-label="Nova senha" style="'+campo+'">'+
+    '<input type="password" name="b" autocomplete="new-password" minlength="6" required placeholder="Repita a nova senha" aria-label="Repita a nova senha" style="'+campo+'">'+
+    '<p data-msg role="status" style="margin:0 0 10px;font-size:12.5px;min-height:16px"></p>'+
+    '<button type="submit" class="auth-submit" style="width:100%;min-height:44px;border:0;border-radius:12px;background:#e63946;color:#fff;font-weight:700;cursor:pointer">Salvar senha</button>'+
+    '<button type="button" data-skip style="width:100%;min-height:40px;margin-top:8px;border:0;background:transparent;color:#9aa0b8;cursor:pointer">Agora não</button>'+
+    '</form>';
+  document.body.appendChild(d);
+  const f=d.querySelector('form'),msg=d.querySelector('[data-msg]'),btn=f.querySelector('[type=submit]');
+  const say=(t,ok)=>{msg.textContent=t;msg.style.color=ok?'#6ee7c2':'#ff8a94';};
+  d.querySelector('[data-skip]').onclick=()=>d.remove();
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    if(f.a.value.length<6)return say('A senha precisa ter pelo menos 6 caracteres.');
+    if(f.a.value!==f.b.value)return say('As senhas não coincidem.');
+    btn.disabled=true;say('Salvando…',true);
+    const{error}=await sbClient.auth.updateUser({password:f.a.value});
+    btn.disabled=false;
+    if(error)return say(/different from the old|same_password/i.test(error.message)?'A nova senha precisa ser diferente da anterior.':'Não foi possível salvar. Peça um novo link e tente de novo.');
+    say('Senha alterada.',true);btn.style.display='none';
+    setTimeout(()=>d.remove(),1500);
+  };
+  f.a.focus();
+}
+window.showNewPasswordModal=showNewPasswordModal;
 function _updateUserChip(user){
   const chip=document.getElementById('user-chip');
+  const entrar=document.getElementById('header-login-btn');
+  if(entrar) entrar.style.display=user?'none':'';
+  document.body.classList.toggle('sem-conta',!user);
   if(!chip) return;
   chip.style.display=user?'flex':'none';
   // 17/10/2026: o "Conectando..." do HTML só faz sentido pra quem tem conta (loadAll troca o texto). Visitante
@@ -252,6 +305,7 @@ let _authLoadState=null;
 if(sbClient){
   sbClient.auth.onAuthStateChange((_event,session)=>{
     if(shareMode) return; // visitante de link compartilhado: não mexe na tela de login
+    if(_event==='PASSWORD_RECOVERY') showNewPasswordModal();
     // 04/10/2026 — "a página dá refresh quando volto pra aba": toda vez que a aba volta a ficar visível o
     // supabase-js (v2) dispara SIGNED_IN de novo com a MESMA sessão (e INITIAL_SESSION junto, ao abrir a página).
     // Até aqui isso refazia a tela inteira: loadAll() (6 consultas + coleção inteira), renderAll(), initFichario(),
@@ -1201,7 +1255,7 @@ function goPage(id){
 // Abas que qualquer visitante pode ver sem login — hoje só a Início
 // (conteúdo público: novidades/notícias/vídeos/links/revista + atalhos).
 // Todo o resto exige conta (Opção 1 — ver conversa de 29/08/2026).
-const PUBLIC_TABS = new Set(['inicio']);
+const PUBLIC_TABS = new Set(['inicio','iniciantes']); // iniciantes: guia para quem ainda não tem conta (14/12/2026)
 function tabRequiresAuth(id){ return !PUBLIC_TABS.has(id); }
 function go(id,el){
   // GATE 29/08/2026 (Opção 1): abas pessoais exigem login — sem sair da
@@ -1264,7 +1318,9 @@ const RETIRED_TABS={mercado:'inicio',positivo:'inicio',mk:'inicio',preco:'dash',
   // 18/11/2026: Gastos, Venda de Produtos (cartas) e Rifas ficam ESCONDIDOS (sem botão de menu); código e dados preservados — ver _ocultos/LEIAME.md
   gastos:'dash',cartas:'dash',rifas:'inicio',
   // 18/11/2026: Leilão "adormecido" (pedido do Eduardo) — sem botão; leilao.js segue carregado e a aba #leilao fica no index.html
-  leilao:'inicio'};
+  leilao:'inicio',
+  // 14/12/2026: Busca de Promoções ML saiu (a integração com o Mercado Livre parou de funcionar)
+  lojas:'inicio'};
 function goToTab(id){
   if(RETIRED_TABS[id])id=RETIRED_TABS[id];
   const el=document.getElementById('nav-tab-'+id);
@@ -2939,11 +2995,11 @@ function getSetData(){
     me2pt5:{cards:me2pt5c,imgFn:imgMe2pt5,label:'ME2.5(ASC) — Heróis Excelsos', // lançou 30/jan/2026
       sections:[{lbl:'📄 Base — 001 a 217',filter:c=>c.base},{lbl:'✨ Secretas — 218 a 295',filter:c=>!c.base}]},
     me05:{cards:me05c,imgFn:imgMe05,label:'ME05(PBL) — Escuridão Absoluta', // lançou 17/jul/2026 — já ativo, consistente com SET_CATALOG
-      sections:[{lbl:'📄 Base — 001 a 081',filter:c=>c.base},{lbl:'✨ Secretas — 082 a 118',filter:c=>!c.base}]},
+      sections:[{lbl:'📄 Base — 001 a 084',filter:c=>c.base},{lbl:'✨ Secretas — 085 a 120',filter:c=>!c.base}]},
     me04:{cards:CARDS,imgFn:imgMe04,label:'ME04(CRI) — Caos Ascendente',
       sections:[{lbl:'📄 Base — 001 a 086',filter:c=>c.base},{lbl:'✨ Secretas — 087 a 122',filter:c=>!c.base}]},
     me03:{cards:me03c,imgFn:imgMe03,label:'ME03(POR) — Equilíbrio Perfeito',
-      sections:[{lbl:'📄 Base — 001 a 070',filter:c=>c.base},{lbl:'✨ Secretas — 071 a 120',filter:c=>!c.base}]},
+      sections:[{lbl:'📄 Base — 001 a 088',filter:c=>c.base},{lbl:'✨ Secretas — 089 a 124',filter:c=>!c.base}]},
     me02:{cards:CARDS_ME02,imgFn:imgMe02,label:'ME02(PFL) — Fogo Fantasmagórico',
       sections:[{lbl:'📄 Base — 001 a 094',filter:c=>c.base},{lbl:'✨ Secretas — 095 a 130',filter:c=>!c.base}]},
     meg: {cards:CARDS_MEG,imgFn:imgMeg,label:'MEG(MEG) — Megaevolução',

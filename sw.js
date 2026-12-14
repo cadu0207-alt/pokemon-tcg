@@ -19,12 +19,9 @@
 // (activate acima já faz isso). Ver [[feedback_coding]].
 // v6 (04/11/2026): menus Pokédex/Fichários do iPhone (fichario_accordion.js) e seletor do Master Set — força quem
 // já tem o SW instalado a trocar de versão e baixar os scripts novos.
-const CACHE = 'mydeck-v10'; // v10 (20/11/2026): ícones SVG (icones.js) no menu e na Início + selos das coleções; v9 (19/11/2026): imagens de carta passam a vir da Limitless (PT/EN) + loadAll resiliente na página do fichário novo; v8: fichário novo vira padrão; v7: limpeza — saíram Preço Justo, Simulador, Lorcana, Toybox; Gastos/Rifas/Venda escondidos
-const STATIC = ['./', './index.html', './style.css', './app.js', './fichario_patch.js',
-  './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
-
+// v11 (14/12/2026): sai o pré-cache de arquivos (o site não promete uso sem internet; a cópia ficava velha)
+const CACHE = 'mydeck-v11'; // v10 (20/11/2026): ícones SVG (icones.js) no menu e na Início + selos das coleções; v9 (19/11/2026): imagens de carta passam a vir da Limitless (PT/EN) + loadAll resiliente na página do fichário novo; v8: fichário novo vira padrão; v7: limpeza — saíram Preço Justo, Simulador, Lorcana, Toybox; Gastos/Rifas/Venda escondidos
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(STATIC)).catch(() => {}));
   self.skipWaiting();
 });
 

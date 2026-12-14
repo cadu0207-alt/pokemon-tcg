@@ -3822,6 +3822,8 @@ body.inicio-modal-open { overflow: hidden; }
 /* ── Ajustes da Início (17/10/2026) ── */
 .wa-community-btn .wa-label-short { display: none; }
 @media (max-width: 640px) { .wa-community-btn .wa-label-short { display: inline; } }
+/* Visitante no celular ganha o botão "Entrar": os vizinhos ficam só com o ícone para não cobrir o logo. */
+@media (max-width: 640px) { body.sem-conta .wa-community-btn .wa-label-short, body.sem-conta #theme-toggle-label { display: none; } }
 /* sidebar desktop: o contador do minigame (fixo no canto) cobria os últimos itens — folga no fim da lista */
 @media (min-width: 901px) { .tdesk { padding-bottom: 120px; } }
 .mkt-feed-card img { aspect-ratio: 5 / 7; object-fit: cover; }

@@ -2023,7 +2023,7 @@ function cbTreeHtml() {
     }
     var t = totals(), isCardMode = getProgMode(st.set) === 'cards';
     var pct = isCardMode ? (t.cards ? Math.round(t.cardsAny / t.cards * 100) : 0) : (t.slots ? Math.round(t.got / t.slots * 100) : 0);
-    var nm = plainName(b.name) || 'Sem nome', nsets = (cur.d.sections || []).length, manual = cbType(b) === 'manual', isArtistBinder = cbType(b) === 'artist';
+    var nm = plainName(b.name) || 'Sem nome', nsets = new Set((cur.cards || []).map(function (c) { return setKey(sidOf(st.set, c)); })).size, manual = cbType(b) === 'manual', isArtistBinder = cbType(b) === 'artist';
     $('#fn-hero').innerHTML = '<div class="fn-hero-top"><div><h1><span class="h-ico">' + bIco(b, 26) + '</span>' + esc(nm) + '</h1><p class="fn-hero-sub">' + esc(cbKind(b)) + ' · ' + t.cards + ' carta' + (t.cards === 1 ? '' : 's') + (nsets > 1 ? ' de ' + nsets + ' coleções' : '') + '</p></div>' +
       '<div class="fn-hero-right"><div class="fn-pct">' + pct + '<small>%</small></div>' +
       '<div class="fn-seg fn-seg-mini" role="group" aria-label="Base do progresso">' +
