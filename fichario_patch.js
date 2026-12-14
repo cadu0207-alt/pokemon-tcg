@@ -221,20 +221,20 @@ async function saveSlot(key, qty, origins) {
   if (!uid()) {
     if (typeof setStatus === 'function') setStatus('Faça login pra salvar sua coleção', 'error');
     alert('Não foi possível salvar — parece que você não está logado (ou sua sessão expirou). Faça login de novo e tente marcar a carta.');
-    return;
+    return false;
   }
   const wasCollected = collected.has(key);
   const prevEntry = (typeof collectedQty !== 'undefined') ? collectedQty.get(key) : null;
   let error = null;
   if (qty <= 0) {
-    if (wasCollected) {
-      collected.delete(key);
-      if (typeof collectedQty !== 'undefined') collectedQty.delete(key);
-      ({ error } = await sbClient.from('collection').delete().eq('slot_key', key).eq('user_id', uid()));
-      if (error) {
-        collected.add(key);
-        if (typeof collectedQty !== 'undefined' && prevEntry) collectedQty.set(key, prevEntry);
-      }
+    collected.delete(key);
+    if (typeof collectedQty !== 'undefined') collectedQty.delete(key);
+    // Apaga no banco SEMPRE: o fichário novo já tira a carta da memória antes de chamar aqui,
+    // então "estava marcada?" não serve pra decidir (a carta voltava ao recarregar a página).
+    ({ error } = await sbClient.from('collection').delete().eq('slot_key', key).eq('user_id', uid()));
+    if (error && wasCollected) {
+      collected.add(key);
+      if (typeof collectedQty !== 'undefined' && prevEntry) collectedQty.set(key, prevEntry);
     }
     if (!error) delete ficCollection[key];
   } else {
@@ -258,13 +258,14 @@ async function saveSlot(key, qty, origins) {
     console.error('Erro ao salvar slot do fichário:', error);
     if (typeof setStatus === 'function') setStatus('Erro ao salvar — tente novamente', 'error');
     alert('Não foi possível salvar essa carta no fichário. Verifique sua conexão e tente de novo.');
-    return;
+    return false;
   }
   // Cache local (fallback pra quando não houver conexão)
   const extras = JSON.parse(localStorage.getItem('fic_extras') || '{}');
   if (qty <= 0) delete extras[key];
   else extras[key] = { qty, origins };
   localStorage.setItem('fic_extras', JSON.stringify(extras));
+  return true;
 }
 
 /* ─────────────────────────────────────────────

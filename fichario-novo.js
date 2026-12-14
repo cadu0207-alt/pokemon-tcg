@@ -4293,9 +4293,10 @@ function flushSlotQueue(key) {
   var snapOrigins = q.targetOrigins.slice();
   var kId = q.kId;
 
-  Promise.resolve(saveSlot(key, snapQty, snapOrigins)).then(function () {
+  Promise.resolve(saveSlot(key, snapQty, snapOrigins)).then(function (ok) {
+    if (ok === false) throw new Error('saveSlot falhou'); // saveSlot não lança: devolve false
     q.lastConfirmed = { qty: snapQty, origins: snapOrigins };
-  }, function () {
+  }).catch(function () {
     // Só reverte se não houver outra alteração mais recente na fila
     if (!q.dirty && q.lastConfirmed) {
       applyCollectionLocal(key, q.lastConfirmed.qty, q.lastConfirmed.origins);
@@ -4333,7 +4334,9 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
   var nextQty = Math.max(0, Number(qty) || 0);
   var nextOrigins = Array.isArray(origins) ? origins.slice() : [];
 
-  if (!slotSaveQueues[key]) {
+  // Fila parada: relê o último estado salvo, que pode ter mudado por fora ("marcar várias", desfazer)
+  var queued = slotSaveQueues[key];
+  if (!queued || (!queued.inFlight && !queued.dirty)) {
     var prev = entryOf(key);
     slotSaveQueues[key] = {
       inFlight: false,
@@ -5295,28 +5298,13 @@ var shareCards = cbRefs();
     };
     $('#fn-bulk-r').addEventListener('change', upd); upd();
   }
-  function scopePrefix(setId, binderObj) {
-    if ((typeof isFavBinder === 'function' && isFavBinder(binderObj)) || String(setId) === 'fav') return 'fav:';
-    if (isDex(setId)) return 'dex:' + ((binderObj && binderObj.id) || String(setId).replace(/^dex:/, '') || 'shared') + ':';
-    if (isCb(setId)) return 'cb:' + ((binderObj && binderObj.id) || String(setId).replace(/^cb:/, '') || 'shared') + ':';
-    return 'col:' + setKey(setId) + ':';
-  }
-
-  function scopedSlotKey(setId, card, ver, binderObj) {
-    var baseKey = keyOf(setId, card, ver);
-    // Se keyOf já retornou uma chave canônica com escopo (mcb:, dex-, col:, fav:, cb:), preserva intacta
-    if (/^(mcb:|dex-|col:|fav:|cb:)/.test(baseKey)) return baseKey;
-    var pfx = scopePrefix(setId, binderObj);
-    return baseKey.indexOf(pfx) === 0 ? baseKey : (pfx + baseKey);
-  }
-
-function bulkSlotKey(id, c, bid) {
-    var sid = c._set || sidOf(id, c);
+  // "Marcar várias" grava a MESMA chave que a marcação carta a carta (keyOf); prefixar aqui
+  // (ex.: 'col:me04:me04:015:F') deixava a carta sem aparecer como coletada.
+  function bulkSlotKey(id, c, bid) {
+    var sid = sidOf(id, c);
     return function (ver) {
-      if (isDex(id)) {
-        return resolveDexKey(bid, sid, c.n, ver, c._formId) || scopedSlotKey(id, c, ver, cur.binder);
-      }
-      return scopedSlotKey(id, c, ver, cur.binder);
+      if (isDex(id)) return resolveDexKey(bid, sid, c.n, ver, c._formId) || keyOf(id, c, ver);
+      return keyOf(id, c, ver);
     };
   }
 
