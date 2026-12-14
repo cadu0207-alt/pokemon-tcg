@@ -4247,8 +4247,9 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
       LS.set('tableFocus', false);
     }
     applyFocus();
+    rotuloVoltar();
   }
-  function renderAll() { resetDexIconCache(); loadCur(); renderHero(); renderControls(); renderBody(); renderSide(); }
+  function renderAll() { resetDexIconCache(); loadCur(); renderHero(); renderControls(); renderBody(); renderSide(); rotuloVoltar(); }
 
   function patchOne(n) {
     var c = findCard(n); if (!c) return;
@@ -4440,7 +4441,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
     if (reg) {
       st.lang = own ? 'pt' : l;
       var target = own ? reg[l] : base;
-      if (target !== st.set) { st.set = target; try { history.replaceState(null, '', '#' + target); } catch (e) { } }
+      if (target !== st.set) { st.set = target; try { history.replaceState(history.state, '', '#' + target); } catch (e) { } }
     } else st.lang = l;
     renderAll();
   }
@@ -6271,7 +6272,7 @@ function openBlocks() {
     if (!isPk(id) || String(id) !== String(st.set)) pkEdit = false;
     pkSpecies = false;
     dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = isCb(id) ? 'dex' : 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
-    try { history.replaceState(null, '', '#' + id); } catch (e) { }
+    try { history.replaceState(history.state, '', '#' + id); } catch (e) { }
     $('#fn-q').value = '';
     var langs = langsOf(id); if (langs && langs.indexOf(st.lang) < 0) st.lang = 'en';
     var bObj = isCb(id) ? cbBinder(id) : null;
@@ -6282,7 +6283,43 @@ function openBlocks() {
     var ob = openBlocks();
     if (ser && ob.indexOf(ser) < 0) { ob.push(ser); LS.set('open', ob); }
     closeSheet(); renderAll(); window.scrollTo({ top: 0 });
+    rotuloVoltar();
   }
+
+  // ── botão voltar (o do topo e o do aparelho): um passo por vez ──
+  // carta ou janela aberta → fecha; modo foco → volta ao fichário; coleção ou fichário → Meus fichários; Meus fichários → sai.
+  function emFoco() { return document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus'); }
+  function dentroDeAlgum() { return !SHARE && !isHome(st.set); }
+  function temOndeVoltar() { var ov = $('#fn-overlay'); return !!$('#fn-zoom') || !!(ov && !ov.hidden) || emFoco() || dentroDeAlgum(); }
+  function voltarUm() {
+    var ov = $('#fn-overlay');
+    if ($('#fn-zoom')) { closeZoom(true); return true; }
+    if (ov && !ov.hidden) { closeSheet(); return true; }
+    if (emFoco()) { exitFocus(); return true; }
+    if (dentroDeAlgum()) { pickSet('home'); return true; }
+    return false;
+  }
+  // O voltar do aparelho só chega à página se houver uma entrada a mais no histórico.
+  function armarVoltar() {
+    rotuloVoltar();
+    if (!temOndeVoltar() || (history.state && history.state.fnVoltar)) return;
+    try { history.replaceState({ fnBase: 1 }, '', location.href); history.pushState({ fnVoltar: 1 }, '', location.href); } catch (e) { }
+  }
+  function rotuloVoltar() {
+    var a = $('.fn-back'); if (!a) return;
+    var txt = emFoco() ? 'Voltar' : dentroDeAlgum() ? 'Fichários' : 'MyDeck';
+    var span = a.querySelector('span'); if (span && span.textContent !== txt) span.textContent = txt;
+    var dica = txt === 'MyDeck' ? 'Voltar ao MyDeck' : txt === 'Fichários' ? 'Voltar aos meus fichários' : 'Sair do modo foco';
+    a.title = dica; a.setAttribute('aria-label', dica);
+  }
+  window.addEventListener('popstate', function (e) {
+    if (!(e.state && e.state.fnBase)) return; // só quando o aparelho voltou da entrada extra
+    if (voltarUm()) {
+      armarVoltar();
+      try { history.replaceState(history.state, '', '#' + st.set); } catch (err) { }
+    } else history.back(); // nada para fechar aqui: segue para a página anterior
+  });
+  ['click', 'keyup'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(armarVoltar, 0); }, true); });
 
   // ── avisos ─────────────────────────────────────────────────
   var toastT;
@@ -6368,9 +6405,9 @@ function openBlocks() {
     document.addEventListener('click', function (e) {
       // Sai do modo foco (fichário ou tabela) ao clicar no "‹ MyDeck" do topo esquerdo
       var backBtn = e.target.closest ? e.target.closest('.fn-back') : null;
-      if (backBtn && (document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus'))) {
+      if (backBtn && (emFoco() || dentroDeAlgum())) {
         e.preventDefault();
-        exitFocus();
+        if (emFoco()) exitFocus(); else pickSet('home');
         return;
       }
 
