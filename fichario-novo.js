@@ -348,11 +348,15 @@ function secKey(lbl) {
   var POCKETS = [{ id: '4', cols: 2, per: 4, label: '2×2' }, { id: '9', cols: 3, per: 9, label: '3×3' }, { id: '12', cols: 4, per: 12, label: '4×3' },
     { id: '16', cols: 4, per: 16, label: '4×4' }, { id: '20b', cols: 5, per: 20, label: '5×4' }];
   function pocketCfg() { return POCKETS.filter(function (p) { return p.id === String(st.pocket); })[0] || POCKETS[1]; }
-  var FAMILY = ['cel30', 'cel30jp', 'cel30cn'];
+  // coleções com lista própria em outro idioma, mostrada dentro da coleção principal (numeração e marcações próprias)
+  var REGION_SETS = { cel30: { jp: 'cel30jp', cn: 'cel30cn' }, zsv10pt5: { cn: 'zsv10pt5cn' }, rsv10pt5: { cn: 'rsv10pt5cn' } };
+  var BASE_OF = {};
+  Object.keys(REGION_SETS).forEach(function (b) { Object.keys(REGION_SETS[b]).forEach(function (l) { BASE_OF[REGION_SETS[b][l]] = b; }); });
+  var FAMILY = Object.keys(REGION_SETS).concat(Object.keys(BASE_OF));
   var REGION = { pt: 'cel30', en: 'cel30', jp: 'cel30jp', cn: 'cel30cn' };
-  function setKey(id) { return FAMILY.indexOf(id) >= 0 ? 'cel30' : id; }
+  function setKey(id) { return BASE_OF[id] || id; }
   // versões em japonês/chinês são a mesma carta em outro idioma: não contam de novo nas listas por ilustrador
-  function isLangCopy(id) { return FAMILY.indexOf(id) > 0; }
+  function isLangCopy(id) { return !!BASE_OF[id]; }
   var demoSet = new Set();
   var demoQty = new Map();
   (function seedDemo() {
@@ -659,7 +663,7 @@ function entryOf(key) {
     return cur.cards.filter(function (x) { return String(x.n) === String(k); })[0];
   }
   function langSfx(sid) {
-    if (sid === 'cel30jp' || sid === 'cel30cn') return '';
+    if (isLangCopy(sid)) return '';
     var l = effLang(sid); return l === 'pt' ? '' : '-' + l;
   }
   function dexSlotKey(dexId, sid, n, ver, formId) {
@@ -768,17 +772,19 @@ function keyOf(id, c, ver) {
   function langsOf(id) { return (typeof FIC_LANG_SETS !== 'undefined' && FIC_LANG_SETS[id]) || null; }
   function effLang(id) {
     var l = langsOf(id); if (!l) return 'pt';
-    if (id === 'cel30jp') return 'jp'; if (id === 'cel30cn') return 'cn';
-    return l.indexOf(st.lang) >= 0 ? st.lang : 'pt';
+    if (isLangCopy(id)) return id.slice(-2);
+    // na coleção principal, o idioma que tem lista própria não vale (senão marcaria a lista PT como chinesa)
+    return l.indexOf(st.lang) >= 0 && !(REGION_SETS[id] && REGION_SETS[id][st.lang]) ? st.lang : 'pt';
   }
   var LANG_LABELS = { pt: 'Português', en: 'Inglês', jp: 'Japonês', cn: 'Chinês' };
   var LANG_SHORT = { pt: 'PT', en: 'EN', jp: 'JP', cn: 'CN' };
 
   function setAvailLangs(sid) {
-    if (sid === 'cel30jp') return ['jp'];
-    if (sid === 'cel30cn') return ['cn'];
+    if (isLangCopy(sid)) return [sid.slice(-2)];
     var l = langsOf(sid);
-    return (Array.isArray(l) && l.length) ? l.slice() : ['pt'];
+    if (!Array.isArray(l) || !l.length) return ['pt'];
+    var reg = REGION_SETS[sid] || {};
+    return l.filter(function (x) { return !reg[x]; });
   }
 
   function normCardLang(sid, lang) {
@@ -787,7 +793,7 @@ function keyOf(id, c, ver) {
   }
 
   function langSfxFor(sid, lang) {
-    if (sid === 'cel30jp' || sid === 'cel30cn') return '';
+    if (isLangCopy(sid)) return '';
     var l = normCardLang(sid, lang);
     return l === 'pt' ? '' : '-' + l;
   }
@@ -799,6 +805,7 @@ function keyOf(id, c, ver) {
   function i18n(c, id) { try { return cardI18n(c, lgOf(id, c)); } catch (e) { return { name: c.name, price: c.price, symbol: 'R$' }; } }
   function priceFmt(c, id) {
     var i = i18n(c, id); if (i.price == null || isNaN(i.price)) return '—';
+    if (!i.price && /sv\w*cn$/.test(sidOf(id, c))) return '—'; // lista chinesa sem fonte de preço
     return i.symbol === '$' ? '$ ' + Number(i.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : money0(i.price);
   }
   function imgSrc(d, id, c, big) {
@@ -2560,7 +2567,7 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
             set: sid,
             c: c,
             setTot: setTot,
-            hay: normTxt(c.name + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || '') + ' ' + c.n + ' ' + sid + ' ' + lbl + ' ' + (c.rare || ''))
+            hay: normTxt(c.name + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameZh || c.nameCn || '') + ' ' + c.n + ' ' + sid + ' ' + lbl + ' ' + (c.rare || ''))
           });
         });
       });
@@ -2700,7 +2707,7 @@ function batchCardsByPokemonName(pokemonQuery, lang) {
       try { cs = SET_CARDS_MAP[targetSid]() || []; } catch (e) { return; }
       cs.forEach(function (c) {
         if (!c || c.n == null) return;
-        var hay = normTxt((c.name || '') + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || ''));
+        var hay = normTxt((c.name || '') + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameZh || c.nameCn || ''));
         var matches = words.every(function (w) { return hay.indexOf(w) >= 0; });
         if (!matches) return;
         var key = targetSid + ':' + targetLang + ':' + String(c.n);
@@ -3623,7 +3630,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     var arr = cur.cards.filter(function (c) {
       if (hasQuery) {
         var sid = sidOf(id, c);
-        var hay = c.name + ' ' + c.n + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameCn || '') + ' ' + (c.type || '') + ' ' + rareLabel(c.rare) + ' ' + (c.rare || '');
+        var hay = c.name + ' ' + c.n + ' ' + (c.nameEn || '') + ' ' + (c.nameJp || '') + ' ' + (c.nameZh || c.nameCn || '') + ' ' + (c.type || '') + ' ' + rareLabel(c.rare) + ' ' + (c.rare || '');
         if (!matchCardSearch(parsed, hay, c.n, setTotalOf(sid))) return false;
       }
       if (st.artist && c.artist !== st.artist) return false;
@@ -4058,7 +4065,7 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
     return '<div class="fn-empty">Nenhuma carta com esse filtro.</div>';
   }
   function langNote() {
-    if (st.set === 'cel30jp' || st.set === 'cel30cn') return '';
+    if (isLangCopy(st.set)) return cur.d && cur.d.note ? ' · ' + cur.d.note : '';
     var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas; ' + (l === 'en' ? 'preços' : 'numeração e preços') + ' de referência do português)';
   }
   // Data da última atualização de preços da coleção (price_updated_at.js); sem registro, não mostra nada.
@@ -4380,11 +4387,11 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
 
   function setLang(l) {
     progCache = {}; LS.set('lang', l);
-    var fam = FAMILY.indexOf(st.set) >= 0;
-    try { localStorage.setItem('ficLang', fam && (l === 'jp' || l === 'cn') ? 'pt' : l); } catch (e) { }
-    if (fam) {
-      st.lang = (l === 'pt' || l === 'en') ? l : 'pt';
-      var target = REGION[l] || 'cel30';
+    var base = setKey(st.set), reg = REGION_SETS[base], own = !!(reg && reg[l]);
+    try { localStorage.setItem('ficLang', own ? 'pt' : l); } catch (e) { }
+    if (reg) {
+      st.lang = own ? 'pt' : l;
+      var target = own ? reg[l] : base;
       if (target !== st.set) { st.set = target; try { history.replaceState(null, '', '#' + target); } catch (e) { } }
     } else st.lang = l;
     renderAll();
@@ -4687,7 +4694,7 @@ var shareCards = cbRefs();
       var payload = isDex(st.set)
         ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: dexShareRefs(), binder_name: cur.binder.name }
         : (isCb(st.set) || isPk(st.set)) ? { user_id: uid(), view_mode: 'grid', layout: layout, card_ids: shareCards, binder_name: cur.binder.name }
-          : { user_id: uid(), set_key: setKey(st.set) + langSfx(st.set), view_mode: mode, layout: layout };
+          : { user_id: uid(), set_key: isLangCopy(st.set) ? st.set : setKey(st.set) + langSfx(st.set), view_mode: mode, layout: layout };
       var r = await sbClient.from('binder_shares').insert(payload).select('token').single();
       if (r.error || !r.data) throw new Error('x');
       shareUrl = new URL('?s=' + r.data.token, location.href).href;
@@ -6068,6 +6075,7 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
         '<button type="button" class="fn-detail-img" data-act="zoomcard" aria-label="Ampliar a carta"><img alt="' + esc(info.name) + '" src="' + esc(imgSrc(cur.d, id, c, true)) + '"></button>' +
         '<div class="fn-detail-info">' +
           '<h4>' + esc(info.name) + '</h4>' +
+          (c.nameZh ? '<p lang="zh-Hans">' + esc(c.nameZh) + '</p>' : '') +
           '<p>' + (sub ? '<span class="' + r + '">' + esc(sub) + '</span><br>' : '') +
             'Preço de referência: <b>' + esc(priceFmt(c, id)) + '</b>' +
             (isCb(id) ? '<br>Coleção: <b>' + esc(setLabelOf(c._set)) + '</b>' : '') +
@@ -6902,7 +6910,7 @@ var isFormasShare = isDexShare && ((dexMetaItem && dexMetaItem.formas) || ids.so
         var m = raw.match(/^(.*?)(?:-(en|jp|cn))?$/);
         var base = (m && m[1]) || 'me04';
         var lang = (m && m[2]) || 'pt';
-        st.set = SET_CATALOG.some(function (x) { return x.id === base; }) ? base : 'me04';
+        st.set = isLangCopy(base) || SET_CATALOG.some(function (x) { return x.id === base; }) ? base : 'me04';
         st.lang = lang;
         st.view = row.view_mode === 'binder' ? 'binder' : 'grid';
         st.pocket = { 2: '4', 3: '9', 4: '16', 6: '20b', 7: '12' }[row.layout] || '9';

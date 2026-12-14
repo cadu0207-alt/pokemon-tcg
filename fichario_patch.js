@@ -454,8 +454,8 @@ const FIC_LANG_SETS = {
   sv3: ['pt', 'en', 'jp'],
   sv2: ['pt', 'en', 'jp'],
   sv1: ['pt', 'en', 'jp'],
-  zsv10pt5: ['pt', 'en', 'jp'],
-  rsv10pt5: ['pt', 'en', 'jp'],
+  zsv10pt5: ['pt', 'en', 'jp', 'cn'], zsv10pt5cn: ['pt', 'en', 'jp', 'cn'],
+  rsv10pt5: ['pt', 'en', 'jp', 'cn'], rsv10pt5cn: ['pt', 'en', 'jp', 'cn'],
   svp: ['pt', 'en', 'jp'],
 };
 

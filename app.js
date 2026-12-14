@@ -722,7 +722,8 @@ function getBinderImg(c,setId,lang){
   // — limitlesstcg não cataloga simplificado); cel30jp usa o CDN do
   // limitlesstcg como o EN, só que na pasta/set M6a.
   if(setId==='cel30jp') return imgCel30Jp(c.n);
-  if(setId==='cel30cn') return c.img||'';
+  // listas chinesas (cel30cn, zsv10pt5cn…): a própria carta guarda a URL da arte
+  if(/cn$/.test(setId)) return c.img||'';
   const n=parseInt(c.n);
   // 19/11/2026: Limitless primeiro (ver bloco LMT_* acima). JP/CN dos sets que têm print japonês seguem no caminho antigo (c.img).
   if(!((lang==='jp'||lang==='cn')&&(setId==='me2pt5'||setId==='me05'||setId==='me04'||setId==='me03'||setId==='me02'||setId==='meg'||setId==='mep'||setId==='me06'))){
@@ -857,6 +858,8 @@ const VER_SHORT={N:'N',F:'F',RH:'RH',RH2:'RH2',SP:'★'};
 
 function getSlots(c,setId){
   const r=c.rare||'';
+  // listas chinesas de coleção SV: uma vaga por número (as variantes de reverse ficam de fora)
+  if(/^(z|r)?sv\w+cn$/.test(setId)) return [{ver:(r==='Comum'||r==='Incomum'||r==='Rara')?'N':'F',price:0}];
   if(!c.base) return [{ver:'SP',price:c.price}];
   // 12/11/2026 (André): os 3 Estádios de ME06 (Legendary Pyroduct/Summit/Trench,
   // lados Left e Right = 094–099) só existem na versão NORMAL — sem reverse nem foil.
@@ -1650,7 +1653,9 @@ const SET_CARDS_MAP={
   sv9: ()=>typeof CARDS_SV9!=='undefined'?CARDS_SV9:[],
   sv10:()=>typeof CARDS_SV10!=='undefined'?CARDS_SV10:[],
   zsv10pt5:()=>typeof CARDS_ZSV10PT5!=='undefined'?CARDS_ZSV10PT5:[],
+  zsv10pt5cn:()=>typeof CARDS_ZSV10PT5CN!=='undefined'?CARDS_ZSV10PT5CN:[],
   rsv10pt5:()=>typeof CARDS_RSV10PT5!=='undefined'?CARDS_RSV10PT5:[],
+  rsv10pt5cn:()=>typeof CARDS_RSV10PT5CN!=='undefined'?CARDS_RSV10PT5CN:[],
   svp:()=>typeof CARDS_SVP!=='undefined'?CARDS_SVP:[],
   pgo:()=>typeof CARDS_PGO!=='undefined'?CARDS_PGO:[],
   cel30jp:()=>typeof CARDS_CEL30JP!=='undefined'?CARDS_CEL30JP:[],
@@ -3038,6 +3043,12 @@ function getSetData(){
       sections:[{lbl:'📄 Base',filter:c=>c.base},{lbl:'✨ Especiais',filter:c=>!c.base}]},
     zsv10pt5:{cards:typeof CARDS_ZSV10PT5!=='undefined'?CARDS_ZSV10PT5:[],label:'EV10.5(BLK) — Raio Preto',
       sections:[{lbl:'📄 Base',filter:c=>c.base},{lbl:'✨ Especiais',filter:c=>!c.base}]},
+    zsv10pt5cn:{cards:typeof CARDS_ZSV10PT5CN!=='undefined'?CARDS_ZSV10PT5CN:[],label:'CSV10.5C — 黑雷奔流',
+      note:'coleção chinesa completa (黑雷奔流, CSV10.5C), com marcações próprias',
+      sections:[{lbl:'📄 Base — 001 a 086',filter:c=>c.base},{lbl:'✨ Secretas — 087 a 174',filter:c=>!c.base}]},
+    rsv10pt5cn:{cards:typeof CARDS_RSV10PT5CN!=='undefined'?CARDS_RSV10PT5CN:[],label:'CSV10.6C — 白焰迸涌',
+      note:'coleção chinesa completa (白焰迸涌, CSV10.6C), com marcações próprias',
+      sections:[{lbl:'📄 Base — 001 a 086',filter:c=>c.base},{lbl:'✨ Secretas — 087 a 174',filter:c=>!c.base}]},
     rsv10pt5:{cards:typeof CARDS_RSV10PT5!=='undefined'?CARDS_RSV10PT5:[],label:'EV10.5(WHT) — Fogo Branco',
       sections:[{lbl:'📄 Base',filter:c=>c.base},{lbl:'✨ Especiais',filter:c=>!c.base}]},
     sv9:   {cards:typeof CARDS_SV9!=='undefined'?CARDS_SV9:[],    label:'SV9(JTG) — Amigos de Jornada',
@@ -4963,7 +4974,7 @@ const LAZY_SET_SCRIPTS=[
   'cards/cards_sv1.js','cards/cards_sv2.js','cards/cards_sv3.js','cards/cards_sv3pt5.js',
   'cards/cards_sv4.js','cards/cards_sv4pt5.js','cards/cards_sv5.js','cards/cards_sv6.js',
   'cards/cards_sv6pt5.js','cards/cards_sv7.js','cards/cards_sv8.js','cards/cards_sv8pt5.js',
-  'cards/cards_sv9.js','cards/cards_sv10.js','cards/cards_zsv10pt5.js','cards/cards_rsv10pt5.js','cards/cards_svp.js','cards/cards_pgo.js',
+  'cards/cards_sv9.js','cards/cards_sv10.js','cards/cards_zsv10pt5.js','cards/cards_zsv10pt5_cn.js','cards/cards_rsv10pt5.js','cards/cards_rsv10pt5_cn.js','cards/cards_svp.js','cards/cards_pgo.js',
   'legacy_swsh.js','legacy_sm.js','legacy_xy.js','legacy_bw.js',
   'legacy_hgss.js','legacy_dp.js','legacy_ex.js','legacy_classic.js',
 ];
