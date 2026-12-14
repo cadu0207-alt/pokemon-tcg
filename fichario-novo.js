@@ -6131,9 +6131,8 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
           '</p>' +
         '</div>' +
       '</div>' +
-      (SHARE ? verRO(id, c) : verBlocks(id, c)) +
+      comQuadroMyp(id, c, SHARE ? verRO(id, c) : verBlocks(id, c)) +
       detailActionsHtml +
-      mypQuadro(id, c) +
 (!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact"><p class="fn-note">Slot #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '"' + dexFormAttr + '>' + I('repeat', 14) + ' Trocar a carta deste slot</button></div>' : '') +    '</div>';
 
     if (keep) {
@@ -6168,7 +6167,13 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
     var num = mypNum(id, c);
     if (!num) return '';
     var tema = document.documentElement.getAttribute('data-theme') === 'dark' ? 'escuro' : 'claro';
-    return '<iframe class="fn-myp" title="Preço na MYP Cards" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="https://mypcards.com/embed/carta/' + num + '?tema=' + tema + '&imagem=nao" style="display:block;width:100%;max-width:360px;height:160px;border:0;margin:12px auto 0;color-scheme:light dark"></iframe>';
+    return '<iframe class="fn-myp" title="Preço na MYP Cards" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="https://mypcards.com/embed/carta/' + num + '?tema=' + tema + '&imagem=nao" style="display:block;width:100%;height:160px;border:0;margin:12px 0 0;color-scheme:light dark"></iframe>';
+  }
+
+  // Nas cartas com quadro, ele fica junto das versões: no computador, na coluna da direita.
+  function comQuadroMyp(id, c, versoes) {
+    var quadro = mypQuadro(id, c);
+    return quadro ? '<div class="fn-detail-side">' + versoes + quadro + '</div>' : versoes;
   }
 
   // A própria moldura avisa a altura de que precisa (no celular o quadro quebra em mais linhas).

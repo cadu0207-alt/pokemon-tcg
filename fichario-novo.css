@@ -1053,7 +1053,7 @@ button.fn-detail-img {
 
 @media (min-width: 820px) {
   .fn-sheet.fn-sheet-detail .fn-sheet-b {
-    overflow: hidden;
+    overflow: auto; /* em tela muito baixa, a janela rola em vez de cortar */
     display: flex;
     flex-direction: column;
   }
@@ -1077,9 +1077,10 @@ button.fn-detail-img {
     top: 0;
   }
 
+  /* a imagem encolhe em telas baixas, para os botões embaixo dela não ficarem cortados */
   .fn-sheet.fn-sheet-detail .fn-detail-top .fn-detail-img {
     width: 100%;
-    max-width: 340px;
+    max-width: max(160px, min(340px, calc((88vh - 290px) * 63 / 88)));
   }
 
   .fn-sheet.fn-sheet-detail .fn-detail-top .fn-detail-info {
