@@ -4678,7 +4678,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
  setEntry(dataset.n, dataset.ver, q, nextOrigQ);
  }
  }
-	
+
 function filterLabel() { return st.status === 'have' ? '✅ Só coletadas' : st.status === 'miss' ? '🔍 Só faltantes' : '📚 Todas'; }
   function listText() {
     var id = st.set, cat = SET_CATALOG.filter(function (x) { return x.id === setKey(id); })[0] || {}, label = isCb(id) && cur.binder ? cur.binder.name : (cat.label || id), multi = isCb(id);
@@ -4774,7 +4774,7 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     var cat = SET_CATALOG.filter(function (x) { return x.id === setKey(st.set); })[0] || {};
     var dx = isDex(st.set) || isCb(st.set) || isPk(st.set);
     if (dx && (!cur.binder || cur.pending > 0)) { toast(cur.binder ? 'Ainda carregando todas as coleções. Tente de novo em instantes.' : 'Seu fichário ainda não carregou.'); return; }
-    if ((isCb(st.set) || isPk(st.set)) && !cur.cards.length) { toast('Este fichário ainda não tem cartas. Adicione cartas antes de compartilhar.'); return; }
+    if ((isCb(st.set) || isPk(st.set)) && !(cur.cards && cur.cards.length)) { toast('Este fichário ainda não tem cartas. Adicione cartas antes de compartilhar.'); return; }
     var ln = (!dx && langSfx(st.set)) ? '<br>Este link mostra a coleção em <b>' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[effLang(st.set)] || '') + '</b>, com as marcações desse idioma.' : '';
     openSheet('<div class="fn-form"><p class="fn-note"><b>' + esc(dx ? cur.binder.name : (cat.label || st.set)) + '</b><br>Quem abrir o link vê sua coleção marcada, somente leitura. Mostra o que você tem agora.' + ln + '</p>' +
       (dx ? '' : '<label>Como mostrar<select id="fn-share-mode"><option value="grid">Grade</option><option value="binder"' + (st.view === 'binder' ? ' selected' : '') + '>Fichário (páginas)</option></select></label>') +
@@ -7374,7 +7374,7 @@ function hasAnySlotQueueBusy() {
         bindersFetchedForUid = currentUid;
         progCache = {};
         renderAll();
-        if (typeof customBinders !== 'undefined' && customBinders.length > 0) {
+        if (typeof customBinders !== 'undefined' && Array.isArray(customBinders) && customBinders.length > 0) {
           cleanupAndEnsureNatDex();
         }
       } catch (e) {
