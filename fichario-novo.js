@@ -2208,7 +2208,7 @@ function cbTreeHtml() {
     out += '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
       '<h2 class="fn-home-h" style="margin:0">Personalizados</h2>' +
       '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">Ordenar:' +
-        '<select id="fn-home-sort" aria-label="Ordenar fichários" style="background:var(--card, #141726);color:var(--text, #fff);border:1px solid var(--line, rgba(255,255,255,.12));border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer">' +
+        '<select id="fn-home-sort" aria-label="Ordenar fichários" style="background:var(--surface);color:var(--text);border:1px solid var(--border, rgba(255,255,255,.12));border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer">' +
           sortOpts.map(function (o) {
             return '<option value="' + o.v + '"' + (st.homeSort === o.v ? ' selected' : '') + '>' + esc(o.l) + '</option>';
           }).join('') +

@@ -836,6 +836,9 @@
        somem; sobra só a abinha .wp-edge-tab colada na borda esquerda, pra
        não ficar na frente de nada. */
     .wp-min { display: none !important; }
+    /* Com o menu do celular ou uma janela aberta, o minigame sai da frente. */
+    body:has(#msheetBackdrop.show) .wp-badge, body:has(#msheetBackdrop.show) .wp-edge-tab,
+    body:has(.ov.open) .wp-badge, body:has(.ov.open) .wp-edge-tab { display: none !important; }
     .wp-edge-tab {
       position: fixed; left: 0; bottom: 14px; z-index: 9997;
       width: 22px; height: 34px; border-radius: 0 10px 10px 0;

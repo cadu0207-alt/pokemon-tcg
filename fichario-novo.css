@@ -1589,6 +1589,19 @@ button.fn-pocket.is-empty:hover {
   background: var(--fn-c2, var(--teal));
 }
 
+/* No tema claro a cor escolhida para o nome pode sumir no fundo (amarelo, rosa claro): escurece misturando com o texto. */
+:root:not([data-theme="dark"]) .fn-set.has-custom-color .tx b,
+:root:not([data-theme="dark"]) .fn-hcard.has-custom-color .tx b,
+:root:not([data-theme="dark"]) .fn-hero.has-custom-color h1,
+:root:not([data-theme="dark"]) .fn-set.has-custom-color.is-manual-color .pc:not(.z),
+:root:not([data-theme="dark"]) .fn-hcard.has-custom-color.is-manual-color .pc:not(.z),
+:root:not([data-theme="dark"]) .fn-hero.has-custom-color.is-manual-color .fn-pct {
+  color: color-mix(in srgb, var(--fn-c2, var(--text)) 40%, var(--text));
+}
+
+/* Início do fichário não usa o cabeçalho: sem isso sobrava uma caixa vazia. */
+.fn-hero:empty { display: none; }
+
 /* ── Lista visual e pesquisável de coleções (Adicionar em lote) ── */
 #fn-batch-set-box {
   display: grid;
