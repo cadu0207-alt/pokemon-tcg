@@ -6948,9 +6948,24 @@ function hasAnySlotQueueBusy() {
   }
 
   // ── arranque ───────────────────────────────────────────────
+  var oldOff = false;
+  // Escarlate e Violeta e as coleções antigas chegam depois do arranque. O app.js só as busca para quem está logado,
+  // então visitante, demonstração e link compartilhado ficavam em "Carregando…" para sempre.
+  // Devolve true quando é preciso esperar as cartas antes de desenhar (o boot roda de novo quando chegam).
+  function waitLazySets() {
+    if (typeof loadLazySets !== 'function' || _lazySetsLoaded) return false;
+    var want = location.hash.slice(1);
+    var missing = !!want && want !== 'home' && !/^(dex|cb|pk):/.test(want) && !(SET_CARDS_MAP[want] && SET_CARDS_MAP[want]().length);
+    var wait = DEMO || missing || !!new URLSearchParams(location.search).get('s');
+    document.addEventListener('lazy-sets-loaded', wait ? boot : onData, { once: true });
+    if (wait) $('#fn-body').innerHTML = '<div class="fn-empty">Carregando as cartas…</div>';
+    loadLazySets();
+    return wait;
+  }
   function boot() {
     if (!engineReady()) { setTimeout(boot, 50); return; }
-    neutralizeOldRenderers();
+    if (!oldOff) { neutralizeOldRenderers(); oldOff = true; }
+    if (waitLazySets()) return;
     var tok = new URLSearchParams(location.search).get('s');
     if (tok) {
       bind();
