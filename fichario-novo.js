@@ -106,6 +106,45 @@
     get: function (k, d) { try { var v = localStorage.getItem('fn_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem('fn_' + k, JSON.stringify(v)); } catch (e) { } }
   };
+
+  function getCustomOrder(setId) {
+    var map = LS.get('customOrders', {});
+    var arr = map[String(setId)];
+    return Array.isArray(arr) ? arr : null;
+  }
+
+  function saveCustomOrder(setId, orderKeys) {
+    var map = LS.get('customOrders', {});
+    if (!orderKeys || !orderKeys.length) delete map[String(setId)];
+    else map[String(setId)] = orderKeys;
+    LS.set('customOrders', map);
+  }
+
+  function binderItemKey(id, it) {
+    if (!it) return '';
+    if (it.sp) return 'dex:' + dexSlotKeyOf(it.sp);
+    return ck(it.c) + '::' + (it.ver || 'N');
+  }
+
+  function applyCustomOrder(id, items) {
+    var order = getCustomOrder(id);
+    if (!order || !order.length) return items;
+    var byKey = {};
+    items.forEach(function (it) { byKey[binderItemKey(id, it)] = it; });
+    var used = {}, out = [];
+    order.forEach(function (k) {
+      if (byKey[k] && !used[k]) {
+        out.push(byKey[k]);
+        used[k] = true;
+      }
+    });
+    items.forEach(function (it) {
+      var k = binderItemKey(id, it);
+      if (!used[k]) out.push(it);
+    });
+    return out;
+  }
+
   var CUR = 'R$';
   // Cartas em inglês e japonês têm preço em dólar (prices_en.js, prices_jp.js, priceUsd); o real ao lado usa a cotação do site (USD_BRL, app.js).
   var fmtBr = function (v) { return Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
@@ -4008,6 +4047,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       cur.view.forEach(function (c) { slotsOf(id, c).forEach(function (s) { items.push({ c: c, ver: s.ver }); }); });
       if (!items.length) return emptyMsg();
     }
+    items = applyCustomOrder(id, items);
 
     var pages = Math.max(1, Math.ceil(items.length / per));
     var two = innerWidth >= 700, step = two ? 2 : 1;
@@ -4045,19 +4085,20 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       return '<div class="fn-page"><div class="fn-page-lbl">Página ' + (i + 1) + '</div><div class="fn-pocket-grid" style="--pc:' + cols + '">' +
         chunk.map(function (it, idx) {
           if (!it) return emptyPocket(idx, i);
+          var skAttr = ' data-slot-key="' + esc(binderItemKey(id, it)) + '"';
           if (dexVis && !it.c) {
             var bfAttr = it.sp.formId ? ' data-dexform="' + esc(it.sp.formId) + '"' : '';
-            return '<button type="button" class="fn-pocket is-miss fn-ph" data-dexpick="' + it.sp.dex + '"' + bfAttr + ' aria-label="Escolher a carta de ' + esc(it.sp.name) + '">' +
+            return '<button type="button" class="fn-pocket is-miss fn-ph"' + skAttr + ' data-dexpick="' + it.sp.dex + '"' + bfAttr + ' aria-label="Escolher a carta de ' + esc(it.sp.name) + '">' +
               artImg(it.sp.dex, it.sp.sprite) + '<span class="fn-slotn">#' + it.sp.dex + '</span></button>';
           }
           if (dexVis) {
             var cd = it.c;
-            return '<button type="button" class="fn-pocket is-' + (dexOwned(cd) ? 'have' : 'miss') + '" data-n="' + esc(ck(cd)) + '" data-open="' + esc(ck(cd)) + '" aria-label="' + esc(i18n(cd, id).name) + '">' +
+            return '<button type="button" class="fn-pocket is-' + (dexOwned(cd) ? 'have' : 'miss') + '"' + skAttr + ' data-n="' + esc(ck(cd)) + '" data-open="' + esc(ck(cd)) + '" aria-label="' + esc(i18n(cd, id).name) + '">' +
               '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(cur.d, id, cd)) + '">' +
               '<span class="fn-slotn">#' + it.sp.dex + '</span><span class="fn-tick">✓</span>' + cardCondBadge(id, cd) + '</button>';
           }
           var c = it.c, on = has(keyOf(id, c, it.ver)), kId = ck(c);
-          return '<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + '" data-n="' + esc(kId) + '" data-ver="' + esc(it.ver) + '" data-open="' + esc(kId) + '" aria-label="' + esc(i18n(c, id).name + ' — ' + (VERSION_NAME[it.ver] || it.ver) + (on ? ' (coletada)' : ' (faltando)')) + '">' +
+          return '<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + '"' + skAttr + ' data-n="' + esc(kId) + '" data-ver="' + esc(it.ver) + '" data-open="' + esc(kId) + '" aria-label="' + esc(i18n(c, id).name + ' — ' + (VERSION_NAME[it.ver] || it.ver) + (on ? ' (coletada)' : ' (faltando)')) + '">' +
             '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(cur.d, id, c)) + '">' +
             '<span class="fn-slotn">' + esc(cardNumFmt(c, id)) + '</span><span class="fn-slotv v-' + esc(it.ver) + '">' + esc(it.ver) + '</span>' +
             '<span class="fn-tick">✓</span>' + cardCondBadge(id, c, it.ver) + '</button>';
@@ -4195,6 +4236,12 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
       opt.hidden = !isManualCb;
       opt.disabled = !isManualCb;
     });
+    var customOpt = $('option[value="custom"]', sortSel);
+    if (customOpt) {
+      var hasCustom = !!(getCustomOrder(st.set) && getCustomOrder(st.set).length);
+      customOpt.hidden = !hasCustom && st.sort !== 'custom';
+      customOpt.disabled = !hasCustom && st.sort !== 'custom';
+    }
     if (!isManualCb && String(st.sort).indexOf('date-') === 0) st.sort = 'num';
     if (sw) sw.hidden = isDex(st.set);
     sortSel.value = st.sort;
@@ -4246,6 +4293,7 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
       st.tableFocus = false;
       LS.set('tableFocus', false);
     }
+    if (typeof resetFocusSwap === 'function') resetFocusSwap();
     applyFocus();
     rotuloVoltar();
   }
@@ -4655,12 +4703,17 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><span class="em">' + I('tag', 20) + '</span><span><b>Qualidade em lote</b><small>Define M, NM, SP, MP, HP ou D nas cópias visíveis que você já tem (dá para desfazer)</small></span></button>';
     var unbulkToolBtn = '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: desmarca as cartas visíveis coletadas (dá para desfazer)</small></span></button>';
 
+    var focusSwapBtn = emFoco()
+      ? '<button type="button" class="fn-act" data-act="focusswap"><span class="em">' + I('repeat', 20) + '</span><span><b>' + (focusSwap.active ? 'Concluir troca de slots' : 'Trocar cartas nos slots') + '</b><small>' + (focusSwap.active ? 'Volta ao toque normal nas cartas e mantém a ordem' : 'Toque em dois slots no modo foco para trocar de posição') + '</small></span></button>'
+      : '';
+
     if (isDex(st.set)) {
       var nv = dexVisible().length;
       openSheet('<div class="fn-acts">' +
         '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar Pokédex</b><small>Link e QR code só para ver; os slots que faltam aparecem com a arte do Pokémon</small></span></button>' +
         '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + nv + ' espécie' + (nv === 1 ? '' : 's') + ' como estão na tela, com ✅ e ❌, pronto para colar no WhatsApp</small></span></button>' +
         shareImgBtn +
+        focusSwapBtn +
       '<button type="button" class="fn-act" data-act="dexfill"><span class="em">' + I('sparkles', 20) + '</span><span><b>Preencher slots vazios</b><small>Escolhe uma carta para cada slot sem carta (a mais valiosa que você tem, ou a mais barata). Não mexe nas que você já escolheu</small></span></button>' +
       '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Tudo ou uma raridade: marca como coletadas as cartas visíveis nesta Pokédex (dá para desfazer)</small></span></button>' +
       '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Tudo ou uma raridade: desmarca as cartas visíveis coletadas nesta Pokédex (dá para desfazer)</small></span></button>' +
@@ -4668,8 +4721,10 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
       extraTools() + '</div>', 'Ferramentas');
     return;
   }
+
   if (isPk(st.set)) {
     openSheet('<div class="fn-acts"><button type="button" class="fn-act" data-act="pkedit"><span class="em">' + I('pencil', 20) + '</span><span><b>Editar posições</b><small>Escolher, trocar e tirar cartas dos slots, e adicionar páginas</small></span></button>' +
+      focusSwapBtn +
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       shareImgBtn +
       '<button type="button" class="fn-act" data-act="cbedit"><span class="em">' + I('settings', 20) + '</span><span><b>Nome / excluir</b><small>Renomear ou excluir este fichário</small></span></button>' + extraTools() + '</div>', 'Ferramentas');
@@ -4690,6 +4745,7 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
       shareImgBtn +
+      focusSwapBtn +
       '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Marca como coletadas as cartas visíveis deste fichário</small></span></button>' +
       unbulkToolBtn +
       bulkCondBtn +
@@ -4700,6 +4756,7 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar coleção</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
     '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
     shareImgBtn +
+    focusSwapBtn +
     '<button type="button" class="fn-act" data-act="bulk"><span class="em">' + I('check', 20) + '</span><span><b>Marcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: marca como coletadas as cartas visíveis (dá para desfazer)</small></span></button>' +
     unbulkToolBtn +
     bulkCondBtn +
@@ -6271,7 +6328,8 @@ function openBlocks() {
   function pickSet(id) {
     if (!isPk(id) || String(id) !== String(st.set)) pkEdit = false;
     pkSpecies = false;
-    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = isCb(id) ? 'dex' : 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
+    var hasSavedOrder = typeof getCustomOrder === 'function' && getCustomOrder(id).length > 0;
+    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = hasSavedOrder ? 'custom' : (isCb(id) ? 'dex' : 'num'); st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
     try { history.replaceState(history.state, '', '#' + id); } catch (e) { }
     $('#fn-q').value = '';
     var langs = langsOf(id); if (langs && langs.indexOf(st.lang) < 0) st.lang = 'en';
@@ -6290,6 +6348,103 @@ function openBlocks() {
   // carta ou janela aberta → fecha; modo foco → volta ao fichário; coleção ou fichário → Meus fichários; Meus fichários → sai.
   function emFoco() { return document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus'); }
   function dentroDeAlgum() { return !SHARE && !isHome(st.set); }
+
+  // Estado da troca de cartas entre slots quando estiver no modo foco do fichário
+  var focusSwap = {
+    active: false,
+    fromEl: null,
+    fromKey: ''
+  };
+
+  function resetFocusSwap() {
+    if (focusSwap.fromEl) {
+      focusSwap.fromEl.classList.remove('is-swap-picked');
+    }
+    focusSwap.active = false;
+    focusSwap.fromEl = null;
+    focusSwap.fromKey = '';
+  }
+
+ function slotIdentifier(el, idx) {
+    if (!el) return String(idx);
+    var pocket = el.closest ? el.closest('.fn-pocket[data-slot-key]') : null;
+    if (pocket && pocket.dataset.slotKey) return pocket.dataset.slotKey;
+    return (
+      el.dataset.slotKey ||
+      el.dataset.n ||
+      el.dataset.open ||
+      el.dataset.mark ||
+      String(idx)
+    );
+  }
+
+ function swapSlotsInOrder(keyA, keyB) {
+    if (!keyA || !keyB || keyA === keyB) return false;
+    var id = st.set;
+
+    // 1. Monta a lista completa de chaves atuais (incluindo Pokédex com slots vazios)
+    var sourceItems = isDex(id) ? dexVisible() : (cur.view || []);
+    var fullList = sourceItems.map(function (item, i) {
+      return typeof binderItemKey === 'function' ? binderItemKey(id, item, i) : String((item && item.n) || i);
+    });
+
+    var currentOrder = typeof getCustomOrder === 'function' ? getCustomOrder(id) : [];
+    var keys = currentOrder.length ? currentOrder.slice() : fullList.slice();
+
+    fullList.forEach(function (k) {
+      if (keys.indexOf(k) < 0) keys.push(k);
+    });
+
+    var idxA = keys.indexOf(keyA);
+    var idxB = keys.indexOf(keyB);
+    if (idxA < 0 || idxB < 0) return false;
+
+    // 2. Troca as posições e salva (applyCustomOrder da Parte 1 usa essa exata lista)
+    var tmp = keys[idxA];
+    keys[idxA] = keys[idxB];
+    keys[idxB] = tmp;
+    if (typeof saveCustomOrder === 'function') saveCustomOrder(id, keys);
+
+    // 3. Garante que a ordenação ativa passe a ser a personalizada
+    st.sort = 'custom';
+    var sortSel = $('#fn-sort');
+    if (sortSel) sortSel.value = 'custom';
+
+    // 4. Se for fichário manual, persiste também a nova ordem de card_ids no banco
+    if (!SHARE && isCb(id) && cur && cur.binder && cbType(cur.binder) === 'manual' && typeof cbSave === 'function') {
+      var rawIds = Array.isArray(cur.binder.card_ids) ? cur.binder.card_ids.slice() : [];
+      var keyedRaw = rawIds.map(function (item, idx) {
+        var cLike = { _set: item.set, n: item.n, _lang: item.lang, _dupIdx: idx };
+        var k = typeof binderItemKey === 'function' ? binderItemKey(id, cLike, idx) : String(item.n);
+        return { key: k, item: item };
+      });
+      var reordered = [];
+      keys.forEach(function (k) {
+        var found = keyedRaw.findIndex(function (x) { return x.key === k; });
+        if (found >= 0) {
+          reordered.push(keyedRaw[found].item);
+          keyedRaw.splice(found, 1);
+        }
+      });
+      keyedRaw.forEach(function (x) { reordered.push(x.item); });
+
+      if (reordered.length === cur.binder.card_ids.length) {
+        var updatedBinder = Object.assign({}, cur.binder, { card_ids: reordered });
+        cur.binder = updatedBinder;
+        if (DEMO) {
+          applyManualBinderLocal(updatedBinder, manualMapOf(updatedBinder));
+        } else if (loggedIn()) {
+          Promise.resolve(cbSave(updatedBinder)).then(function (ok) {
+            if (ok && typeof refreshAfterCb === 'function') refreshAfterCb();
+          });
+        }
+      }
+    }
+
+    renderControls();
+    renderBody();
+    return true;
+  }
   function temOndeVoltar() { var ov = $('#fn-overlay'); return !!$('#fn-zoom') || !!(ov && !ov.hidden) || emFoco() || dentroDeAlgum(); }
   function voltarUm() {
     var ov = $('#fn-overlay');
@@ -6407,6 +6562,7 @@ function openBlocks() {
       var backBtn = e.target.closest ? e.target.closest('.fn-back') : null;
       if (backBtn && (emFoco() || dentroDeAlgum())) {
         e.preventDefault();
+        resetFocusSwap();
         if (emFoco()) exitFocus(); else pickSet('home');
         return;
       }
@@ -6583,6 +6739,39 @@ function openBlocks() {
           }
         }
       }
+      // Intercepta clique em slot quando o modo de troca no foco está ativo
+      if (focusSwap.active && emFoco()) {
+        var slotEl = e.target.closest('.fn-pocket,[data-open],[data-mark],[data-pkslot],.fn-slot,.fn-card');
+        if (slotEl && !e.target.closest('[data-act],[data-close],[data-bnav]')) {
+          e.preventDefault();
+          e.stopPropagation();
+
+          if (!focusSwap.fromEl) {
+            focusSwap.fromEl = slotEl;
+            focusSwap.fromKey = slotIdentifier(slotEl, 0);
+            slotEl.classList.add('is-swap-picked');
+            toast('Slot selecionado. Agora toque em outro slot para trocar.');
+            return;
+          }
+
+          if (focusSwap.fromEl === slotEl) {
+            resetFocusSwap();
+            toast('Seleção cancelada.');
+            return;
+          }
+
+          var firstKey = focusSwap.fromKey;
+          var secondKey = slotIdentifier(slotEl, 0);
+          resetFocusSwap();
+          if (swapSlotsInOrder(firstKey, secondKey)) {
+            toast('Posições trocadas! Ordem personalizada aplicada.');
+          } else {
+            toast('Não foi possível trocar estes dois slots.');
+          }
+          return;
+        }
+      }
+
       // 2. Tratamento dos demais controles da interface
       var t = e.target.closest('[data-mark],[data-open],[data-pick],[data-close],[data-bnav],[data-pocket],[data-blk],[data-qty],[data-act],[data-dexpick],[data-progmode],[data-dexmode],[data-lotqty],[data-dellot]');
       if (!t) { if (e.target.id === 'fn-overlay') closeSheet(); return; }
@@ -6765,6 +6954,21 @@ function openBlocks() {
         else if (a === 'pkspecies') openPkSpecies();
         else if (a === 'pkspecpick') pkPickSpecies(Number(t.dataset.dex), t.dataset.name);
         else if (a === 'pkplace') pkPlace(t.dataset.set, t.dataset.cn, t.dataset.ver);
+        else if (a === 'focusswap') {
+          if (!emFoco()) {
+            toast('Entre no modo foco do fichário para trocar cartas entre os slots.');
+            return;
+          }
+          if (focusSwap.active) {
+            resetFocusSwap();
+            closeSheet();
+            toast('Modo de troca de slots encerrado.');
+          } else {
+            focusSwap.active = true;
+            closeSheet();
+            toast('Toque na 1ª carta e depois na 2ª para trocar os slots.');
+          }
+        }
         else if (a === 'sidetoggle') toggleSideCollapsed();
       }
       else if (t.dataset.pick != null) pickSet(t.dataset.pick);
@@ -6881,7 +7085,7 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
  return;
  }
  if (!$('#fn-overlay').hidden) { closeSheet(); return; }
- if (document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus')) { exitFocus(); return; }
+if (document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus')) { resetFocusSwap(); exitFocus(); return; }
  }
  var ae = document.activeElement;
  var isTypingField = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable);
