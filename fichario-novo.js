@@ -6126,13 +6126,14 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
           '<h4>' + esc(info.name) + '</h4>' +
           (c.nameZh ? '<p lang="zh-Hans">' + esc(c.nameZh) + '</p>' : '') +
           '<p>' + (sub ? '<span class="' + r + '">' + esc(sub) + '</span><br>' : '') +
-            'Preço de referência: <b>' + esc(priceFmt(c, id)) + '</b>' + (i18n(c, id).symbol === '$' && i18n(c, id).price > 0 ? ' (' + esc(brlDeUsd(i18n(c, id).price)) + ')' : '') +
+            (mypNum(id, c) ? '' : 'Preço de referência: <b>' + esc(priceFmt(c, id)) + '</b>' + (i18n(c, id).symbol === '$' && i18n(c, id).price > 0 ? ' (' + esc(brlDeUsd(i18n(c, id).price)) + ')' : '')) +
             (isCb(id) ? '<br>Coleção: <b>' + esc(setLabelOf(c._set)) + '</b>' : '') +
           '</p>' +
         '</div>' +
       '</div>' +
       (SHARE ? verRO(id, c) : verBlocks(id, c)) +
       detailActionsHtml +
+      mypQuadro(id, c) +
 (!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact"><p class="fn-note">Slot #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '"' + dexFormAttr + '>' + I('repeat', 14) + ' Trocar a carta deste slot</button></div>' : '') +    '</div>';
 
     if (keep) {
@@ -6151,6 +6152,31 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
     });
     $('#fn-overlay').dataset.detail = String(kId);
   }
+
+  // ── quadro oficial de preço da MYP Cards (Coleção Clássica dos 30 Anos) ──
+  // número da carta no MYP Cards, conforme https://mypcards.com/pokemon/incorporar
+  var MYP_CLASSICA = { '4/102': 456300, '5/109': 456301, '11/101': 456302, '11/113': 456303, '18/132': 456304, '19/109': 456305, '25/111': 456306,
+    '33/181': 456307, '41/122': 456308, '43/146': 456309, '47/127': 456310, '050/185': 456311, '57/111': 456312, '58/102': 456313, '69/132': 456314,
+    '85/124': 456315, '89/149': 456316, '94/102': 456317, '99/102': 456318, '100/102': 456319, '101/101': 456320, '106/105': 456321, '106/106': 456322,
+    '106/160': 456323, '108/115': 456324, '114/264': 456325, '123/172': 456326, '138/202': 456327, '149/147': 456328, '203/193': 456329 };
+  // É a mesma moldura que o código oficial deles cria, colocada direto: por ser de outro endereço, não enxerga o
+  // login nem a coleção, e nenhum script da MYP roda na nossa página. O sandbox impede que ela troque a nossa página.
+  function mypNum(id, c) {
+    return sidOf(id, c) === 'cel30' && c.rare === 'Coleção Clássica' && lgOf(id, c) === 'pt' && MYP_CLASSICA[c.n];
+  }
+  function mypQuadro(id, c) {
+    var num = mypNum(id, c);
+    if (!num) return '';
+    var tema = document.documentElement.getAttribute('data-theme') === 'dark' ? 'escuro' : 'claro';
+    return '<iframe class="fn-myp" title="Preço na MYP Cards" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="https://mypcards.com/embed/carta/' + num + '?tema=' + tema + '&imagem=nao" style="display:block;width:100%;max-width:360px;height:160px;border:0;margin:12px auto 0;color-scheme:light dark"></iframe>';
+  }
+
+  // A própria moldura avisa a altura de que precisa (no celular o quadro quebra em mais linhas).
+  window.addEventListener('message', function (e) {
+    var f = $('#fn-overlay iframe.fn-myp'), d = e.data;
+    if (!f || e.origin !== 'https://mypcards.com' || e.source !== f.contentWindow || !d || d.tipo !== 'myp-widget-altura') return;
+    if (d.altura > 0 && d.altura < 600) f.style.height = Math.ceil(d.altura) + 'px';
+  });
 
   // ── navegação por blocos (eras) e expansões ──────────────
   var progCache = {};
