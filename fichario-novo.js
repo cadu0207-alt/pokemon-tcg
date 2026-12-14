@@ -2112,7 +2112,7 @@ function cbTreeHtml() {
 
   function homeBinderCreatedTs(b) {
     if (!b) return 0;
-    var raw = b.created_at || b.createdAt || (b.filter_config && b.filter_config.created_at);
+    var raw = b.created_at || b.updated_at || b.createdAt || (b.filter_config && b.filter_config.created_at);
     if (raw) {
       var ts = Date.parse(String(raw));
       if (!isNaN(ts)) return ts;
@@ -4618,7 +4618,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
  }
  }
 
-  function filterLabel() { return st.status === 'have' ? '✅ Só coletadas' : st.status === 'miss' ? '🔍 Só faltantes' : '📚 Todas'; }
+function filterLabel() { return st.status === 'have' ? '✅ Só coletadas' : st.status === 'miss' ? '🔍 Só faltantes' : '📚 Todas'; }
   function listText() {
     var id = st.set, cat = SET_CATALOG.filter(function (x) { return x.id === setKey(id); })[0] || {}, label = isCb(id) && cur.binder ? cur.binder.name : (cat.label || id), multi = isCb(id);
     var icons = (typeof TYPE_ICON !== 'undefined' && TYPE_ICON) || {}, vs = (typeof VER_SHORT !== 'undefined' && VER_SHORT) || { N: 'N', F: 'F', RH: 'RH', RH2: 'RH2', SP: '★' };
@@ -6729,6 +6729,7 @@ function openBlocks() {
         st.homeSort = e.target.value;
         LS.set('homeSort', st.homeSort);
         renderBody();
+        renderSide();
         return;
       }
       if (e.target && (e.target.id === 'fn-cb-color-hex' || e.target.id === 'fn-cb-color-2-hex')) {
@@ -7092,6 +7093,7 @@ function hasAnySlotQueueBusy() {
             .from('custom_binders')
             .select('*')
             .eq('user_id', currentUid)
+            .order('updated_at', { ascending: false, nullsFirst: false })
             .order('created_at', { ascending: false });
 
           if (!res.error && Array.isArray(res.data)) {
