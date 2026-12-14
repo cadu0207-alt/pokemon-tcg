@@ -424,6 +424,22 @@ const FIC_LANG_SETS = {
   me06: ['pt', 'en', 'jp'],
   // Era Espada e Escudo / Escarlate e Violeta (coletados em 11/12/2026 com scripts/idiomas_colecao_fetch_promo.js; JP via card.img)
   pgo: ['pt', 'en', 'jp'],
+  sv10: ['pt', 'en', 'jp'],
+  sv9: ['pt', 'en', 'jp'],
+  sv8pt5: ['pt', 'en', 'jp'],
+  sv8: ['pt', 'en', 'jp'],
+  sv7: ['pt', 'en', 'jp'],
+  sv6pt5: ['pt', 'en', 'jp'],
+  sv6: ['pt', 'en', 'jp'],
+  sv5: ['pt', 'en', 'jp'],
+  sv4pt5: ['pt', 'en', 'jp'],
+  sv4: ['pt', 'en', 'jp'],
+  sv3pt5: ['pt', 'en', 'jp'],
+  sv3: ['pt', 'en', 'jp'],
+  sv2: ['pt', 'en', 'jp'],
+  sv1: ['pt', 'en', 'jp'],
+  zsv10pt5: ['pt', 'en', 'jp'],
+  rsv10pt5: ['pt', 'en', 'jp'],
 };
 
 function setFicLang(lang, onRefresh, ids) {

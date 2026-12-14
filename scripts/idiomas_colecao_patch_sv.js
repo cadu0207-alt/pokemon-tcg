@@ -16,7 +16,8 @@ const d = JSON.parse(fs.readFileSync(DATA, 'utf8'));
 const raw = fs.readFileSync(FILE, 'utf8');
 const crlf = raw.includes('\r\n');
 const q = (s) => JSON.stringify(s);
-const SUF = /( \((?:IR|UR|SAR|F)\))$/;
+const SUF = /( \([^()]*\))$/; // qualquer sufixo entre parênteses (IR, SAR, Professor Sada...) é preservado
+const HALF_ENERGY = /^Energia (Darkness|Metal|Psychic|Fire|Grass|Water|Lightning|Fighting) /; // tcgdex PT traduz só metade — não renomeia
 const stats = { rows: 0, jp: 0, noJp: 0, nameEn: 0, renamed: [], artistAdd: 0, skipped: [], unmatchedRows: [] };
 const NAME_RE = /(^|,)name:('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")/;
 const unq = (lit) => (lit[0] === '"' ? JSON.parse(lit) : lit.slice(1, -1).replace(/\\(.)/g, '$1'));
@@ -33,7 +34,7 @@ const out = raw.split(crlf ? '\r\n' : '\n').map((ln) => {
   const local = unq(nm[2]);
   const suf = (local.match(SUF) || [''])[0];
   let name = local;
-  if (rename.has(n) && r.pt) { name = r.pt + suf; stats.renamed.push(key + ': ' + local + ' -> ' + name); }
+  if (rename.has(n) && r.pt && !HALF_ENERGY.test(r.pt)) { name = r.pt + suf; stats.renamed.push(key + ': ' + local + ' -> ' + name); }
   const hasJp = !!(r.nameJp && r.img);
   if (!hasJp && !ALLOW_MISSING) throw new Error('sem dado JP para ' + key);
   let add = '';
