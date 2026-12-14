@@ -107,7 +107,7 @@
     set: function (k, v) { try { localStorage.setItem('fn_' + k, JSON.stringify(v)); } catch (e) { } }
   };
   var CUR = 'R$';
-  // Cartas em inglês têm preço em dólar (prices_en.js / priceUsd); o real ao lado usa a cotação do site (USD_BRL, app.js).
+  // Cartas em inglês e japonês têm preço em dólar (prices_en.js, prices_jp.js, priceUsd); o real ao lado usa a cotação do site (USD_BRL, app.js).
   var fmtBr = function (v) { return Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   var brlDeUsd = function (v) { return 'R$ ' + fmtBr(v * (typeof USD_BRL === 'number' ? USD_BRL : 5.7)); };
   var usdTxt = function (v) { return 'US$ ' + fmtBr(v); };
@@ -117,9 +117,14 @@
     return CUR === '$' ? usdComReal(v) : 'R$ ' + fmtBr(v);
   };
   var money0 = function (v) { return CUR !== '$' && v >= 100 ? 'R$ ' + Math.round(v).toLocaleString('pt-BR') : money(v); };
-  function enTable(sid) { return (typeof PRICES_EN !== 'undefined' && PRICES_EN.sets[sid]) || null; }
-  function enPrice(sid, c, ver) {
-    var t = enTable(sid), e = t && t[c.n]; if (!e) return null;
+  function usdSource(lang) {
+    if (lang === 'en') return typeof PRICES_EN !== 'undefined' ? PRICES_EN : null;
+    if (lang === 'jp') return typeof PRICES_JP !== 'undefined' ? PRICES_JP : null;
+    return null;
+  }
+  function usdTable(sid, lang) { var src = usdSource(lang); return (src && src.sets[sid]) || null; }
+  function usdPrice(sid, lang, c, ver) {
+    var t = usdTable(sid, lang), e = t && t[c.n]; if (!e) return null;
     if (ver) return e[ver] != null ? e[ver] : null;
     var k = ['N', 'F', 'SP', 'RH'].filter(function (x) { return e[x] != null; })[0];
     return k ? e[k] : null;
@@ -766,8 +771,9 @@ function keyOf(id, c, ver) {
   function priceOf(id, c, sl) {
     var base = (sl && sl.price != null) ? sl.price : c.price;
     if (c._k || effLang(sidOf(id, c)) === 'pt') return base || 0;
-    // coleção com preço em inglês: vale só o dólar (nunca misturar com o real do português)
-    if (effLang(sidOf(id, c)) === 'en' && enTable(sidOf(id, c))) return enPrice(sidOf(id, c), c, sl && sl.ver) || 0;
+    // coleção com preço em dólar no idioma: vale só o dólar (nunca misturar com o real do português)
+    var sid = sidOf(id, c), lg = effLang(sid);
+    if (usdTable(sid, lg)) return usdPrice(sid, lg, c, sl && sl.ver) || 0;
     var i = i18n(c, id); if (i.symbol !== '$' || !c.price) return base || 0;
     return (i.price || 0) * ((base || c.price) / c.price);
   }
@@ -826,7 +832,8 @@ function keyOf(id, c, ver) {
   function i18n(c, id) {
     try {
       var lg = lgOf(id, c), r = cardI18n(c, lg);
-      if (lg === 'en' && !c._k && c.priceUsd == null && enTable(sidOf(id, c))) { r.price = enPrice(sidOf(id, c), c); r.symbol = '$'; }
+      var sid = sidOf(id, c);
+      if (!c._k && usdTable(sid, lg) && (lg !== 'en' || c.priceUsd == null)) { r.price = usdPrice(sid, lg, c); r.symbol = '$'; }
       return r;
     } catch (e) { return { name: c.name, price: c.price, symbol: 'R$' }; }
   }
@@ -3626,7 +3633,8 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     cur.binder = null; cur.pending = 0; cur.pk = null;
     cur.d = setData(st.set);
     cur.cards = cur.d && cur.d.cards ? cur.d.cards : [];
-    CUR = (effLang(st.set) === 'en' && (enTable(st.set) || cur.cards.some(function (c) { return c.priceUsd != null; }))) ? '$' : 'R$';
+    var curLang = effLang(st.set);
+    CUR = (usdTable(st.set, curLang) || (curLang === 'en' && cur.cards.some(function (c) { return c.priceUsd != null; }))) ? '$' : 'R$';
     if (CUR === '$') pedirCambio();
     if (DEMO && !demoSet.size && cur.cards.length) {
       cur.cards.forEach(function (c) {
@@ -3837,8 +3845,8 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
 
   function verPriceFmt(id, c, sl) {
     var val = priceOf(id, c, sl);
-    // versão sem preço em inglês (ex.: Poké Ball): não repetir o preço da versão comum
-    if (!val && !c._k && effLang(sidOf(id, c)) === 'en' && enTable(sidOf(id, c))) return '—';
+    // versão sem preço em dólar (ex.: Poké Ball, reverse japonês): não repetir o preço da versão comum
+    if (!val && !c._k && usdTable(sidOf(id, c), effLang(sidOf(id, c)))) return '—';
     if (val == null || isNaN(Number(val)) || Number(val) <= 0) return priceFmt(c, id);
     var i = i18n(c, id);
     if (i.symbol === '$') {
@@ -4101,11 +4109,12 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
   }
   function langNote() {
     if (isLangCopy(st.set)) return cur.d && cur.d.note ? ' · ' + cur.d.note : '';
-    var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas; ' + (l === 'en' ? (CUR === '$' ? 'numeração' : 'preços') : 'numeração e preços') + ' de referência do português)';
+    var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas; ' + (CUR === '$' ? 'numeração' : l === 'en' ? 'preços' : 'numeração e preços') + ' de referência do português)';
   }
   // Data da última atualização de preços da coleção (price_updated_at.js); sem registro, não mostra nada.
   function priceNote() {
-    if (CUR === '$' && enTable(st.set)) return ' · preços dos EUA (TCGplayer) de ' + PRICES_EN.updated.split('-').reverse().join('/') + ' · US$ 1 = R$ ' + fmtBr(typeof USD_BRL === 'number' ? USD_BRL : 5.7);
+    var l = effLang(st.set), src = usdTable(st.set, l) && usdSource(l);
+    if (CUR === '$' && src) return (l === 'jp' ? ' · preços das cartas japonesas nos EUA (TCGplayer) de ' : ' · preços dos EUA (TCGplayer) de ') + src.updated.split('-').reverse().join('/') + ' · US$ 1 = R$ ' + fmtBr(typeof USD_BRL === 'number' ? USD_BRL : 5.7);
     if (typeof PRICE_UPDATED_AT === 'undefined' || !PRICE_UPDATED_AT[st.set] || typeof formatPriceUpdatedAt !== 'function') return '';
     return ' · preços de ' + formatPriceUpdatedAt(st.set);
   }
