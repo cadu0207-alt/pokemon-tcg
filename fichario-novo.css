@@ -159,7 +159,11 @@ button{cursor:pointer}
 .fn-card.is-miss .fn-tick{display:none}
 .fn-meta{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:7px;min-width:0}
 .fn-name{font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fn-price{font-size:12.5px;font-weight:700;color:var(--teal);white-space:nowrap}
+.fn-price{font-size:12.5px;font-weight:700;color:var(--teal);white-space:nowrap;text-align:right}
+.fn-price small{font-size:11px;font-weight:600;color:var(--muted)}
+/* preço em dólar + real: vai para a linha de baixo do nome, para o nome não ser cortado */
+.fn-meta:has(.fn-price small){flex-direction:column;align-items:stretch;gap:1px}
+.fn-meta:has(.fn-price small) .fn-price{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;text-align:left}
 .fn-sub{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted);min-width:0}
 .fn-rare{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fn-vers{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}

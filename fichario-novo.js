@@ -107,11 +107,30 @@
     set: function (k, v) { try { localStorage.setItem('fn_' + k, JSON.stringify(v)); } catch (e) { } }
   };
   var CUR = 'R$';
+  // Cartas em inglês têm preço em dólar (prices_en.js / priceUsd); o real ao lado usa a cotação do site (USD_BRL, app.js).
+  var fmtBr = function (v) { return Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var brlDeUsd = function (v) { return 'R$ ' + fmtBr(v * (typeof USD_BRL === 'number' ? USD_BRL : 5.7)); };
+  var usdTxt = function (v) { return 'US$ ' + fmtBr(v); };
+  var usdComReal = function (v) { return usdTxt(v) + ' (' + brlDeUsd(v) + ')'; };
   var money = function (v) {
     if (v == null || isNaN(v)) return '—';
-    return CUR === '$' ? '$ ' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return CUR === '$' ? usdComReal(v) : 'R$ ' + fmtBr(v);
   };
-  var money0 = function (v) { return v >= 100 ? (CUR === '$' ? '$ ' + Math.round(v).toLocaleString('en-US') : 'R$ ' + Math.round(v).toLocaleString('pt-BR')) : money(v); };
+  var money0 = function (v) { return CUR !== '$' && v >= 100 ? 'R$ ' + Math.round(v).toLocaleString('pt-BR') : money(v); };
+  function enTable(sid) { return (typeof PRICES_EN !== 'undefined' && PRICES_EN.sets[sid]) || null; }
+  function enPrice(sid, c, ver) {
+    var t = enTable(sid), e = t && t[c.n]; if (!e) return null;
+    if (ver) return e[ver] != null ? e[ver] : null;
+    var k = ['N', 'F', 'SP', 'RH'].filter(function (x) { return e[x] != null; })[0];
+    return k ? e[k] : null;
+  }
+  var cambioPedido = false;
+  function pedirCambio() {
+    if (cambioPedido || typeof fetchCambio !== 'function') return;
+    cambioPedido = true;
+    var antes = USD_BRL;
+    fetchCambio().then(function () { if (USD_BRL !== antes) renderAll(); });
+  }
 
   var DEMO = /[?&]demo\b/.test(location.search);
   var VERSION_NAME = { N: 'Normal', RH: 'Reverse Holo', RH2: 'Reverse Holo 2', F: 'Foil / Holo', SP: 'Especial' };
@@ -747,6 +766,8 @@ function keyOf(id, c, ver) {
   function priceOf(id, c, sl) {
     var base = (sl && sl.price != null) ? sl.price : c.price;
     if (c._k || effLang(sidOf(id, c)) === 'pt') return base || 0;
+    // coleção com preço em inglês: vale só o dólar (nunca misturar com o real do português)
+    if (effLang(sidOf(id, c)) === 'en' && enTable(sidOf(id, c))) return enPrice(sidOf(id, c), c, sl && sl.ver) || 0;
     var i = i18n(c, id); if (i.symbol !== '$' || !c.price) return base || 0;
     return (i.price || 0) * ((base || c.price) / c.price);
   }
@@ -802,11 +823,17 @@ function keyOf(id, c, ver) {
     if (c && c._lang) return c._lang;
     return c && c._k ? 'pt' : effLang(sidOf(id, c));
   }
-  function i18n(c, id) { try { return cardI18n(c, lgOf(id, c)); } catch (e) { return { name: c.name, price: c.price, symbol: 'R$' }; } }
+  function i18n(c, id) {
+    try {
+      var lg = lgOf(id, c), r = cardI18n(c, lg);
+      if (lg === 'en' && !c._k && c.priceUsd == null && enTable(sidOf(id, c))) { r.price = enPrice(sidOf(id, c), c); r.symbol = '$'; }
+      return r;
+    } catch (e) { return { name: c.name, price: c.price, symbol: 'R$' }; }
+  }
   function priceFmt(c, id) {
     var i = i18n(c, id); if (i.price == null || isNaN(i.price)) return '—';
     if (!i.price && /sv\w*cn$/.test(sidOf(id, c))) return '—'; // lista chinesa sem fonte de preço
-    return i.symbol === '$' ? '$ ' + Number(i.price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : money0(i.price);
+    return i.symbol === '$' ? usdTxt(i.price) : money0(i.price);
   }
   function imgSrc(d, id, c, big) {
     var u = imgRaw(d, id, c);
@@ -3599,7 +3626,8 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     cur.binder = null; cur.pending = 0; cur.pk = null;
     cur.d = setData(st.set);
     cur.cards = cur.d && cur.d.cards ? cur.d.cards : [];
-    CUR = (effLang(st.set) === 'en' && cur.cards.some(function (c) { return c.priceUsd != null; })) ? '$' : 'R$';
+    CUR = (effLang(st.set) === 'en' && (enTable(st.set) || cur.cards.some(function (c) { return c.priceUsd != null; }))) ? '$' : 'R$';
+    if (CUR === '$') pedirCambio();
     if (DEMO && !demoSet.size && cur.cards.length) {
       cur.cards.forEach(function (c) {
         var base = c.base ? 0.7 : 0.35;
@@ -3710,7 +3738,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       (isFav(c) ? '<span class="fn-fav" title="Nos seus Favoritos" aria-hidden="true">' + I('star', 12, { fill: true }) + '</span>' : '') +
       '<span class="fn-tick" aria-hidden="true">' + (cardSt === 'part' ? '½' : '✓') + '</span>' +
       cardCondBadge(id, c) + '</button>' +
-      '<div class="fn-meta"><span class="fn-name" title="' + esc(nm) + '">' + esc(nm) + '</span><span class="fn-price">' + esc(priceFmt(c, id)) + '</span></div>' +
+      '<div class="fn-meta"><span class="fn-name" title="' + esc(nm) + '">' + esc(nm) + '</span><span class="fn-price">' + esc(priceFmt(c, id)) + brlSub(c, id) + '</span></div>' +
       '<div class="fn-sub"><span>' + esc(cardNumFmt(c, id)) + '</span><span class="fn-rare ' + r + '">' + esc(rareLabel(c.rare)) + '</span></div>' +
       verButtons(id, c) + '</article>';
   }
@@ -3802,12 +3830,19 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     }).join('') + '</div>';
   }
 
+  function brlSub(c, id) {
+    var i = i18n(c, id);
+    return i.symbol === '$' && i.price > 0 ? '<small>' + esc(brlDeUsd(i.price)) + '</small>' : '';
+  }
+
   function verPriceFmt(id, c, sl) {
     var val = priceOf(id, c, sl);
+    // versão sem preço em inglês (ex.: Poké Ball): não repetir o preço da versão comum
+    if (!val && !c._k && effLang(sidOf(id, c)) === 'en' && enTable(sidOf(id, c))) return '—';
     if (val == null || isNaN(Number(val)) || Number(val) <= 0) return priceFmt(c, id);
     var i = i18n(c, id);
     if (i.symbol === '$') {
-      return '$ ' + Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return usdComReal(Number(val));
     }
     return money0(Number(val));
   }
@@ -4066,10 +4101,11 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
   }
   function langNote() {
     if (isLangCopy(st.set)) return cur.d && cur.d.note ? ' · ' + cur.d.note : '';
-    var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas; ' + (l === 'en' ? 'preços' : 'numeração e preços') + ' de referência do português)';
+    var l = effLang(st.set); if (SHARE && l !== 'pt') return ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l); return l === 'pt' ? '' : ' · coleção em ' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[l] || l) + ' (marcações separadas; ' + (l === 'en' ? (CUR === '$' ? 'numeração' : 'preços') : 'numeração e preços') + ' de referência do português)';
   }
   // Data da última atualização de preços da coleção (price_updated_at.js); sem registro, não mostra nada.
   function priceNote() {
+    if (CUR === '$' && enTable(st.set)) return ' · preços dos EUA (TCGplayer) de ' + PRICES_EN.updated.split('-').reverse().join('/') + ' · US$ 1 = R$ ' + fmtBr(typeof USD_BRL === 'number' ? USD_BRL : 5.7);
     if (typeof PRICE_UPDATED_AT === 'undefined' || !PRICE_UPDATED_AT[st.set] || typeof formatPriceUpdatedAt !== 'function') return '';
     return ' · preços de ' + formatPriceUpdatedAt(st.set);
   }
@@ -6077,7 +6113,7 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
           '<h4>' + esc(info.name) + '</h4>' +
           (c.nameZh ? '<p lang="zh-Hans">' + esc(c.nameZh) + '</p>' : '') +
           '<p>' + (sub ? '<span class="' + r + '">' + esc(sub) + '</span><br>' : '') +
-            'Preço de referência: <b>' + esc(priceFmt(c, id)) + '</b>' +
+            'Preço de referência: <b>' + esc(priceFmt(c, id)) + '</b>' + (i18n(c, id).symbol === '$' && i18n(c, id).price > 0 ? ' (' + esc(brlDeUsd(i18n(c, id).price)) + ')' : '') +
             (isCb(id) ? '<br>Coleção: <b>' + esc(setLabelOf(c._set)) + '</b>' : '') +
           '</p>' +
         '</div>' +
