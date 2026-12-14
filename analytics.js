@@ -112,7 +112,8 @@ async function renderAdminTabStats() {
   const maxTotal = Math.max.apply(null, rows.map(function(r) { return r.total; }));
   const barsHtml = rows.map(function(r) {
     const label = TAB_LABELS[r.tab_id] || r.tab_id;
-    return barRowHtml(label, r.total, maxTotal, r.recent + ' nos últ. 30d · ' + r.unique_users + ' usuário(s)');
+    // tab_id/set_id vêm de linhas gravadas pelo próprio usuário: sempre esc() antes do innerHTML.
+    return barRowHtml(esc(label), r.total, maxTotal, r.recent + ' nos últ. 30d · ' + r.unique_users + ' usuário(s)');
   }).join('');
 
   holder.innerHTML =
@@ -161,7 +162,7 @@ async function renderAdminProductRedirects() {
 
   const maxClicks = Math.max.apply(null, items.map(function(i) { return i.clicks; }));
   const barsHtml = items.map(function(i) {
-    const label = (i.label || 'produto removido') + (i.collection ? ' <span style="opacity:.55">· ' + i.collection + '</span>' : '');
+    const label = esc(i.label || 'produto removido') + (i.collection ? ' <span style="opacity:.55">· ' + esc(i.collection) + '</span>' : '');
     return barRowHtml(label, i.clicks, maxClicks, i.clicks_recent + ' nos últ. 30d');
   }).join('');
 
@@ -197,7 +198,7 @@ async function renderAdminSetDistribution() {
 
   const maxCollectors = Math.max.apply(null, rows.map(function(r) { return r.collectors; }));
   const barsHtml = rows.map(function(r) {
-    return barRowHtml(r.set_id, r.collectors, maxCollectors, r.cards_marked + ' carta(s) marcada(s)');
+    return barRowHtml(esc(r.set_id), r.collectors, maxCollectors, r.cards_marked + ' carta(s) marcada(s)');
   }).join('');
 
   holder.innerHTML =
