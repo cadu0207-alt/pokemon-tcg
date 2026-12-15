@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Decks — MyDeck</title>
+<meta name="description" content="Monte decks de Pokémon TCG, confira Standard e Expanded, teste a mão inicial e veja quais cartas faltam na sua coleção.">
+<meta name="theme-color" content="#f4f4f6">
+<link rel="icon" href="logo-mydeck.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fichario-novo.css">
+<link rel="stylesheet" href="decks.css">
+<script>
+  try {
+    var t = localStorage.getItem('mydeck-theme');
+    if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+</script>
+</head>
+<body class="dk">
+
+<header class="fn-top">
+  <a class="fn-back" href="./" title="Voltar ao MyDeck" aria-label="Voltar ao MyDeck">‹ <span>MyDeck</span></a>
+  <b class="dk-title">Decks</b>
+  <div class="fn-top-right">
+    <span class="fn-user" id="dk-user"></span>
+    <button class="fn-ico" id="dk-theme" type="button" title="Tema claro/escuro" aria-label="Alternar tema">◐</button>
+  </div>
+</header>
+
+<div class="fn-layout">
+<aside class="fn-side" aria-label="Meus decks"><div id="dk-side"></div></aside>
+<main class="fn-main">
+  <div id="dk-mine" class="dk-mine"></div>
+  <section class="fn-hero" id="dk-hero" aria-live="polite"></section>
+  <section class="dk-tools">
+    <button class="fn-chip is-on" type="button" data-act="save">Salvar deck</button>
+    <button class="fn-chip" type="button" data-act="import">Importar lista</button>
+    <button class="fn-chip" type="button" data-act="export">Exportar lista</button>
+    <button class="fn-chip" type="button" data-act="hand">Testar mão</button>
+    <button class="fn-chip" type="button" data-act="print">Imprimir proxies</button>
+    <button class="fn-chip" type="button" data-act="clear">Limpar</button>
+  </section>
+  <div class="fn-seg dk-tabs" id="dk-tabs" role="group" aria-label="Mostrar">
+    <button type="button" data-tab="cards" class="is-on">Cartas</button>
+    <button type="button" data-tab="deck">Deck <span id="dk-tabn">0</span></button>
+  </div>
+  <div class="dk-cols" id="dk-cols" data-tab="cards">
+    <section class="dk-panel dk-search" aria-label="Buscar cartas">
+      <div class="fn-search"><input id="dk-q" type="search" placeholder="Buscar por nome, coleção ou número (ex.: Pikachu, PAL 185)" autocomplete="off" aria-label="Buscar carta"></div>
+      <div class="dk-filters">
+        <label class="fn-sel"><span>Tipo</span><select id="dk-kind">
+          <option value="">Todos</option><option value="P">Pokémon</option><option value="TI">Item</option><option value="TU">Apoiador</option>
+          <option value="TS">Estádio</option><option value="TT">Ferramenta</option><option value="E">Energia</option></select></label>
+        <label class="fn-sel"><span>Energia</span><select id="dk-type">
+          <option value="">Todas</option><option value="Grass">Planta</option><option value="Fire">Fogo</option><option value="Water">Água</option>
+          <option value="Lightning">Elétrico</option><option value="Psychic">Psíquico</option><option value="Fighting">Lutador</option>
+          <option value="Darkness">Sombrio</option><option value="Metal">Metal</option><option value="Dragon">Dragão</option>
+          <option value="Fairy">Fada</option><option value="Colorless">Incolor</option></select></label>
+        <label class="fn-sel"><span>Coleção</span><select id="dk-set"><option value="">Todas</option></select></label>
+        <label class="dk-check"><input type="checkbox" id="dk-legal" checked> Só válidas no formato</label>
+      </div>
+      <div class="dk-count" id="dk-count"></div>
+      <div class="dk-grid" id="dk-results"></div>
+      <div class="fn-more"><button class="fn-chip" type="button" id="dk-more" hidden>Mostrar mais</button></div>
+    </section>
+    <section class="dk-panel dk-deck" id="dk-deck" aria-label="Cartas do deck"></section>
+  </div>
+</main>
+</div>
+
+<div class="fn-overlay" id="dk-overlay" hidden></div>
+<div class="fn-toast" id="dk-toast" role="status" hidden></div>
+<div id="dk-print" aria-hidden="true"></div>
+
+<!-- Motor do site atual (login, leitura e gravação da coleção, catálogos). Mesma ordem do index.html. -->
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
+<script defer src="cards/cards_cel30.js"></script>
+<script defer src="cards/cards_cel30_jp.js"></script>
+<script defer src="cards/cards_cel30_cn.js"></script>
+<script defer src="cards/cards_me06.js"></script>
+<script defer src="cards/cards_me2pt5.js"></script>
+<script defer src="cards/cards_me05.js"></script>
+<script defer src="cards/cards_me04.js"></script>
+<script defer src="cards/cards_me03.js"></script>
+<script defer src="cards/cards_me02.js"></script>
+<script defer src="cards/cards_meg.js"></script>
+<script defer src="cards/cards_mep.js"></script>
+<script defer src="price_updated_at.js"></script>
+<script defer src="prices_en.js"></script>
+<script defer src="prices_jp.js"></script>
+<script defer src="img_cel30.js"></script>
+<script defer src="produtos_catalogo.js"></script>
+<script defer src="app.js"></script>
+<script defer src="fichario_patch.js"></script>
+<script defer src="decks_data.js"></script>
+<script defer src="decks.js"></script>
+</body>
+</html>

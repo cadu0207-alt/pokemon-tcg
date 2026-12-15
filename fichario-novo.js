@@ -1973,6 +1973,8 @@ function hasRef(b, sid, n, lang) {
     cur.binder = b; cur.pending = 0; cur.byDex = {}; cur.species = [];
     if (!b) { cur.d = null; cur.cards = []; return; }
     var r = cbResolve(b); cur.cards = r.cards; cur.pending = r.pending;
+    // fichário com organização própria abre nela (uma vez; depois vale o que escolher em "Ordenar")
+    if (savedOrder() && st.autoOrder !== st.set) { st.sort = 'custom'; st.autoOrder = st.set; }
     cur.d = { label: b.name, cards: r.cards, sections: cbSections(r.cards), cb: true };
     if (DEMO && cur.cards.length) {
       if (isManualStandaloneBinder(b)) {
@@ -1997,6 +1999,176 @@ function hasRef(b, sid, n, lang) {
       }
     }
   }
+  // ── organização personalizada (modo foco dos fichários personalizados) ──
+  // A ordem fica em filter_config.custom_order: uma chave por bolso (carta + versão).
+  var orderMemory = {};   // ordem ainda não confirmada no banco (null = restaurar)
+  var orderQueues = {};
+  var orderPicked = null; // carta escolhida com um toque, à espera do destino
+  var orderKeys = [];     // ordem dos bolsos como está na tela
+  var orderDrag = null;
+
+  function canOrganize() { return !SHARE && isCb(st.set) && !!cur.binder; }
+  function slotOrderKey(c, ver) { return String(ck(c)) + '|' + ver; }
+  function savedOrder() {
+    if (!canOrganize()) return null;
+    var bid = String(cur.binder.id);
+    var o = (bid in orderMemory) ? orderMemory[bid] : (cur.binder.filter_config || {}).custom_order;
+    return Array.isArray(o) && o.length ? o : null;
+  }
+  function orderRank() {
+    var rank = {};
+    (savedOrder() || []).forEach(function (k, i) { rank[k] = i; });
+    return function (k) { return k in rank ? rank[k] : 1e9; }; // carta nova vai para o fim
+  }
+  function orderBusy() {
+    return Object.keys(orderQueues).some(function (k) { return orderQueues[k].inFlight || orderQueues[k].dirty; });
+  }
+  function applyOrderLocal(bid, order) {
+    var latest = anyCustomBinderById(bid) || cur.binder;
+    if (!latest) return;
+    var cfg = Object.assign({}, latest.filter_config || {});
+    if (order) cfg.custom_order = order; else delete cfg.custom_order;
+    var nb = Object.assign({}, latest, { filter_config: cfg });
+    var list = DEMO ? demoCb : (typeof customBinders !== 'undefined' ? customBinders : null);
+    var i = (list || []).findIndex(function (x) { return String(x.id) === bid; });
+    if (i >= 0) list[i] = nb;
+    if (cur.binder && String(cur.binder.id) === bid) cur.binder = nb;
+  }
+  // Lê o filter_config atual e troca só a ordem, para não apagar o que mudou em outro aparelho.
+  async function persistOrder(bid, order) {
+    if (DEMO) return true;
+    if (!loggedIn()) return false;
+    var r = await sbClient.from('custom_binders').select('filter_config').eq('id', bid).eq('user_id', uid()).limit(1);
+    if (r.error || !r.data || !r.data[0]) return false;
+    var cfg = Object.assign({}, r.data[0].filter_config || {});
+    if (order) cfg.custom_order = order; else delete cfg.custom_order;
+    var w = await sbClient.from('custom_binders').update({ filter_config: cfg, updated_at: new Date().toISOString() })
+      .eq('id', bid).eq('user_id', uid()).select('id');
+    return !w.error && !!(w.data && w.data.length);
+  }
+  async function flushOrder(bid) {
+    var q = orderQueues[bid];
+    if (!q || q.inFlight) return;
+    // espera as marcações em andamento, que gravam na mesma coluna
+    var m = manualSaveQueues[bid];
+    if (m && (m.inFlight || m.dirty)) { setTimeout(function () { flushOrder(bid); }, 300); return; }
+    q.inFlight = true; q.dirty = false;
+    var order = orderMemory[bid], ok = false;
+    try { ok = await persistOrder(bid, order); } catch (e) { console.error('[ordem]', e); }
+    q.inFlight = false; lastManualSaveTs = Date.now();
+    if (q.dirty) { flushOrder(bid); return; }
+    if (ok) { applyOrderLocal(bid, order); delete orderMemory[bid]; return; }
+    delete orderMemory[bid];
+    toast('Não foi possível salvar a ordem. Tente de novo.');
+    renderControls(); renderBody();
+  }
+  function setOrder(order) {
+    var bid = String(cur.binder.id);
+    orderMemory[bid] = order;
+    var q = orderQueues[bid] || (orderQueues[bid] = { inFlight: false, dirty: false });
+    q.dirty = true;
+    flushOrder(bid);
+  }
+  // Troca duas cartas de bolso; soltar num bolso vazio leva a carta para o fim.
+  function moveSlot(from, to) {
+    var keys = orderKeys.slice(), a = keys.indexOf(from);
+    if (a < 0 || from === to) return;
+    if (to == null) { keys.splice(a, 1); keys.push(from); }
+    else {
+      var b = keys.indexOf(to);
+      if (b < 0) return;
+      keys[a] = to; keys[b] = from;
+    }
+    var rest = (savedOrder() || []).filter(function (k) { return keys.indexOf(k) < 0; }); // cartas que ainda não carregaram
+    st.sort = 'custom'; st.autoOrder = st.set;
+    setOrder(keys.concat(rest));
+    renderControls(); renderBody();
+  }
+  function tapSlot(key) {
+    if (orderPicked == null) { if (key != null) { orderPicked = key; renderBody(); } return; }
+    var from = orderPicked; orderPicked = null;
+    if (from === key) renderBody(); else moveSlot(from, key);
+  }
+  function setOrganize(on) {
+    st.organize = on && canOrganize();
+    orderPicked = null; endOrderDrag();
+    if (st.organize) {
+      // organizar sempre com o fichário inteiro, sem filtros
+      st.q = ''; st.status = 'all'; st.artist = ''; $('#fn-q').value = '';
+      if (savedOrder()) st.sort = 'custom';
+      toast('Arraste uma carta até outra para trocar de lugar, ou toque nas duas.');
+    }
+    renderControls(); renderBody();
+  }
+  function resetOrder() {
+    if (!savedOrder() || !confirm('Apagar a organização personalizada deste fichário?')) return;
+    orderPicked = null; st.sort = 'num';
+    setOrder(null);
+    renderControls(); renderBody();
+  }
+
+  function endOrderDrag() {
+    if (!orderDrag) return;
+    clearTimeout(orderDrag.flipT);
+    if (orderDrag.ghost) orderDrag.ghost.remove();
+    orderDrag = null;
+  }
+  function orderTarget(e) {
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    return el && el.closest ? el.closest('[data-ok],[data-oend],[data-bnav]') : null;
+  }
+  function bindOrder() {
+    document.addEventListener('pointerdown', function (e) {
+      if (!st.organize || e.button > 0 || !e.target.closest) return;
+      var el = e.target.closest('[data-ok],[data-oend]');
+      if (!el) return;
+      if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      endOrderDrag();
+      orderDrag = { id: e.pointerId, key: el.dataset.ok != null ? el.dataset.ok : null, x: e.clientX, y: e.clientY, img: el.querySelector('img'), ghost: null, over: null };
+    });
+    document.addEventListener('pointermove', function (e) {
+      var d = orderDrag;
+      if (!d || e.pointerId !== d.id || d.key == null) return;
+      if (!d.ghost) {
+        if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 8) return;
+        d.ghost = document.createElement('img');
+        d.ghost.className = 'fn-ghost'; d.ghost.alt = '';
+        d.ghost.src = d.img.src; d.ghost.style.width = d.img.offsetWidth + 'px';
+        document.body.appendChild(d.ghost);
+      }
+      e.preventDefault();
+      d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+      var t = orderTarget(e), nav = t && t.dataset.bnav != null && !t.disabled ? t.dataset.bnav : null;
+      if (nav !== d.over) { // segurar sobre Anterior/Próxima vira a página
+        clearTimeout(d.flipT); d.over = nav;
+        if (nav != null) d.flipT = setTimeout(function flip() {
+          var b = $('[data-bnav="' + nav + '"]', $('#fn-body'));
+          if (orderDrag !== d || !b || b.disabled) return;
+          b.click(); d.flipT = setTimeout(flip, 900);
+        }, 600);
+      }
+    });
+    document.addEventListener('pointerup', function (e) {
+      var d = orderDrag;
+      if (!d || e.pointerId !== d.id) return;
+      var dragged = !!d.ghost, t = orderTarget(e);
+      endOrderDrag();
+      if (!st.organize || !t || (t.dataset.ok == null && t.dataset.oend == null)) return;
+      var to = t.dataset.ok != null ? t.dataset.ok : null;
+      if (dragged) { orderPicked = null; moveSlot(d.key, to); }
+      else tapSlot(to);
+    });
+    document.addEventListener('pointercancel', endOrderDrag);
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest) return;
+      if (e.target.closest('[data-organize]')) { setOrganize(!st.organize); return; }
+      if (e.target.closest('[data-order-reset]')) { resetOrder(); return; }
+      // teclado (Enter/Espaço): o toque e o mouse já são tratados pelos eventos de ponteiro
+      var el = st.organize && e.detail === 0 && e.target.closest('[data-ok],[data-oend]');
+      if (el) tapSlot(el.dataset.ok != null ? el.dataset.ok : null);
+    });
+  }
+
  function cbProg(b) {
     var mode = getProgMode('cb:' + b.id);
     var key = 'cb:' + b.id + ':' + mode; if (progCache[key] !== undefined) return progCache[key];
@@ -3701,6 +3873,11 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
         return String(a.n).localeCompare(String(b.n), undefined, { numeric: true }) || ((a._dupIdx || 0) - (b._dupIdx || 0));
       }
     };
+    if (st.sort === 'custom') {
+      var rank = orderRank();
+      var first = function (c) { return Math.min.apply(null, slotsOf(id, c).map(function (s) { return rank(slotOrderKey(c, s.ver)); }).concat(1e9)); };
+      by.custom = function (a, b) { return first(a) - first(b) || by.num(a, b); };
+    }
     var secs = (cur.d && cur.d.sections) || [], idxCache = new Map();
     function secIdx(c) {
       if (!secs.length) return 0;
@@ -4008,6 +4185,12 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       cur.view.forEach(function (c) { slotsOf(id, c).forEach(function (s) { items.push({ c: c, ver: s.ver }); }); });
       if (!items.length) return emptyMsg();
     }
+    var organizing = !!st.organize && canOrganize() && !dexVis;
+    if (!dexVis && st.sort === 'custom') {
+      var rank = orderRank();
+      items.sort(function (a, b) { return rank(slotOrderKey(a.c, a.ver)) - rank(slotOrderKey(b.c, b.ver)); });
+    }
+    orderKeys = dexVis ? [] : items.map(function (x) { return slotOrderKey(x.c, x.ver); });
 
     var pages = Math.max(1, Math.ceil(items.length / per));
     var two = innerWidth >= 700, step = two ? 2 : 1;
@@ -4018,6 +4201,11 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     function emptyPocket(idx, pageIdx) {
       var canAddManual = !SHARE && isCb(id) && cur.binder && cbType(cur.binder) === 'manual';
       var canAddPk = !SHARE && isPk(id) && cur.binder;
+
+      if (organizing) {
+        return '<button type="button" class="fn-pocket is-empty" data-oend="1" aria-label="Mover para o fim">' +
+          '<span class="fn-slotn">' + (idx + 1) + '</span></button>';
+      }
 
       if (canAddManual) {
         return '<button type="button" class="fn-pocket is-empty" data-act="cbadd" aria-label="Adicionar carta">' +
@@ -4056,21 +4244,26 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
               '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(cur.d, id, cd)) + '">' +
               '<span class="fn-slotn">#' + it.sp.dex + '</span><span class="fn-tick">✓</span>' + cardCondBadge(id, cd) + '</button>';
           }
-          var c = it.c, on = has(keyOf(id, c, it.ver)), kId = ck(c);
-          return '<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + '" data-n="' + esc(kId) + '" data-ver="' + esc(it.ver) + '" data-open="' + esc(kId) + '" aria-label="' + esc(i18n(c, id).name + ' — ' + (VERSION_NAME[it.ver] || it.ver) + (on ? ' (coletada)' : ' (faltando)')) + '">' +
-            '<img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(cur.d, id, c)) + '">' +
+          var c = it.c, on = has(keyOf(id, c, it.ver)), kId = ck(c), oKey = slotOrderKey(c, it.ver);
+          var act = organizing ? '" data-ok="' + esc(oKey) + '" aria-pressed="' + (orderPicked === oKey) : '" data-open="' + esc(kId);
+          return '<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + (organizing && orderPicked === oKey ? ' is-picked' : '') + '" data-n="' + esc(kId) + '" data-ver="' + esc(it.ver) + act + '" aria-label="' + esc(i18n(c, id).name + ' — ' + (VERSION_NAME[it.ver] || it.ver) + (on ? ' (coletada)' : ' (faltando)')) + '">' +
+            '<img loading="lazy" decoding="async" draggable="false" alt="" src="' + esc(imgSrc(cur.d, id, c)) + '">' +
             '<span class="fn-slotn">' + esc(cardNumFmt(c, id)) + '</span><span class="fn-slotv v-' + esc(it.ver) + '">' + esc(it.ver) + '</span>' +
             '<span class="fn-tick">✓</span>' + cardCondBadge(id, c, it.ver) + '</button>';
         }).join('') + '</div></div>';
     }
 
     var lbl = two ? 'Páginas ' + (p0 + 1) + (p0 + 2 <= pages ? '–' + (p0 + 2) : '') + ' de ' + pages : 'Página ' + (p0 + 1) + ' de ' + pages;
+    var orderBtns = canOrganize() && !dexVis
+      ? '<button type="button" class="fn-org' + (organizing ? ' is-on' : '') + '" data-organize aria-pressed="' + organizing + '">' + (organizing ? '✓ Concluir' : '⇄ Organizar') + '</button>' +
+        (organizing && savedOrder() ? '<button type="button" class="fn-org" data-order-reset>Restaurar ordem</button>' : '')
+      : '';
     return '<div class="fn-binder-nav"><button type="button" data-bnav="-1"' + (p0 <= 0 ? ' disabled' : '') + '>‹ Anterior</button>' +
-      '<span class="fn-binder-pg">' + lbl + '</span><button type="button" data-bnav="1"' + (p0 + step >= pages ? ' disabled' : '') + '>Próxima ›</button>' +
+      '<span class="fn-binder-pg">' + lbl + '</span><button type="button" data-bnav="1"' + (p0 + step >= pages ? ' disabled' : '') + '>Próxima ›</button>' + orderBtns +
       '<div class="fn-seg fn-seg-soft" id="fn-pocket" role="group" aria-label="Bolsos por página">' +
       POCKETS.map(function (p) { return '<button type="button" data-pocket="' + p.id + '" class="' + (p.id === P.id ? 'is-on' : '') + '">' + p.label + '</button>'; }).join('') +
       '</div></div>' +
-      '<div class="fn-spread" style="--pr:' + Math.ceil(per / cols) + '">' + page(p0) + (two ? page(p0 + 1) : '') + '</div>';
+      '<div class="fn-spread' + (organizing ? ' is-organizing' : '') + '" style="--pr:' + Math.ceil(per / cols) + '">' + page(p0) + (two ? page(p0 + 1) : '') + '</div>';
   }
   function renderDashView() {
     var id = st.set, own = 0, miss = 0, ownN = 0, missN = 0, bestO = null, bestM = null, ver = {}, rar = {}, missing = [];
@@ -4196,6 +4389,9 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
       opt.disabled = !isManualCb;
     });
     if (!isManualCb && String(st.sort).indexOf('date-') === 0) st.sort = 'num';
+    var hasOrder = !!savedOrder(), customOpt = $('option[value="custom"]', sortSel);
+    customOpt.hidden = customOpt.disabled = !hasOrder;
+    if (!hasOrder && st.sort === 'custom') st.sort = 'num';
     if (sw) sw.hidden = isDex(st.set);
     sortSel.value = st.sort;
     sortSel.disabled = isDex(st.set);
@@ -4217,6 +4413,7 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
 
     document.body.classList.toggle('fn-focus', onBinder);
     document.body.classList.toggle('fn-table-focus', onTable);
+    if (!onBinder && st.organize) { st.organize = false; orderPicked = null; endOrderDrag(); renderBody(); }
 
     var b = $('#fn-focus');
     if (!b) return;
@@ -6303,6 +6500,7 @@ function openBlocks() {
     if (!isPk(id) || String(id) !== String(st.set)) pkEdit = false;
     pkSpecies = false;
     dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = isCb(id) ? 'dex' : 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
+    st.organize = false; st.autoOrder = ''; orderPicked = null; endOrderDrag();
     try { history.replaceState(history.state, '', '#' + id); } catch (e) { }
     $('#fn-q').value = '';
     var langs = langsOf(id); if (langs && langs.indexOf(st.lang) < 0) st.lang = 'en';
@@ -6395,6 +6593,7 @@ function openBlocks() {
   // ── eventos ────────────────────────────────────────────────
   var qT;
   function bind() {
+    bindOrder();
     $('#fn-q').addEventListener('input', function (e) { clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { st.q = v; st.bpage = 0; renderBody(); }, 120); });
     $$('.fn-chip[data-status]').forEach(function (b) { b.addEventListener('click', function () { st.status = b.dataset.status; st.bpage = 0; renderControls(); renderBody(); }); });
     $$('#fn-lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
@@ -6912,6 +7111,7 @@ if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.ta
  return;
  }
  if (!$('#fn-overlay').hidden) { closeSheet(); return; }
+ if (st.organize) { setOrganize(false); return; }
  if (document.body.classList.contains('fn-focus') || document.body.classList.contains('fn-table-focus')) { exitFocus(); return; }
  }
  var ae = document.activeElement;
@@ -7070,7 +7270,7 @@ function hasAnySlotQueueBusy() {
   clearTimeout(dataT);
   dataT = setTimeout(function () {
     if (new URLSearchParams(location.search).get('s') && !SHARE) return;
-    if (cbBusy || dexBusy || hasAnyManualQueueBusy() || hasAnySlotQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; })) return;
+    if (cbBusy || dexBusy || orderBusy() || hasAnyManualQueueBusy() || hasAnySlotQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; })) return;
       if (Date.now() - lastManualSaveTs < 1500) return;
       banner();
       if (engineReady()) { cleanupAndEnsureNatDex(); resetDexIconCache(); progCache = {}; loadCur(); renderHero(); renderBody(); renderSide(); }
@@ -7232,7 +7432,7 @@ function hasAnySlotQueueBusy() {
   var manualInFlight = Object.keys(manualSaveQueues).some(function (bid) {
     return manualSaveQueues[bid] && (manualSaveQueues[bid].inFlight || manualSaveQueues[bid].dirty);
   });
-  return !!(cbBusy || dexBusy || manualInFlight || hasAnySlotQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; }));
+  return !!(cbBusy || dexBusy || manualInFlight || orderBusy() || hasAnySlotQueueBusy() || Object.keys(busy).some(function (k) { return !!busy[k]; }));
 }
 
     function syncTick() {

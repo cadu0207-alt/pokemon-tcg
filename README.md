@@ -20,6 +20,8 @@ Quase tudo fica na raiz, sem subpastas por módulo.
 |---|---|
 | `index.html` | Página principal; carrega todos os scripts. |
 | `app.js` | Núcleo: login, carga da coleção, abas, fichários personalizados, gravação das marcações. |
+| `decks.*`, `decks_data.js` | Página Decks (montador de decks). O catálogo é gerado por `scripts/build_decks_data.py`; as regras de formato e a lista de banidas ficam no topo do `decks.js`. Precisa da tabela de `sql/user_decks_14dez2026.sql`. |
+| `sleeves.*` | Página Sleeves (catálogo de sleeves, coleção e metas). Sugestões de usuários ficam pendentes até um admin aprovar. Precisa das tabelas de `sql/sleeves_15dez2026.sql`. |
 | `fichario_*.js` | Fichário: patch principal, Master Set Nacional/regionais (`masterdex`), favoritos, menus mobile e desktop. |
 | `leilao*.js` | Leilão. |
 | `lojas*.js` | Lojas e ofertas rastreadas, cupons e alertas de preço. |
@@ -41,7 +43,6 @@ Quase tudo fica na raiz, sem subpastas por módulo.
 | `.github/workflows/` | Rotinas automáticas: atualizar preços, snapshots diários de preço e de valor da coleção, publicar o changelog e checar a sintaxe dos `.js`. |
 | `changelog/` | Uma nota por atualização do site. |
 | `atacado_toybox/` | Catálogo e imagens do atacado da loja Toybox. |
-| `rpg/`, `ancord/`, `meusinvestimentos/` | Aplicativos separados, publicados em `/rpg`, `/ancord` e `/meusinvestimentos`. |
 
 ## Comentários com nomes antigos
 

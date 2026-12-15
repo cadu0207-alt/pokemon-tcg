@@ -16,7 +16,6 @@ Para trocar uma imagem sem mexer no código, substitua o arquivo mantendo o **me
 | `og-image.jpg` | imagem de compartilhamento (WhatsApp, redes) | `index.html` (meta tags) | ainda na raiz |
 | `rayquaza-watermark-*.webp`, `mosaic-sprite.webp` | marca d'água e mosaico do fundo | `index.html` / `style.css` | ainda na raiz |
 | `assets/wild/` (155 arquivos) | sprites e bolas do minigame | `wild_pokemon.js` | ainda em `assets/wild` |
-| `ilhas/`, `ilhas-dev/`, `rpg/` | jogos/protótipos | páginas próprias | fora do escopo por enquanto |
 
 ## O que NÃO fica aqui
 - **Imagens das cartas**: vêm da Limitless (`limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/...`), escolhidas por

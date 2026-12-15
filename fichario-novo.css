@@ -451,6 +451,14 @@ body.fn-table-focus .fn-side-toggle{display:none!important}
   .fn-focus .fn-pocket{width:var(--cw)}
 }
 
+/* ── Organizar cartas (só no modo foco) ── */
+.fn-binder-nav .fn-org{display:none}
+body.fn-focus .fn-binder-nav .fn-org{display:inline-block}
+body.fn-focus .fn-binder-nav .fn-org.is-on{background:var(--accent);border-color:var(--accent);color:#fff}
+.fn-spread.is-organizing [data-ok]{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.fn-spread.is-organizing .is-picked{outline:3px solid var(--accent);outline-offset:2px;transform:scale(1.04);z-index:2}
+.fn-ghost{position:fixed;z-index:999;pointer-events:none;transform:translate(-50%,-50%) rotate(3deg);border-radius:8px;box-shadow:0 14px 34px rgba(0,0,0,.45);opacity:.95}
+
 .fn-op{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text);text-decoration:none;font-weight:700;font-size:13px;white-space:nowrap}
 .fn-op:hover{border-color:var(--border2)}
 @media (max-width:520px){.fn-op span{display:none}.fn-op{padding:0 10px}}
