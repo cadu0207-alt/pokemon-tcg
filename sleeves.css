@@ -10,6 +10,8 @@
 .sl-filters select{max-width:170px}
 .sl-actions{display:flex;flex-wrap:wrap;gap:8px}
 .sl-count{font-size:12.5px;color:var(--muted)}
+.sl-credit{margin:28px 0 8px;font-size:12px;line-height:1.5;color:var(--muted);text-align:center}
+.sl-credit a{color:inherit;text-decoration:underline}
 .sl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .sl-card{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:8px;min-width:0;box-shadow:var(--shadow)}
 .sl-card.is-have{border-color:var(--teal);background:var(--teal-soft)}

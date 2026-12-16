@@ -8,7 +8,7 @@ create table if not exists public.sleeves (
   region       text not null default 'Outras' check (region in ('Japão','Ocidente','Brasil','Outras')),
   category     text not null default 'Outra' check (category in ('Pokémon Center','Torneio ou evento','Produto','Promocional','Outra')),
   year         int  check (year between 1996 and 2100),
-  image_url    text not null check (image_url ~* '^https://[^\s]{4,500}$'),
+  image_url    text not null check (image_url ~* '^https://[^[:space:]]+$' and char_length(image_url) between 12 and 500),
   status       text not null default 'pending' check (status in ('pending','approved')),
   submitted_by uuid references auth.users(id) on delete set null,
   created_at   timestamptz not null default now()
