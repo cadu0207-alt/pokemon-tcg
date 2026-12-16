@@ -28,9 +28,10 @@
 .sl-table .fn-ver{flex:none;min-width:90px;height:30px;padding:0 10px}
 .sl .fn-topitem img,.sl .fn-topitem .sl-ph{width:36px;height:50px;object-fit:contain;font-size:0}
 
-/* fichário (páginas): Organizar fica disponível fora do modo foco também */
-.sl .fn-binder-nav .fn-org{display:inline-block}
+/* fichário (páginas): Organizar aparece no modo foco, como nos Fichários; no celular (sem foco) ficam só Concluir e Restaurar */
+.sl .fn-binder-nav .fn-org.is-on,.sl .fn-binder-nav .fn-org.is-reset{display:inline-block}
 .sl .fn-binder-nav .fn-org.is-on{background:var(--accent);border-color:var(--accent);color:#fff}
+.sl .fn-binder-nav .fn-org{height:38px;padding:0 16px;font-weight:700}
 .sl-orgnote{text-align:center;margin:-4px 0 10px}
 .sl .fn-pocket.is-empty .fn-slotn{bottom:auto}
 .sl button.fn-pocket.is-empty>span[aria-hidden]{font-size:26px;font-weight:800;color:var(--accent)}
@@ -72,10 +73,9 @@
 .sl-form .sl-prev{max-height:160px;max-width:100%;justify-self:center;border-radius:8px}
 .sl-row{display:flex;flex-wrap:wrap;gap:8px}
 .sl-row .fn-btn{padding:0 18px}
-.sl-colors{display:flex;flex-wrap:wrap;gap:8px}
-.sl-color{width:32px;height:32px;border-radius:50%;border:2px solid var(--surface);box-shadow:0 0 0 1px var(--border2);padding:0}
-.sl-color.is-on{box-shadow:0 0 0 3px var(--text)}
-.sl-color-none{background:var(--surface2);color:var(--muted);font-size:16px;line-height:1}
+.fn-btn.sl-create{background:var(--teal);border-color:var(--teal);color:#0a0b10}
+.sl-cprev{display:grid;gap:6px}
+.sl-cprev .fn-set{border:1px solid var(--border);background:var(--surface2);pointer-events:none}
 
 /* escolher sleeves para o fichário */
 .sl-psheet{max-width:860px;height:86vh}

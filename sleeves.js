@@ -18,7 +18,6 @@
     { id: 'torneio', title: 'Torneios e eventos', ico: 'trophy' }
   ];
   var POCKETS = [{ id: '4', cols: 2, per: 4, label: '2×2' }, { id: '9', cols: 3, per: 9, label: '3×3' }, { id: '12', cols: 4, per: 12, label: '4×3' }, { id: '16', cols: 4, per: 16, label: '4×4' }];
-  var COLORS = ['#e63946', '#ff6b35', '#c8960a', '#06a37f', '#0e7898', '#3b82f6', '#a855f7', '#db2777', '#6b6456'];
   var HOME_SORTS = [['new', 'Mais recentes'], ['old', 'Mais antigos'], ['progress', 'Maior progresso'], ['progress-asc', 'Menor progresso'], ['name', 'Nome (A–Z)'], ['name-desc', 'Nome (Z–A)'], ['size', 'Mais sleeves'], ['size-asc', 'Menos sleeves']];
   var STEP = 120;
 
@@ -39,7 +38,7 @@
   function toast(m) { var t = $('#sl-toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
 
   // ── estado ──
-  var all = [], owned = {}, goals = {}, binders = [], admin = false, loaded = false, mineLoaded = false, user = '';
+  var all = [], owned = {}, goals = {}, binders = [], orders = {}, admin = false, loaded = false, mineLoaded = false, user = '';
   var mode0 = LS.get('mode', 'grid');
   var st = {
     view: 'home', q: '', status: 'all', region: '', cat: '', year: '', sort: 'new', bpage: 0, limit: STEP,
@@ -65,14 +64,16 @@
     all = rows; loaded = true; buildIndex();
   }
   async function loadMine() {
-    owned = {}; goals = {}; binders = []; admin = false;
+    owned = {}; goals = {}; binders = []; orders = {}; admin = false;
     if (!loggedIn()) { mineLoaded = true; return; }
     var res = await Promise.all([
       sbClient.from('user_sleeves').select('sleeve_id,qty').eq('user_id', uid()),
       sbClient.from('sleeve_goals').select('series').eq('user_id', uid()),
       sbClient.from('sleeve_binders').select('*').eq('user_id', uid()).order('created_at', { ascending: true }),
-      sbClient.rpc('mk_is_admin')
+      sbClient.rpc('mk_is_admin'),
+      sbClient.from('sleeve_orders').select('series,sleeve_ids').eq('user_id', uid())
     ]);
+    (res[4].data || []).forEach(function (x) { if (x.sleeve_ids && x.sleeve_ids.length) orders[x.series] = x.sleeve_ids; });
     (res[0].data || []).forEach(function (x) { owned[x.sleeve_id] = Math.max(1, x.qty || 1); });
     (res[1].data || []).forEach(function (x) { goals[x.series] = 1; });
     if (res[2].error) console.error('[sleeves] fichários', res[2].error);
@@ -113,8 +114,10 @@
   }
   function binderOf(id) { return binders.filter(function (b) { return b.id === id; })[0] || null; }
   function binderList(b) { return (b.sleeve_ids || []).map(function (id) { return byId[id]; }).filter(function (s) { return s && s.status === 'approved'; }); }
-  function bColors(b) { return b && /^#[0-9a-f]{6}$/i.test(b.color || '') ? ' style="--fn-c1:' + b.color + ';--fn-c2:' + b.color + '"' : ''; }
-  function bCls(b) { return b && b.color ? ' has-custom-color is-manual-color' : ''; }
+  function hex(v) { return /^#[0-9a-f]{6}$/i.test(v || '') ? v : ''; }
+  function bC(b) { var c1 = b ? hex(b.color) : '', c2 = b ? hex(b.color2) || c1 : ''; return { c1: c1, c2: c2 }; }
+  function bColors(b) { var c = bC(b), st2 = []; if (c.c1) st2.push('--fn-c1:' + c.c1); if (c.c2) st2.push('--fn-c2:' + c.c2); return st2.length ? ' style="' + st2.join(';') + '"' : ''; }
+  function bCls(b) { var c = bC(b); return c.c1 || c.c2 ? ' has-custom-color is-manual-color' : ''; }
 
   // ── o que está aberto ──
   function isHome() { return st.view === 'home'; }
@@ -128,6 +131,15 @@
     if (k === 'binder') { var b = curBinder(); return b ? binderList(b) : []; }
     return [];
   }
+  // ordem personalizada: no fichário personalizado é a ordem das sleeves dele; na série, a que a pessoa salvou (as que não estão nela vão para o fim)
+  function byYear(a, b) { return ((b.year || 0) - (a.year || 0)) || byName(a.name, b.name); }
+  function customSort(list) {
+    if (viewKind() === 'binder') return list;
+    var m = curSeries(), o = m && orders[m.name]; if (!o) return list.slice().sort(byYear);
+    var rank = {}; o.forEach(function (id, i) { rank[id] = i; });
+    return list.slice().sort(function (a, b) { var ra = a.id in rank ? rank[a.id] : 1e9, rb = b.id in rank ? rank[b.id] : 1e9; return ra - rb || byYear(a, b); });
+  }
+  function hasCustom() { var k = viewKind(), m = curSeries(); return k === 'binder' || !!(m && orders[m.name]); }
   function filtered() { return !!(st.q || st.status !== 'all' || st.region || st.cat || st.year); }
   function viewList() {
     var words = norm(st.q).split(/\s+/).filter(Boolean);
@@ -140,7 +152,7 @@
       if (words.length) { var t = norm(s.name + ' ' + s.series); for (var i = 0; i < words.length; i++) if (t.indexOf(words[i]) < 0) return false; }
       return true;
     });
-    if (st.sort === 'binder') return list;
+    if (st.sort === 'custom') return customSort(list);
     return list.slice().sort(st.sort === 'name' ? function (a, b) { return byName(a.name, b.name); }
       : function (a, b) { var d = (b.year || 0) - (a.year || 0); return (st.sort === 'old' ? -d : d) || byName(a.name, b.name); });
   }
@@ -149,8 +161,8 @@
   function hashOf(view) { return view === 'home' ? '' : '#' + (view === 'all' ? 'todas' : view.slice(0, 1) + '=' + encodeURIComponent(view.slice(2))); }
   function go(view) {
     st.view = view; st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = ''; st.bpage = 0; st.limit = STEP;
-    st.organize = false; st.picked = null;
-    st.sort = viewKind() === 'binder' ? 'binder' : 'new';
+    st.organize = false; st.picked = null; endOrderDrag();
+    st.sort = hasCustom() ? 'custom' : 'new';
     $('#sl-q').value = '';
     var m = curSeries(); if (m && st.open.indexOf(m.group) < 0) { st.open.push(m.group); LS.set('open', st.open); }
     if (viewKind() === 'binder' && st.open.indexOf('__b') < 0) { st.open.push('__b'); LS.set('open', st.open); }
@@ -173,8 +185,8 @@
     var z = $('#sl-zoom');
     if (z) { z.remove(); return true; }
     if (!$('#sl-overlay').hidden) { closeSheet(); return true; }
+    if (st.organize) { setOrganize(false); return true; }
     if (emFoco()) { setFocus(false); return true; }
-    if (st.organize) { finishOrganize(); return true; }
     if (!isHome()) { go('home'); return true; }
     return false;
   }
@@ -300,7 +312,8 @@
         h = heroCore('<span class="h-ico">' + I('book', 26) + '</span>' + esc(b.name), 'Fichário personalizado · ' + plural(pb.total, 'sleeve'), pb,
           '<span>Este fichário ainda não tem sleeves. Use “Adicionar sleeves” ou o botão “Guardar em fichário” de qualquer sleeve.</span>',
           '<a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Editar sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + ' Editar fichário</a>');
-        if (b.color) { hero.classList.add('has-custom-color', 'is-manual-color'); hero.style.setProperty('--fn-c1', b.color); hero.style.setProperty('--fn-c2', b.color); }
+        var hc = bC(b);
+        if (hc.c1 || hc.c2) { hero.classList.add('has-custom-color', 'is-manual-color'); if (hc.c1) hero.style.setProperty('--fn-c1', hc.c1); if (hc.c2) hero.style.setProperty('--fn-c2', hc.c2); }
         setTopBtn(I('book', 22), 'Personalizado', b.name);
       }
     }
@@ -322,7 +335,7 @@
     opts('#sl-cat', cats, 'Todas', st.cat); $('#sl-cat-w').hidden = cats.length < 2;
     opts('#sl-year', years, 'Todos', st.year); $('#sl-year-w').hidden = years.length < 2;
     var so = [['new', 'Ano (mais novas)'], ['old', 'Ano (mais antigas)'], ['name', 'Nome']];
-    if (k === 'binder') so.unshift(['binder', 'Personalizada']);
+    if (hasCustom() || st.organize) so.unshift(['custom', 'Personalizada']);
     $('#sl-sort').innerHTML = so.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === st.sort ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
     $$('[data-status]', bar).forEach(function (b) { b.classList.toggle('is-on', b.dataset.status === st.status); });
     $$('#sl-mode button').forEach(function (b) { b.classList.toggle('is-on', b.dataset.mode === st.mode); });
@@ -335,6 +348,7 @@
   function applyFocus() {
     var can = !isHome() && st.mode === 'binder' && innerWidth >= 700, on = can && st.focus;
     document.body.classList.toggle('fn-focus', on);
+    if (!on && can && st.organize) { st.organize = false; st.picked = null; endOrderDrag(); }
     var b = $('#sl-focus');
     b.hidden = !can; b.classList.toggle('is-on', on);
     b.innerHTML = on ? I('x', 14) + ' Sair do foco' : I('maximize', 14) + ' Foco';
@@ -422,9 +436,9 @@
     return html + '</div>';
   }
   function pocketCfg() { return POCKETS.filter(function (p) { return p.id === String(st.pocket); })[0] || POCKETS[1]; }
-  function canOrganize() { return viewKind() === 'binder' && !!curBinder() && binderList(curBinder()).length > 1; }
+  function canOrganize() { var k = viewKind(); return loggedIn() && (k === 'series' || (k === 'binder' && !!curBinder())) && baseList().length > 1; }
   function renderBinderView(list) {
-    var P = pocketCfg(), per = P.per, isB = viewKind() === 'binder' && !!curBinder(), org = st.organize && isB;
+    var P = pocketCfg(), per = P.per, isB = viewKind() === 'binder' && !!curBinder(), org = st.organize && canOrganize();
     if (!list.length && !isB) return emptyMsg();
     var pages = Math.max(1, Math.ceil((list.length + (isB && !org ? 1 : 0)) / per)), two = innerWidth >= 700, step = two ? 2 : 1;
     if (st.bpage >= pages) st.bpage = Math.max(0, pages - 1);
@@ -448,11 +462,12 @@
       return '<div class="fn-page"><div class="fn-page-lbl">Página ' + (i + 1) + '</div><div class="fn-pocket-grid" style="--pc:' + P.cols + '">' + cells.join('') + '</div></div>';
     }
     var lbl = two ? 'Páginas ' + (p0 + 1) + (p0 + 2 <= pages ? '–' + (p0 + 2) : '') + ' de ' + pages : 'Página ' + (p0 + 1) + ' de ' + pages;
-    var orderBtns = canOrganize() ? '<button type="button" class="fn-org' + (org ? ' is-on' : '') + '" data-act="organize" aria-pressed="' + org + '">' + (org ? '✓ Concluir' : '⇄ Organizar') + '</button>' : '';
+    var orderBtns = canOrganize() ? '<button type="button" class="fn-org' + (org ? ' is-on' : '') + '" data-act="organize" aria-pressed="' + org + '">' + (org ? '✓ Concluir' : '⇄ Organizar') + '</button>' +
+      (org && viewKind() === 'series' && curSeries() && orders[curSeries().name] ? '<button type="button" class="fn-org is-reset" data-act="oreset">Restaurar ordem</button>' : '') : '';
     return '<div class="fn-binder-nav"><button type="button" data-bnav="-1"' + (p0 <= 0 ? ' disabled' : '') + '>‹ Anterior</button><span class="fn-binder-pg">' + lbl + '</span>' +
       '<button type="button" data-bnav="1"' + (p0 + step >= pages ? ' disabled' : '') + '>Próxima ›</button>' + orderBtns +
       '<div class="fn-seg fn-seg-soft" role="group" aria-label="Bolsos por página">' + POCKETS.map(function (p) { return '<button type="button" data-pocket="' + p.id + '" class="' + (p.id === P.id ? 'is-on' : '') + '">' + p.label + '</button>'; }).join('') + '</div></div>' +
-      (org ? '<p class="fn-note sl-orgnote">Toque numa sleeve e depois no bolso para onde ela deve ir. Toque em “✓ Concluir” para salvar.</p>' : '') +
+      (org ? '<p class="fn-note sl-orgnote">Arraste uma sleeve até outra para trocar de lugar, ou toque nas duas. Num bolso vazio, ela vai para o fim. Cada mudança é salva na hora.</p>' : '') +
       '<div class="fn-spread' + (org ? ' is-organizing' : '') + '" style="--pr:' + Math.ceil(per / P.cols) + '">' + page(p0) + (two ? page(p0 + 1) : '') + '</div>';
   }
 
@@ -516,7 +531,7 @@
     var body = $('#sl-body');
     document.documentElement.style.setProperty('--cols', st.cols);
     if (isHome()) { body.innerHTML = renderHome(); return; }
-    var list = st.organize ? baseList() : viewList();
+    var list = st.organize ? customSort(baseList()) : viewList();
     body.innerHTML = st.mode === 'binder' ? renderBinderView(list) : st.mode === 'table' ? renderTable(list) : st.mode === 'dash' ? renderDash(list) : renderGrid(list);
   }
   function renderAll() { banner(); renderHero(); renderControls(); renderBody(); renderSide(); rotuloVoltar(); }
@@ -585,9 +600,9 @@
       act('bulkon', 'check', 'Marcar várias de uma vez', 'Marca como suas as ' + plural(miss, 'sleeve visível', 'sleeves visíveis') + ' que faltam' + (filtered() ? ' (com os filtros atuais)' : ''), !miss || !loggedIn()) +
       act('bulkoff', 'x', 'Desmarcar várias de uma vez', 'Desmarca as ' + plural(have, 'sleeve visível', 'sleeves visíveis') + ' que você tem' + (filtered() ? ' (com os filtros atuais)' : ''), !have || !loggedIn()) +
       act('copy', 'clipboard', 'Copiar lista (texto)', plural(list.length, 'sleeve') + ' como estão na tela, com ✅ e ❌, pronto para colar', !list.length) +
+      (canOrganize() ? act('organize', 'repeat', 'Organizar', 'Abre o modo foco para mudar a ordem das sleeves nos bolsos (fica salva como “Personalizada”)') : '') +
       (k === 'series' && m ? act('follow', 'star', goals[m.name] ? 'Deixar de seguir a série' : 'Seguir a série', goals[m.name] ? 'Tira a série de “Séries que sigo”' : 'A série aparece em “Séries que sigo”, na tela inicial', !loggedIn()) : '') +
       (k === 'binder' && b ? act('badd', 'plus', binderList(b).length ? 'Editar sleeves' : 'Adicionar sleeves', 'Escolher as sleeves deste fichário em qualquer série') +
-        act('organize', 'repeat', 'Organizar', 'Mudar a ordem das sleeves nas páginas do fichário', !canOrganize()) +
         act('bedit', 'settings', 'Nome / cor / excluir', 'Renomear, mudar a cor ou excluir este fichário') : '') +
       act('suggest', 'plus', 'Sugerir sleeve', 'Envia uma sleeve que falta no catálogo (aparece depois da aprovação)', !loggedIn()) +
       '</div>');
@@ -619,55 +634,174 @@
   }
   function fallbackCopy(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { } a.remove(); }
 
-  // organizar a ordem do fichário personalizado
-  function startOrganize() {
-    if (!canOrganize()) return;
-    if (st.mode !== 'binder') { st.mode = 'binder'; LS.set('mode', 'binder'); }
-    st.organize = true; st.picked = null; st.sort = 'binder'; st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = ''; $('#sl-q').value = '';
+  // organizar a ordem (modo foco): troca duas sleeves de bolso; soltar num bolso vazio leva para o fim
+  var orderT = {}, orderDrag = null;
+  function setOrganize(on) {
+    st.organize = !!on && canOrganize(); st.picked = null; endOrderDrag();
+    if (st.organize) {
+      if (st.mode !== 'binder') { st.mode = 'binder'; LS.set('mode', 'binder'); }
+      if (innerWidth >= 700 && !st.focus) { st.focus = true; LS.set('focus', true); }
+      // organizar sempre com tudo, sem filtros
+      st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = ''; $('#sl-q').value = ''; st.sort = 'custom';
+      toast('Arraste uma sleeve até outra para trocar de lugar, ou toque nas duas.');
+    }
     closeSheet(); renderControls(); renderBody(); armarVoltar();
   }
-  var orderDirty = false;
-  function finishOrganize() {
-    st.organize = false; st.picked = null; renderBody(); rotuloVoltar();
-    if (orderDirty) { orderDirty = false; var b = curBinder(); if (b) saveIds(b, b.sleeve_ids.slice(), 'Ordem salva.'); }
+  function moveSlot(from, to) {
+    var keys = customSort(baseList()).map(function (s) { return s.id; }), a = keys.indexOf(from);
+    if (a < 0 || from === to) { st.picked = null; renderBody(); return; }
+    if (to == null) { keys.splice(a, 1); keys.push(from); }
+    else { var b = keys.indexOf(to); if (b < 0) return; keys[a] = to; keys[b] = from; }
+    st.picked = null; st.sort = 'custom';
+    if (viewKind() === 'binder') {
+      var bd = curBinder(), extra = (bd.sleeve_ids || []).filter(function (id) { return keys.indexOf(id) < 0; }); // sleeves fora do catálogo aprovado ficam no fim
+      bd.sleeve_ids = keys.concat(extra); queueOrder('b:' + bd.id);
+    } else { var m = curSeries(); orders[m.name] = keys; queueOrder('s:' + m.name); }
+    renderControls(); renderBody(); renderSide();
   }
-  function moveTo(id, target) {
-    var b = curBinder(); if (!b) return;
-    var ids = (b.sleeve_ids || []).filter(function (x) { return byId[x]; }), from = ids.indexOf(id), tIdx = target == null ? -1 : ids.indexOf(target);
-    if (from < 0) return;
-    ids.splice(from, 1);
-    if (tIdx < 0) ids.push(id); else ids.splice(tIdx, 0, id); // ocupa o lugar do bolso tocado
-    b.sleeve_ids = ids; orderDirty = true; st.picked = null; renderBody();
+  function tapSlot(id) {
+    if (st.picked == null) { if (id != null) { st.picked = id; renderBody(); } return; }
+    var from = st.picked; st.picked = null;
+    if (from === id) renderBody(); else moveSlot(from, id);
+  }
+  // grava a ordem um pouco depois do último movimento
+  function queueOrder(key) {
+    clearTimeout(orderT[key]);
+    orderT[key] = setTimeout(async function () {
+      var r;
+      if (key.slice(0, 2) === 'b:') {
+        var b = binderOf(key.slice(2)); if (!b) return;
+        r = await sbClient.from('sleeve_binders').update({ sleeve_ids: b.sleeve_ids, updated_at: new Date().toISOString() }).eq('id', b.id).select('id');
+      } else {
+        var name = key.slice(2), ids = orders[name];
+        r = ids ? await sbClient.from('sleeve_orders').upsert({ user_id: uid(), series: name, sleeve_ids: ids, updated_at: new Date().toISOString() }, { onConflict: 'user_id,series' }).select('series')
+          : await sbClient.from('sleeve_orders').delete().eq('user_id', uid()).eq('series', name).select('series');
+      }
+      if (r.error) { console.error('[sleeves] ordem', r.error); toast('Não foi possível salvar a ordem. Tente de novo.'); }
+    }, 600);
+  }
+  function resetOrder() {
+    var m = curSeries(); if (!m || !orders[m.name] || !confirm('Apagar a ordem personalizada desta série?')) return;
+    delete orders[m.name]; st.picked = null; st.sort = 'new'; queueOrder('s:' + m.name);
+    renderControls(); renderBody(); toast('Ordem restaurada.');
+  }
+  function endOrderDrag() {
+    if (!orderDrag) return;
+    clearTimeout(orderDrag.flipT);
+    if (orderDrag.ghost) orderDrag.ghost.remove();
+    orderDrag = null;
+  }
+  function orderTarget(e) {
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    return el && el.closest ? el.closest('[data-ok],[data-oend],[data-bnav]') : null;
+  }
+  function bindOrder() {
+    document.addEventListener('pointerdown', function (e) {
+      if (!st.organize || e.button > 0 || !e.target.closest) return;
+      var el = e.target.closest('[data-ok],[data-oend]'); if (!el) return;
+      if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      endOrderDrag();
+      orderDrag = { id: e.pointerId, key: el.dataset.ok != null ? el.dataset.ok : null, x: e.clientX, y: e.clientY, img: el.querySelector('img'), ghost: null, over: null };
+    });
+    document.addEventListener('pointermove', function (e) {
+      var d = orderDrag;
+      if (!d || e.pointerId !== d.id || d.key == null || !d.img) return;
+      if (!d.ghost) {
+        if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 8) return;
+        d.ghost = document.createElement('img'); d.ghost.className = 'fn-ghost'; d.ghost.alt = '';
+        d.ghost.src = d.img.src; d.ghost.style.width = d.img.offsetWidth + 'px';
+        document.body.appendChild(d.ghost);
+      }
+      e.preventDefault();
+      d.ghost.style.left = e.clientX + 'px'; d.ghost.style.top = e.clientY + 'px';
+      var t = orderTarget(e), nav = t && t.dataset.bnav != null && !t.disabled ? t.dataset.bnav : null;
+      if (nav !== d.over) { // segurar sobre Anterior/Próxima vira a página
+        clearTimeout(d.flipT); d.over = nav;
+        if (nav != null) d.flipT = setTimeout(function flip() {
+          var b = $('#sl-body [data-bnav="' + nav + '"]');
+          if (orderDrag !== d || !b || b.disabled) return;
+          b.click(); d.flipT = setTimeout(flip, 900);
+        }, 600);
+      }
+    });
+    document.addEventListener('pointerup', function (e) {
+      var d = orderDrag;
+      if (!d || e.pointerId !== d.id) return;
+      var dragged = !!d.ghost, t = orderTarget(e);
+      endOrderDrag();
+      if (!st.organize || !t || (t.dataset.ok == null && t.dataset.oend == null)) return;
+      var to = t.dataset.ok != null ? t.dataset.ok : null;
+      if (dragged) { st.picked = null; moveSlot(d.key, to); } else tapSlot(to);
+    });
+    document.addEventListener('pointercancel', endOrderDrag);
   }
 
   // fichários personalizados
-  function colorPicker(cur) {
-    return '<div class="sl-colors" role="radiogroup" aria-label="Cor do fichário"><button type="button" class="sl-color sl-color-none' + (!cur ? ' is-on' : '') + '" data-color="" aria-label="Sem cor" aria-checked="' + !cur + '" role="radio">×</button>' +
-      COLORS.map(function (c) { return '<button type="button" class="sl-color' + (cur === c ? ' is-on' : '') + '" data-color="' + c + '" style="background:' + c + '" aria-label="Cor ' + c + '" aria-checked="' + (cur === c) + '" role="radio"></button>'; }).join('') + '</div>';
+  // cores do fichário: cor da gaveta e cor do nome (que também pinta a porcentagem e a barra de progresso), como nos Fichários
+  var DEF_C1 = '#a855f7', DEF_C2 = '#06d6a0';
+  function normHex(val) {
+    var v = String(val || '').trim(); if (!v) return '';
+    if (v[0] !== '#') v = '#' + v;
+    if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v[1] + v[1] + v[2] + v[2] + v[3] + v[3];
+    return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : '';
+  }
+  function colorRowHtml(c1, c2, isDefault) {
+    return '<div class="fn-row fn-color-row">' +
+      '<label>Cor da gaveta<div class="fn-hex-wrap"><input type="color" id="sl-c1" value="' + esc(c1) + '" aria-label="Seletor visual da gaveta">' +
+      '<input type="text" id="sl-c1-hex" value="' + esc(c1) + '" maxlength="7" placeholder="' + DEF_C1 + '" spellcheck="false" autocomplete="off" aria-label="Cor da gaveta em hexadecimal"></div></label>' +
+      '<button type="button" class="fn-btn is-alt fn-color-reset" id="sl-creset" data-reset="' + (isDefault ? '1' : '0') + '" title="Voltar para as cores padrão">' + I('undo', 14) + ' Padrão</button>' +
+      '<label>Cor do nome<div class="fn-hex-wrap"><input type="color" id="sl-c2" value="' + esc(c2) + '" aria-label="Seletor visual do nome">' +
+      '<input type="text" id="sl-c2-hex" value="' + esc(c2) + '" maxlength="7" placeholder="' + DEF_C2 + '" spellcheck="false" autocomplete="off" aria-label="Cor do nome em hexadecimal"></div></label></div>' +
+      '<div class="sl-cprev" id="sl-cprev"></div>';
   }
   function openBinderForm(b, withId) {
     if (!loggedIn()) { toast('Entre no MyDeck para montar fichários.'); return; }
-    var color = b ? b.color || '' : '';
-    sheet(b ? 'Editar fichário' : 'Novo fichário', '<form class="sl-form" id="sl-bform" autocomplete="off">' +
-      '<label>Nome<input name="name" required maxlength="60" value="' + esc(b ? b.name : '') + '" placeholder="Ex.: Minhas Eevee, Pokémon Center 2024…"></label>' +
-      '<label>Cor</label>' + colorPicker(color) +
-      '<div class="sl-row"><button type="submit" class="fn-btn">' + (b ? 'Salvar' : 'Criar fichário') + '</button>' + (b ? '<button type="button" class="fn-btn is-alt sl-danger" data-act="bdel">' + I('trash', 14) + ' Excluir fichário</button>' : '') + '</div></form>');
-    var form = $('#sl-bform');
-    form.addEventListener('click', function (e) {
-      var c = e.target.closest('[data-color]'); if (!c) return;
-      color = c.dataset.color; $$('.sl-color', form).forEach(function (x) { var on = x === c; x.classList.toggle('is-on', on); x.setAttribute('aria-checked', String(on)); });
+    var c = bC(b), isDefault = !(c.c1 || c.c2);
+    sheet(b ? 'Editar fichário' : 'Novo fichário', '<form class="fn-form" id="sl-bform" autocomplete="off">' +
+      '<label>Nome<input type="text" name="name" required maxlength="60" value="' + esc(b ? b.name : '') + '" placeholder="Ex.: Minhas Eevee, Pokémon Center 2024…"></label>' +
+      colorRowHtml(c.c1 || DEF_C1, c.c2 || DEF_C2, isDefault) +
+      '<button type="submit" class="fn-btn sl-create">' + (b ? 'Salvar alterações' : 'Criar fichário') + '</button>' +
+      (b ? '<button type="button" class="fn-btn is-alt sl-danger" data-act="bdel">' + I('trash', 14) + ' Excluir fichário</button>' : '') + '</form>');
+    var form = $('#sl-bform'), rst = $('#sl-creset');
+    function cur() { return { c1: normHex($('#sl-c1-hex').value) || $('#sl-c1').value, c2: normHex($('#sl-c2-hex').value) || $('#sl-c2').value }; }
+    // prévia de como a gaveta fica na lista
+    function preview() {
+      var def = rst.dataset.reset === '1', v = cur(), fake = { color: def ? '' : v.c1, color2: def ? '' : v.c2 };
+      var nm = form.name.value.trim() || 'Nome do fichário', p = b ? prog(binderList(b)) : { pct: 40 };
+      $('#sl-cprev').innerHTML = '<span class="fn-lbl">Prévia</span><div class="fn-set' + bCls(fake) + '"' + bColors(fake) + '><span class="em">' + I('book') + '</span><span class="tx"><b>' + esc(nm) + '</b><small>' + (b ? plural(binderList(b).length, 'sleeve') : 'Fichário personalizado') + '</small><div class="mini"><i style="width:' + p.pct + '%"></i></div></span><span class="pc">' + p.pct + '%</span></div>';
+    }
+    form.addEventListener('input', function (e) {
+      var id = e.target.id;
+      if (/^sl-c[12](-hex)?$/.test(id)) {
+        rst.dataset.reset = '0';
+        if (id === 'sl-c1') $('#sl-c1-hex').value = e.target.value;
+        else if (id === 'sl-c2') $('#sl-c2-hex').value = e.target.value;
+        else { var ok = normHex(e.target.value); if (ok) $(id === 'sl-c1-hex' ? '#sl-c1' : '#sl-c2').value = ok; }
+      }
+      preview();
+    });
+    form.addEventListener('change', function (e) {
+      if (e.target.id === 'sl-c1-hex' || e.target.id === 'sl-c2-hex') { // hexadecimal inválido volta para a cor do seletor
+        var ok = normHex(e.target.value); e.target.value = ok || $(e.target.id === 'sl-c1-hex' ? '#sl-c1' : '#sl-c2').value; preview();
+      }
+    });
+    rst.addEventListener('click', function () {
+      $('#sl-c1').value = $('#sl-c1-hex').value = DEF_C1; $('#sl-c2').value = $('#sl-c2-hex').value = DEF_C2;
+      rst.dataset.reset = '1'; preview(); toast('Cores redefinidas para o padrão.');
     });
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
       var name = form.name.value.trim(); if (!name) return;
+      var def = rst.dataset.reset === '1', v = cur(), c1 = def ? null : v.c1, c2 = def ? null : v.c2;
       var btn = $('button[type=submit]', form); btn.disabled = true;
-      var r = b ? await sbClient.from('sleeve_binders').update({ name: name, color: color || null, updated_at: new Date().toISOString() }).eq('id', b.id).select('*')
-        : await sbClient.from('sleeve_binders').insert({ user_id: uid(), name: name, color: color || null, sleeve_ids: withId ? [withId] : [] }).select('*');
+      var r = b ? await sbClient.from('sleeve_binders').update({ name: name, color: c1, color2: c2, updated_at: new Date().toISOString() }).eq('id', b.id).select('*')
+        : await sbClient.from('sleeve_binders').insert({ user_id: uid(), name: name, color: c1, color2: c2, sleeve_ids: withId ? [withId] : [] }).select('*');
       btn.disabled = false;
       if (r.error || !r.data || !r.data[0]) { console.error('[sleeves]', r.error); toast(/Limite/.test((r.error && r.error.message) || '') ? 'Você chegou ao limite de 100 fichários.' : 'Não foi possível salvar o fichário.'); return; }
       if (b) { Object.assign(b, r.data[0]); toast('Fichário salvo.'); closeSheet(); renderAll(); }
       else { binders.push(r.data[0]); toast(withId ? 'Fichário criado com esta sleeve.' : 'Fichário criado. Agora escolha as sleeves.'); go('b:' + r.data[0].id); if (!withId) openPicker(); }
     });
+    preview();
     setTimeout(function () { form.name.focus(); }, 50);
   }
   async function deleteBinder(b) {
@@ -855,13 +989,12 @@
       else if (d.go) go(d.go);
       else if (d.blk) toggleBlock(d.blk);
       else if (d.sec) { st.collapsed[d.sec] = !st.collapsed[d.sec]; LS.set('collapsed', st.collapsed); renderBody(); }
-      else if (d.ok) { if (!st.picked) { st.picked = d.ok; renderBody(); } else if (st.picked === d.ok) { st.picked = null; renderBody(); } else moveTo(st.picked, d.ok); }
-      else if (d.oend) { if (st.picked) moveTo(st.picked, null); }
+      else if (d.ok != null || d.oend != null) { if (st.organize && e.detail === 0) tapSlot(d.ok != null ? d.ok : null); }
       else if (d.open) { if (st.quick && !t.closest('.fn-sheet')) toggleOwn(d.open); else openDetail(d.open); }
       else if (d.own) toggleOwn(d.own);
       else if (d.zoom) zoom(d.zoom);
       else if (d.status) { st.status = d.status; st.limit = STEP; st.bpage = 0; renderControls(); renderBody(); }
-      else if (d.mode) { st.mode = d.mode; LS.set('mode', st.mode); if (d.mode !== 'binder' && st.organize) finishOrganize(); renderControls(); renderBody(); }
+      else if (d.mode) { st.mode = d.mode; LS.set('mode', st.mode); if (d.mode !== 'binder' && st.organize) st.organize = false; renderControls(); renderBody(); }
       else if (d.pocket) { st.pocket = d.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderBody(); }
       else if (d.bnav) { st.bpage = Math.max(0, st.bpage + (+d.bnav) * (innerWidth >= 700 ? 2 : 1)); renderBody(); }
       else if (d.bput) toggleInBinder(d.bput, detailId);
@@ -883,7 +1016,8 @@
       else if (a === 'bulkon') bulk(true);
       else if (a === 'bulkoff') bulk(false);
       else if (a === 'copy') copyList();
-      else if (a === 'organize') { if (st.organize) finishOrganize(); else startOrganize(); }
+      else if (a === 'organize') setOrganize(!st.organize);
+      else if (a === 'oreset') resetOrder();
       else if (a === 'sidetoggle') { st.sideCollapsed = !st.sideCollapsed; LS.set('sideCollapsed', st.sideCollapsed); applySideCollapsed(); }
       else if (a === 'bnew') openBinderForm(null, t.dataset.with || null);
       else if (a === 'bedit') { var b = curBinder(); if (b) openBinderForm(b); }
@@ -919,7 +1053,7 @@
       document.documentElement.setAttribute('data-theme', n); try { localStorage.setItem('mydeck-theme', n); } catch (e) { }
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { var z = $('#sl-zoom'); if (z) { z.remove(); rotuloVoltar(); return; } if (!$('#sl-overlay').hidden) { closeSheet(); return; } if (emFoco()) { setFocus(false); return; } if (st.organize) finishOrganize(); }
+      if (e.key === 'Escape') { var z = $('#sl-zoom'); if (z) { z.remove(); rotuloVoltar(); return; } if (!$('#sl-overlay').hidden) { closeSheet(); return; } if (st.organize) { setOrganize(false); return; } if (emFoco()) setFocus(false); }
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.mode === 'binder' && !isHome() && $('#sl-overlay').hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
         var b = $('[data-bnav="' + (e.key === 'ArrowLeft' ? '-1' : '1') + '"]'); if (b && !b.disabled) b.click();
       }
@@ -940,10 +1074,10 @@
 
   function boot() {
     if (typeof sbClient === 'undefined' || !sbClient) return; // app.js já mostra a tela de erro de conexão
-    bind();
-    st.view = fromHash(); if (viewKind() === 'binder') st.sort = 'binder';
+    bind(); bindOrder();
+    st.view = fromHash(); if (viewKind() === 'binder') st.sort = 'custom';
     renderAll();
-    loadCatalog().then(function () { return loadMine(); }).then(function () { renderAll(); armarVoltar(); });
+    loadCatalog().then(function () { return loadMine(); }).then(function () { if (hasCustom() && st.sort === 'new') st.sort = 'custom'; renderAll(); armarVoltar(); });
     // o login chega de forma assíncrona
     setInterval(function () {
       var u = loggedIn() ? uid() : '';
