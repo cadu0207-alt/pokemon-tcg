@@ -62,12 +62,12 @@
     owned = {}; goals = {}; binders = []; admin = false;
     if (!loggedIn()) { mineLoaded = true; return; }
     var res = await Promise.all([
-      sbClient.from('user_sleeves').select('sleeve_id').eq('user_id', uid()),
+      sbClient.from('user_sleeves').select('sleeve_id,qty').eq('user_id', uid()),
       sbClient.from('sleeve_goals').select('series').eq('user_id', uid()),
       sbClient.from('sleeve_binders').select('*').eq('user_id', uid()).order('created_at', { ascending: true }),
       sbClient.rpc('mk_is_admin')
     ]);
-    (res[0].data || []).forEach(function (x) { owned[x.sleeve_id] = 1; });
+    (res[0].data || []).forEach(function (x) { owned[x.sleeve_id] = Math.max(1, x.qty || 1); });
     (res[1].data || []).forEach(function (x) { goals[x.series] = 1; });
     if (res[2].error) console.error('[sleeves] fichários', res[2].error);
     binders = res[2].data || [];
@@ -93,9 +93,10 @@
     });
   }
   function prog(list) {
-    var have = 0; list.forEach(function (s) { if (owned[s.id]) have++; });
-    return { have: have, total: list.length, pct: list.length ? Math.round(have * 100 / list.length) : 0 };
+    var have = 0, units = 0; list.forEach(function (s) { if (owned[s.id]) { have++; units += owned[s.id]; } });
+    return { have: have, units: units, total: list.length, pct: list.length ? Math.round(have * 100 / list.length) : 0 };
   }
+  function qtyBadge(id) { return owned[id] > 1 ? '<span class="sl-qty">×' + owned[id] + '</span>' : ''; }
   function yearsTxt(m) { return m.y0 == null ? '' : m.y0 === m.y1 ? String(m.y0) : m.y0 + '–' + m.y1; }
   function seriesOf(group) {
     return Object.keys(seriesMap).filter(function (k) { return seriesMap[k].group === group; }).sort(function (a, b) {
@@ -226,18 +227,13 @@
   function heroStats(p, unit) {
     return '<div class="fn-progress" role="progressbar" aria-valuenow="' + p.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + p.pct + '%"></i></div>' +
       '<div class="fn-stats"><span class="is-active-metric"><b>' + p.have + '</b>/' + p.total + ' ' + unit + '</span>' +
-      (!p.total ? '' : p.have >= p.total ? '<span><b style="color:var(--teal)">Completa!</b></span>' : '<span><b>' + (p.total - p.have) + '</b> faltando</span>') + '</div>';
+      (!p.total ? '' : p.have >= p.total ? '<span><b style="color:var(--teal)">Completa!</b></span>' : '<span><b>' + (p.total - p.have) + '</b> faltando</span>') +
+      (p.units > p.have ? '<span><b>' + p.units + '</b> unidades no total</span>' : '') + '</div>';
   }
   function renderHero() {
     var k = viewKind(), h = '';
     if (k === 'home') {
-      var pa = prog(approvedList);
-      var done = Object.keys(seriesMap).filter(function (n) { var p = prog(seriesMap[n].list); return p.total && p.have >= p.total; }).length;
-      h = '<div class="fn-hero-top"><div><h1>Minhas sleeves</h1><p class="fn-hero-sub">' + (loaded ? approvedList.length + ' sleeves em ' + Object.keys(seriesMap).length + ' séries' : 'Carregando o catálogo…') + '</p></div>' +
-        (loggedIn() ? '<div class="fn-hero-right"><div class="fn-pct">' + pa.pct + '<small>%</small></div></div>' : '') + '</div>' +
-        (loggedIn() ? heroStats(pa, 'sleeves') : '') +
-        (loggedIn() ? '<div class="fn-stats sl-stats2"><span><b>' + done + '</b> ' + (done === 1 ? 'série completa' : 'séries completas') + '</span><span><b>' + binders.length + '</b> ' + (binders.length === 1 ? 'fichário' : 'fichários') + '</span><span><b>' + Object.keys(goals).length + '</b> ' + (Object.keys(goals).length === 1 ? 'série seguida' : 'séries seguidas') + '</span></div>' : '') +
-        '<div class="fn-hero-links"><a href="#" data-act="suggest">' + I('plus', 14) + ' Sugerir sleeve</a><a href="#" data-go="all">' + I('box', 14) + ' Ver todas as sleeves</a></div>';
+      // igual aos Fichários: a tela inicial não tem cartão de destaque
       setTopBtn(I('home', 22), 'Sleeves', 'Meus fichários');
     } else if (k === 'all') {
       var p = prog(approvedList);
@@ -264,7 +260,7 @@
         h = '<div class="fn-hero-top"><div><h1><span class="h-ico"' + (b.color ? ' style="color:' + b.color + '"' : '') + '>' + I('book', 26) + '</span>' + esc(b.name) + '</h1><p class="fn-hero-sub">Fichário personalizado · ' + plural(pb.total, 'sleeve') + '</p></div>' +
           '<div class="fn-hero-right"><div class="fn-pct">' + pb.pct + '<small>%</small></div></div></div>' +
           (pb.total ? heroStats(pb, 'sleeves') : '<div class="fn-stats"><span>Este fichário ainda não tem sleeves. Use “Adicionar sleeves” ou o botão “Guardar em fichário” de qualquer sleeve.</span></div>') +
-          '<div class="fn-hero-links"><a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Adicionar ou remover sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + ' Editar fichário</a></div>';
+          '<div class="fn-hero-links"><a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Editar sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + ' Editar fichário</a></div>';
         setTopBtn(I('book', 22), 'Personalizado', b.name);
       }
     }
@@ -298,9 +294,9 @@
   function img(s) { return '<img loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" alt="" data-fb="' + esc(s.name) + '" src="' + esc(s.image_url) + '">'; }
   function cardHtml(s) {
     var on = !!owned[s.id];
-    return '<div class="fn-card sl-card is-' + (on ? 'have' : 'miss') + '"><button type="button" class="fn-img" data-open="' + esc(s.id) + '" aria-label="' + esc(s.name) + (on ? ' (coletada)' : ' (faltando)') + '">' + img(s) + '<span class="fn-tick">✓</span></button>' +
+    return '<div class="fn-card sl-card is-' + (on ? 'have' : 'miss') + '"><button type="button" class="fn-img" data-open="' + esc(s.id) + '" aria-label="' + esc(s.name) + (on ? ' (coletada)' : ' (faltando)') + '">' + img(s) + '<span class="fn-tick">✓</span>' + qtyBadge(s.id) + '</button>' +
       '<div class="sl-cap"><b title="' + esc(s.name) + '">' + esc(s.name) + '</b><small>' + (viewKind() === 'series' ? '' : esc(s.series) + ' · ') + (s.year || '') + (s.year ? ' · ' : '') + esc(s.region) + '</small></div>' +
-      '<button type="button" class="sl-own" data-own="' + esc(s.id) + '" aria-pressed="' + on + '">' + (on ? '✓ Tenho' : 'Marcar') + '</button></div>';
+      '<button type="button" class="sl-own" data-own="' + esc(s.id) + '" aria-pressed="' + on + '">' + (on ? '✓ Tenho' + (owned[s.id] > 1 ? ' ×' + owned[s.id] : '') : 'Marcar') + '</button></div>';
   }
   function emptyMsg() {
     if (!loaded) return '<div class="fn-empty">Carregando…</div>';
@@ -330,7 +326,7 @@
         if (s) {
           var on = !!owned[s.id];
           cells.push('<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + '" data-open="' + esc(s.id) + '" aria-label="' + esc(s.name) + (on ? ' (coletada)' : ' (faltando)') + '">' + img(s) +
-            '<span class="fn-slotn">' + (i * per + j + 1) + '</span><span class="fn-tick">✓</span></button>');
+            '<span class="fn-slotn">' + (i * per + j + 1) + '</span><span class="fn-tick">✓</span>' + qtyBadge(s.id) + '</button>');
         } else if (isB) {
           cells.push('<button type="button" class="fn-pocket is-empty" data-act="badd" aria-label="Adicionar sleeve"><span class="fn-slotn">' + (i * per + j + 1) + '</span><span aria-hidden="true">+</span></button>');
         } else cells.push('<div class="fn-pocket is-empty is-placeholder" aria-hidden="true"><span class="fn-slotn">' + (i * per + j + 1) + '</span></div>');
@@ -372,9 +368,7 @@
     }
     var started = Object.keys(seriesMap).filter(function (n) { return !goals[n] && prog(seriesMap[n].list).have > 0; })
       .sort(function (a, b) { return prog(seriesMap[b].list).pct - prog(seriesMap[a].list).pct; }).slice(0, 9);
-    var title = 'Séries em andamento';
-    if (!started.length) { title = 'Séries'; started = Object.keys(seriesMap).sort(function (a, b) { return seriesMap[b].list.length - seriesMap[a].list.length; }).slice(0, 6); }
-    if (started.length) out += '<h2 class="fn-home-h">' + title + '</h2><div class="fn-home-grid">' + started.map(seriesTile).join('') + '</div>';
+    if (started.length) out += '<h2 class="fn-home-h">Séries em andamento</h2><div class="fn-home-grid">' + started.map(seriesTile).join('') + '</div>';
     out += pendingHtml();
     return out;
   }
@@ -409,15 +403,28 @@
   function openDetail(id) {
     var s = byId[id]; if (!s) return;
     detailId = id;
-    var on = !!owned[id], inB = binders.filter(function (b) { return (b.sleeve_ids || []).indexOf(id) >= 0; });
-    sheet(s.name, '<div class="sl-detail"><img class="sl-big" referrerpolicy="no-referrer" alt="' + esc(s.name) + '" src="' + esc(s.image_url) + '">' +
+    var on = !!owned[id], qty = owned[id] || 0, cb = curBinder(), inCur = !!(cb && (cb.sleeve_ids || []).indexOf(id) >= 0);
+    var others = binders.filter(function (b) { return b !== cb || !inCur; });
+    sheet(s.name, '<div class="sl-detail"><button type="button" class="sl-zoombtn" data-bigimg="' + esc(id) + '" aria-label="Ampliar imagem" title="Ampliar">' +
+      '<img class="sl-big" referrerpolicy="no-referrer" alt="' + esc(s.name) + '" src="' + esc(s.image_url) + '"><span class="sl-zoomhint">' + (I('maximize', 14) || '⤢') + '</span></button>' +
       '<div class="sl-dinfo"><div class="sl-note"><a href="#" data-go="s:' + esc(s.series) + '">' + esc(s.series) + '</a>' + (s.year ? ' · ' + s.year : '') + ' · ' + esc(s.region) + ' · ' + esc(s.category) + '</div>' +
-      '<button type="button" class="sl-own sl-own-big" data-own="' + esc(id) + '" aria-pressed="' + on + '">' + (on ? '✓ Eu tenho' : 'Marcar como minha') + '</button>' +
-      (loggedIn() ? '<div class="sl-dsec"><b>Guardar em fichário</b><div class="sl-row">' + binders.map(function (b) {
-        var inThis = inB.indexOf(b) >= 0;
+      (on ? '<div class="sl-ownrow"><button type="button" class="sl-own sl-own-big" data-own="' + esc(id) + '" aria-pressed="true" title="Toque para desmarcar">✓ Eu tenho</button>' +
+        '<div class="fn-step sl-qtystep" role="group" aria-label="Quantidade"><button type="button" data-qty="-1" aria-label="Diminuir quantidade">–</button><span aria-live="polite">' + qty + '</span><button type="button" data-qty="1" aria-label="Aumentar quantidade">+</button></div></div>' +
+        '<div class="sl-note">' + (qty === 1 ? '1 unidade' : qty + ' unidades') + ' na sua coleção.</div>'
+        : '<button type="button" class="sl-own sl-own-big" data-own="' + esc(id) + '" aria-pressed="false">Marcar como minha</button>') +
+      (inCur ? '<button type="button" class="fn-chip sl-danger sl-rmcur" data-bput="' + esc(cb.id) + '">' + (I('trash', 14) || '') + ' Remover deste fichário</button>' : '') +
+      (loggedIn() ? '<div class="sl-dsec"><b>' + (inCur ? 'Guardar também em' : 'Guardar em fichário') + '</b><div class="sl-row">' + others.map(function (b) {
+        var inThis = (b.sleeve_ids || []).indexOf(id) >= 0;
         return '<button type="button" class="fn-chip' + (inThis ? ' is-on' : '') + '" data-bput="' + esc(b.id) + '" aria-pressed="' + inThis + '">' + (inThis ? '✓ ' : '+ ') + esc(b.name) + '</button>';
       }).join('') + '<button type="button" class="fn-chip" data-act="bnew" data-with="' + esc(id) + '">+ Novo fichário</button></div></div>' : '') +
       '</div></div>', 'sl-dsheet');
+  }
+  function bigImage(id) {
+    var s = byId[id]; if (!s) return;
+    var z = document.createElement('div'); z.id = 'sl-zoom'; z.tabIndex = -1; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'Imagem ampliada de ' + s.name);
+    z.innerHTML = '<img referrerpolicy="no-referrer" alt="' + esc(s.name) + '" src="' + esc(s.image_url) + '"><button type="button" class="fn-x" aria-label="Fechar">×</button>';
+    z.addEventListener('click', function () { z.remove(); });
+    document.body.appendChild(z); z.focus();
   }
   function zoom(id) {
     var s = byId[id]; if (!s) return;
@@ -478,7 +485,7 @@
   function openPicker() {
     var b = curBinder(); if (!b) return;
     pick = { b: b, sel: (b.sleeve_ids || []).slice(), q: '', series: '', onlyMine: false, limit: STEP };
-    sheet('Sleeves de “' + b.name + '”', '<div class="sl-pick-bar"><input class="fn-tsearch" id="sl-pq" type="search" placeholder="Buscar sleeve…" autocomplete="off" aria-label="Buscar sleeve">' +
+    sheet((b.sleeve_ids && b.sleeve_ids.length ? 'Editar sleeves de “' : 'Adicionar sleeves a “') + b.name + '”', '<div class="sl-pick-bar"><input class="fn-tsearch" id="sl-pq" type="search" placeholder="Buscar sleeve…" autocomplete="off" aria-label="Buscar sleeve">' +
       '<select id="sl-ps" aria-label="Série"><option value="">Todas as séries</option>' + Object.keys(seriesMap).sort(byName).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select>' +
       '<label class="sl-check"><input type="checkbox" id="sl-pm"> Só as que eu tenho</label></div><div id="sl-plist"></div>' +
       '<div class="sl-pick-foot"><span id="sl-pcount"></span><button type="button" class="fn-chip is-on" data-act="psave">Salvar</button></div>', 'sl-psheet');
@@ -588,8 +595,20 @@
     if (had) delete owned[id]; else owned[id] = 1;
     renderAll(); if (detailId === id) openDetail(id);
     var r = had ? await sbClient.from('user_sleeves').delete().eq('user_id', uid()).eq('sleeve_id', id)
-      : await sbClient.from('user_sleeves').insert({ user_id: uid(), sleeve_id: id });
+      : await sbClient.from('user_sleeves').insert({ user_id: uid(), sleeve_id: id, qty: 1 });
     if (r.error) { if (had) owned[id] = 1; else delete owned[id]; renderAll(); if (detailId === id) openDetail(id); toast('Não foi possível salvar. Tente de novo.'); }
+  }
+  var qtyT = {};
+  function setQty(id, n) {
+    if (!id || !owned[id]) return;
+    if (n < 1) { toggleOwn(id); return; }
+    n = Math.min(999, n); owned[id] = n;
+    renderAll(); openDetail(id);
+    clearTimeout(qtyT[id]); // espera os toques seguidos antes de gravar
+    qtyT[id] = setTimeout(async function () {
+      var r = await sbClient.from('user_sleeves').update({ qty: owned[id] }).eq('user_id', uid()).eq('sleeve_id', id).select('sleeve_id');
+      if (r.error || !r.data || !r.data.length) { console.error('[sleeves]', r.error); toast('Não foi possível salvar a quantidade.'); }
+    }, 500);
   }
   async function setGoal(name, on) {
     if (!loggedIn()) { toast('Entre no MyDeck para seguir séries.'); return; }
@@ -614,7 +633,7 @@
   // ── eventos ──
   function bind() {
     document.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-go],[data-act],[data-open],[data-own],[data-zoom],[data-close],[data-blk],[data-status],[data-mode],[data-pocket],[data-bnav],[data-bput],[data-psel],[data-approve],[data-reject]');
+      var t = e.target.closest('[data-go],[data-act],[data-open],[data-own],[data-zoom],[data-close],[data-blk],[data-status],[data-mode],[data-pocket],[data-bnav],[data-bput],[data-psel],[data-approve],[data-reject],[data-qty],[data-bigimg]');
       if (!t) { if (e.target.id === 'sl-overlay') closeSheet(); return; }
       var d = t.dataset;
       if (t.tagName === 'A') e.preventDefault();
@@ -629,6 +648,8 @@
       else if (d.pocket) { st.pocket = d.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderBody(); }
       else if (d.bnav) { st.bpage = Math.max(0, st.bpage + (+d.bnav) * (innerWidth >= 700 ? 2 : 1)); renderBody(); }
       else if (d.bput) toggleInBinder(d.bput, detailId);
+      else if (d.qty) setQty(detailId, (owned[detailId] || 0) + (+d.qty));
+      else if (d.bigimg) bigImage(d.bigimg);
       else if (d.psel) { var i = pick.sel.indexOf(d.psel); if (i >= 0) pick.sel.splice(i, 1); else pick.sel.push(d.psel); t.classList.toggle('is-on', i < 0); t.setAttribute('aria-pressed', String(i < 0)); $('#sl-pcount').textContent = plural(pick.sel.length, 'sleeve selecionada', 'sleeves selecionadas'); }
       else if (d.approve) moderate(d.approve, true);
       else if (d.reject) moderate(d.reject, false);
@@ -670,7 +691,7 @@
       document.documentElement.setAttribute('data-theme', n); try { localStorage.setItem('mydeck-theme', n); } catch (e) { }
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeSheet();
+      if (e.key === 'Escape') { var z = $('#sl-zoom'); if (z) { z.remove(); return; } closeSheet(); }
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.mode === 'binder' && !isHome() && $('#sl-overlay').hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
         var b = $('[data-bnav="' + (e.key === 'ArrowLeft' ? '-1' : '1') + '"]'); if (b && !b.disabled) b.click();
       }

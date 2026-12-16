@@ -77,3 +77,22 @@
 /* bolsos vazios: número no canto e "+" visível */
 .sl .fn-pocket.is-empty .fn-slotn{bottom:auto}
 .sl button.fn-pocket.is-empty>span[aria-hidden]{font-size:26px;font-weight:800;color:var(--accent)}
+
+/* quantidade */
+.sl-qty{position:absolute;right:5px;bottom:5px;z-index:1;padding:1px 7px;border-radius:99px;background:var(--gold);color:#1a1300;font-size:11px;font-weight:800;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sl-card.is-miss .sl-qty,.fn-pocket.is-miss .sl-qty{display:none}
+.sl-ownrow{display:flex;gap:8px;align-items:stretch}
+.sl-ownrow .sl-own{margin-top:0;flex:1}
+.sl-qtystep{height:42px}
+.sl-qtystep button{height:40px;width:40px}
+.sl-qtystep span{min-width:34px;font-size:15px;color:var(--text)}
+.sl-rmcur{justify-self:start;display:inline-flex;align-items:center;gap:6px}
+
+/* imagem ampliada */
+.sl-zoombtn{position:relative;display:block;padding:0;border:0;background:transparent;cursor:zoom-in;border-radius:10px}
+.sl-zoomhint{position:absolute;right:8px;bottom:8px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff;opacity:.85}
+.sl-zoombtn:hover .sl-zoomhint{opacity:1}
+#sl-zoom{position:fixed;inset:0;z-index:400;background:rgba(10,10,10,.92);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out;animation:fn-up .18s ease}
+#sl-zoom:focus{outline:none}
+#sl-zoom img{height:min(88vh,1200px);width:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#sl-zoom .fn-x{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.25)}
