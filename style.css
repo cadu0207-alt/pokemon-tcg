@@ -10,7 +10,7 @@
      #f7f7fa antigo, então só AUMENTA o contraste de --muted/--text (ver nota
      de 03/08/2026 abaixo, calculada sobre o valor antigo mais claro — segue
      válida/folgada com este). */
-  --bg:       #e9e9e9;
+  --bg:       #f7f3e9;
   --surface:  #ffffff;
   --surface2: #f0f1f6;
   --surface3: #e6e8f0;
@@ -62,7 +62,7 @@
      preto quase puro). Junto com o degradê em .home-logo-img (mask-image),
      a arte passa a se fundir com o fundo da página em vez de aparecer como
      um retângulo "colado" — ver [[project_logo_tema_white]]. */
-  --bg:       #030303;
+  --bg:       #1c1c1c;
   --surface:  #111422;
   --surface2: #181c2e;
   --surface3: #212540;
