@@ -201,7 +201,7 @@ async function injectOffersSection(card,setId){
     else{
       const offers=(data||[]).sort((a,b)=>b.offer_price-a.offer_price);
       holder.outerHTML=offers.length
-        ?offers.map(o=>`<div class="mkt-offer-row"><span>${VER_SHORT[o.version]||o.version} · ${o.buyer_cidade}/${o.buyer_uf}</span><b>R$${fmtR(o.offer_price)}</b></div>`).join('')
+        ?offers.map(o=>`<div class="mkt-offer-row"><span>${esc(VER_SHORT[o.version]||o.version)} · ${esc(o.buyer_cidade)}/${esc(o.buyer_uf)}</span><b>R$${fmtR(o.offer_price)}</b></div>`).join('')
         :`<div id="${holderId}" style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace">Nenhuma oferta recebida ainda nesta carta.</div>`;
     }
   }
@@ -215,7 +215,7 @@ async function injectOffersSection(card,setId){
   const orders=(bo||[]).sort((a,b)=>b.max_price-a.max_price);
   if(!orders.length){holder2.textContent='Ninguém registrou interesse de compra nessa carta ainda.';return;}
   holder2.outerHTML=orders.map(o=>`<div class="mkt-offer-row">
-      <span>${VER_SHORT[o.version]||o.version} · quer ${o.qty>1?o.qty+'x':'1x'}</span>
+      <span>${esc(VER_SHORT[o.version]||o.version)} · quer ${Number(o.qty)>1?Number(o.qty)+'x':'1x'}</span>
       <b>R$${fmtR(o.max_price)}</b>
     </div>`).join('');
 }

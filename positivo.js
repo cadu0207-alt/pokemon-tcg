@@ -182,7 +182,7 @@ function pcReviewsBlock(c) {
           value="${mine && mine.preco_sugerido != null ? mine.preco_sugerido : ''}">
       </div>
       <div class="ff"><label>Comentário (opcional)</label>
-        <textarea id="pc-comentario-${c.id}" rows="3" style="width:100%;resize:vertical">${mine && mine.comentario ? mine.comentario : ''}</textarea>
+        <textarea id="pc-comentario-${c.id}" rows="3" style="width:100%;resize:vertical">${mine && mine.comentario ? esc(mine.comentario) : ''}</textarea>
       </div>
       <div style="display:flex;gap:8px">
         <button class="btn-add" style="padding:5px 10px;font-size:10px" onclick="submitCompanyReview('${c.id}')">✓ Enviar</button>

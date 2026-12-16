@@ -1974,7 +1974,7 @@ function updateDashProgress(){
     return`<div class="panel panel-link" role="link" tabindex="0" style="border-color:${color}44;overflow:hidden;position:relative" onclick="goToTab('fichario');switchSet('__cb__${pid}',null)">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
         <div style="font-size:26px;line-height:1">${b.emoji||'📚'}</div>
-        <div style="flex:1"><div style="font-weight:700;font-size:12px;line-height:1.3">${b.name}</div>
+        <div style="flex:1"><div style="font-weight:700;font-size:12px;line-height:1.3">${esc(b.name)}</div>
           <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px">
             ${total>0?total+' slots · fichário fixado':'sem cartas neste filtro'}</div></div>
         <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;color:${color};line-height:1">${total>0?pct+'%':'–'}</div>
@@ -2297,10 +2297,10 @@ function renderCardsVenda(){
     const clickAttr=_vendaSelectMode?`toggleVendaSelect('${l.slot_key}')`:`openVendaModal('${l.set_id}','${l.card_n}','${l.version}')`;
     return`<div class="cv-item${isSel?' cv-selected':''}" onclick="${clickAttr}" title="${_vendaSelectMode?'Selecionar para imagem':'Editar anúncio'}">
       ${_vendaSelectMode?`<div class="cv-select-badge">${isSel?(selIdx+1):''}</div>`:''}
-      ${imgSrc?`<img class="cv-item-img" src="${imgSrc}" loading="lazy" decoding="async" alt="${l.card_name}" onerror="this.style.display='none'">`:
+      ${imgSrc?`<img class="cv-item-img" src="${imgSrc}" loading="lazy" decoding="async" alt="${esc(l.card_name)}" onerror="this.style.display='none'">`:
         `<div class="cv-item-icon">🏷️</div>`}
       <div class="cv-item-info">
-        <div class="cv-item-name">${l.card_name}</div>
+        <div class="cv-item-name">${esc(l.card_name)}</div>
         <div class="cv-item-meta">${l.card_n} · ${cvSetLbl(l.set_id)} · <span style="color:${col}">${VER_SHORT[l.version]||l.version}</span> · <span class="cv-cond-chip" style="color:${cvCondInfo(l.condition).color};border-color:${cvCondInfo(l.condition).color}55">${l.condition||'M'}</span> ${cvLangInfo(l.language).flag}</div>
       </div>
       <div class="cv-item-right">
@@ -2394,10 +2394,10 @@ function renderMyBuyOrders(){
     const c=allCards.find(cc=>cc._setId===o.set_id&&cc.n===o.card_n);
     const imgSrc=c?imgThumb(getBinderImg(c,o.set_id)):null;
     return`<div class="cv-item" onclick="openBuyOrderModal('${o.set_id}','${o.card_n}')" title="Editar ordem">
-      ${imgSrc?`<img class="cv-item-img" src="${imgSrc}" loading="lazy" decoding="async" alt="${o.card_name}" onerror="this.style.display='none'">`:
+      ${imgSrc?`<img class="cv-item-img" src="${imgSrc}" loading="lazy" decoding="async" alt="${esc(o.card_name)}" onerror="this.style.display='none'">`:
         `<div class="cv-item-icon">🎯</div>`}
       <div class="cv-item-info">
-        <div class="cv-item-name">${o.card_name}</div>
+        <div class="cv-item-name">${esc(o.card_name)}</div>
         <div class="cv-item-meta">${o.card_n} · ${cvSetLbl(o.set_id)} · <span style="color:${col}">${VER_SHORT[o.version]||o.version}</span></div>
       </div>
       <div class="cv-item-right">
@@ -2702,7 +2702,7 @@ function openVendaImageModal(){
       <div class="vimg-sub">${_vimgItems.length} carta(s) selecionada(s). Cada carta vira uma página no modelo de divulgação — sem limite de quantidade, ótimo pra imprimir um catálogo.</div>
       <div class="vimg-list-preview">
         ${_vimgItems.map(({l})=>`<div class="vimg-preview-row">
-          <span>${l.card_name} · #${l.card_n} · ${cvCondInfo(l.condition).code} · ${cvLangInfo(l.language).flag}</span>
+          <span>${esc(l.card_name)} · #${l.card_n} · ${cvCondInfo(l.condition).code} · ${cvLangInfo(l.language).flag}</span>
           <b>R$${fmtR(l.price)}</b>
         </div>`).join('')}
       </div>
@@ -2730,10 +2730,10 @@ function mktProductPageHTML({l,c,imgSrc}){
     </div>
     <div class="mkc-main">
       <div class="mkc-imgwrap">
-        ${imgSrc?`<img src="${imgSrc}" alt="${l.card_name}">`:`<div class="mkc-noimg">🃏</div>`}
+        ${imgSrc?`<img src="${imgSrc}" alt="${esc(l.card_name)}">`:`<div class="mkc-noimg">🃏</div>`}
       </div>
       <div class="mkc-info">
-        <div class="mkc-name">${l.card_name}</div>
+        <div class="mkc-name">${esc(l.card_name)}</div>
         <div class="mkc-pill">${rarity?rarity+' · ':''}#${l.card_n}${l.qty>1?' · '+l.qty+'x':''}</div>
         <div class="mkc-box">
           <div class="mkc-box-label">VALOR</div>
@@ -2920,7 +2920,7 @@ function renderTabs(){
       html+=`<div class="ctab${isActive?' active':''}" id="fic-tab-cb-${pid}"
         onclick="switchSet('${tabId}',this)"
         style="${isActive?`border-bottom:2px solid ${col};color:${col}`:''}">
-        ${b.emoji||'📚'} ${b.name} <span class="ctab-n">${getBinderCards(b).length}</span></div>`;
+        ${b.emoji||'📚'} ${esc(b.name)} <span class="ctab-n">${getBinderCards(b).length}</span></div>`;
     }catch(e){console.error('[renderTabs] falha ao montar aba do fichário fixado',pid,e);}
   });
   let lastSeries='';
@@ -3918,7 +3918,7 @@ function renderCustomBindersHome(){
               ${pinned?'✓':''}</div>
             <div style="font-size:26px">${b.emoji||'📚'}</div>
           </div>
-          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;word-break:break-word;line-height:1.3">${b.name}</div>
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:4px;word-break:break-word;line-height:1.3">${esc(b.name)}</div>
           <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:8px">${cards.length} cartas${pinned?' · 📌 fixado':''}</div>
           <div style="height:3px;background:var(--surface3);border-radius:2px;overflow:hidden;margin-bottom:4px">
             <div style="height:100%;width:${pct}%;background:${col};border-radius:2px"></div>
@@ -4156,7 +4156,7 @@ function openCustomBinderView(binder){
                color:var(--muted);font-family:'Space Mono',monospace;font-size:10px;cursor:pointer">← Voltar</button>
       <div style="font-size:26px;line-height:1">${binder.emoji||'📚'}</div>
       <div style="flex:1;min-width:100px">
-        <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;color:var(--text)">${binder.name}</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;color:var(--text)">${esc(binder.name)}</div>
         <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace">${cards.length} cartas · ${colCount} coletadas</div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;min-width:120px">
