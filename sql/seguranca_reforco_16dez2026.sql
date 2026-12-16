@@ -96,7 +96,7 @@ revoke execute on function public.is_auction_super_admin(uuid) from public, anon
 -- do admin, pagamento manual de rifa) e o agendador passam normalmente.
 -- ─────────────────────────────────────────────────────────────────────────────
 create or replace function public.gravacao_do_site() returns boolean
-language sql stable as $$ select current_user in ('anon', 'authenticated') $$;
+language sql stable set search_path = '' as $$ select current_user in ('anon', 'authenticated') $$;
 
 -- Rifa: o total é sempre quantidade × preço da rifa; quem não é admin só cria pagamento
 -- pendente, não manual e sem revisão, numa rifa aberta e sem passar do número de bilhetes.
