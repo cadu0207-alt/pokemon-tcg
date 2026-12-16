@@ -182,28 +182,28 @@
   style.textContent = `
     .ws-open { display: block; width: 100%; margin: 0 0 14px; padding: 11px 14px; border-radius: 12px; border: 1px solid #ffd16688; background: linear-gradient(135deg, #ffd16622, #4cc9f022); color: #f2f2f2; font: 700 14px 'DM Sans', sans-serif; cursor: pointer; }
     .wp-modal-backdrop.ws-backdrop { position: fixed; inset: 0; z-index: 10005; background: rgba(0,0,0,.75); display: flex; align-items: flex-end; justify-content: center; padding: 24px 0 0; }
-    .ws-sheet { width: 100%; max-width: 560px; height: min(94vh, 780px); height: min(94dvh, 780px); display: flex; flex-direction: column; background: #0d0f18; color: #f2f2f2; border: 1px solid #52597a55; border-bottom: 0; border-radius: 22px 22px 0 0; font-family: 'DM Sans', sans-serif; animation: ws-up .38s cubic-bezier(.2,.9,.3,1.15); overflow: hidden; box-shadow: 0 40px 0 #0d0f18; }
+    .ws-sheet { width: 100%; max-width: 560px; height: min(94vh, 780px); height: min(94dvh, 780px); display: flex; flex-direction: column; background: #141414; color: #f2f2f2; border: 1px solid #5a5a5a55; border-bottom: 0; border-radius: 22px 22px 0 0; font-family: 'DM Sans', sans-serif; animation: ws-up .38s cubic-bezier(.2,.9,.3,1.15); overflow: hidden; box-shadow: 0 40px 0 #141414; }
     @keyframes ws-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
     .ws-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #ffffff12; }
     .ws-head h3 { flex: 1; margin: 0; font-size: 17px; color: #ffd166; }
     .ws-head button { background: none; border: 1px solid #ffffff22; color: #c9cee6; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
     .ws-body { flex: 1; overflow-y: auto; padding: 14px; }
     .ws-note { font-size: 12.5px; color: #9aa0c0; line-height: 1.5; margin: 0 0 12px; }
-    .ws-type { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; color: #10131f; background: var(--c); }
-    .ws-btn { padding: 11px 14px; border-radius: 12px; border: 1px solid #ffffff22; background: #181c2e; color: #f2f2f2; font: 700 14px 'DM Sans', sans-serif; cursor: pointer; }
+    .ws-type { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; color: #181818; background: var(--c); }
+    .ws-btn { padding: 11px 14px; border-radius: 12px; border: 1px solid #ffffff22; background: #262626; color: #f2f2f2; font: 700 14px 'DM Sans', sans-serif; cursor: pointer; }
     .ws-btn:disabled { opacity: .4; cursor: default; }
     .ws-primary { background: #ffd166; color: #1a1300; border-color: #ffd166; width: 100%; }
-    .ws-sticky { position: sticky; bottom: 0; box-shadow: 0 -10px 14px #0d0f18; }
+    .ws-sticky { position: sticky; bottom: 0; box-shadow: 0 -10px 14px #141414; }
     .ws-mapa .wm-caixa { max-width: min(430px, calc((94vh - 235px) * .7826)); max-width: min(430px, calc((94dvh - 235px) * .7826)); min-width: 280px; }
     @media (pointer: coarse) { .ws-mapa .wm-caixa { max-width: min(430px, calc((94dvh - 270px) * .7826)); min-width: 270px; } }
     .ws-mapa .ws-city.ws-locked { cursor: default; }
     .ws-soon { text-align: center; margin: 10px 0; }
     .ws-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .ws-card { text-align: center; background: #111422; border: 2px solid #ffffff12; border-radius: 14px; padding: 10px 6px; cursor: pointer; color: inherit; font: inherit; }
+    .ws-card { text-align: center; background: #1e1e1e; border: 2px solid #ffffff12; border-radius: 14px; padding: 10px 6px; cursor: pointer; color: inherit; font: inherit; }
     .ws-card img { width: 72px; height: 72px; object-fit: contain; }
     .ws-card b { display: block; font-size: 13px; margin: 4px 0; }
     .ws-trail { display: flex; flex-direction: column; gap: 8px; }
-    .ws-step { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid #ffffff14; background: #111422; color: inherit; font: inherit; cursor: pointer; }
+    .ws-step { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid #ffffff14; background: #1e1e1e; color: inherit; font: inherit; cursor: pointer; }
     .ws-step:disabled { opacity: .4; cursor: default; }
     .ws-step.ws-next { border-color: #ffd166; }
     .ws-step.ws-gym { background: linear-gradient(135deg, #ffd16618, #b6a13633); }
@@ -216,16 +216,16 @@
     .ws-pick.ws-on { border-color: #ffd166; }
     .ws-order { position: absolute; top: 4px; left: 6px; background: #ffd166; color: #1a1300; border-radius: 999px; width: 18px; height: 18px; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
     .ws-avg { font-size: 11px; color: #9aa0c0; }
-    .ws-member { background: #111422; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; font-size: 12px; }
+    .ws-member { background: #1e1e1e; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; font-size: 12px; }
     .ws-slotrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; }
-    .ws-slotrow select { background: #181c2e; color: #f2f2f2; border: 1px solid #ffffff22; border-radius: 8px; padding: 4px 6px; font: inherit; }
+    .ws-slotrow select { background: #262626; color: #f2f2f2; border: 1px solid #ffffff22; border-radius: 8px; padding: 4px 6px; font: inherit; }
     .ws-stage { position: relative; height: 300px; border-radius: 14px; overflow: hidden; background: linear-gradient(#1b2a4a, #243b2f); }
     .ws-side { position: absolute; width: 48%; }
     .ws-side.ws-p { left: 2%; bottom: 8px; }
     .ws-side.ws-f { right: 2%; top: 8px; }
     .ws-side img { display: block; margin: 0 auto; width: 110px; height: 110px; object-fit: contain; animation: ws-idle 1.8s ease-in-out infinite; }
     @keyframes ws-idle { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(.98, 1.04); } }
-    .ws-info { background: #0d0f18cc; border-radius: 10px; padding: 5px 8px; font-size: 12px; }
+    .ws-info { background: #141414cc; border-radius: 10px; padding: 5px 8px; font-size: 12px; }
     .ws-hp { height: 8px; background: #262b40; border-radius: 4px; overflow: hidden; margin: 3px 0; }
     .ws-hp i { display: block; height: 100%; background: #06d6a0; transition: width .35s; }
     .ws-hp i.ws-low { background: #e63946; }

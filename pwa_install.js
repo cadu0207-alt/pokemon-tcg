@@ -58,14 +58,14 @@
     st.textContent = `
       .pwa-banner { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px;
         border: 1px solid rgba(var(--accent-rgb, 230,57,70), .35); background: linear-gradient(135deg, rgba(var(--accent-rgb, 230,57,70), .12), rgba(6,163,127,.10));
-        color: var(--text, #1c1f2e); font-size: 13px; line-height: 1.4; }
+        color: var(--text, #24211c); font-size: 13px; line-height: 1.4; }
       .pwa-banner-ic { font-size: 26px; flex: none; }
       .pwa-banner-tx { flex: 1; min-width: 0; }
       .pwa-banner-tx b { display: block; font-size: 14px; }
       .pwa-banner-btn { flex: none; padding: 9px 14px; border: 0; border-radius: 10px; background: var(--accent, #e63946); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
       .pwa-banner-x { flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--muted, #6b7089); font-size: 20px; line-height: 1; cursor: pointer; }
       .pwa-modal-bd { position: fixed; inset: 0; z-index: 10050; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; padding: 0; }
-      .pwa-modal { width: 100%; max-width: 440px; background: var(--surface, #fff); color: var(--text, #1c1f2e); border-radius: 18px 18px 0 0; padding: 20px 20px 28px; box-shadow: 0 -10px 40px rgba(0,0,0,.35); }
+      .pwa-modal { width: 100%; max-width: 440px; background: var(--surface, #fff); color: var(--text, #24211c); border-radius: 18px 18px 0 0; padding: 20px 20px 28px; box-shadow: 0 -10px 40px rgba(0,0,0,.35); }
       .pwa-modal h3 { margin: 0 0 12px; font-size: 18px; }
       .pwa-modal ol { margin: 0 0 14px; padding-left: 22px; font-size: 14px; line-height: 1.7; }
       .pwa-modal .pwa-warn { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: rgba(255,209,102,.2); font-size: 13px; }

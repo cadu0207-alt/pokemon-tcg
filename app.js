@@ -375,7 +375,7 @@ if(sbClient){
   // Ver ANALISE_GERAL_15jul2026.md item 1.3.
   document.addEventListener('DOMContentLoaded',()=>{
     const b=document.createElement('div');
-    b.style.cssText='position:fixed;inset:0;z-index:99999;background:#050609;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:sans-serif;text-align:center;padding:24px';
+    b.style.cssText='position:fixed;inset:0;z-index:99999;background:#1c1c1c;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-family:sans-serif;text-align:center;padding:24px';
     b.innerHTML='<div style="font-size:40px">⚠️</div>'+
       '<div style="font-size:18px;font-weight:600">Não foi possível conectar ao MyDeck</div>'+
       '<div style="font-size:13px;color:#9aa">O serviço de dados (Supabase) não carregou. Verifique sua conexão ou desative bloqueadores de script e recarregue a página.</div>'+
@@ -2777,20 +2777,20 @@ function openVendaPrintView(){
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;500;700&display=swap" rel="stylesheet">
   <style>
     * { margin:0; padding:0; box-sizing:border-box; }
-    body { background:#0d0f18; font-family:'DM Sans',sans-serif; color:#eef0f8; }
+    body { background:#141414; font-family:'DM Sans',sans-serif; color:#eef0f8; }
     .page {
       width:210mm; min-height:297mm; padding:14mm; position:relative;
       background:radial-gradient(ellipse at top,#141827,#0a0c14 65%);
       page-break-after:always; break-after:page;
       display:flex; flex-direction:column;
     }
-    .mkc-header { text-align:center; padding-bottom:8mm; border-bottom:1px solid #2a2e42; margin-bottom:10mm; }
+    .mkc-header { text-align:center; padding-bottom:8mm; border-bottom:1px solid #2e2e2e; margin-bottom:10mm; }
     .mkc-logo { font-family:'Bebas Neue',sans-serif; font-size:30pt; letter-spacing:3px; color:#fff; }
     .mkc-tagline { font-family:'Space Mono',monospace; font-size:10pt; letter-spacing:5px; color:#ffd166; margin-top:2mm; }
     .mkc-main { display:flex; gap:10mm; flex:1; }
     .mkc-imgwrap {
-      width:85mm; flex-shrink:0; border:2px solid #2a2e42; border-radius:6mm; padding:5mm;
-      background:#111422; display:flex; align-items:center; justify-content:center;
+      width:85mm; flex-shrink:0; border:2px solid #2e2e2e; border-radius:6mm; padding:5mm;
+      background:#1e1e1e; display:flex; align-items:center; justify-content:center;
       box-shadow:0 0 0 1px rgba(255,209,102,.15) inset;
     }
     .mkc-imgwrap img { width:100%; border-radius:3mm; display:block; }
@@ -2798,28 +2798,28 @@ function openVendaPrintView(){
     .mkc-info { flex:1; padding-top:4mm; }
     .mkc-name { font-family:'Bebas Neue',sans-serif; font-size:24pt; letter-spacing:1px; color:#fff; margin-bottom:6mm; }
     .mkc-pill {
-      display:inline-block; border:1px solid #2a2e42; border-radius:8mm; padding:2mm 6mm;
+      display:inline-block; border:1px solid #2e2e2e; border-radius:8mm; padding:2mm 6mm;
       font-family:'Space Mono',monospace; font-size:10pt; color:#c8cfe8; margin-bottom:8mm;
     }
-    .mkc-box { border:1px solid #ffd16655; border-radius:4mm; padding:5mm 6mm; margin-bottom:8mm; background:#111422; }
-    .mkc-box-label { font-family:'Space Mono',monospace; font-size:8pt; letter-spacing:2px; color:#52597a; margin-bottom:2mm; }
+    .mkc-box { border:1px solid #ffd16655; border-radius:4mm; padding:5mm 6mm; margin-bottom:8mm; background:#1e1e1e; }
+    .mkc-box-label { font-family:'Space Mono',monospace; font-size:8pt; letter-spacing:2px; color:#5a5a5a; margin-bottom:2mm; }
     .mkc-box-value { font-family:'Bebas Neue',sans-serif; font-size:30pt; color:#ffd166; }
     .mkc-row { margin-bottom:7mm; }
-    .mkc-row-label { font-family:'Space Mono',monospace; font-size:8pt; letter-spacing:2px; color:#52597a; margin-bottom:3mm; }
+    .mkc-row-label { font-family:'Space Mono',monospace; font-size:8pt; letter-spacing:2px; color:#5a5a5a; margin-bottom:3mm; }
     .mkc-row-content { display:flex; align-items:center; gap:5mm; }
     .mkc-badge {
       border:2px solid; border-radius:3mm; padding:2mm 4mm; font-family:'Bebas Neue',sans-serif;
       font-size:16pt; text-align:center; min-width:16mm;
     }
     .mkc-row-content > div:last-child { font-size:10pt; line-height:1.5; }
-    .mkc-row-content > div:last-child span { color:#52597a; font-size:9pt; }
+    .mkc-row-content > div:last-child span { color:#5a5a5a; font-size:9pt; }
     .mkc-lang-pill {
-      border:1px solid #2a2e42; border-radius:8mm; padding:2mm 6mm; font-family:'Space Mono',monospace;
-      font-size:10pt; letter-spacing:1px; background:#111422;
+      border:1px solid #2e2e2e; border-radius:8mm; padding:2mm 6mm; font-family:'Space Mono',monospace;
+      font-size:10pt; letter-spacing:1px; background:#1e1e1e;
     }
     .mkc-trust {
       display:flex; justify-content:space-around; padding:6mm 0; margin-top:8mm;
-      border-top:1px solid #2a2e42; border-bottom:1px solid #2a2e42;
+      border-top:1px solid #2e2e2e; border-bottom:1px solid #2e2e2e;
     }
     .mkc-trust-item { text-align:center; font-family:'Space Mono',monospace; font-size:8pt; letter-spacing:.5px; color:#c8cfe8; }
     .mkc-trust-item span { display:block; font-size:16pt; margin-bottom:2mm; }
@@ -2830,10 +2830,10 @@ function openVendaPrintView(){
     .mkc-cta-icon { font-size:20pt; }
     .mkc-cta-text { flex:1; font-size:10pt; line-height:1.5; color:#fff; }
     .mkc-cta-btn {
-      background:#ffd166; color:#1c1f2e; font-family:'Space Mono',monospace; font-weight:700;
+      background:#ffd166; color:#24211c; font-family:'Space Mono',monospace; font-weight:700;
       font-size:9pt; padding:3mm 6mm; border-radius:2mm; white-space:nowrap;
     }
-    .mkc-footer { text-align:center; font-family:'Space Mono',monospace; font-size:9pt; color:#52597a; margin-top:8mm; }
+    .mkc-footer { text-align:center; font-family:'Space Mono',monospace; font-size:9pt; color:#5a5a5a; margin-top:8mm; }
     @media print {
       html,body{width:210mm;}
       .page{page-break-after:always; break-after:page;}
@@ -3240,7 +3240,7 @@ function showTextExportModal(text,title){
   ov.id='text-export-overlay';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
   ov.innerHTML=`
-    <div style="background:var(--surface,#111422);border:1px solid var(--border,#2a2e42);border-radius:10px;max-width:640px;width:100%;max-height:80vh;display:flex;flex-direction:column;padding:16px">
+    <div style="background:var(--surface,#1e1e1e);border:1px solid var(--border,#2e2e2e);border-radius:10px;max-width:640px;width:100%;max-height:80vh;display:flex;flex-direction:column;padding:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px">${title}</div>
         <button onclick="document.getElementById('text-export-overlay').remove()" style="background:none;border:none;color:var(--muted,#888);font-size:20px;cursor:pointer">✕</button>
@@ -3248,7 +3248,7 @@ function showTextExportModal(text,title){
       <div style="font-size:11px;color:var(--muted,#888);margin-bottom:8px;font-family:'Space Mono',monospace">
         Lista copiada para a área de transferência (se o navegador permitiu). Se não copiou, selecione tudo abaixo (Ctrl+A) e copie manualmente.
       </div>
-      <textarea readonly style="flex:1;min-height:280px;width:100%;background:var(--surface2,#181c2e);color:var(--text,#eee);border:1px solid var(--border,#2a2e42);border-radius:6px;padding:10px;font-family:'Space Mono',monospace;font-size:11px;resize:vertical" onclick="this.select()">${text}</textarea>
+      <textarea readonly style="flex:1;min-height:280px;width:100%;background:var(--surface2,#262626);color:var(--text,#eee);border:1px solid var(--border,#2e2e2e);border-radius:6px;padding:10px;font-family:'Space Mono',monospace;font-size:11px;resize:vertical" onclick="this.select()">${text}</textarea>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
         <button class="btn-add" onclick="navigator.clipboard.writeText(document.querySelector('#text-export-overlay textarea').value).then(()=>setStatus('Lista copiada!','ok'))">📋 Copiar de novo</button>
       </div>
@@ -4943,7 +4943,7 @@ async function generateShareLink(){
     const urlInp=document.getElementById('share-url'); if(urlInp) urlInp.value=url;
     const qr=document.getElementById('share-qr');
     if(qr && window.QRCode){
-      QRCode.toCanvas(qr, url, {width:220,margin:1,color:{dark:'#1c1f2e',light:'#ffffff'}}, err=>{ if(err) console.error(err); });
+      QRCode.toCanvas(qr, url, {width:220,margin:1,color:{dark:'#24211c',light:'#ffffff'}}, err=>{ if(err) console.error(err); });
     }
   }catch(e){ console.error(e); alert('Erro ao gerar link.'); }
   finally{ if(btn){btn.disabled=false;btn.textContent='🔗 Gerar Link e QR Code';} }

@@ -11,11 +11,11 @@
      de 03/08/2026 abaixo, calculada sobre o valor antigo mais claro — segue
      válida/folgada com este). */
   --bg:       #f7f3e9;
-  --surface:  #ffffff;
-  --surface2: #f0f1f6;
-  --surface3: #e6e8f0;
-  --border:   #dcdfe8;
-  --border2:  #c5c9d8;
+  --surface:  #f1ecdf;
+  --surface2: #ebe5d6;
+  --surface3: #e3dccb;
+  --border:   #dcd3c1;
+  --border2:  #c9bea8;
 
   --accent:   #e63946;
   --accent2:  #ff6b35;
@@ -31,16 +31,16 @@
   --teal-rgb:   6,163,127;
   --blue-rgb:   14,120,152;
 
-  --text:     #1c1f2e;
-  --text2:    #454b63;
+  --text:     #24211c;
+  --text2:    #4a453c;
   /* AJUSTADO 03/08/2026 (auditoria): #6b7288 dava 4.48:1 sobre --bg (#f7f7fa),
      um fio abaixo do AA (4.5:1). #676d84 garante 4.79:1 sobre --bg e 4.54:1
      sobre --surface2 — AA em todos os fundos claros. */
-  --muted:    #676d84;
-  --muted2:   #8b93ab;
+  --muted:    #655f53;
+  --muted2:   #8a8375;
   /* variante de --muted com contraste garantido (~4.6:1) sobre --surface2/
      --surface3 — ver ANALISE_FICHARIO_PROFISSIONAL_23jul2026.md secao 3. */
-  --muted-oncard: #565d74;
+  --muted-oncard: #575145;
 
   /* radius padronizado — antes cada botao/card usava um valor solto (4 a
      10px sem logica), agora só 2 escalas fixas pra qualquer elemento novo. */
@@ -63,11 +63,11 @@
      a arte passa a se fundir com o fundo da página em vez de aparecer como
      um retângulo "colado" — ver [[project_logo_tema_white]]. */
   --bg:       #1c1c1c;
-  --surface:  #111422;
-  --surface2: #181c2e;
-  --surface3: #212540;
-  --border:   #2a2e42;
-  --border2:  #3a3f5c;
+  --surface:  #161616;
+  --surface2: #222222;
+  --surface3: #2b2b2b;
+  --border:   #2e2e2e;
+  --border2:  #3e3e3e;
 
   --accent:   #ff4d5a;
   --accent2:  #ff6b35;
@@ -81,20 +81,20 @@
   --teal-rgb:   6,214,160;
   --blue-rgb:   63,182,221;
 
-  --text:     #eef0fa;
-  --text2:    #c3c8e0;
-  --muted:    #8891b3;
-  --muted2:   #6b7292;
-  --muted-oncard: #a3aac9;
+  --text:     #efefef;
+  --text2:    #c6c6c6;
+  --muted:    #9b9b9b;
+  --muted2:   #7a7a7a;
+  --muted-oncard: #ababab;
 }
 
 [data-theme="dark"] body {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
 }
 
-[data-theme="dark"] #app-mosaic::after { background: rgba(13,15,24,.9); }
-[data-theme="dark"] header { background: linear-gradient(to bottom, rgba(17,20,34,.98), rgba(13,15,24,.96)); }
-[data-theme="dark"] .tabs { background: rgba(17,20,34,.96); }
+[data-theme="dark"] #app-mosaic::after { background: rgba(28,28,28,.9); }
+[data-theme="dark"] header { background: linear-gradient(to bottom, rgba(22,22,22,.98), rgba(20,20,20,.96)); }
+[data-theme="dark"] .tabs { background: rgba(22,22,22,.96); }
 
 /* transição suave ao alternar tema */
 body, .panel, .kpi, .tab, header, .home-bg, input, select, textarea {
@@ -265,7 +265,7 @@ body {
   font-size: clamp(68px, 14vw, 156px);
   letter-spacing: 5px;
   line-height: .85;
-  background: linear-gradient(160deg, #1c1f2e 20%, rgba(230,57,70,.7) 100%);
+  background: linear-gradient(160deg, #24211c 20%, rgba(230,57,70,.7) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -490,7 +490,7 @@ body {
 header {
   padding: 20px 40px 16px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(to bottom, rgba(255,255,255,.98), rgba(250,250,252,.96));
+  background: linear-gradient(to bottom, rgba(241,236,223,.98), rgba(238,232,218,.96));
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   display: flex;
@@ -525,7 +525,7 @@ h1 {
   letter-spacing: 3.5px;
   line-height: 1.05;
   margin-bottom: -4px;
-  background: linear-gradient(135deg, #1c1f2e 40%, #5a6180 100%);
+  background: linear-gradient(135deg, #24211c 40%, #6b6456 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -584,7 +584,7 @@ h1 {
   display: none;
   gap: 2px;
   padding: 8px 32px;
-  background: rgba(255,255,255,.96);
+  background: rgba(241,236,223,.96);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 73px;  /* below sticky header */
@@ -611,7 +611,7 @@ h1 {
     left: 0; right: 0; bottom: 0;
     z-index: 400; /* acima da .tabs (some de qualquer forma), abaixo do .top-fixed-actions (999) e de qualquer .ov (modal) */
     padding: 4px 2px calc(6px + env(safe-area-inset-bottom, 0px));
-    background: rgba(255,255,255,.96);
+    background: rgba(241,236,223,.96);
     border-top: 1px solid var(--border);
     box-shadow: 0 -6px 20px rgba(28,34,56,.1);
     /* própria camada de composição: o Safari do iPhone não reposiciona a barra durante a rolagem/recolhimento da barra do navegador */
@@ -619,7 +619,7 @@ h1 {
     -webkit-transform: translate3d(0, 0, 0);
     -webkit-backface-visibility: hidden;
   }
-  [data-theme="dark"] .mnav { background: rgba(17,20,34,.96); box-shadow: 0 -6px 20px rgba(0,0,0,.4); }
+  [data-theme="dark"] .mnav { background: rgba(22,22,22,.96); box-shadow: 0 -6px 20px rgba(0,0,0,.4); }
   body.kbd-open .mnav { display: none; } /* teclado aberto: some (ver script em index.html) */
 }
 
@@ -646,7 +646,7 @@ h1 {
   .msheet-backdrop {
     display: block;
     position: fixed; inset: 0; z-index: 900; /* abaixo de .ov (modais reais) */
-    background: rgba(5,6,10,.55);
+    background: rgba(10,10,10,.55);
     opacity: 0; visibility: hidden;
     transition: opacity .2s ease, visibility .2s;
   }
@@ -741,7 +741,7 @@ h1 {
     gap: 2px;
     padding: 16px 10px;
     width: var(--tdesk-w, 224px);
-    background: rgba(255,255,255,.96);
+    background: rgba(241,236,223,.96);
     border-bottom: none;
     border-right: 1px solid var(--border);
     position: fixed;
@@ -756,7 +756,7 @@ h1 {
     overflow-y: auto;
   }
 }
-[data-theme="dark"] .tdesk { background: rgba(17,20,34,.96); }
+[data-theme="dark"] .tdesk { background: rgba(22,22,22,.96); }
 
 .tdrop { position: relative; display: flex; align-items: stretch; }
 /* ponte invisível entre o botão e o menu — sem ela, mover o mouse na
@@ -2166,7 +2166,7 @@ body.share-view .btn-add { display: none !important; }
 }
 .product-badge {
   position: absolute; top: -10px; left: 12px;
-  background: var(--gold); color: #1c1f2e;
+  background: var(--gold); color: #24211c;
   font-family: 'IBM Plex Mono', monospace; font-size: 9px; font-weight: 700;
   letter-spacing: 1px; padding: 4px 10px; border-radius: 20px;
   box-shadow: 0 2px 8px rgba(200,150,10,.4);
@@ -2205,7 +2205,7 @@ body.share-view .btn-add { display: none !important; }
 /* ─── ADMIN PANEL (lojas.js) ───────────────────────────────── */
 .ml-term-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
 .ml-term-sub code { background: var(--surface2); padding: 1px 6px; border-radius: 4px; }
-.btn-mini-active { background: var(--gold); color: #1c1f2e; border-color: var(--gold); }
+.btn-mini-active { background: var(--gold); color: #24211c; border-color: var(--gold); }
 
 /* ─── ADMIN: link de afiliado + resultados de busca ─────────── */
 .ml-aff-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
@@ -2620,16 +2620,16 @@ body.share-view .btn-add { display: none !important; }
   font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700; color: var(--muted);
   background: var(--surface);
 }
-.cv-item.cv-selected .cv-select-badge { border-color: var(--gold); background: var(--gold); color: #1c1f2e; }
+.cv-item.cv-selected .cv-select-badge { border-color: var(--gold); background: var(--gold); color: #24211c; }
 
 /* ─── PRÉVIA DA IMAGEM DO COMBO ───────────────────────────────── */
 .vimg-wrap { padding: 22px; }
 .vimg-title { font-family: 'Fraunces', sans-serif; font-size: 22px; letter-spacing: 2px; margin-bottom: 4px; }
 .vimg-sub { font-family: 'IBM Plex Mono', monospace; font-size: 10.5px; color: var(--muted); margin-bottom: 16px; }
-.vimg-canvas-shell { background: #0d0f18; border-radius: 10px; padding: 16px; display: flex; justify-content: center; }
+.vimg-canvas-shell { background: #161616; border-radius: 10px; padding: 16px; display: flex; justify-content: center; }
 .vimg-grid { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 620px; }
 .vimg-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.vimg-cell { position: relative; border-radius: 8px; overflow: hidden; background: #181c2e; border: 1px solid #2a2e42; }
+.vimg-cell { position: relative; border-radius: 8px; overflow: hidden; background: #222222; border: 1px solid #2e2e2e; }
 .vimg-cell img { width: 100%; aspect-ratio: 245/342; object-fit: cover; display: block; }
 .vimg-name { position: absolute; top: 0; left: 0; right: 0; padding: 4px 6px; font-size: 9.5px; font-weight: 700;
   color: #fff; background: linear-gradient(to bottom, rgba(0,0,0,.75), transparent); font-family: 'IBM Plex Mono', monospace; }
@@ -2653,7 +2653,7 @@ body.share-view .btn-add { display: none !important; }
 .vimg-list-preview { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; margin-bottom: 6px; }
 .vimg-preview-row {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  background: #0d0f18; border: 1px solid var(--border); border-radius: 6px;
+  background: #1c1c1c; border: 1px solid var(--border); border-radius: 6px;
   padding: 8px 12px; font-size: 11px;
 }
 .vimg-preview-row b { color: var(--gold); font-family: 'Fraunces', sans-serif; font-size: 15px; }
@@ -2687,7 +2687,7 @@ body.share-view .btn-add { display: none !important; }
 }
 .vimg-cond {
   position: absolute; top: 6px; right: 6px; z-index: 1;
-  background: rgba(13,15,24,.85); border: 1.5px solid; border-radius: 5px;
+  background: rgba(22,22,22,.85); border: 1.5px solid; border-radius: 5px;
   padding: 1px 6px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 700;
 }
 
@@ -3040,7 +3040,7 @@ body.share-view .btn-add { display: none !important; }
 
 .cent-handle {
   position: absolute; width: 16px; height: 16px; border-radius: 50%; z-index: 6;
-  transform: translate(-50%, -50%); border: 2px solid #0d0f18;
+  transform: translate(-50%, -50%); border: 2px solid #1c1c1c;
   box-shadow: 0 0 0 1px rgba(255,255,255,.5); cursor: grab; touch-action: none;
 }
 .cent-handle:active { cursor: grabbing; transform: translate(-50%, -50%) scale(1.15); }
@@ -3131,7 +3131,7 @@ body.share-view .btn-add { display: none !important; }
 
 .cent-corner-handle {
   position: absolute; width: 26px; height: 26px; border-radius: 50%; z-index: 6;
-  background: var(--accent); border: 2px solid #0d0f18; color: #fff; font-weight: 700; font-size: 12px;
+  background: var(--accent); border: 2px solid #1c1c1c; color: #fff; font-weight: 700; font-size: 12px;
   display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%);
   cursor: grab; touch-action: none; box-shadow: 0 0 0 1px rgba(255,255,255,.5);
 }
@@ -3776,7 +3776,7 @@ body.inicio-modal-open { overflow: hidden; }
 
 /* Descadastro de e-mail por link (?emails=sair&t=…) — notificacoes.js, 03/10/2026 */
 .emsair-ov {
-  position: fixed; inset: 0; z-index: 10050; background: rgba(10, 12, 24, .72);
+  position: fixed; inset: 0; z-index: 10050; background: rgba(12, 12, 12, .72);
   display: flex; align-items: center; justify-content: center; padding: 18px;
 }
 .emsair-card {

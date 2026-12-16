@@ -4945,7 +4945,7 @@ var shareCards = cbRefs();
       if (r.error || !r.data) throw new Error('x');
       shareUrl = new URL('?s=' + r.data.token, location.href).href;
       $('#fn-share-url').value = shareUrl; $('#fn-share-out').hidden = false; go.hidden = true;
-      var qr = $('#fn-share-qr'); if (qr && window.QRCode) QRCode.toCanvas(qr, shareUrl, { width: 220, margin: 1, color: { dark: '#1c1f2e', light: '#ffffff' } }, function () { });
+      var qr = $('#fn-share-qr'); if (qr && window.QRCode) QRCode.toCanvas(qr, shareUrl, { width: 220, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { });
       else if (qr) qr.hidden = true;
     } catch (e) { go.disabled = false; go.innerHTML = I('link') + ' Gerar link e QR code'; toast('Não foi possível gerar o link. Tente de novo.'); }
   }

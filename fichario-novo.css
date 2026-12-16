@@ -1,18 +1,18 @@
 /* Fichário (beta) — MyDeck. Folha própria: não depende do style.css do site principal. */
 :root{
-  --bg:#f7f3e9; --surface:#fff; --surface2:#f6f7fb; --border:#dfe2ec; --border2:#c9cddd;
-  --text:#1c1f2e; --text2:#454b63; --muted:#6a7088;
+  --bg:#f7f3e9; --surface:#f1ecdf; --surface2:#ebe5d6; --border:#dcd3c1; --border2:#c9bea8;
+  --text:#24211c; --text2:#4a453c; --muted:#655f53;
   --accent:#e63946; --accent-soft:rgba(230,57,70,.10); --teal:#06a37f; --teal-soft:rgba(6,163,127,.12);
   --gold:#b98508; --gold-soft:rgba(200,150,10,.14); --blue:#0e7898;
   --r-sm:8px; --r-md:12px; --r-lg:16px;
-  --shadow:0 1px 2px rgba(20,24,40,.06),0 4px 14px rgba(20,24,40,.06);
+  --shadow:0 1px 2px rgba(40,34,24,.06),0 4px 14px rgba(40,34,24,.06);
   --cols:3; --top-h:52px;
   --f-body:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --f-head:'Fraunces',Georgia,serif;
 }
 [data-theme="dark"]{
-  --bg:#1c1c1c; --surface:#161a2b; --surface2:#1c2135; --border:#262c45; --border2:#343b5c;
-  --text:#eceef7; --text2:#b7bdd6; --muted:#8e96b6;
+  --bg:#1c1c1c; --surface:#161616; --surface2:#222222; --border:#2e2e2e; --border2:#3e3e3e;
+  --text:#efefef; --text2:#c6c6c6; --muted:#9b9b9b;
   --accent:#ff5a67; --accent-soft:rgba(255,90,103,.14); --teal:#22c9a1; --teal-soft:rgba(34,201,161,.14);
   --gold:#ffc83d; --gold-soft:rgba(255,200,61,.14); --blue:#4cc3e6;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 18px rgba(0,0,0,.35);
@@ -215,7 +215,7 @@ button{cursor:pointer}
 .fn-pocket.is-part .fn-tick{background:var(--gold)}
 
 /* ── folha (seletor de coleção / detalhe) ─────────── */
-.fn-overlay{position:fixed;inset:0;z-index:100;background:rgba(10,12,20,.55);display:flex;align-items:flex-end;justify-content:center}
+.fn-overlay{position:fixed;inset:0;z-index:100;background:rgba(10,10,10,.55);display:flex;align-items:flex-end;justify-content:center}
 .fn-sheet{width:100%;max-width:640px;max-height:86vh;background:var(--surface);border-radius:20px 20px 0 0;display:flex;flex-direction:column;box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:fn-up .22s ease}
 @keyframes fn-up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
 .fn-sheet-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px}
@@ -680,7 +680,7 @@ img.pk-ico{object-fit:contain;color:transparent}
   padding: 3px 6px;
   border-radius: 6px;
   color: #fff;
-  background: rgba(28, 31, 46, .84);
+  background: rgba(28, 28, 28, .84);
   box-shadow: 0 1px 3px rgba(0, 0, 0, .28);
 }
 

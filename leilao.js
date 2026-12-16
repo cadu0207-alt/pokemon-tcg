@@ -1648,7 +1648,7 @@ function aucInfoBlockInner(a,idSuffix){
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
         <button class="btn-add" onclick="quickBid(${a.id},'${idSuffix}','min')">⚡ R$ ${fmtR(aucMinNext(a))} <span style="opacity:.75;font-weight:400">(mínimo)</span></button>
         <button class="btn-add" onclick="quickBid(${a.id},'${idSuffix}','plus')">⚡ R$ ${fmtR(aucMinPlus(a))} <span style="opacity:.75;font-weight:400">(com folga)</span></button>
-        ${a.buy_now_price&&a.buy_now_price>aucMinNext(a)?`<button class="btn-add" style="background:var(--gold);color:#1c1f2e" onclick="quickBid(${a.id},'${idSuffix}','buynow')">🎯 Arremate Já — R$ ${fmtR(a.buy_now_price)}</button>`:''}
+        ${a.buy_now_price&&a.buy_now_price>aucMinNext(a)?`<button class="btn-add" style="background:var(--gold);color:#24211c" onclick="quickBid(${a.id},'${idSuffix}','buynow')">🎯 Arremate Já — R$ ${fmtR(a.buy_now_price)}</button>`:''}
       </div>
       <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;align-items:center">
         <input type="number" id="auc-bid-${a.id}${idSuffix}" placeholder="Outro valor" step="0.01" style="width:150px" class="cv-select">

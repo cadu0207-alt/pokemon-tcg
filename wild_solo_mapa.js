@@ -304,7 +304,7 @@
     .wm-camada .ws-city { pointer-events: auto; cursor: pointer; outline: none; }
     .wm-camada .ws-city:focus-visible rect:nth-of-type(2), .wm-camada .ws-city:hover rect:nth-of-type(2) { fill: #2b3556; }
     .wm-nome { fill: #fff; font: 700 10px 'DM Sans', sans-serif; letter-spacing: .2px; }
-    .wm-selo { fill: #10131f; font: 800 8px 'DM Sans', sans-serif; }
+    .wm-selo { fill: #181818; font: 800 8px 'DM Sans', sans-serif; }
     .wm-rota { fill: #5a3d14; font: 800 7px 'DM Sans', sans-serif; }
     .wm-titulo { fill: #5a3d14; font: 800 15px 'Fraunces', serif; letter-spacing: 2px; }
     .wm-sub { fill: #7a5c2c; font: 700 6.5px 'DM Sans', sans-serif; }
@@ -314,7 +314,7 @@
     .wm-tarde { mix-blend-mode: multiply; background: linear-gradient(#ff9a4d, #7a4f9a); opacity: 0; }
     .wm-sol { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #fffbe8 0 32%, #ffe27a 46%, #ffb52e88 60%, #ffb52e00 72%); filter: drop-shadow(0 0 14px #ffd75a); }
     .wm-sol::after { content: ''; position: absolute; inset: -16px; border-radius: 50%; background: repeating-conic-gradient(#fff2b055 0 7deg, #fff0 7deg 22deg); -webkit-mask: radial-gradient(circle, #0000 34%, #000 40%, #0000 70%); mask: radial-gradient(circle, #0000 34%, #000 40%, #0000 70%); animation: wm-gira 24s linear infinite; }
-    .wm-botao { display: block; margin: 8px auto 0; padding: 6px 12px; border-radius: 999px; border: 1px solid #ffffff33; background: #181c2e; color: #f2f2f2; font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
+    .wm-botao { display: block; margin: 8px auto 0; padding: 6px 12px; border-radius: 999px; border: 1px solid #ffffff33; background: #262626; color: #f2f2f2; font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
     @keyframes wm-gira { to { transform: rotate(360deg); } }
     .wm-onda { animation: wm-onda 4s ease-in-out infinite; }
     @keyframes wm-onda { 0%, 100% { transform: translateX(-4px); opacity: .12; } 50% { transform: translateX(4px); opacity: .5; } }

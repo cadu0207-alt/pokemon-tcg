@@ -768,14 +768,14 @@
     .wp-glow { position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; }
     .wp-ballpicker {
       position: fixed; z-index: 9999;
-      background: linear-gradient(135deg, #111422, #181c2e);
-      border: 1px solid #52597a55; border-radius: 14px;
+      background: linear-gradient(135deg, #1e1e1e, #262626);
+      border: 1px solid #5a5a5a55; border-radius: 14px;
       padding: 10px; display: flex; gap: 8px;
       box-shadow: 0 10px 30px rgba(0,0,0,.55);
     }
     .wp-ball-btn {
       display: flex; flex-direction: column; align-items: center; gap: 2px;
-      background: #0d0f18; border: 1px solid #ffffff14; border-radius: 10px;
+      background: #141414; border: 1px solid #ffffff14; border-radius: 10px;
       padding: 8px 10px; cursor: pointer; color: #f2f2f2;
       font-family: 'DM Sans', sans-serif; font-size: 11px;
       transition: border-color .15s, transform .15s;
@@ -797,7 +797,7 @@
     }
     .wp-toast {
       position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%) translateY(20px);
-      background: linear-gradient(135deg, #111422, #181c2e);
+      background: linear-gradient(135deg, #1e1e1e, #262626);
       border: 1px solid #ffd16655;
       color: #f2f2f2;
       padding: 12px 20px;
@@ -823,7 +823,7 @@
     }
     .wp-badge {
       position: fixed; left: 14px; bottom: 14px; z-index: 9997;
-      background: #111422; border: 1px solid #52597a55;
+      background: #1e1e1e; border: 1px solid #5a5a5a55;
       color: #f2f2f2; font-family: 'Space Mono', monospace; font-size: 12.5px;
       padding: 8px 12px; border-radius: 999px;
       display: flex; align-items: center; gap: 10px;
@@ -843,7 +843,7 @@
       position: fixed; left: 0; bottom: 14px; z-index: 9997;
       width: 22px; height: 34px; border-radius: 0 10px 10px 0;
       display: flex; align-items: center; justify-content: center;
-      background: #111422; border: 1px solid #52597a55; border-left: none;
+      background: #1e1e1e; border: 1px solid #5a5a5a55; border-left: none;
       font-size: 13px; line-height: 1; cursor: pointer; opacity: .55;
       box-shadow: 2px 2px 8px rgba(0,0,0,.3); transition: opacity .15s, width .15s;
     }
@@ -859,7 +859,7 @@
       display: flex; align-items: center; justify-content: center; padding: 24px;
     }
     .wp-modal {
-      background: #0d0f18; border: 1px solid #52597a44; border-radius: 16px;
+      background: #141414; border: 1px solid #5a5a5a44; border-radius: 16px;
       max-width: 640px; width: 100%; max-height: 84vh; overflow-y: auto;
       padding: 22px; font-family: 'DM Sans', sans-serif; color: #f2f2f2;
     }
@@ -868,7 +868,7 @@
     .wp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     /* Cartão de apresentação e aba "Como jogar" (27/11/2026) — o cartão fica no meio da tela pra não cobrir os cantos
        onde o Pokémon aparece */
-    .wp-intro { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); z-index: 10000; width: min(330px, 86vw); background: linear-gradient(135deg, #111422, #181c2e); border: 1px solid #ffd16688; border-radius: 14px; padding: 14px 16px; color: #f2f2f2; font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.45; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+    .wp-intro { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); z-index: 10000; width: min(330px, 86vw); background: linear-gradient(135deg, #1e1e1e, #262626); border: 1px solid #ffd16688; border-radius: 14px; padding: 14px 16px; color: #f2f2f2; font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.45; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
     .wp-intro b { display: block; margin-bottom: 4px; color: #ffd166; }
     .wp-intro-actions { display: flex; gap: 8px; margin-top: 12px; }
     .wp-help h4 { margin: 14px 0 6px; color: #ffd166; font-size: 14px; }
@@ -877,13 +877,13 @@
     .wp-help th, .wp-help td { padding: 5px 4px; border-bottom: 1px solid #ffffff14; background: none; color: inherit; text-align: center; font-weight: 600; text-transform: none; letter-spacing: 0; }
     .wp-help tbody th { text-align: left; white-space: nowrap; }
     .wp-help .wp-ball-icon { vertical-align: -4px; }
-    .wp-tab { background: #111422; border: 1px solid #ffffff14; border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px; color: #9aa0c0; }
+    .wp-tab { background: #1e1e1e; border: 1px solid #ffffff14; border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px; color: #9aa0c0; }
     .wp-tab.wp-tab-active { color: #ffd166; border-color: #ffd16655; }
-    .wp-inv-row { display: flex; align-items: center; gap: 12px; background: #111422; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
+    .wp-inv-row { display: flex; align-items: center; gap: 12px; background: #1e1e1e; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
     .wp-inv-row .wp-inv-label { flex: 1; font-size: 14px; }
     .wp-inv-row .wp-inv-qty { font-family: 'Space Mono', monospace; font-size: 16px; color: #ffd166; }
     .wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
-    .wp-cell { background: #111422; border-radius: 10px; padding: 8px; text-align: center; border: 1px solid #ffffff0d; }
+    .wp-cell { background: #1e1e1e; border-radius: 10px; padding: 8px; text-align: center; border: 1px solid #ffffff0d; }
     .wp-cell img { width: 48px; height: 48px; object-fit: contain; opacity: .25; filter: grayscale(1); }
     .wp-cell.wp-got img { opacity: 1; filter: none; }
     .wp-cell .wp-n { font-size: 10px; margin-top: 4px; color: #9aa0c0; }
@@ -901,7 +901,7 @@
     .wp-bp-empty { color: #9aa0c0; font-size: 13px; text-align: center; padding: 20px 10px; }
     .wp-statbar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
     .wp-statbar-label { width: 68px; font-size: 12px; color: #9aa0c0; flex-shrink: 0; }
-    .wp-statbar-track { flex: 1; height: 8px; background: #181c2e; border-radius: 4px; overflow: hidden; }
+    .wp-statbar-track { flex: 1; height: 8px; background: #262626; border-radius: 4px; overflow: hidden; }
     .wp-statbar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #06d6a0, #4cc9f0); }
     .wp-statbar-val { width: 28px; text-align: right; font-family: 'Space Mono', monospace; font-size: 12px; color: #f2f2f2; }
     .wp-bp-avg-card {
@@ -915,14 +915,14 @@
     .wp-bp-detail-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
     .wp-bp-detail-head img { width: 72px; height: 72px; object-fit: contain; }
     .wp-bp-nick-input {
-      background: #111422; border: 1px solid #52597a55; border-radius: 8px; color: #f2f2f2;
+      background: #1e1e1e; border: 1px solid #5a5a5a55; border-radius: 8px; color: #f2f2f2;
       font-family: 'DM Sans', sans-serif; font-size: 14px; padding: 6px 10px; width: 100%; margin-top: 4px;
     }
     .wp-bp-nick-input:focus { outline: none; border-color: #ffd16688; }
     .wp-bp-actions { display: flex; gap: 8px; margin-top: 16px; }
     .wp-bp-btn {
       flex: 1; text-align: center; padding: 10px; border-radius: 10px; cursor: pointer;
-      font-family: 'DM Sans', sans-serif; font-size: 13px; border: 1px solid #ffffff14; background: #111422; color: #f2f2f2;
+      font-family: 'DM Sans', sans-serif; font-size: 13px; border: 1px solid #ffffff14; background: #1e1e1e; color: #f2f2f2;
     }
     .wp-bp-btn:hover { border-color: #ffffff33; }
     .wp-bp-btn-danger { color: #e63946; }
@@ -935,7 +935,7 @@
     .wp-bp-tag-row { display: flex; gap: 6px; margin-top: 8px; }
     .wp-cap-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 10px; border: 1px dashed #ffffff1f; border-radius: 10px; font-size: 12px; color: #9aa0c0; }
     .wp-cap-lbl { font-weight: 700; color: #f2f2f2; }
-    .wp-cap-input { width: 64px; padding: 5px 8px; border-radius: 8px; border: 1px solid #ffffff22; background: #111422; color: #f2f2f2; font: inherit; }
+    .wp-cap-input { width: 64px; padding: 5px 8px; border-radius: 8px; border: 1px solid #ffffff22; background: #1e1e1e; color: #f2f2f2; font: inherit; }
     .wp-cap-bar .wp-bp-btn { padding: 6px 12px; }
     .wp-cap-note { flex: 1 1 180px; font-size: 11px; }
     /* Eventos de aparição (pacote D, 17/10/2026) */
@@ -951,19 +951,19 @@
     @media (prefers-reduced-motion: reduce) { .wp-ev-live .wp-ev-dot { animation: none; } }
     /* 27/11/2026: no tema claro o banner da Início saía com texto branco em fundo claro. A janela do jogo é sempre
        escura, então a troca de cores vale só no espaço da Início. */
-    [data-theme="light"] #inicio-wild-event-slot .wp-ev-banner { background: linear-gradient(135deg, #fff3c4, #ffe3d8); border-color: #b7791f; color: #1f2333; }
+    [data-theme="light"] #inicio-wild-event-slot .wp-ev-banner { background: linear-gradient(135deg, #fff3c4, #ffe3d8); border-color: #b7791f; color: #24211c; }
     [data-theme="light"] #inicio-wild-event-slot .wp-ev-sub { color: #3d4257; }
     [data-theme="light"] #inicio-wild-event-slot .wp-ev-count { color: #8a3b00; }
     .wp-ev-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
     .wp-ev-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #9aa0c0; }
-    .wp-ev-form select, .wp-ev-form input { padding: 7px 8px; border-radius: 8px; border: 1px solid #ffffff22; background: #111422; color: #f2f2f2; font: inherit; font-size: 13px; }
+    .wp-ev-form select, .wp-ev-form input { padding: 7px 8px; border-radius: 8px; border: 1px solid #ffffff22; background: #1e1e1e; color: #f2f2f2; font: inherit; font-size: 13px; }
     .wp-ev-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
     .wp-ev-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #ffffff14; border-radius: 10px; margin-bottom: 6px; font-size: 12px; color: #c9cee6; }
     .wp-ev-row > span:first-child { flex: 1; }
     .wp-bp-cell.wp-bp-over { opacity: .5; filter: grayscale(.5); }
     .wp-bp-tag-btn {
       flex: 1; text-align: center; padding: 8px; border-radius: 10px; cursor: pointer; font-size: 12px;
-      border: 1px solid #ffffff14; background: #111422; color: #9aa0c0;
+      border: 1px solid #ffffff14; background: #1e1e1e; color: #9aa0c0;
     }
     .wp-bp-tag-btn.wp-bp-tag-active { border-color: #ffd166aa; color: #ffd166; background: #ffd16614; }
     .wp-bp-cell-tags { position: absolute; top: 2px; left: 4px; font-size: 11px; display: flex; gap: 2px; }
@@ -971,7 +971,7 @@
     /* ── Arena (batalhas) ─────────────────────────────────────── */
     .wp-arena-btn {
       position: fixed; left: 14px; bottom: 64px; z-index: 9997;
-      background: linear-gradient(135deg, #2a0f14, #111422); border: 1px solid #e6394666;
+      background: linear-gradient(135deg, #2a0f14, #1e1e1e); border: 1px solid #e6394666;
       color: #f2f2f2; font-family: 'Space Mono', monospace; font-size: 12.5px;
       padding: 8px 14px; border-radius: 999px; cursor: pointer;
       box-shadow: 0 4px 14px rgba(0,0,0,.4); transition: border-color .15s, transform .15s;
@@ -988,8 +988,8 @@
     .wp-battle-side { flex: 1; text-align: center; }
     .wp-battle-side img { width: 56px; height: 56px; object-fit: contain; transition: transform .15s, filter .15s; }
     .wp-battle-side.wp-battle-hit img { transform: scale(.85); filter: brightness(1.6); }
-    .wp-battle-vs-label { font-family: 'Bebas Neue', sans-serif; color: #52597a; font-size: 18px; }
-    .wp-battle-hpbar-track { height: 10px; background: #181c2e; border-radius: 5px; overflow: hidden; margin-top: 6px; }
+    .wp-battle-vs-label { font-family: 'Bebas Neue', sans-serif; color: #5a5a5a; font-size: 18px; }
+    .wp-battle-hpbar-track { height: 10px; background: #262626; border-radius: 5px; overflow: hidden; margin-top: 6px; }
     .wp-battle-hpbar-fill { height: 100%; background: linear-gradient(90deg, #06d6a0, #4cc9f0); transition: width .35s ease; }
     .wp-battle-hpbar-fill.wp-battle-low { background: linear-gradient(90deg, #e63946, #ffd166); }
     .wp-battle-dmg { font-family: 'Space Mono', monospace; font-size: 12px; color: #e63946; height: 16px; margin-top: 2px; }
@@ -1635,7 +1635,7 @@
       return `<div class="wp-cell ${got ? 'wp-got' : ''}">
         <img src="${wpSpriteUrl(mon.d)}" alt="" loading="lazy" decoding="async">
         <div class="wp-n">${got ? mon.n : '???'}</div>
-        <div class="wp-r" style="color:${got ? meta.color : '#52597a'}">${got ? meta.label : ''}</div>
+        <div class="wp-r" style="color:${got ? meta.color : '#5a5a5a'}">${got ? meta.label : ''}</div>
       </div>`;
     }).join('');
 
