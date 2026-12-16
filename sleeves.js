@@ -1,8 +1,11 @@
-/* Página Sleeves — no mesmo modelo da página Fichários.
+/* Página Sleeves — no mesmo modelo (visual e funções) da página Fichários.
  * Barra lateral: Meus fichários (visão geral), Todas as sleeves, Personalizados e as séries (como as coleções),
  * agrupadas em Eras, Séries temáticas e Torneios e eventos, cada uma com o seu progresso.
- * Dentro de uma série ou fichário: Grade ou Fichário (páginas com bolsos), busca, filtros e marcação.
- * Tabelas: sleeves, user_sleeves, sleeve_goals (sql/sleeves_15dez2026.sql) e sleeve_binders (sql/sleeve_binders_16dez2026.sql). */
+ * Dentro de uma série ou fichário: Grade, Fichário (páginas com bolsos), Tabela e Dashboard; modo Foco;
+ * Ferramentas (marcar/desmarcar em lote, copiar lista); Organizar nos fichários personalizados.
+ * Botão do topo e voltar do aparelho: um passo por vez (janela → foco → série/fichário → Meus fichários → MyDeck).
+ * Tabelas: sleeves, user_sleeves (com qty), sleeve_goals, sleeve_binders — ver sql/sleeves_15dez2026.sql,
+ * sql/sleeve_binders_16dez2026.sql e sql/user_sleeves_qty_16dez2026.sql. */
 (function () {
   'use strict';
   var REGIONS = ['Japão', 'Ocidente', 'Brasil', 'Outras'];
@@ -16,6 +19,7 @@
   ];
   var POCKETS = [{ id: '4', cols: 2, per: 4, label: '2×2' }, { id: '9', cols: 3, per: 9, label: '3×3' }, { id: '12', cols: 4, per: 12, label: '4×3' }, { id: '16', cols: 4, per: 16, label: '4×4' }];
   var COLORS = ['#e63946', '#ff6b35', '#c8960a', '#06a37f', '#0e7898', '#3b82f6', '#a855f7', '#db2777', '#6b6456'];
+  var HOME_SORTS = [['new', 'Mais recentes'], ['old', 'Mais antigos'], ['progress', 'Maior progresso'], ['progress-asc', 'Menor progresso'], ['name', 'Nome (A–Z)'], ['name-desc', 'Nome (Z–A)'], ['size', 'Mais sleeves'], ['size-asc', 'Menos sleeves']];
   var STEP = 120;
 
   // ── utilidades ──
@@ -36,10 +40,12 @@
 
   // ── estado ──
   var all = [], owned = {}, goals = {}, binders = [], admin = false, loaded = false, mineLoaded = false, user = '';
+  var mode0 = LS.get('mode', 'grid');
   var st = {
     view: 'home', q: '', status: 'all', region: '', cat: '', year: '', sort: 'new', bpage: 0, limit: STEP,
-    mode: LS.get('mode', 'grid'), cols: LS.get('cols', innerWidth < 700 ? 3 : 6), pocket: LS.get('pocket', '9'),
-    quick: LS.get('quick', false), open: LS.get('open', ['__b', 'eras']), sideCollapsed: LS.get('sideCollapsed', false), homeSort: LS.get('homeSort', 'new')
+    mode: ['grid', 'binder', 'table', 'dash'].indexOf(mode0) >= 0 ? mode0 : 'grid', cols: LS.get('cols', innerWidth < 700 ? 3 : 6), pocket: LS.get('pocket', '9'),
+    quick: LS.get('quick', false), focus: LS.get('focus', false), open: LS.get('open', ['__b', 'eras']), sideCollapsed: LS.get('sideCollapsed', false),
+    homeSort: LS.get('homeSort', 'new'), collapsed: LS.get('collapsed', {}), organize: false, picked: null
   };
 
   // ── dados ──
@@ -98,6 +104,7 @@
   }
   function qtyBadge(id) { return owned[id] > 1 ? '<span class="sl-qty">×' + owned[id] + '</span>' : ''; }
   function yearsTxt(m) { return m.y0 == null ? '' : m.y0 === m.y1 ? String(m.y0) : m.y0 + '–' + m.y1; }
+  function groupOf(id) { return GROUPS.filter(function (g) { return g.id === id; })[0]; }
   function seriesOf(group) {
     return Object.keys(seriesMap).filter(function (k) { return seriesMap[k].group === group; }).sort(function (a, b) {
       if (group === 'eras') return ERAS.indexOf(a) - ERAS.indexOf(b);
@@ -121,6 +128,7 @@
     if (k === 'binder') { var b = curBinder(); return b ? binderList(b) : []; }
     return [];
   }
+  function filtered() { return !!(st.q || st.status !== 'all' || st.region || st.cat || st.year); }
   function viewList() {
     var words = norm(st.q).split(/\s+/).filter(Boolean);
     var list = baseList().filter(function (s) {
@@ -138,13 +146,15 @@
   }
 
   // ── navegação ──
-  function go(view, keepHash) {
+  function hashOf(view) { return view === 'home' ? '' : '#' + (view === 'all' ? 'todas' : view.slice(0, 1) + '=' + encodeURIComponent(view.slice(2))); }
+  function go(view) {
     st.view = view; st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = ''; st.bpage = 0; st.limit = STEP;
+    st.organize = false; st.picked = null;
     st.sort = viewKind() === 'binder' ? 'binder' : 'new';
     $('#sl-q').value = '';
     var m = curSeries(); if (m && st.open.indexOf(m.group) < 0) { st.open.push(m.group); LS.set('open', st.open); }
     if (viewKind() === 'binder' && st.open.indexOf('__b') < 0) { st.open.push('__b'); LS.set('open', st.open); }
-    if (!keepHash) { try { history.replaceState(null, '', view === 'home' ? location.pathname + location.search : '#' + (view === 'all' ? 'todas' : view.slice(0, 1) + '=' + encodeURIComponent(view.slice(2)))); } catch (e) { } }
+    try { history.replaceState(history.state, '', location.pathname + location.search + hashOf(view)); } catch (e) { }
     closeSheet(); renderAll(); window.scrollTo({ top: 0 });
   }
   function fromHash() {
@@ -153,6 +163,32 @@
     if (/^s=/.test(h)) return 's:' + h.slice(2);
     if (/^b=/.test(h)) return 'b:' + h.slice(2);
     return 'home';
+  }
+
+  // ── botão voltar (o do topo e o do aparelho): um passo por vez, igual aos Fichários ──
+  // imagem ampliada ou janela aberta → fecha; modo foco → sai; organizar → conclui; série ou fichário → Meus fichários; Meus fichários → MyDeck.
+  function emFoco() { return document.body.classList.contains('fn-focus'); }
+  function temOndeVoltar() { return !!$('#sl-zoom') || !$('#sl-overlay').hidden || emFoco() || st.organize || !isHome(); }
+  function voltarUm() {
+    var z = $('#sl-zoom');
+    if (z) { z.remove(); return true; }
+    if (!$('#sl-overlay').hidden) { closeSheet(); return true; }
+    if (emFoco()) { setFocus(false); return true; }
+    if (st.organize) { finishOrganize(); return true; }
+    if (!isHome()) { go('home'); return true; }
+    return false;
+  }
+  function rotuloVoltar() {
+    var a = $('.fn-back'), txt = emFoco() ? 'Voltar' : !isHome() ? 'Sleeves' : 'MyDeck';
+    var span = $('span', a); if (span.textContent !== txt) span.textContent = txt;
+    var dica = txt === 'MyDeck' ? 'Voltar ao MyDeck' : txt === 'Sleeves' ? 'Voltar aos meus fichários de sleeves' : 'Sair do modo foco';
+    a.title = dica; a.setAttribute('aria-label', dica);
+  }
+  // O voltar do aparelho só chega à página se houver uma entrada a mais no histórico.
+  function armarVoltar() {
+    rotuloVoltar();
+    if (!temOndeVoltar() || (history.state && history.state.slVoltar)) return;
+    try { history.replaceState({ slBase: 1 }, '', location.href); history.pushState({ slVoltar: 1 }, '', location.href); } catch (e) { }
   }
 
   // ── barra lateral ──
@@ -195,6 +231,8 @@
     if (!$('.fn-tsearch', side)) side.innerHTML = sideHtml(); else $('.fn-tree', side).innerHTML = treeHtml();
     applyTreeFilter(side);
     var drawer = $('.fn-drawer'); if (drawer) { $('.fn-tree', drawer).innerHTML = treeHtml(); applyTreeFilter(drawer); }
+    var cur = $('.fn-set.is-cur', side);
+    if (cur && innerWidth >= 1000) { var r = cur.getBoundingClientRect(), sr = side.getBoundingClientRect(); if (r.top < sr.top + 40 || r.bottom > sr.bottom - 40) side.scrollTop += (r.top - sr.top) - sr.height / 3; }
   }
   function applyTreeFilter(root) {
     var inp = $('.fn-tsearch', root); if (!inp) return; var q = norm(inp.value.trim());
@@ -213,6 +251,7 @@
     var c = !!st.sideCollapsed, btn = $('#sl-side-toggle');
     document.body.classList.toggle('fn-side-collapsed', c);
     btn.setAttribute('aria-expanded', String(!c));
+    btn.setAttribute('aria-label', c ? 'Expandir barra lateral' : 'Recolher barra lateral');
     btn.title = c ? 'Mostrar séries e fichários' : 'Recolher barra lateral';
     btn.innerHTML = (c ? '▸' : '◂') + '<span>' + (c ? 'Séries' : 'Recolher') + '</span>';
   }
@@ -220,36 +259,37 @@
     var ov = $('#sl-overlay'); ov.hidden = false; ov.classList.add('is-drawer');
     ov.innerHTML = '<div class="fn-drawer" role="dialog" aria-modal="true" aria-label="Séries e fichários"><div class="fn-sheet-h"><h3>Sleeves</h3><button class="fn-x" type="button" data-close aria-label="Fechar">×</button></div><div class="fn-sheet-b">' + sideHtml() + '</div></div>';
     document.body.style.overflow = 'hidden';
+    var cur = $('.fn-drawer .fn-set.is-cur'), body = $('.fn-drawer .fn-sheet-b'); if (cur && body) body.scrollTop = Math.max(0, cur.offsetTop - body.clientHeight / 3);
   }
 
   // ── topo e destaque ──
   function setTopBtn(ico, code, name) { $('#sl-setbtn-ico').innerHTML = ico; $('#sl-setbtn-code').textContent = code; $('#sl-setbtn-name').textContent = name; }
-  function heroStats(p, unit) {
-    return '<div class="fn-progress" role="progressbar" aria-valuenow="' + p.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + p.pct + '%"></i></div>' +
-      '<div class="fn-stats"><span class="is-active-metric"><b>' + p.have + '</b>/' + p.total + ' ' + unit + '</span>' +
-      (!p.total ? '' : p.have >= p.total ? '<span><b style="color:var(--teal)">Completa!</b></span>' : '<span><b>' + (p.total - p.have) + '</b> faltando</span>') +
-      (p.units > p.have ? '<span><b>' + p.units + '</b> unidades no total</span>' : '') + '</div>';
+  function heroCore(title, sub, p, extra, links) {
+    return '<div class="fn-hero-top"><div><h1>' + title + '</h1><p class="fn-hero-sub">' + sub + '</p></div>' +
+      (loggedIn() && p ? '<div class="fn-hero-right"><div class="fn-pct">' + p.pct + '<small>%</small></div></div>' : '') + '</div>' +
+      (loggedIn() && p ? '<div class="fn-progress" role="progressbar" aria-valuenow="' + p.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + p.pct + '%"></i></div>' +
+        '<div class="fn-stats">' + (p.total ? '<span class="is-active-metric"><b>' + p.have + '</b>/' + p.total + ' sleeves</span>' +
+          (p.have >= p.total ? '<span><b style="color:var(--teal)">' + (viewKind() === 'binder' ? 'Fichário completo' : 'Série completa') + '</b></span>' : '<span><b>' + (p.total - p.have) + '</b> sleeves restantes</span>') +
+          (p.units > p.have ? '<span><b>' + p.units + '</b> unidades no total</span>' : '') : extra || '') + '</div>' : '') +
+      (links ? '<div class="fn-hero-links">' + links + '</div>' : '');
   }
   function renderHero() {
-    var k = viewKind(), h = '';
+    var k = viewKind(), h = '', hero = $('#sl-hero');
+    hero.classList.remove('has-custom-color', 'is-manual-color'); hero.style.removeProperty('--fn-c1'); hero.style.removeProperty('--fn-c2');
     if (k === 'home') {
       // igual aos Fichários: a tela inicial não tem cartão de destaque
       setTopBtn(I('home', 22), 'Sleeves', 'Meus fichários');
     } else if (k === 'all') {
-      var p = prog(approvedList);
-      h = '<div class="fn-hero-top"><div><h1>Todas as sleeves</h1><p class="fn-hero-sub">Catálogo completo · ' + approvedList.length + ' sleeves · ' + Object.keys(seriesMap).length + ' séries</p></div>' +
-        (loggedIn() ? '<div class="fn-hero-right"><div class="fn-pct">' + p.pct + '<small>%</small></div></div>' : '') + '</div>' + (loggedIn() ? heroStats(p, 'sleeves') : '') +
-        '<div class="fn-hero-links"><a href="#" data-act="suggest">' + I('plus', 14) + ' Sugerir sleeve</a></div>';
+      h = heroCore('Todas as sleeves', 'Catálogo completo · ' + approvedList.length + ' sleeves · ' + Object.keys(seriesMap).length + ' séries', prog(approvedList), '',
+        '<a href="#" data-act="suggest">' + I('plus', 14) + ' Sugerir sleeve</a>');
       setTopBtn(I('box', 22), 'Sleeves', 'Todas as sleeves');
     } else if (k === 'series') {
-      var m = curSeries();
-      if (!m) { h = '<div class="fn-hero-top"><div><h1>Série não encontrada</h1><p class="fn-hero-sub">' + (loaded ? 'Escolha outra série na lista.' : 'Carregando…') + '</p></div></div>'; }
+      var m = curSeries(), g = m ? groupOf(m.group) : null;
+      if (!m) h = '<div class="fn-hero-top"><div><h1>Série não encontrada</h1><p class="fn-hero-sub">' + (loaded ? 'Escolha outra série na lista.' : 'Carregando…') + '</p></div></div>';
       else {
-        var ps = prog(m.list), g = GROUPS.filter(function (x) { return x.id === m.group; })[0];
         var regs = REGIONS.concat(Object.keys(m.regions)).filter(function (r, i, a) { return m.regions[r] && a.indexOf(r) === i; });
-        h = '<div class="fn-hero-top"><div><h1>' + esc(m.name) + '</h1><p class="fn-hero-sub">' + esc(g.title) + (yearsTxt(m) ? ' · ' + yearsTxt(m) : '') + ' · ' + plural(m.list.length, 'sleeve') + ' · ' + esc(regs.join(', ')) + '</p></div>' +
-          (loggedIn() ? '<div class="fn-hero-right"><div class="fn-pct">' + ps.pct + '<small>%</small></div></div>' : '') + '</div>' + (loggedIn() ? heroStats(ps, 'sleeves') : '') +
-          '<div class="fn-hero-links"><a href="#" data-act="follow" aria-pressed="' + !!goals[m.name] + '">' + I('star', 14) + ' ' + (goals[m.name] ? 'Seguindo esta série' : 'Seguir série') + '</a><a href="#" data-act="suggest">' + I('plus', 14) + ' Sugerir sleeve</a></div>';
+        h = heroCore(esc(m.name), esc(g.title) + (yearsTxt(m) ? ' · ' + yearsTxt(m) : '') + ' · ' + plural(m.list.length, 'sleeve') + ' · ' + esc(regs.join(', ')), prog(m.list), '',
+          '<a href="#" data-act="follow" aria-pressed="' + !!goals[m.name] + '">' + I('star', 14) + ' ' + (goals[m.name] ? 'Seguindo esta série' : 'Seguir série') + '</a><a href="#" data-act="suggest">' + I('plus', 14) + ' Sugerir sleeve</a>');
       }
       setTopBtn(I(g ? g.ico : 'layers', 22), g ? g.title : 'Série', m ? m.name : '—');
     } else {
@@ -257,14 +297,14 @@
       if (!b) { h = '<div class="fn-hero-top"><div><h1>Fichário</h1><p class="fn-hero-sub">' + (mineLoaded ? 'Este fichário não existe mais ou é de outra conta.' : 'Carregando os seus fichários…') + '</p></div></div>'; setTopBtn(I('book', 22), 'Fichário', '—'); }
       else {
         var pb = prog(binderList(b));
-        h = '<div class="fn-hero-top"><div><h1><span class="h-ico"' + (b.color ? ' style="color:' + b.color + '"' : '') + '>' + I('book', 26) + '</span>' + esc(b.name) + '</h1><p class="fn-hero-sub">Fichário personalizado · ' + plural(pb.total, 'sleeve') + '</p></div>' +
-          '<div class="fn-hero-right"><div class="fn-pct">' + pb.pct + '<small>%</small></div></div></div>' +
-          (pb.total ? heroStats(pb, 'sleeves') : '<div class="fn-stats"><span>Este fichário ainda não tem sleeves. Use “Adicionar sleeves” ou o botão “Guardar em fichário” de qualquer sleeve.</span></div>') +
-          '<div class="fn-hero-links"><a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Editar sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + ' Editar fichário</a></div>';
+        h = heroCore('<span class="h-ico">' + I('book', 26) + '</span>' + esc(b.name), 'Fichário personalizado · ' + plural(pb.total, 'sleeve'), pb,
+          '<span>Este fichário ainda não tem sleeves. Use “Adicionar sleeves” ou o botão “Guardar em fichário” de qualquer sleeve.</span>',
+          '<a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Editar sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + ' Editar fichário</a>');
+        if (b.color) { hero.classList.add('has-custom-color', 'is-manual-color'); hero.style.setProperty('--fn-c1', b.color); hero.style.setProperty('--fn-c2', b.color); }
         setTopBtn(I('book', 22), 'Personalizado', b.name);
       }
     }
-    $('#sl-hero').innerHTML = h;
+    hero.innerHTML = h;
   }
 
   // ── barra de filtros ──
@@ -274,47 +314,119 @@
   function renderControls() {
     var k = viewKind(), bar = $('#sl-bar');
     bar.hidden = k === 'home';
+    applyFocus();
     if (bar.hidden) return;
     var base = baseList(), uniq = function (key) { var m = {}; base.forEach(function (s) { if (s[key] != null && s[key] !== '') m[s[key]] = 1; }); return Object.keys(m); };
     var regs = REGIONS.filter(function (r) { return uniq('region').indexOf(r) >= 0; }), cats = CATS.filter(function (c) { return uniq('category').indexOf(c) >= 0; }), years = uniq('year').sort(function (a, b) { return b - a; });
     opts('#sl-region', regs, 'Todas', st.region); $('#sl-region-w').hidden = regs.length < 2;
     opts('#sl-cat', cats, 'Todas', st.cat); $('#sl-cat-w').hidden = cats.length < 2;
     opts('#sl-year', years, 'Todos', st.year); $('#sl-year-w').hidden = years.length < 2;
-    var so = [['new', 'Mais novas'], ['old', 'Mais antigas'], ['name', 'Nome']];
-    if (k === 'binder') so.unshift(['binder', 'Ordem do fichário']);
+    var so = [['new', 'Ano (mais novas)'], ['old', 'Ano (mais antigas)'], ['name', 'Nome']];
+    if (k === 'binder') so.unshift(['binder', 'Personalizada']);
     $('#sl-sort').innerHTML = so.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === st.sort ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
     $$('[data-status]', bar).forEach(function (b) { b.classList.toggle('is-on', b.dataset.status === st.status); });
     $$('#sl-mode button').forEach(function (b) { b.classList.toggle('is-on', b.dataset.mode === st.mode); });
     $('#sl-cols-grp').hidden = st.mode !== 'grid';
     $('#sl-cols-val').textContent = st.cols;
-    var q = $('#sl-quick'); q.classList.toggle('is-on', !!st.quick); q.setAttribute('aria-pressed', String(!!st.quick));
+    var q = $('#sl-quick'); q.hidden = st.mode === 'dash'; q.classList.toggle('is-on', !!st.quick); q.setAttribute('aria-pressed', String(!!st.quick));
+  }
+
+  // modo foco (só no modo Fichário, em telas a partir de 700 px), como nos Fichários
+  function applyFocus() {
+    var can = !isHome() && st.mode === 'binder' && innerWidth >= 700, on = can && st.focus;
+    document.body.classList.toggle('fn-focus', on);
+    var b = $('#sl-focus');
+    b.hidden = !can; b.classList.toggle('is-on', on);
+    b.innerHTML = on ? I('x', 14) + ' Sair do foco' : I('maximize', 14) + ' Foco';
+    rotuloVoltar();
+  }
+  function setFocus(on) {
+    st.focus = on; LS.set('focus', on); applyFocus(); renderBody(); window.scrollTo({ top: 0 });
+    if (on) toast('Modo foco: pressione Esc ou “Voltar” para sair.');
   }
 
   // ── corpo ──
-  function img(s) { return '<img loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" alt="" data-fb="' + esc(s.name) + '" src="' + esc(s.image_url) + '">'; }
+  function img(s, extra) { return '<img loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" alt="' + esc(extra || '') + '" data-fb="' + esc(s.name) + '" src="' + esc(s.image_url) + '">'; }
+  function ownBtn(s) {
+    var on = !!owned[s.id];
+    return '<div class="fn-vers"><button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-own="' + esc(s.id) + '" aria-pressed="' + on + '" aria-label="' + esc(s.name + (on ? ' (coletada' + (owned[s.id] > 1 ? ', ' + owned[s.id] + ' unidades' : '') + ')' : ' (faltando)')) + '">' +
+      (on ? '✓ Tenho' + (owned[s.id] > 1 ? ' <span class="fn-x2">×' + owned[s.id] + '</span>' : '') : 'Marcar') + '</button></div>';
+  }
   function cardHtml(s) {
     var on = !!owned[s.id];
-    return '<div class="fn-card sl-card is-' + (on ? 'have' : 'miss') + '"><button type="button" class="fn-img" data-open="' + esc(s.id) + '" aria-label="' + esc(s.name) + (on ? ' (coletada)' : ' (faltando)') + '">' + img(s) + '<span class="fn-tick">✓</span>' + qtyBadge(s.id) + '</button>' +
-      '<div class="sl-cap"><b title="' + esc(s.name) + '">' + esc(s.name) + '</b><small>' + (viewKind() === 'series' ? '' : esc(s.series) + ' · ') + (s.year || '') + (s.year ? ' · ' : '') + esc(s.region) + '</small></div>' +
-      '<button type="button" class="sl-own" data-own="' + esc(s.id) + '" aria-pressed="' + on + '">' + (on ? '✓ Tenho' + (owned[s.id] > 1 ? ' ×' + owned[s.id] : '') : 'Marcar') + '</button></div>';
+    return '<article class="fn-card sl-card is-' + (on ? 'have' : 'miss') + '"><button type="button" class="fn-img" data-open="' + esc(s.id) + '" aria-label="Ver ' + esc(s.name) + '">' + img(s, s.name) +
+      '<span class="fn-tick" aria-hidden="true">✓</span>' + qtyBadge(s.id) + '</button>' +
+      '<div class="fn-meta"><span class="fn-name" title="' + esc(s.name) + '">' + esc(s.name) + '</span><span class="sl-year">' + (s.year || '') + '</span></div>' +
+      '<div class="fn-sub"><span>' + esc(viewKind() === 'series' ? s.region : s.series) + '</span><span>' + esc(s.category) + '</span></div>' + ownBtn(s) + '</article>';
   }
   function emptyMsg() {
     if (!loaded) return '<div class="fn-empty">Carregando…</div>';
-    var k = viewKind();
-    if (k === 'binder' && curBinder() && !binderList(curBinder()).length) return '<div class="fn-empty">Este fichário ainda está vazio.<br><br><button type="button" class="fn-chip is-on" data-act="badd">+ Adicionar sleeves</button></div>';
-    return '<div class="fn-empty">Nenhuma sleeve com esses filtros.</div>';
+    if (viewKind() === 'binder' && curBinder() && !binderList(curBinder()).length) return '<div class="fn-empty">Nenhuma sleeve guardada ainda. Toque em “Adicionar sleeves” acima, ou abra qualquer sleeve e use “Guardar em fichário”.</div>';
+    return '<div class="fn-empty">Nenhuma sleeve com esse filtro.</div>';
+  }
+  function moreBtn(n) { return n > st.limit ? '<div class="fn-more"><button class="fn-chip" type="button" data-act="more">Mostrar mais (' + (n - st.limit) + ')</button></div>' : ''; }
+  function secHead(key, title, got, tot) {
+    var c = !!st.collapsed[key];
+    return '<div class="fn-sec' + (c ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec="' + esc(key) + '" aria-expanded="' + !c + '"><span class="fn-sec-ch" aria-hidden="true">' + (c ? '▸' : '▾') + '</span><h2>' + esc(title) + '</h2><span>' + got + '/' + tot + ' sleeves</span><i></i></div>';
   }
   function renderGrid(list) {
     if (!list.length) return emptyMsg();
-    var more = list.length > st.limit;
-    return '<div class="sl-count">' + plural(list.length, 'sleeve') + '</div><div class="fn-grid sl-grid" style="--cols:' + st.cols + '">' + list.slice(0, st.limit).map(cardHtml).join('') + '</div>' +
-      (more ? '<div class="fn-more"><button class="fn-chip" type="button" data-act="more">Mostrar mais (' + (list.length - st.limit) + ')</button></div>' : '');
+    var shown = list.slice(0, st.limit);
+    var grouped = (st.sort === 'new' || st.sort === 'old') && list.some(function (s) { return s.year !== list[0].year; });
+    if (!grouped) return '<div class="fn-grid sl-grid">' + shown.map(cardHtml).join('') + '</div>' + moreBtn(list.length);
+    var order = [], by = {};
+    list.forEach(function (s) { var y = s.year ? String(s.year) : 'Sem ano'; if (!by[y]) { by[y] = { all: [], shown: [] }; order.push(y); } by[y].all.push(s); });
+    shown.forEach(function (s) { by[s.year ? String(s.year) : 'Sem ano'].shown.push(s); });
+    return order.filter(function (y) { return by[y].shown.length; }).map(function (y) {
+      var key = 'y:' + y, g = by[y], p = prog(g.all);
+      return secHead(key, y, p.have, p.total) + (st.collapsed[key] ? '' : '<div class="fn-grid sl-grid">' + g.shown.map(cardHtml).join('') + '</div>');
+    }).join('') + moreBtn(list.length);
+  }
+  function renderTable(list) {
+    if (!list.length) return emptyMsg();
+    return '<div class="fn-tablewrap"><table class="fn-table sl-table"><thead><tr><th class="t-thumb">Imagem</th><th>Sleeve</th>' + (viewKind() === 'series' ? '' : '<th>Série</th>') +
+      '<th>Região</th><th>Categoria</th><th>Ano</th><th>Quantidade</th><th>Coleção</th></tr></thead><tbody>' +
+      list.slice(0, st.limit).map(function (s) {
+        var on = !!owned[s.id];
+        return '<tr class="' + (on ? '' : 't-miss') + '"><td class="t-thumb"><button type="button" class="sl-tthumb" data-open="' + esc(s.id) + '" aria-label="Ver ' + esc(s.name) + '">' + img(s) + '</button></td>' +
+          '<td class="sl-tname"><button type="button" class="t-name-btn" data-open="' + esc(s.id) + '">' + esc(s.name) + '</button></td>' + (viewKind() === 'series' ? '' : '<td>' + esc(s.series) + '</td>') +
+          '<td>' + esc(s.region) + '</td><td>' + esc(s.category) + '</td><td>' + (s.year || '—') + '</td><td>' + (on ? '×' + owned[s.id] : '—') + '</td>' +
+          '<td><button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-own="' + esc(s.id) + '" aria-pressed="' + on + '">' + (on ? '✓ Tenho' : 'Marcar') + '</button></td></tr>';
+      }).join('') + '</tbody></table></div>' + moreBtn(list.length);
+  }
+  function renderDash(list) {
+    if (!list.length) return emptyMsg();
+    var p = prog(list), kpi = function (cls, t, v, sub) { return '<div class="fn-kpi ' + cls + '"><small>' + t + '</small><b>' + esc(v) + '</b><span>' + esc(sub) + '</span></div>'; };
+    var missing = list.filter(function (s) { return !owned[s.id]; }), newestMiss = missing.slice().sort(function (a, b) { return (b.year || 0) - (a.year || 0); });
+    var completed = Object.keys(seriesMap).filter(function (n) { var q = prog(seriesMap[n].list); return q.total && q.have >= q.total; }).length;
+    var html = '<div class="fn-dash"><div class="fn-kpis">' +
+      kpi('k-teal', 'Sleeves que você tem', p.have + ' de ' + p.total, p.pct + '% ' + (viewKind() === 'binder' ? 'do fichário' : viewKind() === 'series' ? 'da série' : 'do catálogo')) +
+      kpi('k-red', 'Faltam', String(p.total - p.have), p.total - p.have ? 'sleeve' + (p.total - p.have === 1 ? '' : 's') + ' para completar' : 'nada: completa!') +
+      kpi('k-gold', 'Unidades na coleção', String(p.units), p.units > p.have ? (p.units - p.have) + ' repetida' + (p.units - p.have === 1 ? '' : 's') : 'nenhuma repetida') +
+      (viewKind() === 'all' ? kpi('k-blue', 'Séries completas', completed + ' de ' + Object.keys(seriesMap).length, 'séries com todas as sleeves') :
+        newestMiss[0] ? kpi('k-blue', 'Mais nova que falta', newestMiss[0].name, (newestMiss[0].year || '') + ' · ' + newestMiss[0].region) : '') + '</div>';
+    function bars(title, key, orderList) {
+      var g = {}; list.forEach(function (s) { var v = s[key] == null ? '—' : String(s[key]); g[v] = g[v] || { got: 0, tot: 0 }; g[v].tot++; if (owned[s.id]) g[v].got++; });
+      var keys = Object.keys(g); if (keys.length < 2) return '';
+      keys.sort(orderList ? function (a, b) { return orderList(a, b, g); } : function (a, b) { return g[b].tot - g[a].tot || byName(a, b); });
+      return '<h3>' + title + '</h3><div>' + keys.map(function (k) {
+        var pc = g[k].tot ? Math.round(g[k].got / g[k].tot * 100) : 0;
+        return '<div class="fn-rrow"><span>' + esc(k) + '</span><div class="bar"><i style="width:' + pc + '%"></i></div><span class="num">' + g[k].got + '/' + g[k].tot + '</span></div>';
+      }).join('') + '</div>';
+    }
+    html += bars('Por região', 'region') + bars('Por categoria', 'category') + (viewKind() === 'series' ? '' : bars('Por série', 'series')) + bars('Por ano', 'year', function (a, b) { return b.localeCompare(a); });
+    var top = newestMiss.slice(0, 8);
+    if (top.length) html += '<h3>Mais novas que faltam</h3><div class="fn-toplist">' + top.map(function (s) {
+      return '<button type="button" class="fn-topitem" data-open="' + esc(s.id) + '">' + img(s) + '<span class="tx"><b>' + esc(s.name) + '</b><small>' + esc(s.series) + ' · ' + (s.year || '') + ' · ' + esc(s.region) + '</small></span></button>';
+    }).join('') + '</div>';
+    return html + '</div>';
   }
   function pocketCfg() { return POCKETS.filter(function (p) { return p.id === String(st.pocket); })[0] || POCKETS[1]; }
+  function canOrganize() { return viewKind() === 'binder' && !!curBinder() && binderList(curBinder()).length > 1; }
   function renderBinderView(list) {
-    var P = pocketCfg(), per = P.per, isB = viewKind() === 'binder' && !!curBinder();
+    var P = pocketCfg(), per = P.per, isB = viewKind() === 'binder' && !!curBinder(), org = st.organize && isB;
     if (!list.length && !isB) return emptyMsg();
-    var pages = Math.max(1, Math.ceil((list.length + (isB ? 1 : 0)) / per)), two = innerWidth >= 700, step = two ? 2 : 1;
+    var pages = Math.max(1, Math.ceil((list.length + (isB && !org ? 1 : 0)) / per)), two = innerWidth >= 700, step = two ? 2 : 1;
     if (st.bpage >= pages) st.bpage = Math.max(0, pages - 1);
     st.bpage -= st.bpage % step;
     var p0 = st.bpage;
@@ -322,113 +434,210 @@
       if (i >= pages) return '<div></div>';
       var chunk = list.slice(i * per, i * per + per), cells = [];
       for (var j = 0; j < per; j++) {
-        var s = chunk[j];
+        var s = chunk[j], n = i * per + j + 1;
         if (s) {
-          var on = !!owned[s.id];
-          cells.push('<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + '" data-open="' + esc(s.id) + '" aria-label="' + esc(s.name) + (on ? ' (coletada)' : ' (faltando)') + '">' + img(s) +
-            '<span class="fn-slotn">' + (i * per + j + 1) + '</span><span class="fn-tick">✓</span>' + qtyBadge(s.id) + '</button>');
+          var on = !!owned[s.id], act = org ? ' data-ok="' + esc(s.id) + '" aria-pressed="' + (st.picked === s.id) + '"' : ' data-open="' + esc(s.id) + '"';
+          cells.push('<button type="button" class="fn-pocket is-' + (on ? 'have' : 'miss') + (org && st.picked === s.id ? ' is-picked' : '') + '"' + act + ' aria-label="' + esc(s.name) + (on ? ' (coletada)' : ' (faltando)') + '">' + img(s) +
+            '<span class="fn-slotn">' + n + '</span><span class="fn-tick">✓</span>' + qtyBadge(s.id) + '</button>');
+        } else if (org) {
+          cells.push('<button type="button" class="fn-pocket is-empty" data-oend="1" aria-label="Mover para o fim"><span class="fn-slotn">' + n + '</span></button>');
         } else if (isB) {
-          cells.push('<button type="button" class="fn-pocket is-empty" data-act="badd" aria-label="Adicionar sleeve"><span class="fn-slotn">' + (i * per + j + 1) + '</span><span aria-hidden="true">+</span></button>');
-        } else cells.push('<div class="fn-pocket is-empty is-placeholder" aria-hidden="true"><span class="fn-slotn">' + (i * per + j + 1) + '</span></div>');
+          cells.push('<button type="button" class="fn-pocket is-empty" data-act="badd" aria-label="Adicionar sleeve"><span class="fn-slotn">' + n + '</span><span aria-hidden="true">+</span></button>');
+        } else cells.push('<div class="fn-pocket is-empty is-placeholder" aria-hidden="true"><span class="fn-slotn">' + n + '</span></div>');
       }
       return '<div class="fn-page"><div class="fn-page-lbl">Página ' + (i + 1) + '</div><div class="fn-pocket-grid" style="--pc:' + P.cols + '">' + cells.join('') + '</div></div>';
     }
     var lbl = two ? 'Páginas ' + (p0 + 1) + (p0 + 2 <= pages ? '–' + (p0 + 2) : '') + ' de ' + pages : 'Página ' + (p0 + 1) + ' de ' + pages;
+    var orderBtns = canOrganize() ? '<button type="button" class="fn-org' + (org ? ' is-on' : '') + '" data-act="organize" aria-pressed="' + org + '">' + (org ? '✓ Concluir' : '⇄ Organizar') + '</button>' : '';
     return '<div class="fn-binder-nav"><button type="button" data-bnav="-1"' + (p0 <= 0 ? ' disabled' : '') + '>‹ Anterior</button><span class="fn-binder-pg">' + lbl + '</span>' +
-      '<button type="button" data-bnav="1"' + (p0 + step >= pages ? ' disabled' : '') + '>Próxima ›</button>' +
+      '<button type="button" data-bnav="1"' + (p0 + step >= pages ? ' disabled' : '') + '>Próxima ›</button>' + orderBtns +
       '<div class="fn-seg fn-seg-soft" role="group" aria-label="Bolsos por página">' + POCKETS.map(function (p) { return '<button type="button" data-pocket="' + p.id + '" class="' + (p.id === P.id ? 'is-on' : '') + '">' + p.label + '</button>'; }).join('') + '</div></div>' +
-      '<div class="fn-spread" style="--pr:' + Math.ceil(per / P.cols) + '">' + page(p0) + (two ? page(p0 + 1) : '') + '</div>';
+      (org ? '<p class="fn-note sl-orgnote">Toque numa sleeve e depois no bolso para onde ela deve ir. Toque em “✓ Concluir” para salvar.</p>' : '') +
+      '<div class="fn-spread' + (org ? ' is-organizing' : '') + '" style="--pr:' + Math.ceil(per / P.cols) + '">' + page(p0) + (two ? page(p0 + 1) : '') + '</div>';
   }
 
   // tela inicial
-  function homeTile(go, ico, title, sub, p, b, act) {
-    return '<button type="button" class="fn-hcard' + bCls(b) + '"' + bColors(b) + (act ? ' data-act="' + act + '"' : ' data-go="' + esc(go) + '"') + '><span class="em">' + ico + '</span><span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>' +
+  function homeTile(go, ico, title, sub, p, b) {
+    return '<button type="button" class="fn-hcard' + bCls(b) + '"' + bColors(b) + ' data-go="' + esc(go) + '"><span class="em">' + ico + '</span><span class="tx"><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></span>' +
       (p ? '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span><div class="mini"><i style="width:' + p.pct + '%"></i></div>' : '') + '</button>';
   }
   function seriesTile(n) {
-    var m = seriesMap[n], p = prog(m.list), g = GROUPS.filter(function (x) { return x.id === m.group; })[0];
+    var m = seriesMap[n], p = prog(m.list), g = groupOf(m.group);
     return homeTile('s:' + n, I(g.ico, 24), n, p.have + '/' + p.total + ' sleeves' + (yearsTxt(m) ? ' · ' + yearsTxt(m) : ''), p);
+  }
+  function homeSub(key, title, items, count, unit) {
+    var c = !!st.collapsed[key];
+    return '<div class="fn-sec fn-home-subsec' + (c ? ' is-collapsed' : '') + '" role="button" tabindex="0" data-sec="' + esc(key) + '" aria-expanded="' + !c + '"><span class="fn-sec-ch" aria-hidden="true">' + (c ? '▸' : '▾') + '</span>' +
+      '<h3>' + esc(title) + '</h3><span>' + plural(count, unit) + '</span><i></i></div>' + (c ? '' : '<div class="fn-home-grid">' + items + '</div>');
+  }
+  function sortItems(list, nameOf, pOf, tsOf) {
+    var m = st.homeSort;
+    return list.slice().sort(function (a, b) {
+      var na = nameOf(a), nb = nameOf(b), pa = pOf(a), pb = pOf(b);
+      if (m === 'name') return byName(na, nb);
+      if (m === 'name-desc') return byName(nb, na);
+      if (m === 'progress') return (pb.pct - pa.pct) || byName(na, nb);
+      if (m === 'progress-asc') return (pa.pct - pb.pct) || byName(na, nb);
+      if (m === 'size') return (pb.total - pa.total) || byName(na, nb);
+      if (m === 'size-asc') return (pa.total - pb.total) || byName(na, nb);
+      var d = String(tsOf(b)).localeCompare(String(tsOf(a)));
+      return (m === 'old' ? -d : d) || byName(na, nb);
+    });
   }
   function renderHome() {
     if (!loaded) return '<div class="fn-empty">Carregando o catálogo…</div>';
-    var out = '';
-    if (!loggedIn()) {
-      out += '<div class="fn-empty">Entre no MyDeck para marcar as suas sleeves, seguir séries e montar fichários. <a href="./">Entrar</a></div>';
-    } else {
-      var bs = binders.map(function (b) { return { b: b, p: prog(binderList(b)) }; });
-      bs.sort(st.homeSort === 'name' ? function (x, y) { return byName(x.b.name, y.b.name); }
-        : st.homeSort === 'progress' ? function (x, y) { return (y.p.pct - x.p.pct) || byName(x.b.name, y.b.name); }
-          : function (x, y) { return String(y.b.created_at).localeCompare(String(x.b.created_at)); });
-      out += '<div class="sl-home-head"><h2 class="fn-home-h">Personalizados</h2><label class="sl-home-sort">Ordenar:<select id="sl-home-sort" aria-label="Ordenar fichários">' +
-        [['new', 'Mais recentes'], ['progress', 'Maior progresso'], ['name', 'Nome (A–Z)']].map(function (o) { return '<option value="' + o[0] + '"' + (st.homeSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
-      out += '<div class="fn-home-grid">' + bs.map(function (x) { return homeTile('b:' + x.b.id, I('book', 24), x.b.name, plural(x.p.total, 'sleeve') + ' · Fichário personalizado', x.p, x.b); }).join('') +
-        '<button type="button" class="fn-hcard is-hint sl-hint" data-act="bnew"><span class="em">' + I('plus', 24) + '</span><span class="tx"><b>Novo fichário</b><small>Junte sleeves de qualquer série, do jeito que quiser.</small></span></button></div>';
-      var gl = Object.keys(goals).filter(function (n) { return seriesMap[n]; }).sort(byName);
-      if (gl.length) out += '<h2 class="fn-home-h">Séries que sigo</h2><div class="fn-home-grid">' + gl.map(seriesTile).join('') + '</div>';
-    }
+    if (!loggedIn()) return '<div class="fn-empty">Entre no MyDeck para ver e montar os seus fichários de sleeves. <a href="./">Entrar</a></div>';
+    var out = '<div class="sl-home-head"><h2 class="fn-home-h">Personalizados</h2><label class="sl-home-sort">Ordenar:<select id="sl-home-sort" aria-label="Ordenar fichários">' +
+      HOME_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (st.homeSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
+    var bs = sortItems(binders, function (b) { return b.name; }, function (b) { return prog(binderList(b)); }, function (b) { return b.created_at || ''; });
+    out += homeSub('__home_b', 'Fichários', bs.map(function (b) { var p = prog(binderList(b)); return homeTile('b:' + b.id, I('book', 24), b.name, plural(p.total, 'sleeve') + ' · Fichário personalizado', p, b); }).join('') +
+      '<button type="button" class="fn-hcard is-hint sl-hint" data-act="bnew"><span class="em">' + I('plus', 24) + '</span><span class="tx"><b>Novo fichário</b><small>Junte sleeves de qualquer série, do jeito que quiser.</small></span></button>', binders.length, 'fichário');
+    var gl = sortItems(Object.keys(goals).filter(function (n) { return seriesMap[n]; }), function (n) { return n; }, function (n) { return prog(seriesMap[n].list); }, function () { return ''; });
+    out += homeSub('__home_g', 'Séries que sigo', gl.map(seriesTile).join('') ||
+      '<div class="fn-hcard is-hint"><span class="em">' + I('star', 24) + '</span><span class="tx"><b>Seguir uma série</b><small>Abra uma série e toque em “Seguir série”: ela aparece aqui.</small></span></div>', gl.length, 'série');
+    // Séries em andamento (só as que já têm alguma sleeve marcada)
     var started = Object.keys(seriesMap).filter(function (n) { return !goals[n] && prog(seriesMap[n].list).have > 0; })
       .sort(function (a, b) { return prog(seriesMap[b].list).pct - prog(seriesMap[a].list).pct; }).slice(0, 9);
     if (started.length) out += '<h2 class="fn-home-h">Séries em andamento</h2><div class="fn-home-grid">' + started.map(seriesTile).join('') + '</div>';
-    out += pendingHtml();
-    return out;
+    return out + pendingHtml();
   }
   function pendingHtml() {
     var list = all.filter(function (s) { return s.status === 'pending' && (admin || (loggedIn() && s.submitted_by === uid())); });
     if (!list.length) return '';
-    return '<section class="sl-pending"><h3>' + (admin ? 'Sugestões para aprovar (' : 'Suas sugestões esperando aprovação (') + list.length + ')</h3><div class="fn-grid sl-grid" style="--cols:' + Math.min(st.cols, 6) + '">' +
+    return '<section class="sl-pending"><h3>' + (admin ? 'Sugestões para aprovar (' : 'Suas sugestões esperando aprovação (') + list.length + ')</h3><div class="fn-grid sl-grid">' +
       list.map(function (s) {
-        return '<div class="fn-card sl-card"><button type="button" class="fn-img" data-zoom="' + esc(s.id) + '" aria-label="Ampliar ' + esc(s.name) + '">' + img(s) + '</button>' +
-          '<div class="sl-cap"><b>' + esc(s.name) + '</b><small>' + esc(s.series) + (s.year ? ' · ' + s.year : '') + ' · ' + esc(s.region) + ' · ' + esc(s.category) + '</small></div>' +
-          '<div class="sl-row">' + (admin ? '<button type="button" class="fn-chip is-on" data-approve="' + esc(s.id) + '">Aprovar</button>' : '') + '<button type="button" class="fn-chip" data-reject="' + esc(s.id) + '">' + (admin ? 'Recusar' : 'Cancelar') + '</button></div></div>';
+        return '<article class="fn-card sl-card"><button type="button" class="fn-img" data-zoom="' + esc(s.id) + '" aria-label="Ampliar ' + esc(s.name) + '">' + img(s) + '</button>' +
+          '<div class="fn-meta"><span class="fn-name" title="' + esc(s.name) + '">' + esc(s.name) + '</span><span class="sl-year">' + (s.year || '') + '</span></div>' +
+          '<div class="fn-sub"><span>' + esc(s.series) + '</span><span>' + esc(s.region) + '</span></div>' +
+          '<div class="fn-vers">' + (admin ? '<button type="button" class="fn-ver is-on" data-approve="' + esc(s.id) + '">Aprovar</button>' : '') + '<button type="button" class="fn-ver" data-reject="' + esc(s.id) + '">' + (admin ? 'Recusar' : 'Cancelar') + '</button></div></article>';
       }).join('') + '</div></section>';
   }
   function renderBody() {
     var body = $('#sl-body');
+    document.documentElement.style.setProperty('--cols', st.cols);
     if (isHome()) { body.innerHTML = renderHome(); return; }
-    var list = viewList();
-    body.innerHTML = st.mode === 'binder' ? renderBinderView(list) : renderGrid(list);
+    var list = st.organize ? baseList() : viewList();
+    body.innerHTML = st.mode === 'binder' ? renderBinderView(list) : st.mode === 'table' ? renderTable(list) : st.mode === 'dash' ? renderDash(list) : renderGrid(list);
   }
-  function renderAll() { renderHero(); renderControls(); renderBody(); renderSide(); }
+  function renderAll() { banner(); renderHero(); renderControls(); renderBody(); renderSide(); rotuloVoltar(); }
+  function banner() {
+    if (!loaded && !mineLoaded) return;
+    showBanner(loggedIn() ? '' : 'Você ainda não entrou. <a href="./">Entre no MyDeck</a> e volte aqui para ver e marcar as suas sleeves.');
+    var u = $('#sl-user'); try { var cu = currentUser; u.textContent = cu ? ((cu.user_metadata && (cu.user_metadata.name || cu.user_metadata.full_name)) || (cu.email || '').split('@')[0]) : ''; } catch (e) { }
+  }
+  function showBanner(html) { var b = $('#sl-banner'); b.innerHTML = html; b.hidden = !html; }
 
   // ── janelas ──
   function sheet(title, html, cls) {
+    var z = $('#sl-zoom'); if (z) z.remove();
     var ov = $('#sl-overlay'); ov.classList.remove('is-drawer');
     ov.innerHTML = '<div class="fn-sheet' + (cls ? ' ' + cls : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><div class="fn-sheet-h"><h3>' + esc(title) + '</h3><button class="fn-x" type="button" data-close aria-label="Fechar">×</button></div><div class="fn-sheet-b">' + html + '</div></div>';
     ov.hidden = false; document.body.style.overflow = 'hidden';
   }
   function closeSheet() { var ov = $('#sl-overlay'); ov.hidden = true; ov.innerHTML = ''; ov.classList.remove('is-drawer'); document.body.style.overflow = ''; detailId = null; }
 
-  // detalhe da sleeve
+  // detalhe da sleeve (mesmo formato do detalhe da carta nos Fichários)
   var detailId = null;
   function openDetail(id) {
     var s = byId[id]; if (!s) return;
     detailId = id;
     var on = !!owned[id], qty = owned[id] || 0, cb = curBinder(), inCur = !!(cb && (cb.sleeve_ids || []).indexOf(id) >= 0);
-    var others = binders.filter(function (b) { return b !== cb || !inCur; });
-    sheet(s.name, '<div class="sl-detail"><button type="button" class="sl-zoombtn" data-bigimg="' + esc(id) + '" aria-label="Ampliar imagem" title="Ampliar">' +
-      '<img class="sl-big" referrerpolicy="no-referrer" alt="' + esc(s.name) + '" src="' + esc(s.image_url) + '"><span class="sl-zoomhint">' + (I('maximize', 14) || '⤢') + '</span></button>' +
-      '<div class="sl-dinfo"><div class="sl-note"><a href="#" data-go="s:' + esc(s.series) + '">' + esc(s.series) + '</a>' + (s.year ? ' · ' + s.year : '') + ' · ' + esc(s.region) + ' · ' + esc(s.category) + '</div>' +
-      (on ? '<div class="sl-ownrow"><button type="button" class="sl-own sl-own-big" data-own="' + esc(id) + '" aria-pressed="true" title="Toque para desmarcar">✓ Eu tenho</button>' +
-        '<div class="fn-step sl-qtystep" role="group" aria-label="Quantidade"><button type="button" data-qty="-1" aria-label="Diminuir quantidade">–</button><span aria-live="polite">' + qty + '</span><button type="button" data-qty="1" aria-label="Aumentar quantidade">+</button></div></div>' +
-        '<div class="sl-note">' + (qty === 1 ? '1 unidade' : qty + ' unidades') + ' na sua coleção.</div>'
-        : '<button type="button" class="sl-own sl-own-big" data-own="' + esc(id) + '" aria-pressed="false">Marcar como minha</button>') +
-      (inCur ? '<button type="button" class="fn-chip sl-danger sl-rmcur" data-bput="' + esc(cb.id) + '">' + (I('trash', 14) || '') + ' Remover deste fichário</button>' : '') +
-      (loggedIn() ? '<div class="sl-dsec"><b>' + (inCur ? 'Guardar também em' : 'Guardar em fichário') + '</b><div class="sl-row">' + others.map(function (b) {
-        var inThis = (b.sleeve_ids || []).indexOf(id) >= 0;
-        return '<button type="button" class="fn-chip' + (inThis ? ' is-on' : '') + '" data-bput="' + esc(b.id) + '" aria-pressed="' + inThis + '">' + (inThis ? '✓ ' : '+ ') + esc(b.name) + '</button>';
-      }).join('') + '<button type="button" class="fn-chip" data-act="bnew" data-with="' + esc(id) + '">+ Novo fichário</button></div></div>' : '') +
-      '</div></div>', 'sl-dsheet');
+    var html = '<div class="fn-detail">' +
+      '<div class="fn-detail-top"><button type="button" class="fn-detail-img sl-detail-img" data-bigimg="' + esc(id) + '" aria-label="Ampliar a sleeve">' + img(s, s.name) + '</button>' +
+      '<div class="fn-detail-info"><h4>' + esc(s.name) + '</h4><p>' + esc(s.category) + ' · ' + esc(s.region) + (s.year ? ' · ' + s.year : '') + '<br>Série: <a href="#" data-go="s:' + esc(s.series) + '"><b>' + esc(s.series) + '</b></a>' +
+      (inCur ? '<br>Fichário: <b>' + esc(cb.name) + '</b>' : '') + '</p></div></div>' +
+      '<div class="fn-vblocks"><div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + (on ? '✓' : '—') + '</b>' + (on ? 'Na sua coleção' : 'Você ainda não tem') + '</span>' +
+      '<span class="fn-q"><button type="button" data-qty="-1" aria-label="Menos uma unidade"' + (on ? '' : ' disabled') + '>−</button><output aria-live="polite">' + qty + '</output><button type="button" data-qty="1" aria-label="Mais uma unidade">+</button></span></div></div></div>';
+    if (loggedIn()) {
+      html += '<div class="fn-dexact">' +
+        '<button type="button" class="fn-btn is-alt" data-act="followdetail" data-series="' + esc(s.series) + '">' + I('star', 14) + ' ' + (goals[s.series] ? 'Seguindo a série' : 'Seguir a série') + '</button>' +
+        (inCur ? '<button type="button" class="fn-btn is-alt sl-rm" data-bput="' + esc(cb.id) + '">' + I('trash', 14) + ' Remover de “' + esc(cb.name) + '”</button>' : '') +
+        '<button type="button" class="fn-btn is-alt" data-act="member">' + I('folder', 14) + ' ' + 'Guardar em fichário…' + '</button></div>';
+    }
+    var ov = $('#sl-overlay');
+    if (!ov.hidden && $('.fn-sheet-detail', ov)) { $('.fn-sheet-b', ov).innerHTML = html; $('.fn-sheet-h h3', ov).textContent = s.name; detailId = id; return; }
+    sheet(s.name, html, 'fn-sheet-detail sl-dsheet'); detailId = id;
+  }
+  function openMember(id) {
+    var s = byId[id]; if (!s) return;
+    detailId = id;
+    sheet('Guardar em fichário', '<p class="fn-note">' + esc(s.name) + '</p><div class="fn-acts">' + binders.map(function (b) {
+      var inThis = (b.sleeve_ids || []).indexOf(id) >= 0;
+      return '<button type="button" class="fn-act' + bCls(b) + '"' + bColors(b) + ' data-bput="' + esc(b.id) + '" aria-pressed="' + inThis + '"><span class="em">' + (inThis ? I('check', 20) : I('book', 20)) + '</span><span><b>' + esc(b.name) + '</b><small>' + (inThis ? 'Já está aqui — toque para tirar' : plural(binderList(b).length, 'sleeve')) + '</small></span></button>';
+    }).join('') + '<button type="button" class="fn-act" data-act="bnew" data-with="' + esc(id) + '"><span class="em">' + I('plus', 20) + '</span><span><b>Novo fichário</b><small>Cria um fichário já com esta sleeve</small></span></button>' +
+      '<button type="button" class="fn-act" data-open="' + esc(id) + '"><span class="em">‹</span><span><b>Voltar à sleeve</b></span></button></div>');
+    detailId = id;
   }
   function bigImage(id) {
     var s = byId[id]; if (!s) return;
     var z = document.createElement('div'); z.id = 'sl-zoom'; z.tabIndex = -1; z.setAttribute('role', 'dialog'); z.setAttribute('aria-label', 'Imagem ampliada de ' + s.name);
     z.innerHTML = '<img referrerpolicy="no-referrer" alt="' + esc(s.name) + '" src="' + esc(s.image_url) + '"><button type="button" class="fn-x" aria-label="Fechar">×</button>';
-    z.addEventListener('click', function () { z.remove(); });
-    document.body.appendChild(z); z.focus();
+    z.addEventListener('click', function () { z.remove(); rotuloVoltar(); });
+    document.body.appendChild(z); z.focus(); armarVoltar();
   }
-  function zoom(id) {
-    var s = byId[id]; if (!s) return;
-    sheet(s.name, '<img class="sl-big" referrerpolicy="no-referrer" alt="' + esc(s.name) + '" src="' + esc(s.image_url) + '"><div class="sl-note">' + esc(s.series) + (s.year ? ' · ' + s.year : '') + ' · ' + esc(s.region) + ' · ' + esc(s.category) + '</div>');
+  function zoom(id) { bigImage(id); }
+
+  // ferramentas (engrenagem), como nos Fichários
+  function openTools() {
+    var list = viewList(), miss = list.filter(function (s) { return !owned[s.id]; }).length, have = list.length - miss, k = viewKind(), m = curSeries(), b = curBinder();
+    var act = function (a, ico, t, sub, dis) { return '<button type="button" class="fn-act" data-act="' + a + '"' + (dis ? ' disabled' : '') + '><span class="em">' + I(ico, 20) + '</span><span><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
+    sheet('Ferramentas', '<div class="fn-acts">' +
+      act('bulkon', 'check', 'Marcar várias de uma vez', 'Marca como suas as ' + plural(miss, 'sleeve visível', 'sleeves visíveis') + ' que faltam' + (filtered() ? ' (com os filtros atuais)' : ''), !miss || !loggedIn()) +
+      act('bulkoff', 'x', 'Desmarcar várias de uma vez', 'Desmarca as ' + plural(have, 'sleeve visível', 'sleeves visíveis') + ' que você tem' + (filtered() ? ' (com os filtros atuais)' : ''), !have || !loggedIn()) +
+      act('copy', 'clipboard', 'Copiar lista (texto)', plural(list.length, 'sleeve') + ' como estão na tela, com ✅ e ❌, pronto para colar', !list.length) +
+      (k === 'series' && m ? act('follow', 'star', goals[m.name] ? 'Deixar de seguir a série' : 'Seguir a série', goals[m.name] ? 'Tira a série de “Séries que sigo”' : 'A série aparece em “Séries que sigo”, na tela inicial', !loggedIn()) : '') +
+      (k === 'binder' && b ? act('badd', 'plus', binderList(b).length ? 'Editar sleeves' : 'Adicionar sleeves', 'Escolher as sleeves deste fichário em qualquer série') +
+        act('organize', 'repeat', 'Organizar', 'Mudar a ordem das sleeves nas páginas do fichário', !canOrganize()) +
+        act('bedit', 'settings', 'Nome / cor / excluir', 'Renomear, mudar a cor ou excluir este fichário') : '') +
+      act('suggest', 'plus', 'Sugerir sleeve', 'Envia uma sleeve que falta no catálogo (aparece depois da aprovação)', !loggedIn()) +
+      '</div>');
+  }
+  async function bulk(on) {
+    if (!loggedIn()) return;
+    var ids = viewList().filter(function (s) { return on ? !owned[s.id] : owned[s.id]; }).map(function (s) { return s.id; });
+    if (!ids.length) return;
+    if (!confirm((on ? 'Marcar ' : 'Desmarcar ') + plural(ids.length, 'sleeve') + '?' + (on ? '' : ' As quantidades dessas sleeves também são apagadas.'))) return;
+    closeSheet();
+    ids.forEach(function (id) { if (on) owned[id] = 1; else delete owned[id]; });
+    renderAll();
+    var ok = true;
+    for (var i = 0; i < ids.length && ok; i += 200) {
+      var part = ids.slice(i, i + 200);
+      var r = on ? await sbClient.from('user_sleeves').insert(part.map(function (id) { return { user_id: uid(), sleeve_id: id, qty: 1 }; }))
+        : await sbClient.from('user_sleeves').delete().eq('user_id', uid()).in('sleeve_id', part);
+      if (r.error) { console.error('[sleeves]', r.error); ok = false; }
+    }
+    if (!ok) { await loadMine(); renderAll(); toast('Não foi possível salvar tudo. Recarreguei a sua coleção.'); return; }
+    toast((on ? 'Marcadas: ' : 'Desmarcadas: ') + plural(ids.length, 'sleeve') + '.');
+  }
+  function copyList() {
+    var list = viewList(), title = viewKind() === 'series' ? curSeries().name : viewKind() === 'binder' ? curBinder().name : 'Todas as sleeves';
+    var txt = title + ' — ' + prog(list).have + '/' + list.length + '\n' + list.map(function (s) { return (owned[s.id] ? '✅ ' : '❌ ') + s.name + (s.year ? ' (' + s.year + ')' : '') + (owned[s.id] > 1 ? ' ×' + owned[s.id] : ''); }).join('\n');
+    var done = function () { closeSheet(); toast('Lista copiada.'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
+    else { fallbackCopy(txt); done(); }
+  }
+  function fallbackCopy(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { } a.remove(); }
+
+  // organizar a ordem do fichário personalizado
+  function startOrganize() {
+    if (!canOrganize()) return;
+    if (st.mode !== 'binder') { st.mode = 'binder'; LS.set('mode', 'binder'); }
+    st.organize = true; st.picked = null; st.sort = 'binder'; st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = ''; $('#sl-q').value = '';
+    closeSheet(); renderControls(); renderBody(); armarVoltar();
+  }
+  var orderDirty = false;
+  function finishOrganize() {
+    st.organize = false; st.picked = null; renderBody(); rotuloVoltar();
+    if (orderDirty) { orderDirty = false; var b = curBinder(); if (b) saveIds(b, b.sleeve_ids.slice(), 'Ordem salva.'); }
+  }
+  function moveTo(id, target) {
+    var b = curBinder(); if (!b) return;
+    var ids = (b.sleeve_ids || []).filter(function (x) { return byId[x]; }), from = ids.indexOf(id), tIdx = target == null ? -1 : ids.indexOf(target);
+    if (from < 0) return;
+    ids.splice(from, 1);
+    if (tIdx < 0) ids.push(id); else ids.splice(tIdx, 0, id); // ocupa o lugar do bolso tocado
+    b.sleeve_ids = ids; orderDirty = true; st.picked = null; renderBody();
   }
 
   // fichários personalizados
@@ -442,7 +651,7 @@
     sheet(b ? 'Editar fichário' : 'Novo fichário', '<form class="sl-form" id="sl-bform" autocomplete="off">' +
       '<label>Nome<input name="name" required maxlength="60" value="' + esc(b ? b.name : '') + '" placeholder="Ex.: Minhas Eevee, Pokémon Center 2024…"></label>' +
       '<label>Cor</label>' + colorPicker(color) +
-      '<div class="sl-row"><button type="submit" class="fn-chip is-on">' + (b ? 'Salvar' : 'Criar fichário') + '</button>' + (b ? '<button type="button" class="fn-chip sl-danger" data-act="bdel">Apagar fichário</button>' : '') + '</div></form>');
+      '<div class="sl-row"><button type="submit" class="fn-btn">' + (b ? 'Salvar' : 'Criar fichário') + '</button>' + (b ? '<button type="button" class="fn-btn is-alt sl-danger" data-act="bdel">' + I('trash', 14) + ' Excluir fichário</button>' : '') + '</div></form>');
     var form = $('#sl-bform');
     form.addEventListener('click', function (e) {
       var c = e.target.closest('[data-color]'); if (!c) return;
@@ -462,10 +671,10 @@
     setTimeout(function () { form.name.focus(); }, 50);
   }
   async function deleteBinder(b) {
-    if (!confirm('Apagar o fichário “' + b.name + '”? As sleeves continuam marcadas na sua coleção.')) return;
+    if (!confirm('Excluir o fichário “' + b.name + '”? As sleeves continuam marcadas na sua coleção.')) return;
     var r = await sbClient.from('sleeve_binders').delete().eq('id', b.id).select('id');
-    if (r.error || !r.data || !r.data.length) { toast('Não foi possível apagar.'); return; }
-    binders = binders.filter(function (x) { return x !== b; }); toast('Fichário apagado.'); go('home');
+    if (r.error || !r.data || !r.data.length) { toast('Não foi possível excluir.'); return; }
+    binders = binders.filter(function (x) { return x !== b; }); toast('Fichário excluído.'); go('home');
   }
   async function saveIds(b, ids, msg) {
     var old = b.sleeve_ids; b.sleeve_ids = ids; renderAll();
@@ -474,11 +683,12 @@
     if (msg) toast(msg); return true;
   }
   async function toggleInBinder(bid, id) {
-    var b = binderOf(bid); if (!b) return;
-    var ids = (b.sleeve_ids || []).slice(), i = ids.indexOf(id);
+    var b = binderOf(bid); if (!b || !id) return;
+    var ids = (b.sleeve_ids || []).slice(), i = ids.indexOf(id), member = !$('#sl-overlay .fn-sheet-detail');
     if (i >= 0) ids.splice(i, 1); else ids.push(id);
     var ok = await saveIds(b, ids, i >= 0 ? 'Removida de “' + b.name + '”.' : 'Guardada em “' + b.name + '”.');
-    if (ok && detailId === id) openDetail(id);
+    if (!ok) return;
+    if (member) openMember(id); else openDetail(id);
   }
   // escolher sleeves para o fichário aberto
   var pick = null;
@@ -488,7 +698,7 @@
     sheet((b.sleeve_ids && b.sleeve_ids.length ? 'Editar sleeves de “' : 'Adicionar sleeves a “') + b.name + '”', '<div class="sl-pick-bar"><input class="fn-tsearch" id="sl-pq" type="search" placeholder="Buscar sleeve…" autocomplete="off" aria-label="Buscar sleeve">' +
       '<select id="sl-ps" aria-label="Série"><option value="">Todas as séries</option>' + Object.keys(seriesMap).sort(byName).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select>' +
       '<label class="sl-check"><input type="checkbox" id="sl-pm"> Só as que eu tenho</label></div><div id="sl-plist"></div>' +
-      '<div class="sl-pick-foot"><span id="sl-pcount"></span><button type="button" class="fn-chip is-on" data-act="psave">Salvar</button></div>', 'sl-psheet');
+      '<div class="sl-pick-foot"><span id="sl-pcount"></span><button type="button" class="fn-btn" data-act="psave">Salvar</button></div>', 'sl-psheet');
     var qT;
     $('#sl-pq').addEventListener('input', function (e) { clearTimeout(qT); qT = setTimeout(function () { pick.q = e.target.value; pick.limit = STEP; renderPicker(); }, 180); });
     $('#sl-ps').addEventListener('change', function (e) { pick.series = e.target.value; pick.limit = STEP; renderPicker(); });
@@ -524,8 +734,8 @@
       '<label>Foto da sleeve (do seu aparelho)<input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label>' +
       '<label>ou endereço da imagem (https://…)<input name="image_url" type="url" pattern="https://.+" maxlength="500"></label>' +
       '<img class="sl-prev" id="sl-prev" alt="" hidden referrerpolicy="no-referrer">' +
-      '<div class="sl-note">Use só imagens que você tem direito de usar (suas próprias fotos, por exemplo). A foto é reduzida antes do envio. A sugestão só aparece para todos depois que um administrador aprovar.</div>' +
-      '<div class="sl-row"><button type="submit" class="fn-chip is-on" id="sl-send">Enviar sugestão</button></div></form>');
+      '<p class="fn-note">Use só imagens que você tem direito de usar (suas próprias fotos, por exemplo). A foto é reduzida antes do envio. A sugestão só aparece para todos depois que um administrador aprovar.</p>' +
+      '<button type="submit" class="fn-btn" id="sl-send">Enviar sugestão</button></form>');
     var inp = $('#sl-form [name=image_url]'), fi = $('#sl-form [name=file]'), pv = $('#sl-prev'), prevUrl = '';
     inp.addEventListener('change', function () { pv.hidden = !/^https:\/\//i.test(inp.value); pv.src = pv.hidden ? '' : inp.value; });
     fi.addEventListener('change', function () {
@@ -589,18 +799,20 @@
   }
 
   // ── ações ──
+  function detailOpen(id) { return detailId === id && !!$('#sl-overlay .fn-sheet-detail'); }
   async function toggleOwn(id) {
     if (!loggedIn()) { toast('Entre no MyDeck para marcar as suas sleeves.'); return; }
-    var had = !!owned[id];
+    var had = owned[id] || 0, wasOpen = detailOpen(id);
     if (had) delete owned[id]; else owned[id] = 1;
-    renderAll(); if (detailId === id) openDetail(id);
+    renderAll(); if (wasOpen) openDetail(id);
     var r = had ? await sbClient.from('user_sleeves').delete().eq('user_id', uid()).eq('sleeve_id', id)
       : await sbClient.from('user_sleeves').insert({ user_id: uid(), sleeve_id: id, qty: 1 });
-    if (r.error) { if (had) owned[id] = 1; else delete owned[id]; renderAll(); if (detailId === id) openDetail(id); toast('Não foi possível salvar. Tente de novo.'); }
+    if (r.error) { if (had) owned[id] = had; else delete owned[id]; renderAll(); if (detailOpen(id)) openDetail(id); toast('Não foi possível salvar. Tente de novo.'); }
   }
   var qtyT = {};
   function setQty(id, n) {
-    if (!id || !owned[id]) return;
+    if (!id) return;
+    if (!owned[id]) { if (n > 0) toggleOwn(id); return; }
     if (n < 1) { toggleOwn(id); return; }
     n = Math.min(999, n); owned[id] = n;
     renderAll(); openDetail(id);
@@ -628,23 +840,28 @@
     if (ok) s.status = 'approved'; else { all = all.filter(function (x) { return x.id !== id; }); removeFile(s.image_url); }
     buildIndex(); closeSheet(); renderAll();
   }
-  function showBanner(html) { var b = $('#sl-banner'); b.innerHTML = html; b.hidden = !html; }
 
   // ── eventos ──
   function bind() {
     document.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-go],[data-act],[data-open],[data-own],[data-zoom],[data-close],[data-blk],[data-status],[data-mode],[data-pocket],[data-bnav],[data-bput],[data-psel],[data-approve],[data-reject],[data-qty],[data-bigimg]');
+      // "‹ MyDeck" do topo: um passo por vez; só na tela inicial segue para o MyDeck
+      var back = e.target.closest('.fn-back');
+      if (back) { if (voltarUm()) e.preventDefault(); return; }
+      var t = e.target.closest('[data-go],[data-act],[data-open],[data-own],[data-zoom],[data-close],[data-blk],[data-sec],[data-status],[data-mode],[data-pocket],[data-bnav],[data-bput],[data-psel],[data-approve],[data-reject],[data-qty],[data-bigimg],[data-ok],[data-oend]');
       if (!t) { if (e.target.id === 'sl-overlay') closeSheet(); return; }
       var d = t.dataset;
       if (t.tagName === 'A') e.preventDefault();
       if (d.close != null) closeSheet();
       else if (d.go) go(d.go);
       else if (d.blk) toggleBlock(d.blk);
-      else if (d.open) { if (st.quick) toggleOwn(d.open); else openDetail(d.open); }
+      else if (d.sec) { st.collapsed[d.sec] = !st.collapsed[d.sec]; LS.set('collapsed', st.collapsed); renderBody(); }
+      else if (d.ok) { if (!st.picked) { st.picked = d.ok; renderBody(); } else if (st.picked === d.ok) { st.picked = null; renderBody(); } else moveTo(st.picked, d.ok); }
+      else if (d.oend) { if (st.picked) moveTo(st.picked, null); }
+      else if (d.open) { if (st.quick && !t.closest('.fn-sheet')) toggleOwn(d.open); else openDetail(d.open); }
       else if (d.own) toggleOwn(d.own);
       else if (d.zoom) zoom(d.zoom);
       else if (d.status) { st.status = d.status; st.limit = STEP; st.bpage = 0; renderControls(); renderBody(); }
-      else if (d.mode) { st.mode = d.mode; LS.set('mode', st.mode); renderControls(); renderBody(); }
+      else if (d.mode) { st.mode = d.mode; LS.set('mode', st.mode); if (d.mode !== 'binder' && st.organize) finishOrganize(); renderControls(); renderBody(); }
       else if (d.pocket) { st.pocket = d.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderBody(); }
       else if (d.bnav) { st.bpage = Math.max(0, st.bpage + (+d.bnav) * (innerWidth >= 700 ? 2 : 1)); renderBody(); }
       else if (d.bput) toggleInBinder(d.bput, detailId);
@@ -657,9 +874,16 @@
     });
     function act(a, t) {
       if (a === 'suggest') suggest();
-      else if (a === 'follow') { var m = curSeries(); if (m) setGoal(m.name, !goals[m.name]); }
+      else if (a === 'follow') { var m = curSeries(); closeSheet(); if (m) setGoal(m.name, !goals[m.name]); }
+      else if (a === 'followdetail') { var sid = detailId, ser = t.dataset.series; setGoal(ser, !goals[ser]).then(function () { if (sid) openDetail(sid); }); }
+      else if (a === 'member') openMember(detailId);
       else if (a === 'more') { st.limit += STEP; renderBody(); }
       else if (a === 'drawer') openDrawer();
+      else if (a === 'tools') openTools();
+      else if (a === 'bulkon') bulk(true);
+      else if (a === 'bulkoff') bulk(false);
+      else if (a === 'copy') copyList();
+      else if (a === 'organize') { if (st.organize) finishOrganize(); else startOrganize(); }
       else if (a === 'sidetoggle') { st.sideCollapsed = !st.sideCollapsed; LS.set('sideCollapsed', st.sideCollapsed); applySideCollapsed(); }
       else if (a === 'bnew') openBinderForm(null, t.dataset.with || null);
       else if (a === 'bedit') { var b = curBinder(); if (b) openBinderForm(b); }
@@ -673,6 +897,9 @@
         closeSheet(); saveIds(b3, ids, 'Fichário salvo · ' + plural(ids.length, 'sleeve') + '.');
       }
     }
+    document.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-sec]')) { e.preventDefault(); e.target.click(); }
+    });
     document.addEventListener('input', function (e) {
       if (e.target.classList.contains('fn-tsearch') && e.target.id !== 'sl-pq') applyTreeFilter(e.target.closest('.fn-side, .fn-drawer'));
     });
@@ -686,12 +913,13 @@
     $('#sl-cols-minus').addEventListener('click', function () { st.cols = Math.max(2, st.cols - 1); LS.set('cols', st.cols); renderControls(); renderBody(); });
     $('#sl-cols-plus').addEventListener('click', function () { st.cols = Math.min(10, st.cols + 1); LS.set('cols', st.cols); renderControls(); renderBody(); });
     $('#sl-quick').addEventListener('click', function () { st.quick = !st.quick; LS.set('quick', st.quick); renderControls(); toast(st.quick ? 'Marcação rápida ligada: toque na sleeve para marcar ou desmarcar.' : 'Marcação rápida desligada.'); });
+    $('#sl-focus').addEventListener('click', function () { setFocus(!st.focus); });
     $('#sl-theme').addEventListener('click', function () {
       var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', n); try { localStorage.setItem('mydeck-theme', n); } catch (e) { }
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { var z = $('#sl-zoom'); if (z) { z.remove(); return; } closeSheet(); }
+      if (e.key === 'Escape') { var z = $('#sl-zoom'); if (z) { z.remove(); rotuloVoltar(); return; } if (!$('#sl-overlay').hidden) { closeSheet(); return; } if (emFoco()) { setFocus(false); return; } if (st.organize) finishOrganize(); }
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && st.mode === 'binder' && !isHome() && $('#sl-overlay').hidden && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
         var b = $('[data-bnav="' + (e.key === 'ArrowLeft' ? '-1' : '1') + '"]'); if (b && !b.disabled) b.click();
       }
@@ -700,8 +928,14 @@
       var i = e.target; if (!i || i.tagName !== 'IMG' || !i.dataset.fb) return;
       var s = document.createElement('span'); s.className = 'sl-ph'; s.textContent = i.dataset.fb; i.replaceWith(s);
     }, true);
-    addEventListener('hashchange', function () { var v = fromHash(); if (v !== st.view) go(v, true); });
-    var rT; addEventListener('resize', function () { clearTimeout(rT); rT = setTimeout(function () { if (st.mode === 'binder' && !isHome()) renderBody(); }, 200); });
+    // voltar do aparelho: um passo por vez
+    window.addEventListener('popstate', function (e) {
+      if (!(e.state && e.state.slBase)) return;
+      if (voltarUm()) { armarVoltar(); try { history.replaceState(history.state, '', location.pathname + location.search + hashOf(st.view)); } catch (err) { } }
+      else history.back();
+    });
+    ['click', 'keyup'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(armarVoltar, 0); }, true); });
+    var rT; addEventListener('resize', function () { clearTimeout(rT); rT = setTimeout(function () { applyFocus(); if (st.mode === 'binder' && !isHome()) renderBody(); }, 200); });
   }
 
   function boot() {
@@ -709,13 +943,12 @@
     bind();
     st.view = fromHash(); if (viewKind() === 'binder') st.sort = 'binder';
     renderAll();
-    loadCatalog().then(function () { return loadMine(); }).then(renderAll);
+    loadCatalog().then(function () { return loadMine(); }).then(function () { renderAll(); armarVoltar(); });
     // o login chega de forma assíncrona
     setInterval(function () {
       var u = loggedIn() ? uid() : '';
       if (u === user) return; user = u;
-      $('#sl-user').textContent = u && typeof currentUser !== 'undefined' && currentUser ? (currentUser.email || '').split('@')[0] : '';
-      if (loaded) loadMine().then(renderAll);
+      if (loaded) loadMine().then(renderAll); else banner();
     }, 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
