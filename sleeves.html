@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sleeves — MyDeck</title>
-<meta name="description" content="Catálogo de sleeves de Pokémon TCG: marque as que você tem, siga séries e acompanhe suas metas de coleção.">
+<meta name="description" content="Catálogo de sleeves de Pokémon TCG: marque as que você tem, acompanhe cada série e monte fichários de sleeves.">
 <meta name="theme-color" content="#f7f3e9">
 <link rel="icon" href="logo-mydeck.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,37 +24,63 @@
 
 <header class="fn-top">
   <a class="fn-back" href="./" title="Voltar ao MyDeck" aria-label="Voltar ao MyDeck">‹ <span>MyDeck</span></a>
-  <b class="sl-title">Sleeves</b>
+  <button class="fn-side-toggle" id="sl-side-toggle" type="button" data-act="sidetoggle"></button>
+  <button class="fn-setbtn" id="sl-setbtn" type="button" data-act="drawer" aria-haspopup="dialog">
+    <span class="fn-setbtn-emoji" id="sl-setbtn-ico"></span>
+    <span class="fn-setbtn-txt"><small id="sl-setbtn-code">Sleeves</small><b id="sl-setbtn-name">Meus fichários</b></span>
+    <span class="fn-caret">▾</span>
+  </button>
   <div class="fn-top-right">
     <span class="fn-user" id="sl-user"></span>
     <button class="fn-ico" id="sl-theme" type="button" title="Tema claro/escuro" aria-label="Alternar tema">◐</button>
   </div>
 </header>
 
+<div class="fn-banner" id="sl-banner" hidden></div>
+
 <div class="fn-layout">
-<aside class="fn-side" aria-label="Minhas metas"><div id="sl-side"></div></aside>
+<aside class="fn-side" id="sl-side" aria-label="Séries e fichários de sleeves"></aside>
 <main class="fn-main">
   <section class="fn-hero" id="sl-hero" aria-live="polite"></section>
-  <div id="sl-goals-m" class="sl-goals-m"></div>
-  <section class="sl-bar">
-    <div class="fn-search"><input id="sl-q" type="search" placeholder="Buscar sleeve por nome ou série" autocomplete="off" aria-label="Buscar sleeve"></div>
-    <div class="sl-filters">
-      <label class="fn-sel"><span>Região</span><select id="sl-region"><option value="">Todas</option></select></label>
-      <label class="fn-sel"><span>Categoria</span><select id="sl-cat"><option value="">Todas</option></select></label>
-      <label class="fn-sel"><span>Série</span><select id="sl-series"><option value="">Todas</option></select></label>
-      <label class="fn-sel"><span>Ano</span><select id="sl-year"><option value="">Todos</option></select></label>
-      <label class="fn-sel"><span>Mostrar</span><select id="sl-own"><option value="">Todas</option><option value="have">Que eu tenho</option><option value="miss">Que me faltam</option></select></label>
-      <label class="fn-sel"><span>Ordenar</span><select id="sl-sort"><option value="new">Mais novas</option><option value="old">Mais antigas</option><option value="name">Nome</option></select></label>
+
+  <section class="fn-bar sl-bar" id="sl-bar" hidden>
+    <div class="fn-bar-top">
+      <div class="fn-search"><input id="sl-q" type="search" placeholder="Buscar sleeve por nome ou série…" autocomplete="off" aria-label="Buscar sleeve"></div>
+      <div class="fn-grp"><span class="fn-lbl">Mostrar</span>
+        <div class="fn-chips" role="group" aria-label="Mostrar">
+          <button class="fn-chip is-on" data-status="all" type="button">Todas</button>
+          <button class="fn-chip" data-status="miss" type="button">Faltantes</button>
+          <button class="fn-chip" data-status="have" type="button">Coletadas</button>
+        </div>
+      </div>
     </div>
-    <div class="sl-actions">
-      <button class="fn-chip is-on" type="button" data-act="suggest">+ Sugerir sleeve</button>
-      <button class="fn-chip" type="button" data-act="follow" id="sl-follow" hidden></button>
+    <div class="fn-bar-bottom">
+      <div class="fn-bar-left-tools">
+        <div class="fn-grp"><span class="fn-lbl">Ver</span>
+          <div class="fn-seg" id="sl-mode" role="group" aria-label="Modo de visualização">
+            <button data-mode="grid" type="button">Grade</button>
+            <button data-mode="binder" type="button">Fichário</button>
+          </div>
+        </div>
+        <button class="fn-chip" id="sl-quick" type="button" aria-pressed="false" title="Com a marcação rápida ligada, um toque na sleeve marca ou desmarca, sem abrir os detalhes">Marcação rápida</button>
+      </div>
+      <div class="fn-bar-right">
+        <label class="fn-sel" id="sl-region-w"><span>Região</span><select id="sl-region" aria-label="Filtrar por região"></select></label>
+        <label class="fn-sel" id="sl-cat-w"><span>Categoria</span><select id="sl-cat" aria-label="Filtrar por categoria"></select></label>
+        <label class="fn-sel" id="sl-year-w"><span>Ano</span><select id="sl-year" aria-label="Filtrar por ano"></select></label>
+        <label class="fn-sel"><span>Ordenar</span><select id="sl-sort" aria-label="Ordenar por"></select></label>
+        <div class="fn-grp" id="sl-cols-grp"><span class="fn-lbl">Tamanho</span>
+          <div class="fn-step" title="Tamanho das sleeves">
+            <button id="sl-cols-minus" type="button" aria-label="Sleeves maiores">–</button>
+            <span id="sl-cols-val">5</span>
+            <button id="sl-cols-plus" type="button" aria-label="Sleeves menores">+</button>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
-  <section id="sl-pending" class="sl-pending" hidden></section>
-  <div class="sl-count" id="sl-count"></div>
-  <div class="sl-grid" id="sl-grid"></div>
-  <div class="fn-more"><button class="fn-chip" type="button" id="sl-more" hidden>Mostrar mais</button></div>
+
+  <section class="fn-body" id="sl-body"></section>
   <p class="sl-credit">Catálogo inicial compilado a partir do <a href="https://sleeves.juvian.dev/" target="_blank" rel="noopener">Sleeve Catalog</a>. Imagens e marcas pertencem aos seus respectivos donos (Nintendo, Creatures, GAME FREAK, The Pokémon Company).</p>
 </main>
 </div>
@@ -62,7 +88,7 @@
 <div class="fn-overlay" id="sl-overlay" hidden></div>
 <div class="fn-toast" id="sl-toast" role="status" hidden></div>
 
-<!-- Motor do site atual (login, leitura e gravação da coleção, catálogos). Mesma ordem do index.html. -->
+<!-- Motor do site (login e conexão com o banco). Mesma ordem do index.html. -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/qrcode@1.4.4/build/qrcode.min.js"></script>
 <script defer src="cards/cards_cel30.js"></script>
@@ -83,6 +109,7 @@
 <script defer src="produtos_catalogo.js"></script>
 <script defer src="app.js"></script>
 <script defer src="fichario_patch.js"></script>
+<script defer src="icones.js"></script>
 <script defer src="sleeves.js"></script>
 </body>
 </html>
