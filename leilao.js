@@ -197,8 +197,9 @@ async function renderLeilaoTab(){
   // (Análises/Financeiro do leilão) que roda depois. 19/08/2026.
   if(typeof loadLojaItems==='function'){
     try{
-      const{error:expErr}=await sbClient.rpc('expire_store_reservations');
-      if(expErr)console.error('[loja] expire_store_reservations',expErr);
+      // 16/12/2026: as tarefas automáticas (inclusive expirar reservas) rodam numa função só, com trava e intervalo mínimo no banco
+      const{error:expErr}=await sbClient.rpc('leilao_manutencao');
+      if(expErr)console.error('[loja] leilao_manutencao',expErr);
       await loadLojaItems();
       await loadMyLojaReservations();
       renderLojaGrid();
@@ -907,9 +908,10 @@ async function unarchiveAuctionRound(roundId){
 async function loadRoundsAndAuctions(){
   if(!uid())return;
   try{
-    await sbClient.rpc('activate_scheduled_auctions');
-    await sbClient.rpc('close_all_expired_rounds');
-    await sbClient.rpc('flag_overdue_bidders');
+    // 16/12/2026: ativar, encerrar, marcar atrasados e expirar reservas ficam numa função só (leilao_manutencao),
+    // com trava e no máximo 1 execução a cada 15 s; o agendador do banco também roda a cada minuto.
+    const{error:mErr}=await sbClient.rpc('leilao_manutencao');
+    if(mErr)console.error('[leilao] leilao_manutencao',mErr);
   }catch(e){console.error('[leilao] manutenção lazy',e);}
 
   // try/catch: se a conexão cair no meio do Promise.all (Supabase

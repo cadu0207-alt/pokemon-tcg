@@ -238,7 +238,7 @@ textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
         var path = user.id + '/' + (crypto.randomUUID ? crypto.randomUUID() : (Date.now() + '-' + i)) + '.jpg';
         var up = await sb.storage.from(BUCKET).upload(path, files[i].blob, { contentType: 'image/jpeg', upsert: false });
         if (up.error) throw up.error;
-        urls.push(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
+        urls.push(path); // espaço privado: guarda o caminho; a página gera um link temporário para mostrar
       }
       var r = await sb.from('tester_items').insert({ kind: kind, area: $('#area').value, body: body, images: urls });
       if (r.error) throw r.error;
@@ -251,11 +251,22 @@ textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
   }
 
   // ── lista ──
+  // Os prints ficam num espaço privado: cada pessoa vê só os próprios, por links que valem 1 hora.
+  var signed = {};
+  function pathOf(u) { return String(u || '').replace(/^.*\/storage\/v1\/object\/(public|sign)\/feedback-prints\//, '').split('?')[0]; }
+  async function signImages(items) {
+    var paths = [];
+    items.forEach(function (it) { (it.images || []).forEach(function (u) { var p = pathOf(u); if (p && !signed[p]) paths.push(p); }); });
+    if (!paths.length) return;
+    var r = await sb.storage.from(BUCKET).createSignedUrls(paths, 3600);
+    (r.data || []).forEach(function (x) { if (x && x.signedUrl && x.path) signed[x.path] = x.signedUrl; });
+  }
+  function imgUrl(u) { return signed[pathOf(u)] || ''; }
   function itemHtml(it) {
     var msgs = (it.tester_msgs || []).slice().sort(function (a, b) { return a.id - b.id; });
     return '<article class="item" data-id="' + esc(it.id) + '"><div class="item-h"><span class="tag s-' + esc(it.status) + '">' + esc(STATUS[it.status] || it.status) + '</span><span>' + esc(KIND[it.kind] || '') + '</span><span>· ' + esc(it.area || '') + '</span><span>· ' + esc(when(it.created_at)) + '</span></div>' +
       '<div class="item-b">' + esc(it.body) + '</div>' +
-      ((it.images && it.images.length) ? '<div class="imgs">' + it.images.map(function (u) { return '<button type="button" data-view="' + esc(u) + '" aria-label="Ampliar print"><img loading="lazy" src="' + esc(u) + '" alt="Print"></button>'; }).join('') + '</div>' : '') +
+      ((it.images && it.images.length) ? '<div class="imgs">' + it.images.map(function (u) { var su = imgUrl(u); return su ? '<button type="button" data-view="' + esc(su) + '" aria-label="Ampliar print"><img loading="lazy" src="' + esc(su) + '" alt="Print"></button>' : ''; }).join('') + '</div>' : '') +
       (msgs.length ? '<div class="thread">' + msgs.map(function (m) { return '<div class="msg ' + esc(m.author) + '"><small>' + esc(WHO[m.author] || m.author) + ' · ' + esc(when(m.created_at)) + '</small>' + esc(m.body) + '</div>'; }).join('') + '</div>' : '') +
       '<form class="reply" data-reply="' + esc(it.id) + '"><input type="text" maxlength="1000" placeholder="Responder…" aria-label="Responder"><button class="btn alt sm" type="submit">Enviar</button></form></article>';
   }
@@ -263,6 +274,7 @@ textarea:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px}
     var r = await sb.from('tester_items').select('*, tester_msgs(*)').eq('user_id', user.id).order('created_at', { ascending: false });
     var box = $('#list'); $('#mine').hidden = false;
     if (r.error) { box.innerHTML = '<div class="empty">Não consegui carregar suas opiniões agora.</div>'; return; }
+    try { await signImages(r.data); } catch (e) { console.error('[feedback] prints', e); }
     box.innerHTML = r.data.length ? r.data.map(itemHtml).join('') : '<div class="empty">Você ainda não enviou nada. Conte sua primeira ideia acima 👆</div>';
   }
   async function sendReply(form) {
