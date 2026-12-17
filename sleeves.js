@@ -72,7 +72,7 @@
     var res = await Promise.all([
       sbClient.from('user_sleeves').select('sleeve_id,qty').eq('user_id', uid()),
       sbClient.from('sleeve_goals').select('series').eq('user_id', uid()),
-      sbClient.from('sleeve_binders').select('*').eq('user_id', uid()).order('created_at', { ascending: true }),
+      sbClient.from('sleeve_binders').select('*').order('created_at', { ascending: true }),
       sbClient.rpc('mk_is_admin'),
       sbClient.from('sleeve_orders').select('series,sleeve_ids').eq('user_id', uid())
     ]);
@@ -81,6 +81,7 @@
     (res[1].data || []).forEach(function (x) { goals[x.series] = 1; });
     if (res[2].error) console.error('[sleeves] fichários', res[2].error);
     binders = res[2].data || []; binders.forEach(bOwned);
+    await loadCoop();
     admin = res[3].data === true;
     mineLoaded = true;
   }
@@ -126,14 +127,14 @@
     });
   }
   var FAV_PH = null, FAV_COLOR = '#f5b301';
-  function favBinder() { return binders.filter(function (b) { return b.is_favorites; })[0] || null; }
-  function isFavB(b) { return !!(b && b.is_favorites); }
+  function favBinder() { return binders.filter(function (b) { return b.is_favorites && b.user_id === uid(); })[0] || null; }
+  function isFavB(b) { return !!(b && b.is_favorites && (b._ph || b.user_id === uid())); }
   function favOrPh() { return favBinder() || FAV_PH || (FAV_PH = { id: '__fav', _ph: true, is_favorites: true, name: 'Favoritos', color: FAV_COLOR, color2: null, sleeve_ids: [], owned: {}, created_at: '' }); }
   function binderOf(id) { if (id === '__fav') return favOrPh(); return binders.filter(function (b) { return b.id === id; })[0] || null; }
   function bKey(b) { return isFavB(b) ? 'b:__fav' : 'b:' + b.id; }
   function bIco(b, size) { return I(isFavB(b) ? 'star' : 'book', size); }
   // fichários na ordem da lista: Favoritos primeiro, depois os outros por nome
-  function bList() { return [favOrPh()].concat(binders.filter(function (b) { return !b.is_favorites; }).sort(function (a, b) { return byName(a.name, b.name); })); }
+  function bList() { return [favOrPh()].concat(binders.filter(function (b) { return !isFavB(b); }).sort(function (a, b) { return byName(a.name, b.name); })); }
   async function ensureFav() {
     var f = favBinder(); if (f) return f;
     var r = await sbClient.from('sleeve_binders').insert({ user_id: uid(), name: 'Favoritos', is_favorites: true, color: FAV_COLOR, sleeve_ids: [], owned: {} }).select('*');
@@ -264,7 +265,7 @@
     html += row('all', I('box'), 'Todas as sleeves', approvedList.length + ' no catálogo', loggedIn() ? pa : null, ' fn-home-row', '', 'todas as sleeves catálogo completo');
     var brows = (loggedIn() ? bList() : []).map(function (b) {
       var p = prog(binderList(b), bOwned(b));
-      return row(bKey(b), bIco(b), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · fixo' : ''), p, bCls(b), bColors(b), b.name + (isFavB(b) ? ' favoritos estrela' : '') + ' fichario personalizado');
+      return row(bKey(b), bIco(b), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · fixo' : '') + coopTag(b), p, bCls(b), bColors(b), b.name + (isFavB(b) ? ' favoritos estrela' : '') + ' fichario personalizado');
     }).join('') + '<button type="button" class="fn-set" data-act="bnew" data-find="novo fichário personalizado criar"><span class="em">' + I('plus') + '</span><span class="tx"><b>Novo fichário</b><small>Escolher sleeves</small></span></button>';
     html += block('__b', 'Personalizados', brows, loggedIn() ? bList().length : 0);
     GROUPS.forEach(function (g) {
@@ -387,12 +388,13 @@
       else {
         var pb = prog(binderList(b));
         var fav = isFavB(b);
-        h = heroCore('<span class="h-ico">' + bIco(b, 26) + '</span>' + esc(b.name), (fav ? 'Favoritos · progresso próprio · ' : 'Fichário personalizado · progresso próprio · ') + plural(pb.total, 'sleeve'), pb,
+        var co = coopOf(b);
+        h = heroCore('<span class="h-ico">' + bIco(b, 26) + '</span>' + esc(b.name), (co ? (co.is_owner ? 'Cooperativo · ' + plural(co.people, 'pessoa') : 'Cooperativo com ' + esc(co.owner_name) + ' · ' + plural(co.people, 'pessoa')) + ' · ' : fav ? 'Favoritos · progresso próprio · ' : 'Fichário personalizado · progresso próprio · ') + plural(pb.total, 'sleeve'), pb,
           fav ? '<span>Ainda não há favoritos. Toque em “Favoritar” nos detalhes de qualquer sleeve, ou use “Adicionar sleeves”.</span>' : '<span>Este fichário ainda não tem sleeves. Use “Adicionar sleeves” ou o botão “Guardar em fichário” de qualquer sleeve.</span>',
-          '<a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Editar sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + (fav ? ' Cor do fichário' : ' Editar fichário') + '</a>');
+          '<a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Editar sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + (fav ? ' Cor do fichário' : ' Editar fichário') + '</a>' + (b._ph ? '' : '<a href="#" data-act="coop">' + I('share', 14) + (co ? ' Pessoas (' + co.people + ')' : ' Cooperar') + '</a>'));
         var hc = bC(b);
         if (hc.c1 || hc.c2) { hero.classList.add('has-custom-color', 'is-manual-color'); if (hc.c1) hero.style.setProperty('--fn-c1', hc.c1); if (hc.c2) hero.style.setProperty('--fn-c2', hc.c2); }
-        setTopBtn(bIco(b, 22), isFavB(b) ? 'Favoritos' : 'Personalizado', b.name);
+        setTopBtn(bIco(b, 22), coopOf(b) ? 'Cooperativo' : isFavB(b) ? 'Favoritos' : 'Personalizado', b.name);
       }
     }
     hero.innerHTML = h;
@@ -583,8 +585,8 @@
     if (!loggedIn()) return '<div class="fn-empty">Entre no MyDeck para ver e montar os seus fichários de sleeves. <a href="./">Entrar</a></div>';
     var out = '<div class="sl-home-head"><h2 class="fn-home-h">Personalizados</h2><label class="sl-home-sort">Ordenar:<select id="sl-home-sort" aria-label="Ordenar fichários">' +
       HOME_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (st.homeSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
-    var bs = [favOrPh()].concat(sortItems(binders.filter(function (b) { return !b.is_favorites; }), function (b) { return b.name; }, function (b) { return prog(binderList(b), bOwned(b)); }, function (b) { return b.created_at || ''; }));
-    out += homeSub('__home_b', 'Fichários', bs.map(function (b) { var p = prog(binderList(b), bOwned(b)); return homeTile(bKey(b), bIco(b, 24), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · Favoritos' : ' · Fichário personalizado'), p, b); }).join('') +
+    var bs = [favOrPh()].concat(sortItems(binders.filter(function (b) { return !isFavB(b); }), function (b) { return b.name; }, function (b) { return prog(binderList(b), bOwned(b)); }, function (b) { return b.created_at || ''; }));
+    out += homeSub('__home_b', 'Fichários', bs.map(function (b) { var p = prog(binderList(b), bOwned(b)); return homeTile(bKey(b), bIco(b, 24), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · Favoritos' : ' · Fichário personalizado') + coopTag(b), p, b); }).join('') +
       '<button type="button" class="fn-hcard is-hint sl-hint" data-act="bnew"><span class="em">' + I('plus', 24) + '</span><span class="tx"><b>Novo fichário</b><small>Junte sleeves de qualquer série, do jeito que quiser.</small></span></button>', bs.length, 'fichário');
     var gl = sortItems(Object.keys(goals).filter(function (n) { return seriesMap[n]; }), function (n) { return n; }, function (n) { return prog(seriesMap[n].list, mineOwned); }, function () { return ''; });
     out += homeSub('__home_g', 'Séries que sigo', gl.map(seriesTile).join('') ||
@@ -618,7 +620,7 @@
   function banner() {
     if (SHARE_TOK) { showBanner(SHARE ? 'Fichário compartilhado no MyDeck — somente para ver. <a href="sleeves.html">Abrir os meus Sleeves</a>' : ''); return; }
     if (!loaded && !mineLoaded) return;
-    showBanner(loggedIn() ? '' : 'Você ainda não entrou. <a href="./">Entre no MyDeck</a> e volte aqui para ver e marcar as suas sleeves.');
+    showBanner(loggedIn() ? '' : COOP_TOK ? 'Você recebeu um convite para um fichário cooperativo. <a href="./">Entre no MyDeck</a> e abra o link de novo para aceitar.' : 'Você ainda não entrou. <a href="./">Entre no MyDeck</a> e volte aqui para ver e marcar as suas sleeves.');
     var u = $('#sl-user'); try { var cu = currentUser; u.textContent = cu ? ((cu.user_metadata && (cu.user_metadata.name || cu.user_metadata.full_name)) || (cu.email || '').split('@')[0]) : ''; } catch (e) { }
   }
   function showBanner(html) { var b = $('#sl-banner'); b.innerHTML = html; b.hidden = !html; }
@@ -662,7 +664,7 @@
   function openMember(id) {
     var s = byId[id]; if (!s) return;
     detailId = id;
-    sheet('Guardar em fichário', '<p class="fn-note">' + esc(s.name) + '</p><div class="fn-acts">' + binders.filter(function (b) { return !b.is_favorites; }).map(function (b) {
+    sheet('Guardar em fichário', '<p class="fn-note">' + esc(s.name) + '</p><div class="fn-acts">' + binders.filter(function (b) { return !isFavB(b); }).map(function (b) {
       var inThis = (b.sleeve_ids || []).indexOf(id) >= 0;
       return '<button type="button" class="fn-act' + bCls(b) + '"' + bColors(b) + ' data-bput="' + esc(b.id) + '" aria-pressed="' + inThis + '"><span class="em">' + (inThis ? I('check', 20) : I('book', 20)) + '</span><span><b>' + esc(b.name) + '</b><small>' + (inThis ? 'Já está aqui — toque para tirar' : plural(binderList(b).length, 'sleeve')) + '</small></span></button>';
     }).join('') + '<button type="button" class="fn-act" data-act="bnew" data-with="' + esc(id) + '"><span class="em">' + I('plus', 20) + '</span><span><b>Novo fichário</b><small>Cria um fichário já com esta sleeve</small></span></button>' +
@@ -699,6 +701,7 @@
       (k === 'binder' && b ? act('badd', 'plus', binderList(b).length ? 'Editar sleeves' : 'Adicionar sleeves', 'Escolher as sleeves deste fichário em qualquer série') +
         act('btadd', 'layers', 'Adicionar sleeves em lote', 'Adiciona todas as sleeves de uma série ou com um Pokémon (todas, só as que você tem ou só as que faltam)', !loggedIn()) +
         act('btrem', 'trash', 'Remover sleeves em lote', 'Remove por série, por Pokémon ou todas do fichário (dá para desfazer)', !loggedIn() || !binderList(b).length) +
+        (!b._ph ? act('coop', 'share', coopOf(b) ? 'Fichário cooperativo' : 'Cooperar com outra pessoa', coopOf(b) ? 'Ver as pessoas, gerar o link de convite ou sair' : 'Gera um link para até 4 pessoas marcarem e editarem este fichário com você') : '') +
         (isFavB(b) ? act('bedit', 'settings', 'Cor do fichário', 'Os Favoritos são fixos: dá para mudar só a cor') : act('bedit', 'settings', 'Nome / cor / excluir', 'Renomear, mudar a cor ou excluir este fichário')) : '') +
       act('suggest', 'plus', 'Sugerir sleeve', 'Envia uma sleeve que falta no catálogo (aparece depois da aprovação)', !loggedIn()) +
       '</div>');
@@ -711,8 +714,8 @@
     closeSheet();
     if (viewKind() === 'binder') {
       var bb = curBinder(); if (!bb || bb._ph) return; var mm = bOwned(bb);
-      ids.forEach(function (id) { if (on) mm[id] = 1; else delete mm[id]; });
-      renderAll(); saveOwned(bb); toast((on ? 'Marcadas neste fichário: ' : 'Desmarcadas neste fichário: ') + plural(ids.length, 'sleeve') + '.'); return;
+      ids.forEach(function (id) { if (on) mm[id] = 1; else delete mm[id]; markOwned(bb, id, on ? 1 : 0); });
+      renderAll(); toast((on ? 'Marcadas neste fichário: ' : 'Desmarcadas neste fichário: ') + plural(ids.length, 'sleeve') + '.'); return;
     }
     ids.forEach(function (id) { if (on) owned[id] = 1; else delete owned[id]; });
     renderAll();
@@ -1046,6 +1049,129 @@
     toastT = setTimeout(function () { tt.hidden = true; }, 9000);
   }
 
+  // ── fichário cooperativo: até 5 pessoas marcam e editam o mesmo fichário ──
+  var coop = {}, coopUrl = '', coopCur = null;
+  async function loadCoop() {
+    coop = {};
+    if (!loggedIn()) return;
+    var r = await sbClient.rpc('coop_mine', { p_kind: 'sleeves' });
+    (r.data || []).forEach(function (x) { coop[x.binder_id] = x; });
+    // um fichário de outra pessoa que aparece na lista é cooperativo, mesmo antes da resposta acima
+    binders.forEach(function (b) { if (b.user_id !== uid() && !coop[b.id]) coop[b.id] = { binder_id: b.id, people: 2, owner_name: 'outra pessoa', is_owner: false }; });
+  }
+  function coopOf(b) { return b && !b._ph ? coop[b.id] || null : null; }
+  function coopTag(b) { var c = coopOf(b); return c ? ' · cooperativo (' + c.people + ')' : ''; }
+  function coopLinkOf(tok) { return new URL('sleeves.html?coop=' + encodeURIComponent(tok), location.href).href; }
+  async function openCoop() {
+    var b = curBinder(); if (!b || SHARE_TOK) return;
+    if (!loggedIn()) { toast('Entre no MyDeck para cooperar.'); return; }
+    if (b._ph) { b = await ensureFav(); if (!b) return; }
+    coopCur = b; coopUrl = '';
+    sheet('Fichário cooperativo', '<div class="fn-form"><p class="fn-note">Carregando…</p></div>');
+    var r = await sbClient.rpc('coop_info', { p_kind: 'sleeves', p_binder: b.id });
+    if (r.error || !r.data) { console.error('[sleeves] coop', r.error); sheet('Fichário cooperativo', '<div class="fn-form"><p class="fn-note">Não foi possível carregar. Tente de novo.</p></div>'); return; }
+    renderCoop(r.data);
+  }
+  function renderCoop(d) {
+    var b = coopCur, people = 1 + (d.members || []).length, inv = d.invite;
+    var who = function (name, tag, me, kick) {
+      return '<div class="sl-coop-p"><span class="sl-coop-av">' + esc((name || '?').charAt(0).toUpperCase()) + '</span><span class="sl-coop-n"><b>' + esc(name) + (me ? ' (você)' : '') + '</b><small>' + tag + '</small></span>' + (kick || '') + '</div>';
+    };
+    var list = who(d.owner.name, 'Dono', d.owner.is_me) + (d.members || []).map(function (m) {
+      return who(m.name, 'Participa desde ' + new Date(m.joined_at).toLocaleDateString('pt-BR'), m.is_me,
+        d.is_owner && m.user_id ? '<button type="button" class="fn-chip sl-coop-kick" data-act="coopkick" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">Tirar</button>' : '');
+    }).join('');
+    var full = people >= (d.max || 5);
+    if (inv) coopUrl = coopLinkOf(inv.token);
+    sheet('Fichário cooperativo · ' + b.name, '<div class="fn-form">' +
+      '<p class="fn-note">Todas as pessoas veem e mudam o mesmo fichário: marcar, desmarcar, adicionar ou tirar sleeves, nome e cor. Só o dono exclui o fichário. As marcações da coleção principal de cada pessoa continuam separadas.</p>' +
+      '<div class="sl-coop-list"><span class="fn-lbl">Pessoas · ' + people + ' de ' + (d.max || 5) + '</span>' + list + '</div>' +
+      (full ? '<div class="fn-warn">O fichário já tem o máximo de pessoas.</div>'
+        : inv ? '<label>Link de convite (vale até ' + new Date(inv.expires_at).toLocaleDateString('pt-BR') + ')<input id="sl-coop-url" type="text" readonly value="' + esc(coopUrl) + '"></label>' +
+            '<canvas id="sl-coop-qr" width="200" height="200"></canvas>' +
+            '<div class="sl-simg-btns"><button type="button" class="fn-btn" data-act="coopcopy">' + I('clipboard', 14) + ' Copiar link</button><button type="button" class="fn-btn is-alt" data-act="coopwa">' + I('message', 14) + ' Enviar pelo WhatsApp</button></div>' +
+            '<div class="sl-simg-btns"><button type="button" class="fn-chip" data-act="coopnew">Gerar outro link</button><button type="button" class="fn-chip" data-act="coopoff">Cancelar links</button></div>'
+          : '<button type="button" class="fn-btn" data-act="coopnew">' + I('link', 14) + ' Gerar link de convite</button><p class="fn-note">O link vale 7 dias e serve para até ' + ((d.max || 5) - people) + ' pessoa' + ((d.max || 5) - people === 1 ? '' : 's') + '. Quem abrir precisa entrar com a conta do MyDeck.</p>') +
+      (!d.is_owner ? '<button type="button" class="fn-btn is-alt sl-danger" data-act="coopleave">Sair deste fichário</button>' : '') +
+      '</div>');
+    var qr = $('#sl-coop-qr'); if (qr && window.QRCode) QRCode.toCanvas(qr, coopUrl, { width: 200, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { }); else if (qr) qr.hidden = true;
+  }
+  async function coopNewLink() {
+    var b = coopCur; if (!b) return;
+    var r = await sbClient.rpc('coop_create_invite', { p_kind: 'sleeves', p_binder: b.id });
+    if (r.error) { toast(/Muitos/.test(r.error.message || '') ? 'Muitos links seguidos. Aguarde um pouco.' : 'Não foi possível gerar o link.'); return; }
+    var i = await sbClient.rpc('coop_info', { p_kind: 'sleeves', p_binder: b.id }); if (i.data) renderCoop(i.data);
+  }
+  function coopCopy() {
+    if (!coopUrl) return; var done = function () { toast('Link copiado!'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(coopUrl).then(done, function () { fallbackCopy(coopUrl); done(); }); else { fallbackCopy(coopUrl); done(); }
+  }
+  function coopWa() { if (coopUrl) window.open('https://wa.me/?text=' + encodeURIComponent('Vamos completar juntos o fichário de sleeves “' + (coopCur ? coopCur.name : '') + '” no MyDeck? Entre por aqui: ' + coopUrl), '_blank', 'noopener'); }
+  async function coopRevoke() {
+    var b = coopCur; if (!b || !confirm('Cancelar os links de convite? Quem já entrou continua no fichário.')) return;
+    var r = await sbClient.rpc('coop_revoke_invites', { p_kind: 'sleeves', p_binder: b.id });
+    if (r.error) { toast('Não foi possível cancelar.'); return; }
+    toast('Links cancelados.'); var i = await sbClient.rpc('coop_info', { p_kind: 'sleeves', p_binder: b.id }); if (i.data) renderCoop(i.data);
+  }
+  async function coopKick(u, name) {
+    var b = coopCur; if (!b || !u || !confirm('Tirar ' + (name || 'esta pessoa') + ' do fichário?')) return;
+    var r = await sbClient.rpc('coop_remove_member', { p_kind: 'sleeves', p_binder: b.id, p_user: u });
+    if (r.error) { toast('Não foi possível tirar.'); return; }
+    toast('Pessoa removida.'); await loadCoop(); renderAll(); var i = await sbClient.rpc('coop_info', { p_kind: 'sleeves', p_binder: b.id }); if (i.data) renderCoop(i.data);
+  }
+  async function coopLeave() {
+    var b = coopCur; if (!b || !confirm('Sair do fichário “' + b.name + '”? Ele some da sua lista; as outras pessoas continuam com ele.')) return;
+    var r = await sbClient.rpc('coop_leave', { p_kind: 'sleeves', p_binder: b.id });
+    if (r.error) { toast('Não foi possível sair.'); return; }
+    closeSheet(); await loadMine(); toast('Você saiu do fichário.'); go('home');
+  }
+  // convite: sleeves.html?coop=<token>
+  var COOP_TOK = (function () { try { var t = new URLSearchParams(location.search).get('coop'); return /^[0-9a-f]{32}$/.test(t || '') ? t : null; } catch (e) { return null; } })();
+  var coopInvite = null;
+  function clearCoopParam() { try { var u = new URL(location.href); u.searchParams.delete('coop'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { } }
+  async function handleCoopInvite() {
+    if (!COOP_TOK || SHARE_TOK) return;
+    if (!loggedIn()) { showBanner('Você recebeu um convite para um fichário cooperativo. <a href="./">Entre no MyDeck</a> e abra o link de novo para aceitar.'); return; }
+    var tok = COOP_TOK; COOP_TOK = null;
+    var r = await sbClient.rpc('coop_invite_info', { p_token: tok }), d = r.data;
+    if (r.error || !d || !d.ok) { clearCoopParam(); sheet('Convite', '<div class="fn-form"><p class="fn-note">' + (d && d.reason === 'expirado' ? 'Este convite expirou. Peça um link novo para quem convidou você.' : 'Este convite não vale mais.') + '</p></div>'); return; }
+    if (d.kind === 'cards') { location.replace('fichario-novo.html?coop=' + encodeURIComponent(tok)); return; }
+    clearCoopParam();
+    if (d.already) { go('b:' + d.binder_id); toast('Você já participa deste fichário.'); return; }
+    coopInvite = tok;
+    sheet('Convite para cooperar', '<div class="fn-form"><p class="fn-note"><b>' + esc(d.owner_name) + '</b> convidou você para o fichário de sleeves <b>“' + esc(d.name) + '”</b>.</p>' +
+      '<p class="fn-note">Vocês vão marcar e editar o mesmo fichário: o que um marcar aparece para o outro. Hoje ele tem ' + plural(d.people, 'pessoa') + ' (máximo ' + d.max + '). A sua coleção principal continua só sua.</p>' +
+      (d.people >= d.max ? '<div class="fn-warn">O fichário já está cheio.</div>' : '<button type="button" class="fn-btn" data-act="coopjoin">Entrar no fichário</button>') + '</div>');
+  }
+  async function coopJoin() {
+    var tok = coopInvite; if (!tok) return; coopInvite = null;
+    var r = await sbClient.rpc('coop_join', { p_token: tok });
+    if (r.error || !r.data) { toast((r.error && r.error.message) || 'Não foi possível entrar.'); return; }
+    closeSheet(); await loadMine(); go('b:' + r.data.binder_id); toast('Pronto! Agora vocês completam este fichário juntos.');
+  }
+  // atualização automática do fichário cooperativo aberto (o que a outra pessoa fez aparece sozinho)
+  var coopPollT = null, coopPolling = false;
+  async function coopPoll() {
+    if (coopPolling || document.hidden || SHARE_TOK) return;
+    var b = viewKind() === 'binder' ? curBinder() : null; if (!b || !coopOf(b)) return;
+    if (ownedPend[b.id] || ownedBusy[b.id] || orderT['b:' + b.id] || st.organize) return; // espera as gravações daqui
+    coopPolling = true;
+    try {
+      var r = await sbClient.from('sleeve_binders').select('*').eq('id', b.id).limit(1);
+      if (r.data && !r.data[0]) { await loadMine(); toast('Você não participa mais deste fichário.'); go('home'); return; }
+      var row = r.data && r.data[0];
+      if (row && row.updated_at !== b.updated_at && !ownedPend[b.id] && !ownedBusy[b.id]) {
+        applyRow(b, row); renderAll();
+        if (detailId && $('#sl-overlay .fn-sheet-detail')) openDetail(detailId);
+      }
+    } finally { coopPolling = false; }
+  }
+  function startCoopPoll() {
+    if (coopPollT || SHARE_TOK) return;
+    coopPollT = setInterval(coopPoll, 5000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) coopPoll(); });
+  }
+
   // organizar a ordem (modo foco): troca duas sleeves de bolso; soltar num bolso vazio leva para o fim
   var orderT = {}, orderDrag = null;
   function setOrganize(on) {
@@ -1083,7 +1209,8 @@
       var r;
       if (key.slice(0, 2) === 'b:') {
         var b = binderOf(key.slice(2)); if (!b) return;
-        r = await sbClient.from('sleeve_binders').update({ sleeve_ids: b.sleeve_ids, updated_at: new Date().toISOString() }).eq('id', b.id).select('id');
+        r = await sbClient.rpc('sleeve_binder_reorder', { p_binder: b.id, p_order: b.sleeve_ids });
+        if (!r.error) applyRow(b, r.data);
       } else {
         var name = key.slice(2), ids = orders[name];
         r = ids ? await sbClient.from('sleeve_orders').upsert({ user_id: uid(), series: name, sleeve_ids: ids, updated_at: new Date().toISOString() }, { onConflict: 'user_id,series' }).select('series')
@@ -1171,10 +1298,10 @@
     if (isFavB(b)) withId = null;
     var c = bC(b), isDefault = !(c.c1 || c.c2);
     sheet(b ? 'Editar fichário' : 'Novo fichário', '<form class="fn-form" id="sl-bform" autocomplete="off">' +
-      '<label>Nome<input type="text" name="name" required maxlength="60" value="' + esc(b ? b.name : '') + '" placeholder="Ex.: Minhas Eevee, Pokémon Center 2024…"' + (isFavB(b) ? ' readonly title="O nome dos Favoritos é fixo"' : '') + '></label>' +
+      '<label>Nome<input type="text" name="name" required maxlength="60" value="' + esc(b ? b.name : '') + '" placeholder="Ex.: Minhas Eevee, Pokémon Center 2024…"' + (b && b.is_favorites ? ' readonly title="O nome dos Favoritos é fixo"' : '') + '></label>' +
       colorRowHtml(c.c1 || DEF_C1, c.c2 || DEF_C2, isDefault) +
       '<button type="submit" class="fn-btn sl-create">' + (b ? 'Salvar alterações' : 'Criar fichário') + '</button>' +
-      (b && !isFavB(b) ? '<button type="button" class="fn-btn is-alt sl-danger" data-act="bdel">' + I('trash', 14) + ' Excluir fichário</button>' : '') + '</form>');
+      (b && !isFavB(b) && b.user_id === uid() ? '<button type="button" class="fn-btn is-alt sl-danger" data-act="bdel">' + I('trash', 14) + ' Excluir fichário</button>' : '') + '</form>');
     var form = $('#sl-bform'), rst = $('#sl-creset');
     function cur() { return { c1: normHex($('#sl-c1-hex').value) || $('#sl-c1').value, c2: normHex($('#sl-c2-hex').value) || $('#sl-c2').value }; }
     // prévia de como a gaveta fica na lista
@@ -1219,29 +1346,55 @@
     setTimeout(function () { form.name.focus(); }, 50);
   }
   async function deleteBinder(b) {
-    if (isFavB(b)) return;
-    if (!confirm('Excluir o fichário “' + b.name + '”? As marcações deste fichário somem junto; a sua coleção principal não muda.')) return;
+    if (isFavB(b) || b.user_id !== uid()) return;
+    if (!confirm('Excluir o fichário “' + b.name + '”? As marcações deste fichário somem junto' + (coopOf(b) ? ', e ele some também para as outras pessoas do fichário' : '') + '; a sua coleção principal não muda.')) return;
     var r = await sbClient.from('sleeve_binders').delete().eq('id', b.id).select('id');
     if (r.error || !r.data || !r.data.length) { toast('Não foi possível excluir.'); return; }
     binders = binders.filter(function (x) { return x !== b; }); toast('Fichário excluído.'); go('home');
   }
   // grava a lista e as marcações do fichário (as marcações de sleeves que saíram do fichário são apagadas)
+  // Grava por partes (o que entrou, o que saiu, o que foi marcado): num fichário cooperativo duas pessoas
+  // mexendo ao mesmo tempo não apagam o que a outra fez. A resposta do banco traz o fichário como ficou.
+  function applyRow(b, data) {
+    var row = Array.isArray(data) ? data[0] : data; if (!row || !b) return false;
+    var pend = ownedPend[b.id], m = Object.assign({}, row.owned || {});
+    if (pend) { Object.keys(pend.rem).forEach(function (k) { delete m[k]; }); Object.keys(pend.set).forEach(function (k) { m[k] = pend.set[k]; }); }
+    b.name = row.name; b.color = row.color; b.color2 = row.color2; b.sleeve_ids = row.sleeve_ids || []; b.owned = m; b.updated_at = row.updated_at;
+    return true;
+  }
   async function saveIds(b, ids, msg, ownedNext) {
     if (b && b._ph) { var fb = await ensureFav(); if (!fb) return false; b = fb; }
-    var keep = {}; ids.forEach(function (id) { keep[id] = 1; });
-    var src = ownedNext || bOwned(b), next = {}; Object.keys(src).forEach(function (k) { if (keep[k]) next[k] = src[k]; });
-    var old = b.sleeve_ids, oldOwned = b.owned; b.sleeve_ids = ids; b.owned = next; renderAll();
-    var r = await sbClient.from('sleeve_binders').update({ sleeve_ids: ids, owned: next, updated_at: new Date().toISOString() }).eq('id', b.id).select('id');
-    if (r.error || !r.data || !r.data.length) { console.error('[sleeves]', r.error); b.sleeve_ids = old; b.owned = oldOwned; renderAll(); toast('Não foi possível salvar o fichário.'); return false; }
-    if (msg) toast(msg); return true;
+    var before = (b.sleeve_ids || []).slice(), oldOwned = Object.assign({}, bOwned(b)), inNew = {}, inOld = {};
+    ids.forEach(function (id) { inNew[id] = 1; }); before.forEach(function (id) { inOld[id] = 1; });
+    var add = ids.filter(function (id) { return !inOld[id]; }), rem = before.filter(function (id) { return !inNew[id]; });
+    var src = ownedNext || oldOwned, next = {}; Object.keys(src).forEach(function (k) { if (inNew[k]) next[k] = src[k]; });
+    var oset = {}, orem = [];
+    Object.keys(next).forEach(function (k) { if (oldOwned[k] !== next[k]) oset[k] = next[k]; });
+    Object.keys(oldOwned).forEach(function (k) { if (inNew[k] && !(k in next)) orem.push(k); });
+    var reorder = !add.length && !rem.length && before.join(',') !== ids.join(',');
+    b.sleeve_ids = ids; b.owned = next; renderAll();
+    var r = await sbClient.rpc('sleeve_binder_apply', { p_binder: b.id, p_add: add, p_remove: rem, p_owned_set: oset, p_owned_remove: orem });
+    if (!r.error && reorder) r = await sbClient.rpc('sleeve_binder_reorder', { p_binder: b.id, p_order: ids });
+    if (r.error || !applyRow(b, r.data)) { console.error('[sleeves]', r.error); b.sleeve_ids = before; b.owned = oldOwned; renderAll(); toast('Não foi possível salvar o fichário.'); return false; }
+    renderAll(); if (msg) toast(msg); return true;
   }
-  var ownedT = {};
+  // marcações: guarda o que mudou e grava junto, um pouco depois do último toque
+  var ownedT = {}, ownedPend = {}, ownedBusy = {};
+  function markOwned(b, id, qty) {
+    var p = ownedPend[b.id] || (ownedPend[b.id] = { set: {}, rem: {} });
+    if (qty > 0) { p.set[id] = qty; delete p.rem[id]; } else { p.rem[id] = 1; delete p.set[id]; }
+    saveOwned(b);
+  }
   function saveOwned(b) {
     if (!b || b._ph) return;
-    clearTimeout(ownedT[b.id]); // junta os toques seguidos numa gravação só
+    clearTimeout(ownedT[b.id]);
     ownedT[b.id] = setTimeout(async function () {
-      var r = await sbClient.from('sleeve_binders').update({ owned: bOwned(b), updated_at: new Date().toISOString() }).eq('id', b.id).select('id');
-      if (r.error || !r.data || !r.data.length) { console.error('[sleeves]', r.error); toast('Não foi possível salvar as marcações do fichário.'); await loadMine(); renderAll(); }
+      if (ownedBusy[b.id]) { saveOwned(b); return; }
+      var p = ownedPend[b.id]; if (!p) return; delete ownedPend[b.id]; ownedBusy[b.id] = true;
+      var r = await sbClient.rpc('sleeve_binder_apply', { p_binder: b.id, p_owned_set: p.set, p_owned_remove: Object.keys(p.rem) });
+      ownedBusy[b.id] = false;
+      if (r.error || !applyRow(b, r.data)) { console.error('[sleeves]', r.error); toast('Não foi possível salvar as marcações do fichário.'); await loadMine(); }
+      renderAll(); if (detailId && $('#sl-overlay .fn-sheet-detail')) openDetail(detailId);
     }, 450);
   }
   async function toggleInBinder(bid, id) {
@@ -1369,8 +1522,8 @@
     if (!loggedIn()) { toast('Entre no MyDeck para marcar as suas sleeves.'); return; }
     if (viewKind() === 'binder') {
       var b = curBinder(); if (!b || b._ph) return;
-      var m = bOwned(b), open = detailOpen(id); if (m[id]) delete m[id]; else m[id] = 1;
-      renderAll(); if (open) openDetail(id); saveOwned(b); return;
+      var m = bOwned(b), open = detailOpen(id), had = !!m[id]; if (had) delete m[id]; else m[id] = 1;
+      renderAll(); if (open) openDetail(id); markOwned(b, id, had ? 0 : 1); return;
     }
     var had = owned[id] || 0, wasOpen = detailOpen(id);
     if (had) delete owned[id]; else owned[id] = 1;
@@ -1385,7 +1538,7 @@
     if (viewKind() === 'binder') {
       var b = curBinder(); if (!b || b._ph) return; var m = bOwned(b);
       if (n < 1) delete m[id]; else m[id] = Math.min(999, n);
-      renderAll(); openDetail(id); saveOwned(b); return;
+      renderAll(); openDetail(id); markOwned(b, id, n < 1 ? 0 : m[id]); return;
     }
     if (!owned[id]) { if (n > 0) toggleOwn(id); return; }
     if (n < 1) { toggleOwn(id); return; }
@@ -1464,6 +1617,14 @@
       else if (a === 'bulkoff') bulk(false);
       else if (a === 'copy') copyList();
       else if (a === 'fav') toggleFav(detailId);
+      else if (a === 'coop') openCoop();
+      else if (a === 'coopnew') coopNewLink();
+      else if (a === 'coopcopy') coopCopy();
+      else if (a === 'coopwa') coopWa();
+      else if (a === 'coopoff') coopRevoke();
+      else if (a === 'coopleave') coopLeave();
+      else if (a === 'coopjoin') coopJoin();
+      else if (a === 'coopkick') coopKick(t.dataset.u, t.dataset.n);
       else if (a === 'btadd') openBatch('add');
       else if (a === 'btrem') openBatch('rem');
       else if (a === 'btrun') runBatch();
@@ -1560,12 +1721,12 @@
     if (SHARE_TOK) { bootShare(); return; }
     st.view = fromHash(); if (viewKind() === 'binder') st.sort = 'custom';
     renderAll();
-    loadCatalog().then(function () { return loadMine(); }).then(function () { if (hasCustom() && st.sort === 'new') st.sort = 'custom'; renderAll(); armarVoltar(); });
+    loadCatalog().then(function () { return loadMine(); }).then(function () { if (hasCustom() && st.sort === 'new') st.sort = 'custom'; renderAll(); armarVoltar(); handleCoopInvite(); startCoopPoll(); });
     // o login chega de forma assíncrona
     setInterval(function () {
       var u = loggedIn() ? uid() : '';
       if (u === user) return; user = u;
-      if (loaded) loadMine().then(renderAll); else banner();
+      if (loaded) loadMine().then(function () { renderAll(); handleCoopInvite(); }); else banner();
     }, 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

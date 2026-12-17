@@ -119,3 +119,12 @@ body.sl-shared .sl-ver-ro{cursor:default;pointer-events:none}
 .sl-pick-bar .sl-pick-batch{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .sl .sl-favbtn.is-on{border-color:#f5b301;color:#b7791f;background:color-mix(in srgb,#f5b301 14%,transparent)}
 html[data-theme="dark"] .sl .sl-favbtn.is-on{color:#f5c84a}
+
+/* fichário cooperativo */
+.sl .sl-coop-list{display:grid;gap:8px}
+.sl .sl-coop-p{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)}
+.sl .sl-coop-av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font-weight:800;flex:none}
+.sl .sl-coop-n{display:flex;flex-direction:column;min-width:0;flex:1}
+.sl .sl-coop-n small{color:var(--muted);font-size:12px}
+.sl #sl-coop-qr{justify-self:center;border-radius:8px;background:#fff}
+.sl #sl-coop-url{width:100%}
