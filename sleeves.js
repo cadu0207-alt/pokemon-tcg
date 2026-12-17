@@ -30,9 +30,12 @@
   function I(name, size) { return typeof MD_ICO === 'function' ? MD_ICO(name, { size: size || 18 }) : ''; }
   function plural(n, s, p) { return n + ' ' + (n === 1 ? s : (p || s + 's')); }
   function byName(a, b) { return a.localeCompare(b, 'pt-BR'); }
+  // link compartilhado (?s=<token>): página só para ver, sem login, com a lista e as marcações do dono
+  var SHARE_TOK = (function () { try { var t = new URLSearchParams(location.search).get('s'); return /^[0-9a-f]{32}$/.test(t || '') ? t : null; } catch (e) { return null; } })();
+  var SHARE = null;
   var LS = {
     get: function (k, d) { try { var v = localStorage.getItem('sl-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set: function (k, v) { try { localStorage.setItem('sl-' + k, JSON.stringify(v)); } catch (e) { } }
+    set: function (k, v) { if (SHARE_TOK) return; try { localStorage.setItem('sl-' + k, JSON.stringify(v)); } catch (e) { } }
   };
   var toastT;
   function toast(m) { var t = $('#sl-toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
@@ -123,13 +126,14 @@
 
   // ── o que está aberto ──
   function isHome() { return st.view === 'home'; }
-  function viewKind() { var p = st.view.slice(0, 2); return st.view === 'home' ? 'home' : st.view === 'all' ? 'all' : p === 's:' ? 'series' : p === 'p:' ? 'poke' : 'binder'; }
+  function viewKind() { var p = st.view.slice(0, 2); return st.view === 'home' ? 'home' : st.view === 'all' ? 'all' : st.view === 'share' ? 'share' : p === 's:' ? 'series' : p === 'p:' ? 'poke' : 'binder'; }
   function curPoke() { return viewKind() === 'poke' ? pokeMap[norm(st.view.slice(2))] || null : null; }
   function curSeries() { return viewKind() === 'series' ? seriesMap[st.view.slice(2)] || null : null; }
   function curBinder() { return viewKind() === 'binder' ? binderOf(st.view.slice(2)) : null; }
   function baseList() {
     var k = viewKind();
     if (k === 'all') return approvedList;
+    if (k === 'share') return SHARE ? SHARE.list : [];
     if (k === 'series') { var m = curSeries(); return m ? m.list : []; }
     if (k === 'poke') { var pk = curPoke(); return pk ? pk.list : []; }
     if (k === 'binder') { var b = curBinder(); return b ? binderList(b) : []; }
@@ -138,12 +142,12 @@
   // ordem personalizada: no fichário personalizado é a ordem das sleeves dele; na série, a que a pessoa salvou (as que não estão nela vão para o fim)
   function byYear(a, b) { return ((b.year || 0) - (a.year || 0)) || byName(a.name, b.name); }
   function customSort(list) {
-    if (viewKind() === 'binder') return list;
+    if (viewKind() === 'binder' || viewKind() === 'share') return list;
     var m = curSeries(), o = m && orders[m.name]; if (!o) return list.slice().sort(byYear);
     var rank = {}; o.forEach(function (id, i) { rank[id] = i; });
     return list.slice().sort(function (a, b) { var ra = a.id in rank ? rank[a.id] : 1e9, rb = b.id in rank ? rank[b.id] : 1e9; return ra - rb || byYear(a, b); });
   }
-  function hasCustom() { var k = viewKind(), m = curSeries(); return k === 'binder' || !!(m && orders[m.name]); }
+  function hasCustom() { var k = viewKind(), m = curSeries(); return k === 'binder' || k === 'share' || !!(m && orders[m.name]); }
   function filtered() { return !!(st.q || st.status !== 'all' || st.region || st.cat || st.year); }
   function viewList() {
     var words = norm(st.q).split(/\s+/).filter(Boolean);
@@ -185,18 +189,18 @@
   // ── botão voltar (o do topo e o do aparelho): um passo por vez, igual aos Fichários ──
   // imagem ampliada ou janela aberta → fecha; modo foco → sai; organizar → conclui; série ou fichário → Meus fichários; Meus fichários → MyDeck.
   function emFoco() { return document.body.classList.contains('fn-focus'); }
-  function temOndeVoltar() { return !!$('#sl-zoom') || !$('#sl-overlay').hidden || emFoco() || st.organize || !isHome(); }
+  function temOndeVoltar() { return !!$('#sl-zoom') || !$('#sl-overlay').hidden || emFoco() || st.organize || (!isHome() && !SHARE_TOK); }
   function voltarUm() {
     var z = $('#sl-zoom');
     if (z) { z.remove(); return true; }
     if (!$('#sl-overlay').hidden) { closeSheet(); return true; }
     if (st.organize) { setOrganize(false); return true; }
     if (emFoco()) { setFocus(false); return true; }
-    if (!isHome()) { go('home'); return true; }
+    if (!isHome() && !SHARE_TOK) { go('home'); return true; }
     return false;
   }
   function rotuloVoltar() {
-    var a = $('.fn-back'), txt = emFoco() ? 'Voltar' : !isHome() ? 'Sleeves' : 'MyDeck';
+    var a = $('.fn-back'), txt = emFoco() ? 'Voltar' : !isHome() && !SHARE_TOK ? 'Sleeves' : 'MyDeck';
     var span = $('span', a); if (span.textContent !== txt) span.textContent = txt;
     var dica = txt === 'MyDeck' ? 'Voltar ao MyDeck' : txt === 'Sleeves' ? 'Voltar aos meus fichários de sleeves' : 'Sair do modo foco';
     a.title = dica; a.setAttribute('aria-label', dica);
@@ -243,6 +247,7 @@
   }
   function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar série, fichário ou Pokémon…" autocomplete="off" aria-label="Buscar série, fichário ou Pokémon"><div class="fn-tree">' + treeHtml() + '</div>'; }
   function renderSide() {
+    if (SHARE_TOK) return;
     applySideCollapsed();
     var side = $('#sl-side');
     if (!$('.fn-tsearch', side)) side.innerHTML = sideHtml(); else $('.fn-tree', side).innerHTML = treeHtml();
@@ -298,11 +303,12 @@
   // ── topo e destaque ──
   function setTopBtn(ico, code, name) { $('#sl-setbtn-ico').innerHTML = ico; $('#sl-setbtn-code').textContent = code; $('#sl-setbtn-name').textContent = name; }
   function heroCore(title, sub, p, extra, links) {
+    var show = (loggedIn() || !!SHARE) && p;
     return '<div class="fn-hero-top"><div><h1>' + title + '</h1><p class="fn-hero-sub">' + sub + '</p></div>' +
-      (loggedIn() && p ? '<div class="fn-hero-right"><div class="fn-pct">' + p.pct + '<small>%</small></div></div>' : '') + '</div>' +
-      (loggedIn() && p ? '<div class="fn-progress" role="progressbar" aria-valuenow="' + p.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + p.pct + '%"></i></div>' +
+      (show ? '<div class="fn-hero-right"><div class="fn-pct">' + p.pct + '<small>%</small></div></div>' : '') + '</div>' +
+      (show ? '<div class="fn-progress" role="progressbar" aria-valuenow="' + p.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + p.pct + '%"></i></div>' +
         '<div class="fn-stats">' + (p.total ? '<span class="is-active-metric"><b>' + p.have + '</b>/' + p.total + ' sleeves</span>' +
-          (p.have >= p.total ? '<span><b style="color:var(--teal)">' + (viewKind() === 'binder' ? 'Fichário completo' : 'Série completa') + '</b></span>' : '<span><b>' + (p.total - p.have) + '</b> sleeves restantes</span>') +
+          (p.have >= p.total ? '<span><b style="color:var(--teal)">' + (viewKind() === 'binder' || viewKind() === 'share' ? 'Fichário completo' : 'Série completa') + '</b></span>' : '<span><b>' + (p.total - p.have) + '</b> sleeves restantes</span>') +
           (p.units > p.have ? '<span><b>' + p.units + '</b> unidades no total</span>' : '') : extra || '') + '</div>' : '') +
       (links ? '<div class="fn-hero-links">' + links + '</div>' : '');
   }
@@ -316,6 +322,13 @@
       h = heroCore('Todas as sleeves', 'Catálogo completo · ' + approvedList.length + ' sleeves · ' + Object.keys(seriesMap).length + ' séries', prog(approvedList), '',
         '<a href="#" data-act="suggest">' + I('plus', 14) + ' Sugerir sleeve</a>');
       setTopBtn(I('box', 22), 'Sleeves', 'Todas as sleeves');
+    } else if (k === 'share') {
+      if (!SHARE) h = '<div class="fn-hero-top"><div><h1>' + (loaded ? 'Link não encontrado' : 'Carregando…') + '</h1><p class="fn-hero-sub">' + (loaded ? 'Este link de compartilhamento não existe ou foi apagado. <a href="sleeves.html">Abrir Sleeves</a>' : '') + '</p></div></div>';
+      else {
+        h = heroCore('<span class="h-ico">' + I('book', 26) + '</span>' + esc(SHARE.title), 'Compartilhado do MyDeck · ' + plural(SHARE.list.length, 'sleeve'), prog(SHARE.list), '', '');
+        if (SHARE.color || SHARE.color2) { hero.classList.add('has-custom-color', 'is-manual-color'); if (SHARE.color) hero.style.setProperty('--fn-c1', SHARE.color); hero.style.setProperty('--fn-c2', SHARE.color2 || SHARE.color); }
+      }
+      setTopBtn(I('book', 22), 'Sleeves · compartilhado', SHARE ? SHARE.title : '—');
     } else if (k === 'poke') {
       var pk = curPoke();
       if (!pk) h = '<div class="fn-hero-top"><div><h1>' + esc(st.view.slice(2)) + '</h1><p class="fn-hero-sub">' + (loaded ? 'Nenhuma sleeve com esse Pokémon no catálogo.' : 'Carregando…') + '</p></div></div>';
@@ -371,7 +384,7 @@
     $$('#sl-mode button').forEach(function (b) { b.classList.toggle('is-on', b.dataset.mode === st.mode); });
     $('#sl-cols-grp').hidden = st.mode !== 'grid';
     $('#sl-cols-val').textContent = st.cols;
-    var q = $('#sl-quick'); q.hidden = st.mode === 'dash'; q.classList.toggle('is-on', !!st.quick); q.setAttribute('aria-pressed', String(!!st.quick));
+    var q = $('#sl-quick'); q.hidden = st.mode === 'dash' || !!SHARE_TOK; q.classList.toggle('is-on', !!st.quick); q.setAttribute('aria-pressed', String(!!st.quick));
   }
 
   // modo foco (só no modo Fichário, em telas a partir de 700 px), como nos Fichários
@@ -393,6 +406,7 @@
   function img(s, extra) { return '<img loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" alt="' + esc(extra || '') + '" data-fb="' + esc(s.name) + '" src="' + esc(s.image_url) + '">'; }
   function ownBtn(s) {
     var on = !!owned[s.id];
+    if (SHARE_TOK) return '<div class="fn-vers"><span class="fn-ver sl-ver-ro' + (on ? ' is-on' : '') + '">' + (on ? '✓ Tem' + (owned[s.id] > 1 ? ' <span class="fn-x2">×' + owned[s.id] + '</span>' : '') : 'Falta') + '</span></div>';
     return '<div class="fn-vers"><button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-own="' + esc(s.id) + '" aria-pressed="' + on + '" aria-label="' + esc(s.name + (on ? ' (coletada' + (owned[s.id] > 1 ? ', ' + owned[s.id] + ' unidades' : '') + ')' : ' (faltando)')) + '">' +
       (on ? '✓ Tenho' + (owned[s.id] > 1 ? ' <span class="fn-x2">×' + owned[s.id] + '</span>' : '') : 'Marcar') + '</button></div>';
   }
@@ -566,6 +580,7 @@
   }
   function renderAll() { banner(); renderHero(); renderControls(); renderBody(); renderSide(); rotuloVoltar(); }
   function banner() {
+    if (SHARE_TOK) { showBanner(SHARE ? 'Fichário compartilhado no MyDeck — somente para ver. <a href="sleeves.html">Abrir os meus Sleeves</a>' : ''); return; }
     if (!loaded && !mineLoaded) return;
     showBanner(loggedIn() ? '' : 'Você ainda não entrou. <a href="./">Entre no MyDeck</a> e volte aqui para ver e marcar as suas sleeves.');
     var u = $('#sl-user'); try { var cu = currentUser; u.textContent = cu ? ((cu.user_metadata && (cu.user_metadata.name || cu.user_metadata.full_name)) || (cu.email || '').split('@')[0]) : ''; } catch (e) { }
@@ -585,6 +600,7 @@
   var detailId = null;
   function openDetail(id) {
     var s = byId[id]; if (!s) return;
+    if (SHARE_TOK) { bigImage(id); return; }
     detailId = id;
     var on = !!owned[id], qty = owned[id] || 0, cb = curBinder(), inCur = !!(cb && (cb.sleeve_ids || []).indexOf(id) >= 0);
     var html = '<div class="fn-detail">' +
@@ -627,7 +643,15 @@
   function openTools() {
     var list = viewList(), miss = list.filter(function (s) { return !owned[s.id]; }).length, have = list.length - miss, k = viewKind(), m = curSeries(), b = curBinder();
     var act = function (a, ico, t, sub, dis) { return '<button type="button" class="fn-act" data-act="' + a + '"' + (dis ? ' disabled' : '') + '><span class="em">' + I(ico, 20) + '</span><span><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
+    if (SHARE_TOK) {
+      sheet('Ferramentas', '<div class="fn-acts">' + act('shareimg', 'image', 'Gerar imagem', 'Cria uma imagem única com as sleeves (coletadas, faltantes ou todas) para baixar ou enviar', !list.length && !baseList().length) +
+        act('copy', 'clipboard', 'Copiar lista (texto)', plural(list.length, 'sleeve') + ' como estão na tela, com ✅ e ❌', !list.length) + '</div>');
+      return;
+    }
+    var shareWhat = k === 'binder' ? 'fichário' : k === 'series' ? 'série' : 'coleção';
     sheet('Ferramentas', '<div class="fn-acts">' +
+      act('share', 'link', 'Compartilhar ' + shareWhat, 'Gera um link (e QR code) só para ver, sem precisar de login', !loggedIn() || !baseList().length) +
+      act('shareimg', 'image', 'Gerar imagem ' + (k === 'binder' ? 'do fichário' : k === 'series' ? 'da série' : 'da coleção'), 'Cria uma imagem única com as sleeves (coletadas, faltantes ou todas) para baixar ou enviar', !baseList().length) +
       act('bulkon', 'check', 'Marcar várias de uma vez', 'Marca como suas as ' + plural(miss, 'sleeve visível', 'sleeves visíveis') + ' que faltam' + (filtered() ? ' (com os filtros atuais)' : ''), !miss || !loggedIn()) +
       act('bulkoff', 'x', 'Desmarcar várias de uma vez', 'Desmarca as ' + plural(have, 'sleeve visível', 'sleeves visíveis') + ' que você tem' + (filtered() ? ' (com os filtros atuais)' : ''), !have || !loggedIn()) +
       act('copy', 'clipboard', 'Copiar lista (texto)', plural(list.length, 'sleeve') + ' como estão na tela, com ✅ e ❌, pronto para colar', !list.length) +
@@ -639,7 +663,7 @@
       '</div>');
   }
   async function bulk(on) {
-    if (!loggedIn()) return;
+    if (!loggedIn() || SHARE_TOK) return;
     var ids = viewList().filter(function (s) { return on ? !owned[s.id] : owned[s.id]; }).map(function (s) { return s.id; });
     if (!ids.length) return;
     if (!confirm((on ? 'Marcar ' : 'Desmarcar ') + plural(ids.length, 'sleeve') + '?' + (on ? '' : ' As quantidades dessas sleeves também são apagadas.'))) return;
@@ -657,13 +681,203 @@
     toast((on ? 'Marcadas: ' : 'Desmarcadas: ') + plural(ids.length, 'sleeve') + '.');
   }
   function copyList() {
-    var list = viewList(), title = viewKind() === 'series' ? curSeries().name : viewKind() === 'binder' ? curBinder().name : viewKind() === 'poke' && curPoke() ? 'Sleeves com ' + curPoke().name : 'Todas as sleeves';
+    var list = viewList(), title = viewKind() === 'series' ? curSeries().name : viewKind() === 'binder' ? curBinder().name : viewKind() === 'poke' && curPoke() ? 'Sleeves com ' + curPoke().name : viewKind() === 'share' && SHARE ? SHARE.title : 'Todas as sleeves';
     var txt = title + ' — ' + prog(list).have + '/' + list.length + '\n' + list.map(function (s) { return (owned[s.id] ? '✅ ' : '❌ ') + s.name + (s.year ? ' (' + s.year + ')' : '') + (owned[s.id] > 1 ? ' ×' + owned[s.id] : ''); }).join('\n');
     var done = function () { closeSheet(); toast('Lista copiada.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
     else { fallbackCopy(txt); done(); }
   }
   function fallbackCopy(t) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { } a.remove(); }
+
+  // ── compartilhar (link + QR code) e gerar imagem — como nos Fichários ──
+  function viewTitle() {
+    var k = viewKind();
+    return k === 'series' && curSeries() ? curSeries().name : k === 'binder' && curBinder() ? curBinder().name : k === 'poke' && curPoke() ? 'Sleeves com ' + curPoke().name : k === 'share' && SHARE ? SHARE.title : 'Todas as sleeves';
+  }
+  // a lista inteira da tela (sem busca nem filtros), na ordem escolhida
+  function sortedBase() {
+    var keep = { q: st.q, status: st.status, region: st.region, cat: st.cat, year: st.year };
+    st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = '';
+    try { return viewList(); } finally { st.q = keep.q; st.status = keep.status; st.region = keep.region; st.cat = keep.cat; st.year = keep.year; }
+  }
+  function listWithStatus(status) { var keep = st.status; st.status = status; try { return viewList(); } finally { st.status = keep; } }
+  function statusSel(id, cur) {
+    return '<select id="' + id + '"><option value="miss"' + (cur === 'miss' ? ' selected' : '') + '>Só faltantes</option><option value="have"' + (cur === 'have' ? ' selected' : '') + '>Só coletadas</option>' +
+      '<option value="all"' + (cur === 'all' ? ' selected' : '') + '>Todas (coletadas e faltantes)</option></select>';
+  }
+
+  var shareUrl = '';
+  function openShare() {
+    if (SHARE_TOK) return;
+    if (!loggedIn()) { toast('Entre no MyDeck para gerar um link de compartilhamento.'); return; }
+    var list = sortedBase(); if (!list.length) { toast('Não há sleeves para compartilhar aqui.'); return; }
+    shareUrl = '';
+    var k = viewKind(), what = k === 'binder' ? 'fichário' : k === 'series' ? 'série' : 'coleção';
+    sheet('Compartilhar ' + what, '<div class="fn-form"><p class="fn-note"><b>' + esc(viewTitle()) + '</b> · ' + plural(list.length, 'sleeve') +
+      '<br>Quem abrir o link vê estas sleeves e quais você tem, somente leitura e sem precisar de login. As marcações acompanham a sua coleção.</p>' +
+      '<label>Abrir mostrando' + statusSel('sl-share-filter', st.status) + '</label>' +
+      '<label>Como mostrar<select id="sl-share-mode"><option value="grid">Grade</option><option value="binder">Fichário (bolsos)</option><option value="table">Tabela</option></select></label>' +
+      '<button type="button" class="fn-btn" id="fn-share-go" data-act="sharerun">' + I('link', 14) + ' Gerar link e QR code</button>' +
+      '<div id="fn-share-out" hidden><input id="fn-share-url" type="text" readonly aria-label="Link"><canvas id="fn-share-qr" width="220" height="220"></canvas>' +
+      '<button type="button" class="fn-btn" data-act="sharecopy">' + I('clipboard', 14) + ' Copiar link</button><button type="button" class="fn-btn is-alt" data-act="sharewa">' + I('message', 14) + ' Enviar pelo WhatsApp</button></div></div>');
+    $('#sl-share-mode').value = st.mode === 'dash' ? 'grid' : st.mode;
+  }
+  async function runShare() {
+    var go = $('#fn-share-go'); if (!go || go.disabled) return;
+    go.disabled = true; go.textContent = 'Gerando…';
+    try {
+      var k = viewKind(), c = bC(curBinder());
+      var payload = {
+        title: viewTitle().replace(/[<>]/g, '').trim().slice(0, 120) || 'Sleeves',
+        kind: k === 'binder' ? 'binder' : k === 'series' ? 'series' : k === 'poke' ? 'poke' : 'all',
+        filter: $('#sl-share-filter').value, view_mode: $('#sl-share-mode').value, pocket: String(st.pocket),
+        color: c.c1 || null, color2: c.c2 || null,
+        sleeve_ids: sortedBase().slice(0, 3000).map(function (s) { return s.id; })
+      };
+      var r = await sbClient.from('sleeve_shares').insert(payload).select('token').single();
+      if (r.error || !r.data) throw r.error || new Error('sem token');
+      shareUrl = new URL('sleeves.html?s=' + encodeURIComponent(r.data.token), location.href).href;
+      $('#fn-share-url').value = shareUrl; $('#fn-share-out').hidden = false; go.hidden = true;
+      var qr = $('#fn-share-qr');
+      if (qr && window.QRCode) QRCode.toCanvas(qr, shareUrl, { width: 220, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { });
+      else if (qr) qr.hidden = true;
+    } catch (e) {
+      console.error('[sleeves] link', e);
+      go.disabled = false; go.innerHTML = I('link', 14) + ' Gerar link e QR code';
+      toast(e && /Muitos links/.test(e.message || '') ? e.message : 'Não foi possível gerar o link. Tente de novo.');
+    }
+  }
+  function copyShare() {
+    var inp = $('#fn-share-url'); if (!inp || !inp.value) return;
+    var done = function () { toast('Link copiado!'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, function () { fallbackCopy(inp.value); done(); });
+    else { fallbackCopy(inp.value); done(); }
+  }
+  function waShare() {
+    if (!shareUrl) return;
+    window.open('https://wa.me/?text=' + encodeURIComponent('Minhas sleeves — ' + viewTitle() + ' no MyDeck: ' + shareUrl), '_blank', 'noopener');
+  }
+
+  // imagem única com as sleeves (grade automática), para baixar, copiar ou enviar
+  function imgCols(n) {
+    if (n <= 1) return 1; if (n <= 4) return 2;
+    return Math.max(3, Math.min(n > 300 ? 24 : 12, Math.round(Math.sqrt(n * 1.4))));
+  }
+  function openShareImg() {
+    var title = viewTitle();
+    sheet('Gerar imagem', '<div class="fn-form"><p class="fn-note">Gera uma imagem única em alta qualidade com as sleeves de <b>' + esc(title) + '</b>, em grade automática. A busca e os filtros da tela também valem.</p>' +
+      '<label>Quais sleeves incluir' + statusSel('sl-simg-filter', st.status) + '</label>' +
+      '<label class="sl-check"><input type="checkbox" id="sl-simg-qty" checked><span>Mostrar quantidade (ex.: ×2)</span></label>' +
+      '<label class="sl-check"><input type="checkbox" id="sl-simg-names" checked><span>Mostrar o nome de cada sleeve</span></label>' +
+      '<div class="fn-warn" id="sl-simg-info"></div>' +
+      '<div class="sl-simg-btns"><button type="button" class="fn-btn" data-act="shareimgrun">' + I('image', 14) + ' Baixar PNG</button>' +
+      '<button type="button" class="fn-btn is-alt" data-act="shareimgcopy">' + I('clipboard', 14) + ' Copiar imagem</button>' +
+      (navigator.canShare ? '<button type="button" class="fn-btn is-alt" data-act="shareimgsend">' + I('share', 14) + ' Enviar…</button>' : '') + '</div></div>');
+    var upd = function () {
+      var l = listWithStatus($('#sl-simg-filter').value);
+      $('#sl-simg-info').textContent = l.length ? plural(l.length, 'sleeve') + ' · ' + plural(imgCols(l.length), 'coluna') : 'Nenhuma sleeve com essa opção.';
+      $$('#sl-overlay [data-act^="shareimg"]').forEach(function (b) { b.disabled = !l.length; });
+    };
+    $('#sl-simg-filter').addEventListener('change', upd); upd();
+  }
+  function loadImg(src) {
+    return new Promise(function (res) {
+      var im = new Image(), t = setTimeout(function () { res(null); }, 20000);
+      im.crossOrigin = 'anonymous'; im.decoding = 'async';
+      im.onload = function () { clearTimeout(t); res(im); }; im.onerror = function () { clearTimeout(t); res(null); };
+      im.src = src;
+    });
+  }
+  function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+  function fitText(ctx, t, max) { if (ctx.measureText(t).width <= max) return t; while (t.length > 1 && ctx.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; }
+  async function buildSleevesImage(list, status, showQty, showNames, onProg) {
+    var n = list.length, cols = imgCols(n), rows = Math.ceil(n / cols);
+    var css = getComputedStyle(document.documentElement), dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var C = dark ? { bg: '#1c1c1c', card: '#2b2b2b', text: '#f2efe8', sub: '#a3a3a3', line: '#3a3a3a' } : { bg: '#f7f3e9', card: '#ffffff', text: '#24211c', sub: '#6b665c', line: '#e2d9c6' };
+    C.accent = (css.getPropertyValue('--accent') || '').trim() || '#d4a017';
+    var FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    var cw = 240, ih = 336, nh = showNames ? 40 : 0, ch = ih + nh, gap = 16, pad = 40, headH = 168, footH = 60;
+    var W = pad * 2 + cols * cw + (cols - 1) * gap, H = headH + rows * ch + (rows - 1) * gap + footH + pad;
+    var sc = Math.min(1, 16000 / W, 16000 / H, Math.sqrt(120e6 / (W * H)));
+    // imagens: 8 por vez
+    var imgs = new Array(n), next = 0, done = 0;
+    async function worker() { while (next < n) { var i = next++; imgs[i] = await loadImg(list[i].image_url); done++; if (onProg) onProg(done); } }
+    await Promise.all([worker(), worker(), worker(), worker(), worker(), worker(), worker(), worker()]);
+    var cv = document.createElement('canvas'); cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
+    var ctx = cv.getContext('2d'); ctx.scale(sc, sc);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+    // cabeçalho: título, resumo e barra de progresso (da tela, com os filtros)
+    var p = prog(listWithStatus('all'));
+    ctx.fillStyle = C.text; ctx.font = '700 40px ' + FONT; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(fitText(ctx, viewTitle(), W - pad * 2), pad, pad + 38);
+    var sub = (status === 'miss' ? plural(n, 'sleeve faltando', 'sleeves faltando') : status === 'have' ? plural(n, 'sleeve coletada', 'sleeves coletadas') : plural(n, 'sleeve')) +
+      ' · ' + p.have + ' de ' + p.total + ' coletadas (' + p.pct + '%) · ' + new Date().toLocaleDateString('pt-BR');
+    ctx.fillStyle = C.sub; ctx.font = '500 20px ' + FONT; ctx.fillText(fitText(ctx, sub, W - pad * 2), pad, pad + 72);
+    var bw = W - pad * 2; ctx.fillStyle = C.line; rrect(ctx, pad, pad + 88, bw, 10, 5); ctx.fill();
+    if (p.pct) { ctx.fillStyle = C.accent; rrect(ctx, pad, pad + 88, Math.max(10, bw * p.pct / 100), 10, 5); ctx.fill(); }
+    var canFilter = 'filter' in ctx;
+    for (var i = 0; i < n; i++) {
+      var s = list[i], x = pad + (i % cols) * (cw + gap), y = headH + Math.floor(i / cols) * (ch + gap), have = !!owned[s.id], dim = status === 'all' && !have;
+      ctx.fillStyle = C.card; rrect(ctx, x, y, cw, ch, 12); ctx.fill();
+      var bx = x + 8, by = y + 8, bwi = cw - 16, bh = ih - 16, im = imgs[i];
+      ctx.save(); rrect(ctx, bx, by, bwi, bh, 8); ctx.clip();
+      if (im && im.naturalWidth) {
+        var r = Math.min(bwi / im.naturalWidth, bh / im.naturalHeight), dw = im.naturalWidth * r, dh = im.naturalHeight * r;
+        if (dim) { ctx.globalAlpha = 0.42; if (canFilter) ctx.filter = 'grayscale(1)'; }
+        ctx.drawImage(im, bx + (bwi - dw) / 2, by + (bh - dh) / 2, dw, dh);
+        ctx.globalAlpha = 1; if (canFilter) ctx.filter = 'none';
+      } else {
+        ctx.fillStyle = C.line; ctx.fillRect(bx, by, bwi, bh);
+        ctx.fillStyle = C.sub; ctx.font = '600 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillText(fitText(ctx, s.name, bwi - 20), bx + bwi / 2, by + bh / 2); ctx.textAlign = 'left';
+      }
+      ctx.restore();
+      if (status === 'all' && have) { ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(x + 26, y + 26, 15, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = '800 18px ' + FONT; ctx.textAlign = 'center'; ctx.fillText('✓', x + 26, y + 32); ctx.textAlign = 'left'; }
+      if (showQty && owned[s.id] > 1) {
+        var q = '×' + owned[s.id]; ctx.font = '800 18px ' + FONT; var qw = ctx.measureText(q).width + 18;
+        ctx.fillStyle = 'rgba(0,0,0,.72)'; rrect(ctx, x + cw - qw - 12, y + 12, qw, 28, 14); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(q, x + cw - qw - 3, y + 32);
+      }
+      if (showNames) { ctx.fillStyle = dim ? C.sub : C.text; ctx.font = '600 16px ' + FONT; ctx.textAlign = 'center'; ctx.fillText(fitText(ctx, s.name, cw - 20), x + cw / 2, y + ih + 22); ctx.textAlign = 'left'; }
+    }
+    // rodapé
+    var fy = H - pad - footH / 2 + 22;
+    ctx.fillStyle = C.accent; ctx.font = '800 22px ' + FONT; ctx.fillText('MyDeck · Sleeves', pad, fy);
+    ctx.fillStyle = C.sub; ctx.font = '500 20px ' + FONT; ctx.textAlign = 'right'; ctx.fillText('mydecktcg.com.br', W - pad, fy); ctx.textAlign = 'left';
+    return await new Promise(function (res, rej) { try { cv.toBlob(function (b) { if (b) res(b); else rej(new Error('png')); }, 'image/png'); } catch (e) { rej(e); } });
+  }
+  function downloadBlob(blob, name) {
+    var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+  }
+  var simgBusy = false;
+  async function runShareImg(how) {
+    var sel = $('#sl-simg-filter'); if (simgBusy || !sel) return;
+    var status = sel.value, list = listWithStatus(status); if (!list.length) return;
+    var info = $('#sl-simg-info'), btns = $$('#sl-overlay [data-act^="shareimg"]');
+    var name = ('MyDeck Sleeves - ' + viewTitle()).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) + '.png';
+    simgBusy = true; btns.forEach(function (b) { b.disabled = true; });
+    info.textContent = 'Carregando as imagens… 0 de ' + list.length;
+    var make = buildSleevesImage(list, status, $('#sl-simg-qty').checked, $('#sl-simg-names').checked, function (k) { if (k < list.length) info.textContent = 'Carregando as imagens… ' + k + ' de ' + list.length; else info.textContent = 'Montando a imagem…'; });
+    try {
+      if (how === 'copy') {
+        if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) throw new Error('sem-clipboard');
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': make })]); // pedido feito ainda no toque, a imagem chega depois
+        toast('Imagem copiada.');
+      } else {
+        var blob = await make;
+        if (how === 'share') {
+          var f = new File([blob], name, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: viewTitle() });
+          else { downloadBlob(blob, name); toast('Imagem baixada.'); }
+        } else { downloadBlob(blob, name); toast('Imagem baixada.'); }
+      }
+      info.textContent = plural(list.length, 'sleeve') + ' na imagem.';
+    } catch (e) {
+      make.catch(function () { });
+      if (e && e.name === 'AbortError') info.textContent = '';
+      else { console.error('[sleeves] imagem', e); info.textContent = how === 'copy' ? 'Este navegador não deixou copiar a imagem. Use “Baixar PNG”.' : 'Não foi possível gerar a imagem. Tente de novo.'; }
+    } finally { simgBusy = false; btns.forEach(function (b) { b.disabled = false; }); }
+  }
 
   // organizar a ordem (modo foco): troca duas sleeves de bolso; soltar num bolso vazio leva para o fim
   var orderT = {}, orderDrag = null;
@@ -966,6 +1180,7 @@
   // ── ações ──
   function detailOpen(id) { return detailId === id && !!$('#sl-overlay .fn-sheet-detail'); }
   async function toggleOwn(id) {
+    if (SHARE_TOK) return;
     if (!loggedIn()) { toast('Entre no MyDeck para marcar as suas sleeves.'); return; }
     var had = owned[id] || 0, wasOpen = detailOpen(id);
     if (had) delete owned[id]; else owned[id] = 1;
@@ -976,7 +1191,7 @@
   }
   var qtyT = {};
   function setQty(id, n) {
-    if (!id) return;
+    if (!id || SHARE_TOK) return;
     if (!owned[id]) { if (n > 0) toggleOwn(id); return; }
     if (n < 1) { toggleOwn(id); return; }
     n = Math.min(999, n); owned[id] = n;
@@ -1042,11 +1257,19 @@
       else if (a === 'followdetail') { var sid = detailId, ser = t.dataset.series; setGoal(ser, !goals[ser]).then(function () { if (sid) openDetail(sid); }); }
       else if (a === 'member') openMember(detailId);
       else if (a === 'more') { st.limit += STEP; renderBody(); }
-      else if (a === 'drawer') openDrawer();
+      else if (a === 'drawer') { if (!SHARE_TOK) openDrawer(); }
       else if (a === 'tools') openTools();
       else if (a === 'bulkon') bulk(true);
       else if (a === 'bulkoff') bulk(false);
       else if (a === 'copy') copyList();
+      else if (a === 'share') openShare();
+      else if (a === 'sharerun') runShare();
+      else if (a === 'sharecopy') copyShare();
+      else if (a === 'sharewa') waShare();
+      else if (a === 'shareimg') openShareImg();
+      else if (a === 'shareimgrun') runShareImg('download');
+      else if (a === 'shareimgcopy') runShareImg('copy');
+      else if (a === 'shareimgsend') runShareImg('share');
       else if (a === 'organize') setOrganize(!st.organize);
       else if (a === 'oreset') resetOrder();
       else if (a === 'sidetoggle') { st.sideCollapsed = !st.sideCollapsed; LS.set('sideCollapsed', st.sideCollapsed); applySideCollapsed(); }
@@ -1103,9 +1326,29 @@
     var rT; addEventListener('resize', function () { clearTimeout(rT); rT = setTimeout(function () { applyFocus(); if (st.mode === 'binder' && !isHome()) renderBody(); }, 200); });
   }
 
+  async function bootShare() {
+    document.body.classList.add('fn-share', 'sl-shared');
+    st.view = 'share'; st.q = ''; st.status = 'all'; st.quick = false; st.focus = false; st.organize = false;
+    renderAll();
+    var r = await sbClient.rpc('sleeve_share_get', { p_token: SHARE_TOK });
+    loaded = true; mineLoaded = true;
+    var d = r && !r.error ? r.data : null;
+    if (d && Array.isArray(d.items)) {
+      all = d.items.map(function (x) { x.status = 'approved'; return x; }); buildIndex();
+      owned = {}; Object.keys(d.owned || {}).forEach(function (k) { owned[k] = Math.max(1, +d.owned[k] || 1); });
+      SHARE = { title: d.title, kind: d.kind, color: hex(d.color), color2: hex(d.color2), list: all.slice() };
+      st.status = ['all', 'have', 'miss'].indexOf(d.filter) >= 0 ? d.filter : 'all';
+      st.mode = ['grid', 'binder', 'table'].indexOf(d.view_mode) >= 0 ? d.view_mode : 'grid';
+      if (POCKETS.some(function (p) { return p.id === String(d.pocket); })) st.pocket = String(d.pocket);
+      st.sort = 'custom';
+      try { document.title = d.title + ' · Sleeves · MyDeck'; } catch (e) { }
+    } else if (r && r.error) console.error('[sleeves] link', r.error);
+    renderAll();
+  }
   function boot() {
     if (typeof sbClient === 'undefined' || !sbClient) return; // app.js já mostra a tela de erro de conexão
     bind(); bindOrder();
+    if (SHARE_TOK) { bootShare(); return; }
     st.view = fromHash(); if (viewKind() === 'binder') st.sort = 'custom';
     renderAll();
     loadCatalog().then(function () { return loadMine(); }).then(function () { if (hasCustom() && st.sort === 'new') st.sort = 'custom'; renderAll(); armarVoltar(); });

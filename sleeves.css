@@ -101,3 +101,13 @@
 .sl .fn-detail-info .sl-pk{display:inline-block;margin:4px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);font-size:12px;font-weight:600;text-decoration:none;line-height:1.6}
 .sl .fn-detail-info .sl-pk:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
 .sl .sl-pokeres .fn-blk-h{cursor:default}
+
+/* compartilhar / gerar imagem */
+.sl .sl-check{display:flex!important;align-items:center;gap:8px;cursor:pointer;flex-direction:row!important}
+.sl .sl-check input{width:auto}
+.sl .sl-simg-btns{display:flex;flex-wrap:wrap;gap:8px}
+/* link compartilhado: só para ver */
+body.sl-shared .fn-side,body.sl-shared #sl-side-toggle,body.sl-shared #sl-quick{display:none!important}
+body.sl-shared .fn-layout{display:block;max-width:none}
+body.sl-shared #sl-setbtn{pointer-events:none}
+body.sl-shared .sl-ver-ro{cursor:default;pointer-events:none}
