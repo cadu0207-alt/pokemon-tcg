@@ -111,3 +111,6 @@ body.sl-shared .fn-side,body.sl-shared #sl-side-toggle,body.sl-shared #sl-quick{
 body.sl-shared .fn-layout{display:block;max-width:none}
 body.sl-shared #sl-setbtn{pointer-events:none}
 body.sl-shared .sl-ver-ro{cursor:default;pointer-events:none}
+
+/* lote: botão Desfazer no aviso */
+#sl-toast .sl-undo{margin-left:10px;background:transparent;border:1px solid currentColor;color:inherit;border-radius:99px;padding:2px 12px;font:inherit;font-weight:700;cursor:pointer}

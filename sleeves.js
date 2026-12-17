@@ -658,6 +658,8 @@
       (canOrganize() ? act('organize', 'repeat', 'Organizar', 'Abre o modo foco para mudar a ordem das sleeves nos bolsos (fica salva como “Personalizada”)') : '') +
       (k === 'series' && m ? act('follow', 'star', goals[m.name] ? 'Deixar de seguir a série' : 'Seguir a série', goals[m.name] ? 'Tira a série de “Séries que sigo”' : 'A série aparece em “Séries que sigo”, na tela inicial', !loggedIn()) : '') +
       (k === 'binder' && b ? act('badd', 'plus', binderList(b).length ? 'Editar sleeves' : 'Adicionar sleeves', 'Escolher as sleeves deste fichário em qualquer série') +
+        act('btadd', 'layers', 'Adicionar sleeves em lote', 'Adiciona todas as sleeves de uma série ou com um Pokémon (todas, só as que você tem ou só as que faltam)', !loggedIn()) +
+        act('btrem', 'trash', 'Remover sleeves em lote', 'Remove por série, por Pokémon ou todas do fichário (dá para desfazer)', !loggedIn() || !binderList(b).length) +
         act('bedit', 'settings', 'Nome / cor / excluir', 'Renomear, mudar a cor ou excluir este fichário') : '') +
       act('suggest', 'plus', 'Sugerir sleeve', 'Envia uma sleeve que falta no catálogo (aparece depois da aprovação)', !loggedIn()) +
       '</div>');
@@ -877,6 +879,108 @@
       if (e && e.name === 'AbortError') info.textContent = '';
       else { console.error('[sleeves] imagem', e); info.textContent = how === 'copy' ? 'Este navegador não deixou copiar a imagem. Use “Baixar PNG”.' : 'Não foi possível gerar a imagem. Tente de novo.'; }
     } finally { simgBusy = false; btns.forEach(function (b) { b.disabled = false; }); }
+  }
+
+  // ── adicionar / remover sleeves em lote no fichário personalizado (como nos Fichários) ──
+  var batch = null;
+  function batchStatusSel() {
+    return '<label>Quais sleeves<select id="sl-bt-st"><option value="all">Todas</option><option value="have">Só as que eu tenho</option><option value="miss">Só as que faltam</option></select></label>';
+  }
+  function byStatus(list, stv) { return stv === 'have' ? list.filter(function (s) { return owned[s.id]; }) : stv === 'miss' ? list.filter(function (s) { return !owned[s.id]; }) : list; }
+  // Pokémon pela busca: se o nome bate exatamente, só ele; senão, todos que contêm o texto
+  function pokeMatch(q) {
+    var k = norm(q.trim()); if (k.length < 2) return [];
+    if (pokeMap[k]) return [pokeMap[k]];
+    return Object.keys(pokeMap).filter(function (x) { return x.indexOf(k) >= 0; }).map(function (x) { return pokeMap[x]; });
+  }
+  function seriesCard(name, sub, sel) {
+    return '<button type="button" class="fn-batch-set-card' + (sel ? ' is-selected' : '') + '" data-btser="' + esc(name) + '" role="option" aria-selected="' + sel + '">' +
+      '<span class="em has-ico">' + I('layers') + '</span><span class="tx"><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span>' + (sel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') + '</button>';
+  }
+  function openBatch(kind) {
+    var b = curBinder(); if (!b || SHARE_TOK) return;
+    if (!loggedIn()) { toast('Entre no MyDeck para editar o fichário.'); return; }
+    var inB = binderList(b);
+    if (kind === 'rem' && !inB.length) { toast('Este fichário ainda não tem sleeves.'); return; }
+    batch = { kind: kind, b: b, mode: 'series', series: '', q: '' };
+    var add = kind === 'add';
+    sheet((add ? 'Adicionar em lote · ' : 'Remover em lote · ') + b.name, '<div class="fn-form">' +
+      '<div class="fn-seg" role="group" aria-label="Critério" id="sl-bt-mode"><button type="button" class="is-on" data-btmode="series">' + (add ? 'Série' : 'Por série') + '</button>' +
+      '<button type="button" data-btmode="poke">Nome de Pokémon</button>' + (add ? '' : '<button type="button" data-btmode="all">Todas (' + inB.length + ')</button>') + '</div>' +
+      '<div id="sl-bt-ser"><label>Pesquisar série<input id="sl-bt-sq" type="search" placeholder="Ex.: Escarlate e Violeta, Pokémon Center…" autocomplete="off"></label>' +
+      '<div class="fn-batch-set-grid" id="sl-bt-list" role="listbox" aria-label="Séries"></div></div>' +
+      '<div id="sl-bt-pk" hidden><label>Nome do Pokémon<input id="sl-bt-pq" type="search" placeholder="Ex.: Pikachu, Darkrai, Eevee…" autocomplete="off"></label></div>' +
+      batchStatusSel() +
+      '<div class="fn-warn" id="sl-bt-prev"></div>' +
+      '<div class="fn-row"><button type="button" class="fn-btn is-alt" data-act="tools">Voltar</button><button type="button" class="fn-btn" id="sl-bt-go" data-act="btrun" disabled>' + (add ? 'Adicionar' : 'Remover') + '</button></div></div>', 'fn-sheet-wide');
+    $('#sl-bt-sq').addEventListener('input', function (e) { batch.sq = e.target.value; renderBatchList(); });
+    $('#sl-bt-pq').addEventListener('input', function (e) { batch.q = e.target.value; batchPreview(); });
+    $('#sl-bt-st').addEventListener('change', batchPreview);
+    renderBatchList(); batchPreview();
+  }
+  function batchSeriesNames() {
+    var b = batch.b, inIds = {}; (b.sleeve_ids || []).forEach(function (id) { inIds[id] = 1; });
+    var names = batch.kind === 'add' ? Object.keys(seriesMap) : Object.keys(binderList(b).reduce(function (m, s) { m[s.series] = 1; return m; }, {}));
+    var words = norm(batch.sq || '').split(/\s+/).filter(Boolean);
+    return names.filter(function (n) { var t = norm(n); return words.every(function (w) { return t.indexOf(w) >= 0; }); }).sort(byName).map(function (n) {
+      var list = seriesMap[n] ? seriesMap[n].list : [], inside = list.filter(function (s) { return inIds[s.id]; }).length;
+      return { name: n, total: list.length, inside: inside };
+    });
+  }
+  function renderBatchList() {
+    var el = $('#sl-bt-list'); if (!el) return;
+    var rows = batchSeriesNames();
+    if (batch.series && !rows.some(function (r) { return r.name === batch.series; })) batch.series = '';
+    el.innerHTML = rows.length ? rows.map(function (r) {
+      var sub = batch.kind === 'add' ? plural(r.total, 'sleeve') + (r.inside ? ' · ' + r.inside + ' já no fichário' : '') : plural(r.inside, 'sleeve') + ' no fichário';
+      return seriesCard(r.name, sub, r.name === batch.series);
+    }).join('') : '<div class="fn-empty" style="grid-column:1/-1;padding:20px 10px">Nenhuma série com essa busca.</div>';
+    batchPreview();
+  }
+  // as sleeves que o lote vai adicionar ou remover agora
+  function batchTargets() {
+    var b = batch.b, inIds = {}; (b.sleeve_ids || []).forEach(function (id) { inIds[id] = 1; });
+    var src = [];
+    if (batch.mode === 'all') src = binderList(b);
+    else if (batch.mode === 'series') src = batch.series && seriesMap[batch.series] ? seriesMap[batch.series].list : [];
+    else { var seen = {}; pokeMatch(batch.q || '').forEach(function (e) { e.list.forEach(function (s) { if (!seen[s.id]) { seen[s.id] = 1; src.push(s); } }); }); }
+    src = byStatus(src, ($('#sl-bt-st') || {}).value || 'all');
+    var hit = batch.kind === 'add' ? src.filter(function (s) { return !inIds[s.id]; }) : src.filter(function (s) { return inIds[s.id]; });
+    return { src: src, hit: hit.slice().sort(byYear) };
+  }
+  function batchPreview() {
+    var prev = $('#sl-bt-prev'), go = $('#sl-bt-go'); if (!prev || !go) return;
+    var add = batch.kind === 'add', t = batchTargets(), msg = '';
+    if (batch.mode === 'series' && !batch.series) msg = 'Escolha uma série.';
+    else if (batch.mode === 'poke' && norm(batch.q || '').trim().length < 2) msg = 'Digite o nome de um Pokémon (pelo menos 2 letras).';
+    else if (batch.mode === 'poke' && !pokeMatch(batch.q).length) msg = 'Nenhum Pokémon com esse nome nas sleeves' + (add ? '' : ' deste fichário') + '.';
+    else {
+      var pk = batch.mode === 'poke' ? pokeMatch(batch.q) : [];
+      var names = pk.length ? ' · ' + pk.slice(0, 6).map(function (e) { return e.name; }).join(', ') + (pk.length > 6 ? ' e mais ' + (pk.length - 6) : '') : '';
+      msg = !t.src.length ? 'Nenhuma sleeve com essa opção.' : add
+        ? plural(t.hit.length, 'sleeve nova', 'sleeves novas') + ' para adicionar' + (t.src.length > t.hit.length ? ' (' + (t.src.length - t.hit.length) + ' já estão no fichário)' : '') + names
+        : plural(t.hit.length, 'sleeve') + ' para tirar do fichário' + names + '. Dá para desfazer.';
+    }
+    prev.textContent = msg;
+    go.disabled = !t.hit.length;
+    go.textContent = (add ? 'Adicionar ' : 'Remover ') + (t.hit.length ? plural(t.hit.length, 'sleeve') : 'sleeves');
+  }
+  async function runBatch() {
+    if (!batch) return;
+    var b = batch.b, t = batchTargets(); if (!t.hit.length) return;
+    var before = (b.sleeve_ids || []).slice(), add = batch.kind === 'add', rm = {};
+    t.hit.forEach(function (s) { rm[s.id] = 1; });
+    var ids = add ? before.concat(t.hit.map(function (s) { return s.id; })) : before.filter(function (id) { return !rm[id]; });
+    if (ids.length > 3000) { toast('Um fichário pode ter até 3.000 sleeves.'); return; }
+    closeSheet();
+    var ok = await saveIds(b, ids, null);
+    if (ok) undoToast((add ? 'Adicionadas: ' : 'Removidas: ') + plural(t.hit.length, 'sleeve') + '.', function () { saveIds(b, before, 'Desfeito.'); });
+  }
+  function undoToast(msg, fn) {
+    var tt = $('#sl-toast'); clearTimeout(toastT);
+    tt.innerHTML = esc(msg) + ' <button type="button" class="sl-undo">Desfazer</button>'; tt.hidden = false;
+    $('.sl-undo', tt).addEventListener('click', function () { tt.hidden = true; fn(); }, { once: true });
+    toastT = setTimeout(function () { tt.hidden = true; }, 9000);
   }
 
   // organizar a ordem (modo foco): troca duas sleeves de bolso; soltar num bolso vazio leva para o fim
@@ -1227,7 +1331,7 @@
       // "‹ MyDeck" do topo: um passo por vez; só na tela inicial segue para o MyDeck
       var back = e.target.closest('.fn-back');
       if (back) { if (voltarUm()) e.preventDefault(); return; }
-      var t = e.target.closest('[data-go],[data-act],[data-open],[data-own],[data-zoom],[data-close],[data-blk],[data-sec],[data-status],[data-mode],[data-pocket],[data-bnav],[data-bput],[data-psel],[data-approve],[data-reject],[data-qty],[data-bigimg],[data-ok],[data-oend]');
+      var t = e.target.closest('[data-go],[data-act],[data-open],[data-own],[data-zoom],[data-close],[data-blk],[data-sec],[data-status],[data-mode],[data-pocket],[data-bnav],[data-bput],[data-psel],[data-approve],[data-reject],[data-qty],[data-bigimg],[data-btser],[data-btmode],[data-ok],[data-oend]');
       if (!t) { if (e.target.id === 'sl-overlay') closeSheet(); return; }
       var d = t.dataset;
       if (t.tagName === 'A') e.preventDefault();
@@ -1246,6 +1350,12 @@
       else if (d.bput) toggleInBinder(d.bput, detailId);
       else if (d.qty) setQty(detailId, (owned[detailId] || 0) + (+d.qty));
       else if (d.bigimg) bigImage(d.bigimg);
+      else if (d.btser != null && batch) { batch.series = batch.series === d.btser ? '' : d.btser; renderBatchList(); }
+      else if (d.btmode && batch) {
+        batch.mode = d.btmode; $$('#sl-bt-mode button').forEach(function (x) { x.classList.toggle('is-on', x === t); });
+        $('#sl-bt-ser').hidden = batch.mode !== 'series'; $('#sl-bt-pk').hidden = batch.mode !== 'poke';
+        if (batch.mode === 'poke') $('#sl-bt-pq').focus(); batchPreview();
+      }
       else if (d.psel) { var i = pick.sel.indexOf(d.psel); if (i >= 0) pick.sel.splice(i, 1); else pick.sel.push(d.psel); t.classList.toggle('is-on', i < 0); t.setAttribute('aria-pressed', String(i < 0)); $('#sl-pcount').textContent = plural(pick.sel.length, 'sleeve selecionada', 'sleeves selecionadas'); }
       else if (d.approve) moderate(d.approve, true);
       else if (d.reject) moderate(d.reject, false);
@@ -1262,6 +1372,9 @@
       else if (a === 'bulkon') bulk(true);
       else if (a === 'bulkoff') bulk(false);
       else if (a === 'copy') copyList();
+      else if (a === 'btadd') openBatch('add');
+      else if (a === 'btrem') openBatch('rem');
+      else if (a === 'btrun') runBatch();
       else if (a === 'share') openShare();
       else if (a === 'sharerun') runShare();
       else if (a === 'sharecopy') copyShare();
