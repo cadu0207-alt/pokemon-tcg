@@ -208,6 +208,8 @@ body:has(#inicio.pane.active) .feedback-send-btn, body:has(#dash.pane.active) .f
   #inicio .inicio-feed-layout { display: flex; flex-direction: column; gap: 0; }
   #inicio .inicio-feed-layout .inicio-side-col { display: contents; }
   #inicio .inicio-side-updates { order: 0; }
+  /* sem isto, a faixa de Novidades (cartões lado a lado) esticava a coluna e a página inteira no celular */
+  #inicio .inicio-side-updates, #inicio .inicio-side-ranking, #inicio .inicio-feed-layout .inicio-main-col { min-width: 0; max-width: 100%; }
   #inicio .inicio-feed-layout .inicio-main-col { order: 1; }
   #inicio .inicio-side-ranking { order: 2; margin-top: 10px; }
   #inicio .inicio-side-col .inicio-shelf { flex-direction: row; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
