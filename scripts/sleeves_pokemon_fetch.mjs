@@ -51,7 +51,6 @@ const cheios = ids.filter(id => Array.isArray(out[id]) && out[id].length === 24 
 for (const id of cheios) {
   try {
     const html = await get(id); if (!html) continue;
-    if (id === cheios[0]) { mkdirSync('data', { recursive: true }); writeFileSync('data/sleeves_pokemon_amostra_cheia.html', html.slice(0, 400000)); }
     const tot = (/Show all\s*(\d+)/i.exec(html) || [])[1];
     const full = fullList(html, out[id]); console.log('cheia', id, 'antes 24, agora', full.length, 'site diz', tot || '?');
     out[id] = full;
@@ -67,7 +66,6 @@ async function worker() {
     try {
       const html = await get(id);
       if (html == null) { out[id] = null; continue; }
-      if (id === todo[0]) { mkdirSync('data', { recursive: true }); writeFileSync('data/sleeves_pokemon_amostra.html', html.slice(0, 200000)); }
       const tags = parse(html); out[id] = tags; if (!tags.length) sem++;
     } catch (e) { falhas++; console.log(e.message); }
     await sleep(350);
