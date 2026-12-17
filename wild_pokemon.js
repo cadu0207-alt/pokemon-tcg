@@ -723,12 +723,12 @@
       0%, 100% { opacity: 0; transform: scale(.3); }
       50%      { opacity: 1; transform: scale(1); }
     }
-    .wp-spawn.wp-bl { left: -78px; bottom: 112px; } /* 17/10/2026: acima do contador (14px) e do botão Batalhar (64px) */
+    .wp-spawn.wp-bl { left: -78px; bottom: 18px; } /* 17/10/2026: acima do contador (14px) e do botão Batalhar (64px) */
     /* 15/10/2026: --wpx por canto. As animações peek/shy/fled usam
        translateX(var(--wpx,86px)) e sobrescrevem o transform do .wp-in — sem
        isso, o canto direito andava +86px PARA FORA da tela e o Pokémon
        nunca aparecia (1 em cada 3 spawns invisível pra todo mundo). */
-    .wp-spawn.wp-br { right: -78px; bottom: 18px; --wpx: -86px; }
+    .wp-spawn.wp-br { right: -78px; bottom: 84px; --wpx: -86px; } /* 17/12/2026: acima do botão dos jogos (canto inferior direito) */
     .wp-spawn.wp-tl { left: -78px; top: 90px; }
     /* 07/10/2026: mesmo problema que já tinha sido corrigido na .wp-badge e
        na .wp-arena-btn (29/08) — o Pokémon nascia atrás/colado na .mnav
@@ -738,8 +738,8 @@
        "pokémon não aparece"). Mesmo delta (+52px) aplicado ao badge.
        wp-tl fica no topo, não precisa de ajuste. */
     @media (max-width: 900px) {
-      .wp-spawn.wp-br { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
-      .wp-spawn.wp-bl { bottom: calc(168px + env(safe-area-inset-bottom, 0px)); } /* acima de contador (66px) + Batalhar (116px) */
+      .wp-spawn.wp-br { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); }
+      .wp-spawn.wp-bl { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); } /* 17/12/2026: canto esquerdo livre (os jogos foram para o botão da direita) */
     }
     .wp-spawn.wp-in.wp-bl { transform: translateX(86px); }
     .wp-spawn.wp-in.wp-br { transform: translateX(-86px); }
@@ -821,6 +821,31 @@
       background: #ffd16622; border: 1px solid #ffd16666; color: #ffd166;
       font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; white-space: nowrap;
     }
+    /* 17/12/2026 (pedido do Eduardo): os jogos ficam num balão fixo no canto inferior direito, com o
+       símbolo de videogame; ele abre um menu com o contador, o Batalhar e o ligar/desligar. */
+    .wp-launcher {
+      position: fixed; right: 18px; bottom: 18px; z-index: 9998;
+      width: 52px; height: 52px; border-radius: 50%; padding: 0;
+      display: grid; place-items: center; cursor: pointer;
+      background: #1e1e1e; color: #f2f2f2; border: 1px solid #5a5a5a66;
+      box-shadow: 0 6px 18px rgba(0,0,0,.45); transition: border-color .15s, transform .15s, opacity .15s;
+    }
+    .wp-launcher:hover, .wp-launcher.wp-open { border-color: #ffd166; transform: translateY(-2px); }
+    .wp-launcher.wp-off { opacity: .6; }
+    .wp-launcher svg { width: 26px; height: 26px; }
+    .wp-launcher .wp-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: #e63946; border: 2px solid #1e1e1e; }
+    .wp-panel {
+      position: fixed; right: 18px; bottom: 80px; z-index: 9998;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    }
+    .wp-panel[hidden] { display: none !important; }
+    .wp-panel .wp-badge, .wp-panel .wp-arena-btn, .wp-panel .wp-edge-tab { position: static !important; }
+    @media (max-width: 900px) {
+      .wp-launcher { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+      .wp-panel { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 36px); }
+    }
+    body:has(#msheetBackdrop.show) .wp-launcher, body:has(#msheetBackdrop.show) .wp-panel,
+    body:has(.ov.open) .wp-launcher, body:has(.ov.open) .wp-panel { display: none !important; }
     .wp-badge {
       position: fixed; left: 14px; bottom: 14px; z-index: 9997;
       background: #1e1e1e; border: 1px solid #5a5a5a55;
@@ -848,6 +873,12 @@
       box-shadow: 2px 2px 8px rgba(0,0,0,.3); transition: opacity .15s, width .15s;
     }
     .wp-edge-tab:hover { opacity: 1; width: 28px; }
+    .wp-panel .wp-edge-tab {
+      width: auto; height: auto; opacity: 1; border-left: 1px solid #5a5a5a55; border-radius: 999px;
+      padding: 8px 14px; color: #f2f2f2; font-family: 'Space Mono', monospace; font-size: 12.5px; gap: 6px;
+      box-shadow: 0 4px 14px rgba(0,0,0,.4);
+    }
+    .wp-panel .wp-edge-tab:hover { width: auto; border-color: #ffd166aa; }
     /* 29/08/2026: sobe acima da .mnav (barra inferior fixa do menu mobile
        novo) — senão a bolinha ficava atrás/colada nela no celular. */
     @media (max-width: 900px) {
@@ -1499,10 +1530,48 @@
     if (wpBadgeEl) wpBadgeEl.classList.toggle('wp-min', min);
     if (wpArenaEl) wpArenaEl.classList.toggle('wp-min', min);
     if (wpEdgeTabEl) wpEdgeTabEl.classList.toggle('wp-min', !min);
+    if (wpLauncherEl) { wpLauncherEl.classList.toggle('wp-off', min); wpLauncherEl.title = min ? 'Jogos do MyDeck (minigame desligado)' : 'Jogos do MyDeck'; }
+  }
+
+  let wpPanelEl = null, wpLauncherEl = null;
+  function wpSetPanel(open) {
+    if (!wpPanelEl) return;
+    wpPanelEl.hidden = !open;
+    wpLauncherEl.classList.toggle('wp-open', open);
+    wpLauncherEl.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function wpEnsurePanel() {
+    if (wpPanelEl) return wpPanelEl;
+    wpLauncherEl = document.createElement('button');
+    wpLauncherEl.type = 'button';
+    wpLauncherEl.className = 'wp-launcher';
+    wpLauncherEl.title = 'Jogos do MyDeck';
+    wpLauncherEl.setAttribute('aria-label', 'Abrir os jogos do MyDeck');
+    wpLauncherEl.setAttribute('aria-haspopup', 'true');
+    wpLauncherEl.setAttribute('aria-expanded', 'false');
+    wpLauncherEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.8 3.6a2.3 2.3 0 0 1-3.9 1.1L14.3 15.5h-4.6l-2.4 2.2a2.3 2.3 0 0 1-3.9-1.1L2.6 13A5 5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="12.5" r=".6" fill="currentColor"/></svg>';
+    wpPanelEl = document.createElement('div');
+    wpPanelEl.className = 'wp-panel';
+    wpPanelEl.hidden = true;
+    wpPanelEl.setAttribute('role', 'group');
+    wpPanelEl.setAttribute('aria-label', 'Jogos do MyDeck');
+    wpLauncherEl.addEventListener('click', (e) => { e.stopPropagation(); wpSetPanel(wpPanelEl.hidden); });
+    // abrir a Pokédex ou uma batalha fecha o menu; som e ligar/desligar deixam aberto
+    wpPanelEl.addEventListener('click', (e) => {
+      if (e.target.closest('.wp-badge-text, .wp-arena-btn')) setTimeout(() => wpSetPanel(false), 0);
+    });
+    document.addEventListener('click', (e) => {
+      if (!wpPanelEl.hidden && !wpPanelEl.contains(e.target) && !wpLauncherEl.contains(e.target)) wpSetPanel(false);
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !wpPanelEl.hidden) wpSetPanel(false); });
+    document.body.appendChild(wpPanelEl);
+    document.body.appendChild(wpLauncherEl);
+    return wpPanelEl;
   }
 
   function wpBuildBadge() {
     if (wpBadgeEl) return;
+    wpEnsurePanel();
     wpBadgeEl = document.createElement('div');
     wpBadgeEl.className = 'wp-badge';
     wpBadgeEl.innerHTML = `<span class="wp-badge-text" role="button" tabindex="0" data-wp-kb="1" aria-label="Abrir Pokédex, mochila e inventário"></span><span class="wp-sound-btn" role="button" tabindex="0" data-wp-kb="1" aria-label="Ligar ou desligar o som do minigame" title="Som">${wpSoundOn ? '🔊' : '🔇'}</span><span class="wp-power-btn" role="button" tabindex="0" data-wp-kb="1" aria-label="Minimizar o minigame e a batalha" title="Minimizar minigame e batalha">🎮</span>`;
@@ -1518,14 +1587,14 @@
       e.stopPropagation();
       wpSetEnabled(!wpEnabled);
     });
-    document.body.appendChild(wpBadgeEl);
+    wpPanelEl.appendChild(wpBadgeEl);
     wpEdgeTabEl = document.createElement('div');
     wpEdgeTabEl.className = 'wp-edge-tab wp-min';
     wpEdgeTabEl.title = 'Mostrar minigame e batalha';
-    wpEdgeTabEl.setAttribute('role', 'button'); wpEdgeTabEl.setAttribute('tabindex', '0'); wpEdgeTabEl.setAttribute('data-wp-kb', '1'); wpEdgeTabEl.setAttribute('aria-label', 'Mostrar minigame e batalha');
-    wpEdgeTabEl.textContent = '🎮';
+    wpEdgeTabEl.setAttribute('role', 'button'); wpEdgeTabEl.setAttribute('tabindex', '0'); wpEdgeTabEl.setAttribute('data-wp-kb', '1'); wpEdgeTabEl.setAttribute('aria-label', 'Ligar o minigame e a batalha');
+    wpEdgeTabEl.textContent = '🎮 Ligar o minigame';
     wpEdgeTabEl.addEventListener('click', () => wpSetEnabled(true));
-    document.body.appendChild(wpEdgeTabEl);
+    wpPanelEl.appendChild(wpEdgeTabEl);
     wpUpdateBadge();
   }
 
@@ -1601,7 +1670,7 @@
         <li>Nos eventos, com hora marcada e banner na Início, certos Pokémon aparecem bem mais.</li>
       </ul>
       <h4>Não quer jogar agora?</h4>
-      <ul><li>O botão 🎮 no contador esconde o jogo. A abinha na borda esquerda traz de volta.</li></ul>
+      <ul><li>Os jogos ficam no botão 🎮 do canto inferior direito. Dentro dele, o 🎮 do contador esconde o jogo e “Ligar o minigame” traz de volta.</li></ul>
     </div>`;
   }
 
@@ -1853,7 +1922,7 @@
     wpArenaEl.setAttribute('role', 'button'); wpArenaEl.setAttribute('tabindex', '0'); wpArenaEl.setAttribute('data-wp-kb', '1');
     wpArenaEl.textContent = '⚔️ Batalhar';
     wpArenaEl.addEventListener('click', wpStartBattle);
-    document.body.appendChild(wpArenaEl);
+    wpEnsurePanel().prepend(wpArenaEl);
     wpUpdateArenaButton();
     wpApplyMinimized();
   }
