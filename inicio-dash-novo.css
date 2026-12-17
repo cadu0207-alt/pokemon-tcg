@@ -290,3 +290,29 @@ body:has(#inicio.pane.active) .feedback-send-btn, body:has(#dash.pane.active) .f
   #pg-app header .hdr-logo-img { height: 26px; }
   #pg-app header .hstatus { margin-right: 92px; }
 }
+
+/* ══ 17/12/2026 — canto direito do topo enxuto + busca centralizada ══════════════════════
+   WhatsApp e Tema viram só ícones redondos, na mesma linha do sino e da conta; a busca ocupa
+   o espaço entre a logo e esse canto e fica centralizada nele. */
+.top-fixed-actions .wa-label, .top-fixed-actions .wa-label-short, #theme-toggle-label { display: none !important; }
+.top-fixed-actions .wa-community-btn, .top-fixed-actions #theme-toggle-btn {
+  width: 36px; height: 36px; padding: 0 !important; gap: 0; justify-content: center; border-radius: 50%;
+}
+.top-fixed-actions .wa-community-btn .wa-icon, .top-fixed-actions #theme-toggle-btn .tt-icon { display: grid; place-items: center; }
+.top-fixed-actions .wa-community-btn svg { width: 19px; height: 19px; }
+@media (min-width: 641px) {
+  .top-fixed-actions, .top-fixed-actions .tfa-row { flex-direction: row; align-items: center; gap: 8px; }
+  .top-fixed-actions { top: var(--tfa-top, 36px); right: 24px; }
+  #pg-app header { align-items: center; }
+  #pg-app header .hstatus { margin-right: 96px; flex-wrap: nowrap; }
+  #pg-app header #gsearch-wrap {
+    flex: 1 1 0; max-width: none; margin: 0 24px; min-width: 0;
+    display: flex; justify-content: center;
+  }
+  #pg-app header #gsearch { width: 100%; max-width: 720px; }
+  #pg-app header #gsearch-dd { left: 50%; right: auto; width: min(100%, 720px); transform: translateX(-50%); }
+}
+@media (min-width: 641px) and (max-width: 900px) {
+  #pg-app header #gsearch-wrap { margin: 8px 0 0; }
+}
+@media (min-width: 641px) and (max-width: 900px) { .top-fixed-actions { --tfa-top: 27px; } }
