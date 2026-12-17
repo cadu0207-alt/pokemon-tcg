@@ -41,7 +41,7 @@
   function toast(m) { var t = $('#sl-toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
 
   // ── estado ──
-  var all = [], owned = {}, goals = {}, binders = [], orders = {}, admin = false, loaded = false, mineLoaded = false, user = '';
+  var all = [], owned = {}, mineOwned = {}, shareOwned = {}, goals = {}, binders = [], orders = {}, admin = false, loaded = false, mineLoaded = false, user = '';
   var mode0 = LS.get('mode', 'grid');
   var st = {
     view: 'home', q: '', status: 'all', region: '', cat: '', year: '', sort: 'new', bpage: 0, limit: STEP,
@@ -67,7 +67,7 @@
     all = rows; loaded = true; buildIndex();
   }
   async function loadMine() {
-    owned = {}; goals = {}; binders = []; orders = {}; admin = false;
+    owned = mineOwned = {}; goals = {}; binders = []; orders = {}; admin = false; FAV_PH = null;
     if (!loggedIn()) { mineLoaded = true; return; }
     var res = await Promise.all([
       sbClient.from('user_sleeves').select('sleeve_id,qty').eq('user_id', uid()),
@@ -77,10 +77,10 @@
       sbClient.from('sleeve_orders').select('series,sleeve_ids').eq('user_id', uid())
     ]);
     (res[4].data || []).forEach(function (x) { if (x.sleeve_ids && x.sleeve_ids.length) orders[x.series] = x.sleeve_ids; });
-    (res[0].data || []).forEach(function (x) { owned[x.sleeve_id] = Math.max(1, x.qty || 1); });
+    (res[0].data || []).forEach(function (x) { mineOwned[x.sleeve_id] = Math.max(1, x.qty || 1); });
     (res[1].data || []).forEach(function (x) { goals[x.series] = 1; });
     if (res[2].error) console.error('[sleeves] fichários', res[2].error);
-    binders = res[2].data || [];
+    binders = res[2].data || []; binders.forEach(bOwned);
     admin = res[3].data === true;
     mineLoaded = true;
   }
@@ -104,8 +104,16 @@
       m.group = ERAS.indexOf(k) >= 0 ? 'eras' : topCat === 'Torneio ou evento' ? 'torneio' : 'tema';
     });
   }
-  function prog(list) {
-    var have = 0, units = 0; list.forEach(function (s) { if (owned[s.id]) { have++; units += owned[s.id]; } });
+  // marcações de cada fichário personalizado ficam nele (como nos Fichários); séries, Pokémon e "Todas" usam a coleção
+  function bOwned(b) { if (!b) return {}; if (!b.owned || typeof b.owned !== 'object' || Array.isArray(b.owned)) b.owned = {}; return b.owned; }
+  function ctxMap() {
+    if (SHARE_TOK) return shareOwned;
+    if (viewKind() === 'binder') { var b = curBinder(); return b ? bOwned(b) : {}; }
+    return mineOwned;
+  }
+  function prog(list, map) {
+    map = map || owned;
+    var have = 0, units = 0; list.forEach(function (s) { if (map[s.id]) { have++; units += map[s.id]; } });
     return { have: have, units: units, total: list.length, pct: list.length ? Math.round(have * 100 / list.length) : 0 };
   }
   function qtyBadge(id) { return owned[id] > 1 ? '<span class="sl-qty">×' + owned[id] + '</span>' : ''; }
@@ -117,7 +125,33 @@
       return byName(a, b);
     });
   }
-  function binderOf(id) { return binders.filter(function (b) { return b.id === id; })[0] || null; }
+  var FAV_PH = null, FAV_COLOR = '#f5b301';
+  function favBinder() { return binders.filter(function (b) { return b.is_favorites; })[0] || null; }
+  function isFavB(b) { return !!(b && b.is_favorites); }
+  function favOrPh() { return favBinder() || FAV_PH || (FAV_PH = { id: '__fav', _ph: true, is_favorites: true, name: 'Favoritos', color: FAV_COLOR, color2: null, sleeve_ids: [], owned: {}, created_at: '' }); }
+  function binderOf(id) { if (id === '__fav') return favOrPh(); return binders.filter(function (b) { return b.id === id; })[0] || null; }
+  function bKey(b) { return isFavB(b) ? 'b:__fav' : 'b:' + b.id; }
+  function bIco(b, size) { return I(isFavB(b) ? 'star' : 'book', size); }
+  // fichários na ordem da lista: Favoritos primeiro, depois os outros por nome
+  function bList() { return [favOrPh()].concat(binders.filter(function (b) { return !b.is_favorites; }).sort(function (a, b) { return byName(a.name, b.name); })); }
+  async function ensureFav() {
+    var f = favBinder(); if (f) return f;
+    var r = await sbClient.from('sleeve_binders').insert({ user_id: uid(), name: 'Favoritos', is_favorites: true, color: FAV_COLOR, sleeve_ids: [], owned: {} }).select('*');
+    if (r.error || !r.data || !r.data[0]) {
+      var again = await sbClient.from('sleeve_binders').select('*').eq('user_id', uid()).eq('is_favorites', true).limit(1); // criado em outro aparelho
+      if (again.data && again.data[0]) { bOwned(again.data[0]); binders.push(again.data[0]); FAV_PH = null; return again.data[0]; }
+      console.error('[sleeves] favoritos', r.error); toast('Não foi possível criar os Favoritos.'); return null;
+    }
+    bOwned(r.data[0]); binders.push(r.data[0]); FAV_PH = null; return r.data[0];
+  }
+  async function toggleFav(id) {
+    if (!loggedIn() || !id) return;
+    var f = await ensureFav(); if (!f) return;
+    var ids = (f.sleeve_ids || []).slice(), i = ids.indexOf(id);
+    if (i >= 0) ids.splice(i, 1); else ids.push(id);
+    var ok = await saveIds(f, ids, i >= 0 ? 'Tirada dos Favoritos.' : 'Adicionada aos Favoritos.');
+    if (ok && detailId === id && $('#sl-overlay .fn-sheet-detail')) openDetail(id);
+  }
   function binderList(b) { return (b.sleeve_ids || []).map(function (id) { return byId[id]; }).filter(function (s) { return s && s.status === 'approved'; }); }
   function hex(v) { return /^#[0-9a-f]{6}$/i.test(v || '') ? v : ''; }
   function bC(b) { var c1 = b ? hex(b.color) : '', c2 = b ? hex(b.color2) || c1 : ''; return { c1: c1, c2: c2 }; }
@@ -226,18 +260,18 @@
   }
   function treeHtml() {
     var html = row('home', I('home'), 'Meus fichários', 'Visão geral', null, ' fn-home-row', '', 'meus fichários visão geral início');
-    var pa = prog(approvedList);
+    var pa = prog(approvedList, mineOwned);
     html += row('all', I('box'), 'Todas as sleeves', approvedList.length + ' no catálogo', loggedIn() ? pa : null, ' fn-home-row', '', 'todas as sleeves catálogo completo');
-    var brows = binders.slice().sort(function (a, b) { return byName(a.name, b.name); }).map(function (b) {
-      var p = prog(binderList(b));
-      return row('b:' + b.id, I('book'), b.name, plural(p.total, 'sleeve'), p, bCls(b), bColors(b), b.name + ' fichario personalizado');
+    var brows = (loggedIn() ? bList() : []).map(function (b) {
+      var p = prog(binderList(b), bOwned(b));
+      return row(bKey(b), bIco(b), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · fixo' : ''), p, bCls(b), bColors(b), b.name + (isFavB(b) ? ' favoritos estrela' : '') + ' fichario personalizado');
     }).join('') + '<button type="button" class="fn-set" data-act="bnew" data-find="novo fichário personalizado criar"><span class="em">' + I('plus') + '</span><span class="tx"><b>Novo fichário</b><small>Escolher sleeves</small></span></button>';
-    html += block('__b', 'Personalizados', brows, binders.length);
+    html += block('__b', 'Personalizados', brows, loggedIn() ? bList().length : 0);
     GROUPS.forEach(function (g) {
       var names = seriesOf(g.id); if (!names.length) return;
       var got = 0, tot = 0;
       var rows = names.map(function (n) {
-        var m = seriesMap[n], p = prog(m.list); got += p.have; tot += p.total;
+        var m = seriesMap[n], p = prog(m.list, mineOwned); got += p.have; tot += p.total;
         return row('s:' + n, I(g.ico), n, plural(p.total, 'sleeve') + (yearsTxt(m) ? ' · ' + yearsTxt(m) : '') + (goals[n] ? ' · seguindo' : ''), loggedIn() ? p : null, '', '', n + ' ' + g.title);
       }).join('');
       html += block(g.id, g.title, rows, names.length, tot ? Math.round(got * 100 / tot) : 0);
@@ -275,7 +309,7 @@
       return pa - pb || pokeMap[b].list.length - pokeMap[a].list.length || byName(a, b);
     }).slice(0, 8);
     if (!hits.length) return;
-    var rows = hits.map(function (k) { var e = pokeMap[k]; return row('p:' + e.name, I('pokeball'), e.name, plural(e.list.length, 'sleeve'), loggedIn() ? prog(e.list) : null, '', '', k); }).join('');
+    var rows = hits.map(function (k) { var e = pokeMap[k]; return row('p:' + e.name, I('pokeball'), e.name, plural(e.list.length, 'sleeve'), loggedIn() ? prog(e.list, mineOwned) : null, '', '', k); }).join('');
     var sec = document.createElement('section'); sec.className = 'fn-blk is-open sl-pokeres';
     sec.innerHTML = '<div class="fn-blk-h" role="presentation"><span class="ch"></span><span class="t">Pokémon</span><span class="n">' + hits.length + '</span></div><div class="fn-blk-b">' + rows + '</div>';
     tree.insertBefore(sec, tree.firstChild);
@@ -308,7 +342,7 @@
       (show ? '<div class="fn-hero-right"><div class="fn-pct">' + p.pct + '<small>%</small></div></div>' : '') + '</div>' +
       (show ? '<div class="fn-progress" role="progressbar" aria-valuenow="' + p.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + p.pct + '%"></i></div>' +
         '<div class="fn-stats">' + (p.total ? '<span class="is-active-metric"><b>' + p.have + '</b>/' + p.total + ' sleeves</span>' +
-          (p.have >= p.total ? '<span><b style="color:var(--teal)">' + (viewKind() === 'binder' || viewKind() === 'share' ? 'Fichário completo' : 'Série completa') + '</b></span>' : '<span><b>' + (p.total - p.have) + '</b> sleeves restantes</span>') +
+          (p.have >= p.total ? '<span><b style="color:var(--teal)">' + (viewKind() === 'binder' || viewKind() === 'share' ? 'Fichário completo' : 'Série completa') + '</b></span>' : '<span><b>' + (p.total - p.have) + '</b> ' + (p.total - p.have === 1 ? 'sleeve restante' : 'sleeves restantes') + '</span>') +
           (p.units > p.have ? '<span><b>' + p.units + '</b> unidades no total</span>' : '') : extra || '') + '</div>' : '') +
       (links ? '<div class="fn-hero-links">' + links + '</div>' : '');
   }
@@ -352,12 +386,13 @@
       if (!b) { h = '<div class="fn-hero-top"><div><h1>Fichário</h1><p class="fn-hero-sub">' + (mineLoaded ? 'Este fichário não existe mais ou é de outra conta.' : 'Carregando os seus fichários…') + '</p></div></div>'; setTopBtn(I('book', 22), 'Fichário', '—'); }
       else {
         var pb = prog(binderList(b));
-        h = heroCore('<span class="h-ico">' + I('book', 26) + '</span>' + esc(b.name), 'Fichário personalizado · ' + plural(pb.total, 'sleeve'), pb,
-          '<span>Este fichário ainda não tem sleeves. Use “Adicionar sleeves” ou o botão “Guardar em fichário” de qualquer sleeve.</span>',
-          '<a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Editar sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + ' Editar fichário</a>');
+        var fav = isFavB(b);
+        h = heroCore('<span class="h-ico">' + bIco(b, 26) + '</span>' + esc(b.name), (fav ? 'Favoritos · progresso próprio · ' : 'Fichário personalizado · progresso próprio · ') + plural(pb.total, 'sleeve'), pb,
+          fav ? '<span>Ainda não há favoritos. Toque em “Favoritar” nos detalhes de qualquer sleeve, ou use “Adicionar sleeves”.</span>' : '<span>Este fichário ainda não tem sleeves. Use “Adicionar sleeves” ou o botão “Guardar em fichário” de qualquer sleeve.</span>',
+          '<a href="#" data-act="badd">' + I(pb.total ? 'pencil' : 'plus', 14) + ' ' + (pb.total ? 'Editar sleeves' : 'Adicionar sleeves') + '</a><a href="#" data-act="bedit">' + I('settings', 14) + (fav ? ' Cor do fichário' : ' Editar fichário') + '</a>');
         var hc = bC(b);
         if (hc.c1 || hc.c2) { hero.classList.add('has-custom-color', 'is-manual-color'); if (hc.c1) hero.style.setProperty('--fn-c1', hc.c1); if (hc.c2) hero.style.setProperty('--fn-c2', hc.c2); }
-        setTopBtn(I('book', 22), 'Personalizado', b.name);
+        setTopBtn(bIco(b, 22), isFavB(b) ? 'Favoritos' : 'Personalizado', b.name);
       }
     }
     hero.innerHTML = h;
@@ -456,7 +491,7 @@
     if (!list.length) return emptyMsg();
     var p = prog(list), kpi = function (cls, t, v, sub) { return '<div class="fn-kpi ' + cls + '"><small>' + t + '</small><b>' + esc(v) + '</b><span>' + esc(sub) + '</span></div>'; };
     var missing = list.filter(function (s) { return !owned[s.id]; }), newestMiss = missing.slice().sort(function (a, b) { return (b.year || 0) - (a.year || 0); });
-    var completed = Object.keys(seriesMap).filter(function (n) { var q = prog(seriesMap[n].list); return q.total && q.have >= q.total; }).length;
+    var completed = Object.keys(seriesMap).filter(function (n) { var q = prog(seriesMap[n].list, mineOwned); return q.total && q.have >= q.total; }).length;
     var html = '<div class="fn-dash"><div class="fn-kpis">' +
       kpi('k-teal', 'Sleeves que você tem', p.have + ' de ' + p.total, p.pct + '% ' + (viewKind() === 'binder' ? 'do fichário' : viewKind() === 'series' ? 'da série' : 'do catálogo')) +
       kpi('k-red', 'Faltam', String(p.total - p.have), p.total - p.have ? 'sleeve' + (p.total - p.have === 1 ? '' : 's') + ' para completar' : 'nada: completa!') +
@@ -521,7 +556,7 @@
       (p ? '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span><div class="mini"><i style="width:' + p.pct + '%"></i></div>' : '') + '</button>';
   }
   function seriesTile(n) {
-    var m = seriesMap[n], p = prog(m.list), g = groupOf(m.group);
+    var m = seriesMap[n], p = prog(m.list, mineOwned), g = groupOf(m.group);
     return homeTile('s:' + n, I(g.ico, 24), n, p.have + '/' + p.total + ' sleeves' + (yearsTxt(m) ? ' · ' + yearsTxt(m) : ''), p);
   }
   function homeSub(key, title, items, count, unit) {
@@ -548,15 +583,15 @@
     if (!loggedIn()) return '<div class="fn-empty">Entre no MyDeck para ver e montar os seus fichários de sleeves. <a href="./">Entrar</a></div>';
     var out = '<div class="sl-home-head"><h2 class="fn-home-h">Personalizados</h2><label class="sl-home-sort">Ordenar:<select id="sl-home-sort" aria-label="Ordenar fichários">' +
       HOME_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (st.homeSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
-    var bs = sortItems(binders, function (b) { return b.name; }, function (b) { return prog(binderList(b)); }, function (b) { return b.created_at || ''; });
-    out += homeSub('__home_b', 'Fichários', bs.map(function (b) { var p = prog(binderList(b)); return homeTile('b:' + b.id, I('book', 24), b.name, plural(p.total, 'sleeve') + ' · Fichário personalizado', p, b); }).join('') +
-      '<button type="button" class="fn-hcard is-hint sl-hint" data-act="bnew"><span class="em">' + I('plus', 24) + '</span><span class="tx"><b>Novo fichário</b><small>Junte sleeves de qualquer série, do jeito que quiser.</small></span></button>', binders.length, 'fichário');
-    var gl = sortItems(Object.keys(goals).filter(function (n) { return seriesMap[n]; }), function (n) { return n; }, function (n) { return prog(seriesMap[n].list); }, function () { return ''; });
+    var bs = [favOrPh()].concat(sortItems(binders.filter(function (b) { return !b.is_favorites; }), function (b) { return b.name; }, function (b) { return prog(binderList(b), bOwned(b)); }, function (b) { return b.created_at || ''; }));
+    out += homeSub('__home_b', 'Fichários', bs.map(function (b) { var p = prog(binderList(b), bOwned(b)); return homeTile(bKey(b), bIco(b, 24), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · Favoritos' : ' · Fichário personalizado'), p, b); }).join('') +
+      '<button type="button" class="fn-hcard is-hint sl-hint" data-act="bnew"><span class="em">' + I('plus', 24) + '</span><span class="tx"><b>Novo fichário</b><small>Junte sleeves de qualquer série, do jeito que quiser.</small></span></button>', bs.length, 'fichário');
+    var gl = sortItems(Object.keys(goals).filter(function (n) { return seriesMap[n]; }), function (n) { return n; }, function (n) { return prog(seriesMap[n].list, mineOwned); }, function () { return ''; });
     out += homeSub('__home_g', 'Séries que sigo', gl.map(seriesTile).join('') ||
       '<div class="fn-hcard is-hint"><span class="em">' + I('star', 24) + '</span><span class="tx"><b>Seguir uma série</b><small>Abra uma série e toque em “Seguir série”: ela aparece aqui.</small></span></div>', gl.length, 'série');
     // Séries em andamento (só as que já têm alguma sleeve marcada)
-    var started = Object.keys(seriesMap).filter(function (n) { return !goals[n] && prog(seriesMap[n].list).have > 0; })
-      .sort(function (a, b) { return prog(seriesMap[b].list).pct - prog(seriesMap[a].list).pct; }).slice(0, 9);
+    var started = Object.keys(seriesMap).filter(function (n) { return !goals[n] && prog(seriesMap[n].list, mineOwned).have > 0; })
+      .sort(function (a, b) { return prog(seriesMap[b].list, mineOwned).pct - prog(seriesMap[a].list, mineOwned).pct; }).slice(0, 9);
     if (started.length) out += '<h2 class="fn-home-h">Séries em andamento</h2><div class="fn-home-grid">' + started.map(seriesTile).join('') + '</div>';
     return out + pendingHtml();
   }
@@ -572,13 +607,14 @@
       }).join('') + '</div></section>';
   }
   function renderBody() {
+    owned = ctxMap();
     var body = $('#sl-body');
     document.documentElement.style.setProperty('--cols', st.cols);
     if (isHome()) { body.innerHTML = renderHome(); return; }
     var list = st.organize ? customSort(baseList()) : viewList();
     body.innerHTML = st.mode === 'binder' ? renderBinderView(list) : st.mode === 'table' ? renderTable(list) : st.mode === 'dash' ? renderDash(list) : renderGrid(list);
   }
-  function renderAll() { banner(); renderHero(); renderControls(); renderBody(); renderSide(); rotuloVoltar(); }
+  function renderAll() { owned = ctxMap(); banner(); renderHero(); renderControls(); renderBody(); renderSide(); rotuloVoltar(); }
   function banner() {
     if (SHARE_TOK) { showBanner(SHARE ? 'Fichário compartilhado no MyDeck — somente para ver. <a href="sleeves.html">Abrir os meus Sleeves</a>' : ''); return; }
     if (!loaded && !mineLoaded) return;
@@ -602,18 +638,21 @@
     var s = byId[id]; if (!s) return;
     if (SHARE_TOK) { bigImage(id); return; }
     detailId = id;
-    var on = !!owned[id], qty = owned[id] || 0, cb = curBinder(), inCur = !!(cb && (cb.sleeve_ids || []).indexOf(id) >= 0);
+    owned = ctxMap();
+    var on = !!owned[id], qty = owned[id] || 0, cb = curBinder(), inCur = !!(cb && (cb.sleeve_ids || []).indexOf(id) >= 0), inB = viewKind() === 'binder' && inCur;
+    var fv = favBinder(), isFv = !!(fv && (fv.sleeve_ids || []).indexOf(id) >= 0);
     var html = '<div class="fn-detail">' +
       '<div class="fn-detail-top"><button type="button" class="fn-detail-img sl-detail-img" data-bigimg="' + esc(id) + '" aria-label="Ampliar a sleeve">' + img(s, s.name) + '</button>' +
       '<div class="fn-detail-info"><h4>' + esc(s.name) + '</h4><p>' + esc(s.category) + ' · ' + esc(s.region) + (s.year ? ' · ' + s.year : '') + '<br>Série: <a href="#" data-go="s:' + esc(s.series) + '"><b>' + esc(s.series) + '</b></a>' +
       (pokesOf(s).length ? '<br>Pokémon: ' + pokesOf(s).map(function (pn) { return '<a href="#" class="sl-pk" data-go="p:' + esc(pn) + '">' + esc(pn) + '</a>'; }).join(' ') : '') +
       (inCur ? '<br>Fichário: <b>' + esc(cb.name) + '</b>' : '') + '</p></div></div>' +
-      '<div class="fn-vblocks"><div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + (on ? '✓' : '—') + '</b>' + (on ? 'Na sua coleção' : 'Você ainda não tem') + '</span>' +
+      '<div class="fn-vblocks"><div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + (on ? '✓' : '—') + '</b>' + (inB ? (on ? 'Marcada neste fichário' : 'Não marcada neste fichário') : (on ? 'Na sua coleção' : 'Você ainda não tem')) + '</span>' +
       '<span class="fn-q"><button type="button" data-qty="-1" aria-label="Menos uma unidade"' + (on ? '' : ' disabled') + '>−</button><output aria-live="polite">' + qty + '</output><button type="button" data-qty="1" aria-label="Mais uma unidade">+</button></span></div></div></div>';
     if (loggedIn()) {
       html += '<div class="fn-dexact">' +
+        '<button type="button" class="fn-btn is-alt sl-favbtn' + (isFv ? ' is-on' : '') + '" data-act="fav" aria-pressed="' + isFv + '">' + I('star', 14) + ' ' + (isFv ? 'Nos Favoritos' : 'Favoritar') + '</button>' +
         '<button type="button" class="fn-btn is-alt" data-act="followdetail" data-series="' + esc(s.series) + '">' + I('star', 14) + ' ' + (goals[s.series] ? 'Seguindo a série' : 'Seguir a série') + '</button>' +
-        (inCur ? '<button type="button" class="fn-btn is-alt sl-rm" data-bput="' + esc(cb.id) + '">' + I('trash', 14) + ' Remover de “' + esc(cb.name) + '”</button>' : '') +
+        (inCur && !cb._ph ? '<button type="button" class="fn-btn is-alt sl-rm" data-bput="' + esc(cb.id) + '">' + I('trash', 14) + ' Remover de “' + esc(cb.name) + '”</button>' : '') +
         '<button type="button" class="fn-btn is-alt" data-act="member">' + I('folder', 14) + ' ' + 'Guardar em fichário…' + '</button></div>';
     }
     var ov = $('#sl-overlay');
@@ -623,7 +662,7 @@
   function openMember(id) {
     var s = byId[id]; if (!s) return;
     detailId = id;
-    sheet('Guardar em fichário', '<p class="fn-note">' + esc(s.name) + '</p><div class="fn-acts">' + binders.map(function (b) {
+    sheet('Guardar em fichário', '<p class="fn-note">' + esc(s.name) + '</p><div class="fn-acts">' + binders.filter(function (b) { return !b.is_favorites; }).map(function (b) {
       var inThis = (b.sleeve_ids || []).indexOf(id) >= 0;
       return '<button type="button" class="fn-act' + bCls(b) + '"' + bColors(b) + ' data-bput="' + esc(b.id) + '" aria-pressed="' + inThis + '"><span class="em">' + (inThis ? I('check', 20) : I('book', 20)) + '</span><span><b>' + esc(b.name) + '</b><small>' + (inThis ? 'Já está aqui — toque para tirar' : plural(binderList(b).length, 'sleeve')) + '</small></span></button>';
     }).join('') + '<button type="button" class="fn-act" data-act="bnew" data-with="' + esc(id) + '"><span class="em">' + I('plus', 20) + '</span><span><b>Novo fichário</b><small>Cria um fichário já com esta sleeve</small></span></button>' +
@@ -660,7 +699,7 @@
       (k === 'binder' && b ? act('badd', 'plus', binderList(b).length ? 'Editar sleeves' : 'Adicionar sleeves', 'Escolher as sleeves deste fichário em qualquer série') +
         act('btadd', 'layers', 'Adicionar sleeves em lote', 'Adiciona todas as sleeves de uma série ou com um Pokémon (todas, só as que você tem ou só as que faltam)', !loggedIn()) +
         act('btrem', 'trash', 'Remover sleeves em lote', 'Remove por série, por Pokémon ou todas do fichário (dá para desfazer)', !loggedIn() || !binderList(b).length) +
-        act('bedit', 'settings', 'Nome / cor / excluir', 'Renomear, mudar a cor ou excluir este fichário') : '') +
+        (isFavB(b) ? act('bedit', 'settings', 'Cor do fichário', 'Os Favoritos são fixos: dá para mudar só a cor') : act('bedit', 'settings', 'Nome / cor / excluir', 'Renomear, mudar a cor ou excluir este fichário')) : '') +
       act('suggest', 'plus', 'Sugerir sleeve', 'Envia uma sleeve que falta no catálogo (aparece depois da aprovação)', !loggedIn()) +
       '</div>');
   }
@@ -668,8 +707,13 @@
     if (!loggedIn() || SHARE_TOK) return;
     var ids = viewList().filter(function (s) { return on ? !owned[s.id] : owned[s.id]; }).map(function (s) { return s.id; });
     if (!ids.length) return;
-    if (!confirm((on ? 'Marcar ' : 'Desmarcar ') + plural(ids.length, 'sleeve') + '?' + (on ? '' : ' As quantidades dessas sleeves também são apagadas.'))) return;
+    if (!confirm((on ? 'Marcar ' : 'Desmarcar ') + plural(ids.length, 'sleeve') + (viewKind() === 'binder' ? ' neste fichário' : '') + '?' + (on ? '' : ' As quantidades dessas sleeves também são apagadas.'))) return;
     closeSheet();
+    if (viewKind() === 'binder') {
+      var bb = curBinder(); if (!bb || bb._ph) return; var mm = bOwned(bb);
+      ids.forEach(function (id) { if (on) mm[id] = 1; else delete mm[id]; });
+      renderAll(); saveOwned(bb); toast((on ? 'Marcadas neste fichário: ' : 'Desmarcadas neste fichário: ') + plural(ids.length, 'sleeve') + '.'); return;
+    }
     ids.forEach(function (id) { if (on) owned[id] = 1; else delete owned[id]; });
     renderAll();
     var ok = true;
@@ -734,6 +778,7 @@
         kind: k === 'binder' ? 'binder' : k === 'series' ? 'series' : k === 'poke' ? 'poke' : 'all',
         filter: $('#sl-share-filter').value, view_mode: $('#sl-share-mode').value, pocket: String(st.pocket),
         color: c.c1 || null, color2: c.c2 || null,
+        binder_id: k === 'binder' && curBinder() && !curBinder()._ph ? curBinder().id : null,
         sleeve_ids: sortedBase().slice(0, 3000).map(function (s) { return s.id; })
       };
       var r = await sbClient.from('sleeve_shares').insert(payload).select('token').single();
@@ -883,10 +928,16 @@
 
   // ── adicionar / remover sleeves em lote no fichário personalizado (como nos Fichários) ──
   var batch = null;
-  function batchStatusSel() {
-    return '<label>Quais sleeves<select id="sl-bt-st"><option value="all">Todas</option><option value="have">Só as que eu tenho</option><option value="miss">Só as que faltam</option></select></label>';
+  function batchStatusSel(add) {
+    return '<label>Quais sleeves<select id="sl-bt-st"><option value="all">Todas</option>' +
+      (add ? '<option value="have">Só as que tenho na coleção</option><option value="miss">Só as que faltam na coleção</option>'
+        : '<option value="have">Só as marcadas neste fichário</option><option value="miss">Só as não marcadas neste fichário</option>') + '</select></label>';
   }
-  function byStatus(list, stv) { return stv === 'have' ? list.filter(function (s) { return owned[s.id]; }) : stv === 'miss' ? list.filter(function (s) { return !owned[s.id]; }) : list; }
+  function batchMap() { return batch.kind === 'add' ? mineOwned : bOwned(batch.b); }
+  function byStatus(list, stv, map) { map = map || owned; return stv === 'have' ? list.filter(function (s) { return map[s.id]; }) : stv === 'miss' ? list.filter(function (s) { return !map[s.id]; }) : list; }
+  // a lista que o lote edita: a do fichário salvo ou, dentro de "Editar sleeves", a seleção ainda não salva
+  function batchIds() { return batch.fromPick && pick ? pick.sel : (batch.b.sleeve_ids || []); }
+  function batchList() { return batchIds().map(function (id) { return byId[id]; }).filter(function (s) { return s && s.status === 'approved'; }); }
   // Pokémon pela busca: se o nome bate exatamente, só ele; senão, todos que contêm o texto
   function pokeMatch(q) {
     var k = norm(q.trim()); if (k.length < 2) return [];
@@ -897,12 +948,12 @@
     return '<button type="button" class="fn-batch-set-card' + (sel ? ' is-selected' : '') + '" data-btser="' + esc(name) + '" role="option" aria-selected="' + sel + '">' +
       '<span class="em has-ico">' + I('layers') + '</span><span class="tx"><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></span>' + (sel ? '<span class="fn-batch-chk" aria-hidden="true">✓</span>' : '') + '</button>';
   }
-  function openBatch(kind) {
-    var b = curBinder(); if (!b || SHARE_TOK) return;
+  function openBatch(kind, fromPick) {
+    var b = fromPick && pick ? pick.b : curBinder(); if (!b || SHARE_TOK) return;
     if (!loggedIn()) { toast('Entre no MyDeck para editar o fichário.'); return; }
-    var inB = binderList(b);
-    if (kind === 'rem' && !inB.length) { toast('Este fichário ainda não tem sleeves.'); return; }
-    batch = { kind: kind, b: b, mode: 'series', series: '', q: '' };
+    batch = { kind: kind, b: b, mode: 'series', series: '', q: '', fromPick: !!(fromPick && pick) };
+    var inB = batchList();
+    if (kind === 'rem' && !inB.length) { toast(batch.fromPick ? 'A seleção ainda não tem sleeves.' : 'Este fichário ainda não tem sleeves.'); batch = null; return; }
     var add = kind === 'add';
     sheet((add ? 'Adicionar em lote · ' : 'Remover em lote · ') + b.name, '<div class="fn-form">' +
       '<div class="fn-seg" role="group" aria-label="Critério" id="sl-bt-mode"><button type="button" class="is-on" data-btmode="series">' + (add ? 'Série' : 'Por série') + '</button>' +
@@ -910,17 +961,18 @@
       '<div id="sl-bt-ser"><label>Pesquisar série<input id="sl-bt-sq" type="search" placeholder="Ex.: Escarlate e Violeta, Pokémon Center…" autocomplete="off"></label>' +
       '<div class="fn-batch-set-grid" id="sl-bt-list" role="listbox" aria-label="Séries"></div></div>' +
       '<div id="sl-bt-pk" hidden><label>Nome do Pokémon<input id="sl-bt-pq" type="search" placeholder="Ex.: Pikachu, Darkrai, Eevee…" autocomplete="off"></label></div>' +
-      batchStatusSel() +
+      batchStatusSel(add) +
+      (add ? '<label class="sl-check"><input type="checkbox" id="sl-bt-mark"><span>Já marcar neste fichário as que estão na sua coleção</span></label>' : '') +
       '<div class="fn-warn" id="sl-bt-prev"></div>' +
-      '<div class="fn-row"><button type="button" class="fn-btn is-alt" data-act="tools">Voltar</button><button type="button" class="fn-btn" id="sl-bt-go" data-act="btrun" disabled>' + (add ? 'Adicionar' : 'Remover') + '</button></div></div>', 'fn-sheet-wide');
+      '<div class="fn-row"><button type="button" class="fn-btn is-alt" data-act="' + (batch.fromPick ? 'bpback' : 'tools') + '">Voltar</button><button type="button" class="fn-btn" id="sl-bt-go" data-act="btrun" disabled>' + (add ? 'Adicionar' : 'Remover') + '</button></div></div>', 'fn-sheet-wide');
     $('#sl-bt-sq').addEventListener('input', function (e) { batch.sq = e.target.value; renderBatchList(); });
     $('#sl-bt-pq').addEventListener('input', function (e) { batch.q = e.target.value; batchPreview(); });
     $('#sl-bt-st').addEventListener('change', batchPreview);
     renderBatchList(); batchPreview();
   }
   function batchSeriesNames() {
-    var b = batch.b, inIds = {}; (b.sleeve_ids || []).forEach(function (id) { inIds[id] = 1; });
-    var names = batch.kind === 'add' ? Object.keys(seriesMap) : Object.keys(binderList(b).reduce(function (m, s) { m[s.series] = 1; return m; }, {}));
+    var inIds = {}; batchIds().forEach(function (id) { inIds[id] = 1; });
+    var names = batch.kind === 'add' ? Object.keys(seriesMap) : Object.keys(batchList().reduce(function (m, s) { m[s.series] = 1; return m; }, {}));
     var words = norm(batch.sq || '').split(/\s+/).filter(Boolean);
     return names.filter(function (n) { var t = norm(n); return words.every(function (w) { return t.indexOf(w) >= 0; }); }).sort(byName).map(function (n) {
       var list = seriesMap[n] ? seriesMap[n].list : [], inside = list.filter(function (s) { return inIds[s.id]; }).length;
@@ -932,19 +984,20 @@
     var rows = batchSeriesNames();
     if (batch.series && !rows.some(function (r) { return r.name === batch.series; })) batch.series = '';
     el.innerHTML = rows.length ? rows.map(function (r) {
-      var sub = batch.kind === 'add' ? plural(r.total, 'sleeve') + (r.inside ? ' · ' + r.inside + ' já no fichário' : '') : plural(r.inside, 'sleeve') + ' no fichário';
+      var onde = batch.fromPick ? ' na seleção' : ' no fichário';
+      var sub = batch.kind === 'add' ? plural(r.total, 'sleeve') + (r.inside ? ' · ' + r.inside + ' já' + onde : '') : plural(r.inside, 'sleeve') + onde;
       return seriesCard(r.name, sub, r.name === batch.series);
     }).join('') : '<div class="fn-empty" style="grid-column:1/-1;padding:20px 10px">Nenhuma série com essa busca.</div>';
     batchPreview();
   }
   // as sleeves que o lote vai adicionar ou remover agora
   function batchTargets() {
-    var b = batch.b, inIds = {}; (b.sleeve_ids || []).forEach(function (id) { inIds[id] = 1; });
+    var inIds = {}; batchIds().forEach(function (id) { inIds[id] = 1; });
     var src = [];
-    if (batch.mode === 'all') src = binderList(b);
+    if (batch.mode === 'all') src = batchList();
     else if (batch.mode === 'series') src = batch.series && seriesMap[batch.series] ? seriesMap[batch.series].list : [];
     else { var seen = {}; pokeMatch(batch.q || '').forEach(function (e) { e.list.forEach(function (s) { if (!seen[s.id]) { seen[s.id] = 1; src.push(s); } }); }); }
-    src = byStatus(src, ($('#sl-bt-st') || {}).value || 'all');
+    src = byStatus(src, ($('#sl-bt-st') || {}).value || 'all', batchMap());
     var hit = batch.kind === 'add' ? src.filter(function (s) { return !inIds[s.id]; }) : src.filter(function (s) { return inIds[s.id]; });
     return { src: src, hit: hit.slice().sort(byYear) };
   }
@@ -958,8 +1011,8 @@
       var pk = batch.mode === 'poke' ? pokeMatch(batch.q) : [];
       var names = pk.length ? ' · ' + pk.slice(0, 6).map(function (e) { return e.name; }).join(', ') + (pk.length > 6 ? ' e mais ' + (pk.length - 6) : '') : '';
       msg = !t.src.length ? 'Nenhuma sleeve com essa opção.' : add
-        ? plural(t.hit.length, 'sleeve nova', 'sleeves novas') + ' para adicionar' + (t.src.length > t.hit.length ? ' (' + (t.src.length - t.hit.length) + ' já estão no fichário)' : '') + names
-        : plural(t.hit.length, 'sleeve') + ' para tirar do fichário' + names + '. Dá para desfazer.';
+        ? plural(t.hit.length, 'sleeve nova', 'sleeves novas') + ' para adicionar' + (t.src.length > t.hit.length ? ' (' + (t.src.length - t.hit.length) + ' já estão ' + (batch.fromPick ? 'na seleção' : 'no fichário') + ')' : '') + names
+        : plural(t.hit.length, 'sleeve') + ' para tirar ' + (batch.fromPick ? 'da seleção' : 'do fichário') + names + (batch.fromPick ? '.' : '. Dá para desfazer.');
     }
     prev.textContent = msg;
     go.disabled = !t.hit.length;
@@ -968,14 +1021,24 @@
   async function runBatch() {
     if (!batch) return;
     var b = batch.b, t = batchTargets(); if (!t.hit.length) return;
-    var before = (b.sleeve_ids || []).slice(), add = batch.kind === 'add', rm = {};
+    var before = batchIds().slice(), add = batch.kind === 'add', rm = {}, mark = add && !!($('#sl-bt-mark') || {}).checked;
     t.hit.forEach(function (s) { rm[s.id] = 1; });
     var ids = add ? before.concat(t.hit.map(function (s) { return s.id; })) : before.filter(function (id) { return !rm[id]; });
     if (ids.length > 3000) { toast('Um fichário pode ter até 3.000 sleeves.'); return; }
+    if (batch.fromPick) { // dentro de "Editar sleeves": muda só a seleção; grava ao tocar em Salvar
+      pick.sel = ids;
+      if (mark) t.hit.forEach(function (s) { if (mineOwned[s.id]) pick.mark[s.id] = 1; });
+      batch = null; openPicker(true);
+      toast((add ? 'Na seleção: +' : 'Tiradas da seleção: ') + plural(t.hit.length, 'sleeve') + '. Toque em Salvar para guardar.');
+      return;
+    }
+    var beforeOwned = Object.assign({}, bOwned(b)), nextOwned = Object.assign({}, beforeOwned);
+    if (mark) t.hit.forEach(function (s) { if (mineOwned[s.id]) nextOwned[s.id] = mineOwned[s.id]; });
     closeSheet();
-    var ok = await saveIds(b, ids, null);
-    if (ok) undoToast((add ? 'Adicionadas: ' : 'Removidas: ') + plural(t.hit.length, 'sleeve') + '.', function () { saveIds(b, before, 'Desfeito.'); });
+    var ok = await saveIds(b, ids, null, nextOwned);
+    if (ok) undoToast((add ? 'Adicionadas: ' : 'Removidas: ') + plural(t.hit.length, 'sleeve') + '.', function () { saveIds(favBinderIfPh(b), before, 'Desfeito.', beforeOwned); });
   }
+  function favBinderIfPh(b) { return b && b._ph ? (favBinder() || b) : b; }
   function undoToast(msg, fn) {
     var tt = $('#sl-toast'); clearTimeout(toastT);
     tt.innerHTML = esc(msg) + ' <button type="button" class="sl-undo">Desfazer</button>'; tt.hidden = false;
@@ -1105,18 +1168,19 @@
   }
   function openBinderForm(b, withId) {
     if (!loggedIn()) { toast('Entre no MyDeck para montar fichários.'); return; }
+    if (isFavB(b)) withId = null;
     var c = bC(b), isDefault = !(c.c1 || c.c2);
     sheet(b ? 'Editar fichário' : 'Novo fichário', '<form class="fn-form" id="sl-bform" autocomplete="off">' +
-      '<label>Nome<input type="text" name="name" required maxlength="60" value="' + esc(b ? b.name : '') + '" placeholder="Ex.: Minhas Eevee, Pokémon Center 2024…"></label>' +
+      '<label>Nome<input type="text" name="name" required maxlength="60" value="' + esc(b ? b.name : '') + '" placeholder="Ex.: Minhas Eevee, Pokémon Center 2024…"' + (isFavB(b) ? ' readonly title="O nome dos Favoritos é fixo"' : '') + '></label>' +
       colorRowHtml(c.c1 || DEF_C1, c.c2 || DEF_C2, isDefault) +
       '<button type="submit" class="fn-btn sl-create">' + (b ? 'Salvar alterações' : 'Criar fichário') + '</button>' +
-      (b ? '<button type="button" class="fn-btn is-alt sl-danger" data-act="bdel">' + I('trash', 14) + ' Excluir fichário</button>' : '') + '</form>');
+      (b && !isFavB(b) ? '<button type="button" class="fn-btn is-alt sl-danger" data-act="bdel">' + I('trash', 14) + ' Excluir fichário</button>' : '') + '</form>');
     var form = $('#sl-bform'), rst = $('#sl-creset');
     function cur() { return { c1: normHex($('#sl-c1-hex').value) || $('#sl-c1').value, c2: normHex($('#sl-c2-hex').value) || $('#sl-c2').value }; }
     // prévia de como a gaveta fica na lista
     function preview() {
       var def = rst.dataset.reset === '1', v = cur(), fake = { color: def ? '' : v.c1, color2: def ? '' : v.c2 };
-      var nm = form.name.value.trim() || 'Nome do fichário', p = b ? prog(binderList(b)) : { pct: 40 };
+      var nm = form.name.value.trim() || 'Nome do fichário', p = b ? prog(binderList(b), bOwned(b)) : { pct: 40 };
       $('#sl-cprev').innerHTML = '<span class="fn-lbl">Prévia</span><div class="fn-set' + bCls(fake) + '"' + bColors(fake) + '><span class="em">' + I('book') + '</span><span class="tx"><b>' + esc(nm) + '</b><small>' + (b ? plural(binderList(b).length, 'sleeve') : 'Fichário personalizado') + '</small><div class="mini"><i style="width:' + p.pct + '%"></i></div></span><span class="pc">' + p.pct + '%</span></div>';
     }
     form.addEventListener('input', function (e) {
@@ -1143,6 +1207,7 @@
       var name = form.name.value.trim(); if (!name) return;
       var def = rst.dataset.reset === '1', v = cur(), c1 = def ? null : v.c1, c2 = def ? null : v.c2;
       var btn = $('button[type=submit]', form); btn.disabled = true;
+      if (b && b._ph) { var fb = await ensureFav(); if (!fb) { btn.disabled = false; return; } b = fb; }
       var r = b ? await sbClient.from('sleeve_binders').update({ name: name, color: c1, color2: c2, updated_at: new Date().toISOString() }).eq('id', b.id).select('*')
         : await sbClient.from('sleeve_binders').insert({ user_id: uid(), name: name, color: c1, color2: c2, sleeve_ids: withId ? [withId] : [] }).select('*');
       btn.disabled = false;
@@ -1154,16 +1219,30 @@
     setTimeout(function () { form.name.focus(); }, 50);
   }
   async function deleteBinder(b) {
-    if (!confirm('Excluir o fichário “' + b.name + '”? As sleeves continuam marcadas na sua coleção.')) return;
+    if (isFavB(b)) return;
+    if (!confirm('Excluir o fichário “' + b.name + '”? As marcações deste fichário somem junto; a sua coleção principal não muda.')) return;
     var r = await sbClient.from('sleeve_binders').delete().eq('id', b.id).select('id');
     if (r.error || !r.data || !r.data.length) { toast('Não foi possível excluir.'); return; }
     binders = binders.filter(function (x) { return x !== b; }); toast('Fichário excluído.'); go('home');
   }
-  async function saveIds(b, ids, msg) {
-    var old = b.sleeve_ids; b.sleeve_ids = ids; renderAll();
-    var r = await sbClient.from('sleeve_binders').update({ sleeve_ids: ids, updated_at: new Date().toISOString() }).eq('id', b.id).select('id');
-    if (r.error || !r.data || !r.data.length) { console.error('[sleeves]', r.error); b.sleeve_ids = old; renderAll(); toast('Não foi possível salvar o fichário.'); return false; }
+  // grava a lista e as marcações do fichário (as marcações de sleeves que saíram do fichário são apagadas)
+  async function saveIds(b, ids, msg, ownedNext) {
+    if (b && b._ph) { var fb = await ensureFav(); if (!fb) return false; b = fb; }
+    var keep = {}; ids.forEach(function (id) { keep[id] = 1; });
+    var src = ownedNext || bOwned(b), next = {}; Object.keys(src).forEach(function (k) { if (keep[k]) next[k] = src[k]; });
+    var old = b.sleeve_ids, oldOwned = b.owned; b.sleeve_ids = ids; b.owned = next; renderAll();
+    var r = await sbClient.from('sleeve_binders').update({ sleeve_ids: ids, owned: next, updated_at: new Date().toISOString() }).eq('id', b.id).select('id');
+    if (r.error || !r.data || !r.data.length) { console.error('[sleeves]', r.error); b.sleeve_ids = old; b.owned = oldOwned; renderAll(); toast('Não foi possível salvar o fichário.'); return false; }
     if (msg) toast(msg); return true;
+  }
+  var ownedT = {};
+  function saveOwned(b) {
+    if (!b || b._ph) return;
+    clearTimeout(ownedT[b.id]); // junta os toques seguidos numa gravação só
+    ownedT[b.id] = setTimeout(async function () {
+      var r = await sbClient.from('sleeve_binders').update({ owned: bOwned(b), updated_at: new Date().toISOString() }).eq('id', b.id).select('id');
+      if (r.error || !r.data || !r.data.length) { console.error('[sleeves]', r.error); toast('Não foi possível salvar as marcações do fichário.'); await loadMine(); renderAll(); }
+    }, 450);
   }
   async function toggleInBinder(bid, id) {
     var b = binderOf(bid); if (!b || !id) return;
@@ -1175,24 +1254,26 @@
   }
   // escolher sleeves para o fichário aberto
   var pick = null;
-  function openPicker() {
+  function openPicker(keep) {
     var b = curBinder(); if (!b) return;
-    pick = { b: b, sel: (b.sleeve_ids || []).slice(), q: '', series: '', onlyMine: false, limit: STEP };
+    if (!(keep && pick && pick.b === b)) pick = { b: b, sel: (b.sleeve_ids || []).slice(), q: '', series: '', onlyMine: false, limit: STEP, mark: {} };
     sheet((b.sleeve_ids && b.sleeve_ids.length ? 'Editar sleeves de “' : 'Adicionar sleeves a “') + b.name + '”', '<div class="sl-pick-bar"><input class="fn-tsearch" id="sl-pq" type="search" placeholder="Buscar sleeve…" autocomplete="off" aria-label="Buscar sleeve">' +
       '<select id="sl-ps" aria-label="Série"><option value="">Todas as séries</option>' + Object.keys(seriesMap).sort(byName).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select>' +
-      '<label class="sl-check"><input type="checkbox" id="sl-pm"> Só as que eu tenho</label></div><div id="sl-plist"></div>' +
+      '<label class="sl-check"><input type="checkbox" id="sl-pm"> Só as que eu tenho</label>' +
+      '<span class="sl-pick-batch"><button type="button" class="fn-chip" data-act="pbtadd">' + I('layers', 14) + ' Adicionar em lote</button><button type="button" class="fn-chip" data-act="pbtrem">' + I('trash', 14) + ' Remover em lote</button></span></div><div id="sl-plist"></div>' +
       '<div class="sl-pick-foot"><span id="sl-pcount"></span><button type="button" class="fn-btn" data-act="psave">Salvar</button></div>', 'sl-psheet');
     var qT;
     $('#sl-pq').addEventListener('input', function (e) { clearTimeout(qT); qT = setTimeout(function () { pick.q = e.target.value; pick.limit = STEP; renderPicker(); }, 180); });
     $('#sl-ps').addEventListener('change', function (e) { pick.series = e.target.value; pick.limit = STEP; renderPicker(); });
     $('#sl-pm').addEventListener('change', function (e) { pick.onlyMine = e.target.checked; pick.limit = STEP; renderPicker(); });
+    $('#sl-pq').value = pick.q || ''; $('#sl-ps').value = pick.series || ''; $('#sl-pm').checked = !!pick.onlyMine;
     renderPicker();
   }
   function renderPicker() {
     var words = norm(pick.q).split(/\s+/).filter(Boolean);
     var list = approvedList.filter(function (s) {
       if (pick.series && s.series !== pick.series) return false;
-      if (pick.onlyMine && !owned[s.id]) return false;
+      if (pick.onlyMine && !mineOwned[s.id]) return false;
       if (words.length) { var t = norm(s.name + ' ' + s.series + ' ' + pokesOf(s).join(' ')); for (var i = 0; i < words.length; i++) if (t.indexOf(words[i]) < 0) return false; }
       return true;
     }).sort(function (a, b) { return ((b.year || 0) - (a.year || 0)) || byName(a.name, b.name); });
@@ -1286,6 +1367,11 @@
   async function toggleOwn(id) {
     if (SHARE_TOK) return;
     if (!loggedIn()) { toast('Entre no MyDeck para marcar as suas sleeves.'); return; }
+    if (viewKind() === 'binder') {
+      var b = curBinder(); if (!b || b._ph) return;
+      var m = bOwned(b), open = detailOpen(id); if (m[id]) delete m[id]; else m[id] = 1;
+      renderAll(); if (open) openDetail(id); saveOwned(b); return;
+    }
     var had = owned[id] || 0, wasOpen = detailOpen(id);
     if (had) delete owned[id]; else owned[id] = 1;
     renderAll(); if (wasOpen) openDetail(id);
@@ -1296,6 +1382,11 @@
   var qtyT = {};
   function setQty(id, n) {
     if (!id || SHARE_TOK) return;
+    if (viewKind() === 'binder') {
+      var b = curBinder(); if (!b || b._ph) return; var m = bOwned(b);
+      if (n < 1) delete m[id]; else m[id] = Math.min(999, n);
+      renderAll(); openDetail(id); saveOwned(b); return;
+    }
     if (!owned[id]) { if (n > 0) toggleOwn(id); return; }
     if (n < 1) { toggleOwn(id); return; }
     n = Math.min(999, n); owned[id] = n;
@@ -1372,9 +1463,13 @@
       else if (a === 'bulkon') bulk(true);
       else if (a === 'bulkoff') bulk(false);
       else if (a === 'copy') copyList();
+      else if (a === 'fav') toggleFav(detailId);
       else if (a === 'btadd') openBatch('add');
       else if (a === 'btrem') openBatch('rem');
       else if (a === 'btrun') runBatch();
+      else if (a === 'pbtadd') openBatch('add', true);
+      else if (a === 'pbtrem') openBatch('rem', true);
+      else if (a === 'bpback') { batch = null; openPicker(true); }
       else if (a === 'share') openShare();
       else if (a === 'sharerun') runShare();
       else if (a === 'sharecopy') copyShare();
@@ -1395,7 +1490,8 @@
         var b3 = pick.b, before = b3.sleeve_ids || [];
         // mantém a ordem antiga e acrescenta as novas no fim
         var ids = before.filter(function (id) { return pick.sel.indexOf(id) >= 0; }).concat(pick.sel.filter(function (id) { return before.indexOf(id) < 0; }));
-        closeSheet(); saveIds(b3, ids, 'Fichário salvo · ' + plural(ids.length, 'sleeve') + '.');
+        var ow = Object.assign({}, bOwned(b3)); Object.keys(pick.mark || {}).forEach(function (id) { if (mineOwned[id] && !ow[id]) ow[id] = mineOwned[id]; });
+        closeSheet(); saveIds(b3, ids, 'Fichário salvo · ' + plural(ids.length, 'sleeve') + '.', ow);
       }
     }
     document.addEventListener('keydown', function (e) {
@@ -1448,7 +1544,7 @@
     var d = r && !r.error ? r.data : null;
     if (d && Array.isArray(d.items)) {
       all = d.items.map(function (x) { x.status = 'approved'; return x; }); buildIndex();
-      owned = {}; Object.keys(d.owned || {}).forEach(function (k) { owned[k] = Math.max(1, +d.owned[k] || 1); });
+      owned = shareOwned = {}; Object.keys(d.owned || {}).forEach(function (k) { shareOwned[k] = Math.max(1, +d.owned[k] || 1); });
       SHARE = { title: d.title, kind: d.kind, color: hex(d.color), color2: hex(d.color2), list: all.slice() };
       st.status = ['all', 'have', 'miss'].indexOf(d.filter) >= 0 ? d.filter : 'all';
       st.mode = ['grid', 'binder', 'table'].indexOf(d.view_mode) >= 0 ? d.view_mode : 'grid';

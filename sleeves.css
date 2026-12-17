@@ -114,3 +114,8 @@ body.sl-shared .sl-ver-ro{cursor:default;pointer-events:none}
 
 /* lote: botão Desfazer no aviso */
 #sl-toast .sl-undo{margin-left:10px;background:transparent;border:1px solid currentColor;color:inherit;border-radius:99px;padding:2px 12px;font:inherit;font-weight:700;cursor:pointer}
+
+/* lote dentro de "Editar sleeves" e botão Favoritar */
+.sl-pick-bar .sl-pick-batch{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.sl .sl-favbtn.is-on{border-color:#f5b301;color:#b7791f;background:color-mix(in srgb,#f5b301 14%,transparent)}
+html[data-theme="dark"] .sl .sl-favbtn.is-on{color:#f5c84a}
