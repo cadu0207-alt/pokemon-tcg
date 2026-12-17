@@ -288,6 +288,7 @@ async function loadInicioUpdates() {
     return (
       '<div class="inicio-update-card">' +
         '<div class="inicio-update-title">' + inicioEsc(inicioClean(u.title)) + '</div>' +
+        (u.message ? '<div class="inicio-update-msg">' + inicioEsc(inicioClean(u.message)) + '</div>' : '') +
         '<div class="inicio-update-date">' + dt + '</div>' +
       '</div>'
     );

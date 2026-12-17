@@ -1182,9 +1182,16 @@ async function _loadAllImpl(){
   // carregar — antes disso o fichário renderizaria sem a coleção do usuário.
   routeFromHash();
 }
+let _statusHideT=null;
 function setStatus(txt,state){
   const el=document.getElementById('status-txt');if(el)el.textContent=txt;
   const dot=document.getElementById('status-dot');if(dot)dot.className=`dot dot-${state}`;
+  // 17/12/2026 (pedido do Eduardo): "Online ✓" e "Conectando..." saíram do topo. Avisos de problema
+  // (erro, conexão instável, salvando depois) continuam aparecendo; recados de sucesso somem em 3 s.
+  const quiet=(state==='ok'&&/^Online/.test(txt))||txt==='Conectando...';
+  [el,dot].forEach(x=>{if(x)x.style.display=quiet?'none':'';});
+  clearTimeout(_statusHideT);
+  if(!quiet&&state==='ok')_statusHideT=setTimeout(()=>{[el,dot].forEach(x=>{if(x)x.style.display='none';});},3000);
 }
 
 // ── TOGGLE SLOT ──────────────────────────────────────────────────
@@ -4678,7 +4685,7 @@ function initGlobalSearch(){
   if(!header||document.getElementById('gsearch'))return;
   const wrap=document.createElement('div');
   wrap.id='gsearch-wrap';
-  wrap.innerHTML=`<input id="gsearch" placeholder="🔍 Buscar em todos os sets... ( / )" autocomplete="off">
+  wrap.innerHTML=`<input id="gsearch" type="search" placeholder="Buscar cartas, sleeves ou Pokémon…  ( / )" aria-label="Buscar cartas, sleeves ou Pokémon" autocomplete="off">
     <div id="gsearch-dd"></div>`;
   const st=header.querySelector('.hstatus');
   header.insertBefore(wrap,st||null);
@@ -4689,7 +4696,7 @@ function initGlobalSearch(){
   // Visitante anônimo na Início não recebe o auto-load dos sets SV/legados
   // (ver gate perto de loadLazySets) — a busca global é a única coisa
   // pública que precisa deles, então dispara aqui no primeiro uso.
-  inp.addEventListener('focus',()=>{if(typeof loadLazySets==='function')loadLazySets();},{once:true});
+  inp.addEventListener('focus',()=>{if(typeof loadLazySets==='function')loadLazySets();gsLoadSleeves();},{once:true});
   inp.addEventListener('input',()=>{clearTimeout(deb);deb=setTimeout(run,160);});
   inp.addEventListener('keydown',e=>{if(e.key==='Escape'){dd.style.display='none';inp.blur();}});
   document.addEventListener('keydown',e=>{
@@ -4701,6 +4708,7 @@ function initGlobalSearch(){
     const raw=inp.value.trim();
     const q=raw.toLowerCase();
     if(q.length<2){dd.style.display='none';return;}
+    const sl=gsSleeveResults(raw);
     const codeResults=searchCardsByCode(raw);
     const out=codeResults
       ? codeResults
@@ -4718,16 +4726,56 @@ function initGlobalSearch(){
           }
           return r;
         })();
-    if(!out.length){dd.innerHTML='<div class="gs-empty">Nenhuma carta encontrada</div>';dd.style.display='block';return;}
-    dd.innerHTML=out.map(({set,c})=>`
+    const cardsHtml=out.slice(0,sl.any?8:24).map(({set,c})=>`
       <div class="gs-item" onclick="gsGo('${set.id}','${String(c.n)}')">
-        <img loading="lazy" decoding="async" alt="${c.name} #${c.n}" src="${imgThumb(homeImg(set.id,c.n))}" onerror="this.style.visibility='hidden'">
-        <div class="gs-txt"><div class="gs-name">${c.name}</div>
-        <div class="gs-set">${set.emoji} ${set.label.split('—')[0].trim()} · #${c.n}</div></div>
+        <img loading="lazy" decoding="async" alt="${esc(c.name)} #${esc(c.n)}" src="${imgThumb(homeImg(set.id,c.n))}" onerror="this.style.visibility='hidden'">
+        <div class="gs-txt"><div class="gs-name">${esc(c.name)}</div>
+        <div class="gs-set">${set.emoji} ${esc(set.label.split('—')[0].trim())} · #${esc(c.n)}</div></div>
         <div class="gs-price">${c.price?_fmtBadge(c.price):''}</div>
       </div>`).join('');
+    if(!out.length&&!sl.any&&!sl.loading){dd.innerHTML='<div class="gs-empty">Nada encontrado em cartas nem em sleeves</div>';dd.style.display='block';return;}
+    // "Sleeves com <Pokémon>" vem primeiro: é o atalho para ver todas as sleeves daquele Pokémon
+    dd.innerHTML=(sl.pkHtml?'<div class="gs-sec">Pokémon nas sleeves</div>'+sl.pkHtml:'')+(out.length?'<div class="gs-sec">Cartas</div>'+cardsHtml:'')+sl.html;
     dd.style.display='block';
+    if(sl.loading)gsLoadSleeves().then(()=>{if(inp.value.trim()===raw)run();});
   }
+}
+// ── busca global: sleeves (17/12/2026) — nome, série e os Pokémon que aparecem na sleeve ──
+let GS_SLEEVES=null,GS_SLEEVES_P=null;
+function gsLoadSleeves(){
+  if(GS_SLEEVES_P||typeof sbClient==='undefined'||!sbClient)return GS_SLEEVES_P||Promise.resolve([]);
+  GS_SLEEVES_P=(async()=>{
+    const all=[];
+    for(let from=0;from<10000;from+=1000){
+      const{data,error}=await sbClient.from('sleeves').select('id,name,series,year,image_url,pokemon').eq('status','approved').order('name',{ascending:true}).range(from,from+999);
+      if(error){console.warn('[busca] sleeves',error);break;}
+      all.push(...(data||[]));
+      if(!data||data.length<1000)break;
+    }
+    GS_SLEEVES=all;return all;
+  })();
+  return GS_SLEEVES_P;
+}
+function gsNorm(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function gsSleeveResults(raw){
+  if(!GS_SLEEVES){gsLoadSleeves();return{any:false,loading:true,html:'<div class="gs-sec">Sleeves</div><div class="gs-empty">Carregando sleeves…</div>'};}
+  const q=gsNorm(raw.trim()),words=q.split(/\s+/).filter(Boolean);
+  if(!words.length)return{any:false,loading:false,html:''};
+  // Pokémon que batem com o texto (nome exato e começo do nome primeiro)
+  const pk={};
+  GS_SLEEVES.forEach(s=>(Array.isArray(s.pokemon)?s.pokemon:[]).forEach(n=>{const k=gsNorm(n);if(k.includes(q)){(pk[k]||(pk[k]={name:n,n:0})).n++;}}));
+  const pks=Object.keys(pk).sort((a,b)=>(a===q?0:a.startsWith(q)?1:2)-(b===q?0:b.startsWith(q)?1:2)||pk[b].n-pk[a].n).slice(0,3).map(k=>pk[k]);
+  const hits=GS_SLEEVES.filter(s=>{const t=gsNorm(s.name+' '+s.series+' '+(Array.isArray(s.pokemon)?s.pokemon.join(' '):''));return words.every(w=>t.includes(w));})
+    .sort((a,b)=>(gsNorm(a.name).includes(q)?0:1)-(gsNorm(b.name).includes(q)?0:1)||(b.year||0)-(a.year||0)).slice(0,6);
+  if(!pks.length&&!hits.length)return{any:false,loading:false,html:''};
+  const pkHtml=pks.map(p=>`<a class="gs-item gs-pk" href="sleeves.html#p=${encodeURIComponent(p.name)}">
+      <span class="gs-pk-ico" aria-hidden="true">🎴</span>
+      <div class="gs-txt"><div class="gs-name">Sleeves com ${esc(p.name)}</div><div class="gs-set">${p.n} sleeve${p.n===1?'':'s'} em que ${esc(p.name)} aparece</div></div>
+      <span class="gs-pk-go" aria-hidden="true">›</span></a>`).join('');
+  const slHtml=hits.map(s=>`<a class="gs-item" href="sleeves.html?sleeve=${encodeURIComponent(s.id)}">
+      <img loading="lazy" decoding="async" alt="" src="${esc(s.image_url||'')}" onerror="this.style.visibility='hidden'" style="object-fit:contain">
+      <div class="gs-txt"><div class="gs-name">${esc(s.name)}</div><div class="gs-set">Sleeve · ${esc(s.series||'')}${s.year?' · '+s.year:''}</div></div></a>`).join('');
+  return{any:true,loading:false,pkHtml:pkHtml,html:slHtml?'<div class="gs-sec">Sleeves</div>'+slHtml:''};
 }
 // Aviso quando uma coleção que era "em breve" passa a estar ativa (1x por navegador). Veio de fichario_melhorias_23jul.js (#18).
 // Na 1ª execução só grava a lista atual como referência (não avisa sobre o que já existia).

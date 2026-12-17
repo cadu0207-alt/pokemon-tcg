@@ -1125,6 +1125,15 @@
     if (r.error) { toast('Não foi possível sair.'); return; }
     closeSheet(); await loadMine(); toast('Você saiu do fichário.'); go('home');
   }
+  // sleeves.html?sleeve=<id> (vem da busca do topo do MyDeck): abre a série e o detalhe da sleeve
+  function openSleeveParam() {
+    var id = null;
+    try { id = new URLSearchParams(location.search).get('sleeve'); } catch (e) { }
+    if (!id || !/^[0-9a-f-]{36}$/i.test(id) || SHARE_TOK) return;
+    try { var u = new URL(location.href); u.searchParams.delete('sleeve'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { }
+    var s = byId[id]; if (!s || s.status !== 'approved') { toast('Essa sleeve não está no catálogo.'); return; }
+    go('s:' + s.series); openDetail(id);
+  }
   // convite: sleeves.html?coop=<token>
   var COOP_TOK = (function () { try { var t = new URLSearchParams(location.search).get('coop'); return /^[0-9a-f]{32}$/.test(t || '') ? t : null; } catch (e) { return null; } })();
   var coopInvite = null;
@@ -1721,7 +1730,7 @@
     if (SHARE_TOK) { bootShare(); return; }
     st.view = fromHash(); if (viewKind() === 'binder') st.sort = 'custom';
     renderAll();
-    loadCatalog().then(function () { return loadMine(); }).then(function () { if (hasCustom() && st.sort === 'new') st.sort = 'custom'; renderAll(); armarVoltar(); handleCoopInvite(); startCoopPoll(); });
+    loadCatalog().then(function () { return loadMine(); }).then(function () { if (hasCustom() && st.sort === 'new') st.sort = 'custom'; renderAll(); armarVoltar(); handleCoopInvite(); startCoopPoll(); openSleeveParam(); });
     // o login chega de forma assíncrona
     setInterval(function () {
       var u = loggedIn() ? uid() : '';

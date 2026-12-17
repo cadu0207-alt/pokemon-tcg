@@ -178,3 +178,60 @@ body:has(#inicio.pane.active) .feedback-input, body:has(#dash.pane.active) .feed
 }
 body:has(#inicio.pane.active) .feedback-input::placeholder, body:has(#dash.pane.active) .feedback-input::placeholder { color: var(--n-muted); }
 body:has(#inicio.pane.active) .feedback-send-btn, body:has(#dash.pane.active) .feedback-send-btn { box-shadow: none; width: 34px; height: 34px; }
+
+/* ══ 17/12/2026 — Início em formato de feed ══════════════════════════════════════════════
+   Coluna de leitura no centro (até 720px) e, ao lado, uma coluna fixa com as Novidades do MyDeck
+   (em lista) e o Ranking. Até 1100px vira uma coluna só: Novidades (em faixa) → feed → Ranking. */
+#inicio > #inicio-welcome-slot, #inicio > #inicio-wild-event-slot, #inicio > #inicio-hero-wrap,
+#inicio > .inicio-feed-layout, #inicio > .inicio-legal-footer { max-width: 1160px; margin-left: auto; margin-right: auto; }
+#inicio .inicio-feed-layout { grid-template-columns: minmax(0, 720px) minmax(290px, 380px); gap: 28px; justify-content: center; }
+#inicio .inicio-feed-layout .inicio-main-col .sec-title:first-child { margin-top: 6px; }
+#inicio .inicio-feed-layout .inicio-side-col {
+  border-left: 0; padding-left: 0; position: sticky; top: 12px;
+  max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 16px 2px;
+}
+#inicio .inicio-side-col .sec-title { margin-top: 6px; }
+#inicio .inicio-side-ranking { margin-top: 18px; }
+#inicio .inicio-side-col .inicio-shelf { flex-direction: column; overflow: visible; gap: 8px; padding: 0; }
+#inicio .inicio-side-col .inicio-update-card { flex: none; }
+#inicio .inicio-update-msg {
+  font-size: 13px; line-height: 1.45; color: var(--n-text2); margin: -2px 0 8px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* leitura confortável no feed */
+#inicio .inicio-feed { max-width: 720px; }
+#inicio .inicio-news-card { padding: 16px; margin-bottom: 16px; }
+#inicio .inicio-news-title { font-size: 21px; }
+#inicio .inicio-news-sub { font-size: 14.5px; line-height: 1.5; }
+#inicio .inicio-news-snippet { font-size: 15px; line-height: 1.65; }
+@media (max-width: 1100px) {
+  #inicio .inicio-feed-layout { display: flex; flex-direction: column; gap: 0; }
+  #inicio .inicio-feed-layout .inicio-side-col { display: contents; }
+  #inicio .inicio-side-updates { order: 0; }
+  #inicio .inicio-feed-layout .inicio-main-col { order: 1; }
+  #inicio .inicio-side-ranking { order: 2; margin-top: 10px; }
+  #inicio .inicio-side-col .inicio-shelf { flex-direction: row; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
+  #inicio .inicio-side-col .inicio-update-card { flex: 0 0 250px; scroll-snap-align: start; }
+  #inicio .inicio-feed-layout .inicio-main-col .sec-title:first-child { margin-top: 18px; }
+}
+
+/* ══ busca do topo: mais larga, e agora com sleeves ══ */
+#pg-app header #gsearch-wrap { flex: 1 1 520px; max-width: 720px; margin: 0 20px; }
+#pg-app header #gsearch {
+  font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; padding: 10px 16px 10px 40px; border-radius: 999px;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 14px center;
+}
+#pg-app header #gsearch::-webkit-search-cancel-button { cursor: pointer; }
+#pg-app header #gsearch-dd { border-radius: 16px; max-height: min(70vh, 560px); box-shadow: 0 12px 32px rgba(0,0,0,.25); }
+#gsearch-dd .gs-sec { position: sticky; top: 0; z-index: 1; padding: 8px 14px 6px; font-family: 'DM Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--surface); border-bottom: 1px solid var(--border); }
+#gsearch-dd a.gs-item { color: inherit; text-decoration: none; }
+#gsearch-dd .gs-pk-ico { width: 36px; height: 36px; display: grid; place-items: center; font-size: 18px; border-radius: 10px; background: var(--surface2); flex-shrink: 0; }
+#gsearch-dd .gs-pk .gs-name { font-weight: 700; }
+#gsearch-dd .gs-pk-go { margin-left: auto; font-size: 20px; color: var(--muted); }
+@media (max-width: 900px) {
+  #pg-app header #gsearch-wrap { max-width: none; margin: 8px 0; flex-basis: 100%; }
+}
+#gsearch-dd .gs-name { font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; }
+#gsearch-dd .gs-set { font-family: 'DM Sans', system-ui, sans-serif; font-size: 12px; }
+#gsearch-dd .gs-empty { font-family: 'DM Sans', system-ui, sans-serif; font-size: 13px; }

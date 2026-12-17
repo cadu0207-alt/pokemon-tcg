@@ -194,9 +194,8 @@
       </a>
     </div>
     <div class="hstatus">
-      <span id="status-dot" class="dot dot-warning"></span>
-      <span id="status-txt">Conectando...</span>
-      <span id="usd-brl" style="margin-left:14px;opacity:.6"></span>
+      <span id="status-dot" class="dot dot-warning" style="display:none"></span>
+      <span id="status-txt" style="display:none">Conectando...</span>
       <div id="notif-wrap" style="display:none;margin-left:12px">
         <button type="button" id="notif-bell" class="notif-bell" onclick="notifTogglePanel(event)" aria-label="Notificações" aria-haspopup="true" aria-expanded="false" title="Notificações"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="notif-badge" class="notif-badge" style="display:none">0</span></button>
         <div id="notif-panel" class="notif-panel" role="dialog" aria-label="Notificações" style="display:none"></div>
@@ -311,18 +310,23 @@
 
     <div id="inicio-hero-wrap"></div>
 
-    <div class="sec-title" role="heading" aria-level="2"><svg class="ico sec-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 11 18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>Novidades do MyDeck</div>
-    <div id="inicio-updates-wrap"></div>
-
-    <div class="inicio-main-grid">
+    <!-- 17/12/2026: Início em formato de feed — coluna de leitura no centro; Novidades do MyDeck e Ranking
+         numa coluna lateral fixa (no celular: Novidades no topo, feed, Ranking no fim). -->
+    <div class="inicio-main-grid inicio-feed-layout">
       <div class="inicio-main-col">
         <div class="sec-title" role="heading" aria-level="2"><svg class="ico sec-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4h13a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2z"/><path d="M19 8h1a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2"/><path d="M8 8h7"/><path d="M8 12h7"/><path d="M8 16h4"/></svg>Feed do Mundo Pokémon</div>
         <div id="inicio-feed-wrap"></div>
         <div id="inicio-feed-sentinel" style="display:none"></div>
       </div>
       <div class="inicio-side-col">
+        <section class="inicio-side-updates">
+        <div class="sec-title" role="heading" aria-level="2"><svg class="ico sec-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 11 18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>Novidades do MyDeck</div>
+    <div id="inicio-updates-wrap"></div>
+        </section>
+        <section class="inicio-side-ranking">
         <div class="sec-title" role="heading" aria-level="2" id="inicio-ranking-title"><svg class="ico sec-ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.7V17c0 .6-.5 1-1.1 1.2C7.8 18.7 7 20.2 7 22"/><path d="M14 14.7V17c0 .6.5 1 1.1 1.2 1.1.5 1.9 2 1.9 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/></svg>Ranking de Batalhas</div>
         <div id="inicio-ranking-wrap"></div>
+        </section>
       </div>
     </div>
 
