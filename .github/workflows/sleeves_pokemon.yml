@@ -1,0 +1,38 @@
+name: Sleeves - Pokemon de cada sleeve (juvian)
+
+on:
+  push:
+    branches: [Rotower]
+    paths:
+      - 'scripts/sleeves_pokemon_fetch.mjs'
+      - '.github/workflows/sleeves_pokemon.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sleeves-pokemon
+  cancel-in-progress: false
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Rotower
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Ler marcacoes no sleeves.juvian.dev
+        run: node scripts/sleeves_pokemon_fetch.mjs
+      - name: Salvar resultado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/sleeves_pokemon.json data/sleeves_pokemon_amostra.html
+          git diff --cached --quiet || git commit -m "data: Pokemon de cada sleeve (juvian) [skip ci]"
+          git pull --rebase origin Rotower
+          git push origin HEAD:Rotower
