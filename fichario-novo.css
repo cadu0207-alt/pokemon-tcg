@@ -1903,3 +1903,12 @@ body.fn-table-focus .fn-fab {
   outline: none;
   padding: 0;
 }
+
+/* fichário cooperativo */
+.fn-coop-list{display:grid;gap:8px}
+.fn-coop-p{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface)}
+.fn-coop-av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font-weight:800;flex:none}
+.fn-coop-n{display:flex;flex-direction:column;min-width:0;flex:1}
+.fn-coop-n small{color:var(--muted);font-size:12px}
+#fn-coop-qr{justify-self:center;border-radius:8px;background:#fff}
+#fn-coop-url{width:100%}

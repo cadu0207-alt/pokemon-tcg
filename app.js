@@ -3806,7 +3806,8 @@ async function loadCustomBinders(){
   let data,error;
   for(let attempt=1;attempt<=3;attempt++){
     try{
-      const res=await sbClient.from('custom_binders').select('*').eq('user_id',uid()).order('created_at',{ascending:false});
+      // 16/12/2026: sem filtro de dono — o RLS devolve os fichários da pessoa e os cooperativos de que ela participa
+      const res=await sbClient.from('custom_binders').select('*').order('created_at',{ascending:false});
       if(mdIsNetworkError(res))throw res.error;
       ({data,error}=res);
       break;
@@ -3830,7 +3831,12 @@ async function loadCustomBinders(){
 
 async function saveCustomBinder(binder){
   if(!uid())return null;
-  const payload={...binder,user_id:uid(),updated_at:new Date().toISOString()};
+  const payload={...binder,updated_at:new Date().toISOString()};
+  // 16/12/2026 (fichário cooperativo): o dono continua sendo quem criou; numa edição não se manda user_id.
+  if(payload.id)delete payload.user_id; else payload.user_id=uid();
+  // Num fichário cooperativo, a gravação completa só vale se ninguém mudou o fichário desde a versão carregada
+  // (senão apagaria o que a outra pessoa acabou de marcar). Marcações isoladas usam cb_apply_owned, por partes.
+  const expectAt=(payload.id&&window.mdCoopIds&&window.mdCoopIds[payload.id]&&binder.updated_at)?binder.updated_at:null;
   // CORRIGIDO 02/11/2026 (relato de usuário: "não salva o fichário, ao voltar apaga o que marquei"): o update
   // antigo descartava o erro do Supabase — se a gravação fosse recusada (sessão/JWT vencido depois de ficar
   // um tempo fora, RLS filtrando a linha => 0 linhas afetadas, queda de rede), a tela seguia mostrando a
@@ -3839,8 +3845,11 @@ async function saveCustomBinder(binder){
   // devolve null (quem chama deve desfazer a mudança na tela).
   const _run=async()=>{
     if(payload.id){
-      const{data,error}=await sbClient.from('custom_binders').update(payload).eq('id',payload.id).eq('user_id',uid()).select('id');
+      let qy=sbClient.from('custom_binders').update(payload).eq('id',payload.id);
+      if(expectAt)qy=qy.eq('updated_at',expectAt);
+      const{data,error}=await qy.select('id');
       if(error)return{error};
+      if((!data||!data.length)&&expectAt)return{conflict:true,error:{message:'fichário cooperativo mudou em outro aparelho'}};
       if(!data||!data.length)return{error:{message:'nenhuma linha atualizada (sessão vencida ou fichário não encontrado)'}};
       return{ok:true};
     }
@@ -3851,6 +3860,11 @@ async function saveCustomBinder(binder){
   };
   let res;
   try{res=await _run();}catch(e){res={error:e};}
+  if(res.conflict){
+    if(typeof window.mdCoopConflict==='function')window.mdCoopConflict(payload.id);
+    if(typeof toast==='function')toast('Outra pessoa mudou este fichário agora. Atualizei a tela — faça de novo.','error');
+    return null;
+  }
   if(res.error){
     console.warn('[saveCustomBinder] falhou, renovando sessão e tentando de novo:',res.error);
     try{await sbClient.auth.refreshSession();}catch(e){}
@@ -4252,7 +4266,7 @@ function changeCustomLayout(n){
   b.layout=n;
   window._cbCurrentBinder=b;
   if(b.id&&!b._preview){
-    sbClient.from('custom_binders').update({layout:n,updated_at:new Date().toISOString()}).eq('id',b.id).eq('user_id',uid());
+    sbClient.from('custom_binders').update({layout:n,updated_at:new Date().toISOString()}).eq('id',b.id);
     const idx=customBinders.findIndex(x=>x.id===b.id);
     if(idx>=0)customBinders[idx].layout=n;
   }

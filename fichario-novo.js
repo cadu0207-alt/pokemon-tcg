@@ -1834,7 +1834,7 @@ var DEX_GEN_FALLBACK = [
   var demoCb = null, demoSeq = 0, cbBusy = false, cbAllIdx = null;
   function isCb(id) { return /^cb:/.test(String(id)); }
   function cbType(b) { return (b && b.filter_config && b.filter_config.type) || ''; }
-  function cbIsFav(b) { return !!(b && b.filter_config && b.filter_config.favorites === true); }
+  function cbIsFav(b) { return !!(b && b.filter_config && b.filter_config.favorites === true && (DEMO || !b.user_id || !loggedIn() || b.user_id === uid())); }
   function plainName(s) { return String(s || '').replace(/^[^\wÀ-ú(]+/, '').trim(); }
   function binderColors(b) {
     if (!b) return '';
@@ -2038,13 +2038,19 @@ function hasRef(b, sid, n, lang) {
   async function persistOrder(bid, order) {
     if (DEMO) return true;
     if (!loggedIn()) return false;
-    var r = await sbClient.from('custom_binders').select('filter_config').eq('id', bid).eq('user_id', uid()).limit(1);
-    if (r.error || !r.data || !r.data[0]) return false;
-    var cfg = Object.assign({}, r.data[0].filter_config || {});
-    if (order) cfg.custom_order = order; else delete cfg.custom_order;
-    var w = await sbClient.from('custom_binders').update({ filter_config: cfg, updated_at: new Date().toISOString() })
-      .eq('id', bid).eq('user_id', uid()).select('id');
-    return !w.error && !!(w.data && w.data.length);
+    for (var tryN = 0; tryN < 3; tryN++) {
+      var r = await sbClient.from('custom_binders').select('filter_config,updated_at').eq('id', bid).limit(1);
+      if (r.error || !r.data || !r.data[0]) return false;
+      var cfg = Object.assign({}, r.data[0].filter_config || {});
+      if (order) cfg.custom_order = order; else delete cfg.custom_order;
+      var nowAt = new Date().toISOString();
+      var w = await sbClient.from('custom_binders').update({ filter_config: cfg, updated_at: nowAt })
+        .eq('id', bid).eq('updated_at', r.data[0].updated_at).select('id');
+      if (w.error) return false;
+      if (w.data && w.data.length) { var lb = anyCustomBinderById(bid); if (lb) lb.updated_at = nowAt; return true; }
+      // alguém gravou entre a leitura e a gravação: lê de novo
+    }
+    return false;
   }
   async function flushOrder(bid) {
     var q = orderQueues[bid];
@@ -2202,7 +2208,7 @@ function cbTreeHtml() {
       var isManual = cbType(b) === 'manual';
       return '<button type="button" class="fn-set has-custom-color' + (isManual ? ' is-manual-color' : '') + ('cb:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="cb:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' ' + cbKind(b))) + '">' +
         '<span class="em">' + bIco(b, 18) + '</span>' +
-        '<span class="tx"><b>' + esc(nm) + '</b><small>' + p.cards + ' carta' + (p.cards === 1 ? '' : 's') + (cbIsFav(b) ? ' · favoritas' : '') + '</small>' +
+        '<span class="tx"><b>' + esc(nm) + '</b><small>' + p.cards + ' carta' + (p.cards === 1 ? '' : 's') + (cbIsFav(b) ? ' · favoritas' : '') + coopTagC(b) + '</small>' +
         '<div class="mini"><i style="width:' + p.pct + '%"></i></div></span>' +
         '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
     }).join('');
@@ -2249,7 +2255,7 @@ function cbTreeHtml() {
     var t = totals(), isCardMode = getProgMode(st.set) === 'cards';
     var pct = isCardMode ? (t.cards ? Math.round(t.cardsAny / t.cards * 100) : 0) : (t.slots ? Math.round(t.got / t.slots * 100) : 0);
     var nm = plainName(b.name) || 'Sem nome', nsets = new Set((cur.cards || []).map(function (c) { return setKey(sidOf(st.set, c)); })).size, manual = cbType(b) === 'manual', isArtistBinder = cbType(b) === 'artist';
-    $('#fn-hero').innerHTML = '<div class="fn-hero-top"><div><h1><span class="h-ico">' + bIco(b, 26) + '</span>' + esc(nm) + '</h1><p class="fn-hero-sub">' + esc(cbKind(b)) + ' · ' + t.cards + ' carta' + (t.cards === 1 ? '' : 's') + (nsets > 1 ? ' de ' + nsets + ' coleções' : '') + '</p></div>' +
+    $('#fn-hero').innerHTML = '<div class="fn-hero-top"><div><h1><span class="h-ico">' + bIco(b, 26) + '</span>' + esc(nm) + '</h1><p class="fn-hero-sub">' + esc(cbKind(b)) + coopHeroC(b) + ' · ' + t.cards + ' carta' + (t.cards === 1 ? '' : 's') + (nsets > 1 ? ' de ' + nsets + ' coleções' : '') + '</p></div>' +
       '<div class="fn-hero-right"><div class="fn-pct">' + pct + '<small>%</small></div>' +
       '<div class="fn-seg fn-seg-mini" role="group" aria-label="Base do progresso">' +
       '<button type="button" data-progmode="slots" class="' + (!isCardMode ? 'is-on' : '') + '">Slots</button>' +
@@ -2258,7 +2264,7 @@ function cbTreeHtml() {
       '<div class="fn-progress" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>' +
       '<div class="fn-stats">' + (t.slots ? '<span' + (!isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.got + '</b>/' + t.slots + ' slots</span><span' + (isCardMode ? ' class="is-active-metric"' : '') + '><b>' + t.cardsAny + '</b>/' + t.cards + ' cartas</span>' + ((isCardMode ? t.cardsAny >= t.cards : t.got >= t.slots) ? '<span><b style="color:var(--teal)">Fichário completo</b></span>' : '<span><b>' + (isCardMode ? (t.cards - t.cardsAny) + '</b> cartas restantes' : (t.slots - t.got) + '</b> slots restantes') + '</span>')
         : '<span>' + (manual ? (cur.pending ? 'Carregando as cartas…' : 'Este fichário ainda não tem cartas. Use “Adicionar cartas” ou o botão “Guardar em fichário” de qualquer carta.') : 'Nenhuma carta nas suas coleções ativas para esta sugestão.') + '</span>') + condCountsHtml({ kind: 'set', id: st.set, cards: cur.cards }) + '</div>' +
-(!SHARE ? '<div class="fn-hero-links">' + (manual ? (t.cards > 0 ? '<a href="#" data-act="cbadd">' + I('pencil', 14) + ' Editar cartas</a>' : '<a href="#" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</a>') : '') + '<a href="#" data-act="cbedit">' + I('settings', 14) + ' Editar fichário</a></div>' : '');    $('#fn-setbtn-emoji').innerHTML = bIco(b, 22); $('#fn-setbtn-code').textContent = cbIsFav(b) ? 'Favoritos' : isArtistBinder ? 'Artista' : 'Personalizado'; $('#fn-setbtn-name').textContent = nm;
+(!SHARE ? '<div class="fn-hero-links">' + (manual ? (t.cards > 0 ? '<a href="#" data-act="cbadd">' + I('pencil', 14) + ' Editar cartas</a>' : '<a href="#" data-act="cbadd">' + I('plus', 14) + ' Adicionar cartas</a>') : '') + '<a href="#" data-act="cbedit">' + I('settings', 14) + ' Editar fichário</a>' + (manual && !DEMO ? '<a href="#" data-act="coop">' + I('share', 14) + (coopC[b.id] ? ' Pessoas (' + coopC[b.id].people + ')' : ' Cooperar') + '</a>' : '') + '</div>' : '');    $('#fn-setbtn-emoji').innerHTML = bIco(b, 22); $('#fn-setbtn-code').textContent = cbIsFav(b) ? 'Favoritos' : isArtistBinder ? 'Artista' : 'Personalizado'; $('#fn-setbtn-name').textContent = nm;
   }
 
   // ── Personalizados (tela inicial) ──
@@ -2735,16 +2741,18 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
 
   function askCbDelete() {
     var b = cur.binder; if (!b || cbBusy) return;
+    if (!DEMO && b.user_id && b.user_id !== uid()) { coopCurC = b; coopLeaveC(); return; }
     openDeleteConfirm({
       title: 'Excluir fichário',
       name: plainName(b.name) || 'Sem nome',
       kind: isDex(st.set) ? 'Pokédex' : (isPk(st.set) ? 'Fichário de Pokémon' : cbKind(b)),
-      note: 'As suas marcações de cartas na coleção não serão apagadas, apenas este fichário.',
+      note: 'As suas marcações de cartas na coleção não serão apagadas, apenas este fichário.' + (coopC[b.id] ? ' Ele some também para as outras pessoas do fichário cooperativo.' : ''),
       confirmAct: 'cbdelete'
     });
   }
   async function cbDelete() {
     var b = cur.binder; if (!b || cbBusy) return;
+    if (!DEMO && b.user_id && b.user_id !== uid()) return;
     cbBusy = true;
     try {
       if (DEMO) {
@@ -4884,6 +4892,7 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     openSheet('<div class="fn-acts">' +
       batchAddToolBtn +
       batchRemToolBtn +
+      (isManualCbTool && !DEMO ? '<button type="button" class="fn-act" data-act="coop"><span class="em">' + I('share', 20) + '</span><span><b>' + (coopC[cur.binder.id] ? 'Fichário cooperativo' : 'Cooperar com outra pessoa') + '</b><small>' + (coopC[cur.binder.id] ? 'Ver as pessoas, gerar o link de convite ou sair' : 'Gera um link para até 4 pessoas marcarem e editarem este fichário com você') + '</small></span></button>' : '') +
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
       shareImgBtn +
@@ -6912,6 +6921,14 @@ function openBlocks() {
           }
         }
         else if (a === 'share') doShare();
+        else if (a === 'coop') openCoopC();
+        else if (a === 'coopnew') coopNewC();
+        else if (a === 'coopcopy') coopCopyC();
+        else if (a === 'coopwa') coopWaC();
+        else if (a === 'coopoff') coopRevokeC();
+        else if (a === 'coopleave') coopLeaveC();
+        else if (a === 'coopjoin') coopJoinC();
+        else if (a === 'coopkick') coopKickC(t.dataset.u, t.dataset.n);
         else if (a === 'sharerun') runShare();
         else if (a === 'sharecopy') copyShare();
         else if (a === 'sharewa') waShare();
@@ -7322,6 +7339,163 @@ function hasAnySlotQueueBusy() {
       { onConflict: 'user_id,tab_id,visit_date', ignoreDuplicates: true }).then(function () { }, function () { visitLogged = false; });
   }
 
+  // ── fichário cooperativo (cartas): até 5 pessoas marcam e editam o mesmo fichário personalizado ──
+  var coopC = {}, coopCurC = null, coopUrlC = '', coopPollTC = null, coopPollingC = false, coopTokC = null, coopInviteC = null, coopBooted = false;
+  try { var ct0 = new URLSearchParams(location.search).get('coop'); if (/^[0-9a-f]{32}$/.test(ct0 || '')) coopTokC = ct0; } catch (e) { }
+  async function loadCoopC() {
+    coopC = {};
+    if (DEMO || SHARE || !loggedIn()) { window.mdCoopIds = {}; return; }
+    var r = await sbClient.rpc('coop_mine', { p_kind: 'cards' });
+    (r.data || []).forEach(function (x) { coopC[x.binder_id] = x; });
+    try { (customBinders || []).forEach(function (b) { if (b && b.user_id && b.user_id !== uid() && !coopC[b.id]) coopC[b.id] = { binder_id: b.id, people: 2, owner_name: 'outra pessoa', is_owner: false }; }); } catch (e) { }
+    var ids = {}; Object.keys(coopC).forEach(function (k) { ids[k] = true; }); window.mdCoopIds = ids;
+  }
+  function coopTagC(b) { var c = b && coopC[b.id]; return c ? ' · cooperativo (' + c.people + ')' : ''; }
+  function coopHeroC(b) { var c = b && coopC[b.id]; return !c ? '' : c.is_owner ? ' · cooperativo, ' + c.people + ' pessoas' : ' · cooperativo com ' + c.owner_name; }
+  function coopLinkC(tok) { return new URL('fichario-novo.html?coop=' + encodeURIComponent(tok), location.href).href; }
+  async function openCoopC() {
+    var b = cur.binder; if (!b || DEMO || SHARE || cbType(b) !== 'manual') return;
+    if (!loggedIn()) { toast('Entre no MyDeck para cooperar.'); return; }
+    coopCurC = b; coopUrlC = '';
+    openSheet('<div class="fn-form"><p class="fn-note">Carregando…</p></div>', 'Fichário cooperativo');
+    var r = await sbClient.rpc('coop_info', { p_kind: 'cards', p_binder: b.id });
+    if (r.error || !r.data) { console.error('[fichario] coop', r.error); openSheet('<div class="fn-form"><p class="fn-note">Não foi possível carregar. Tente de novo.</p></div>', 'Fichário cooperativo'); return; }
+    renderCoopC(r.data);
+  }
+  function renderCoopC(d) {
+    var b = coopCurC, people = 1 + (d.members || []).length, inv = d.invite, max = d.max || 5;
+    var who = function (name, tag, me, kick) {
+      return '<div class="fn-coop-p"><span class="fn-coop-av">' + esc((name || '?').charAt(0).toUpperCase()) + '</span><span class="fn-coop-n"><b>' + esc(name) + (me ? ' (você)' : '') + '</b><small>' + tag + '</small></span>' + (kick || '') + '</div>';
+    };
+    var list = who(d.owner.name, 'Dono', d.owner.is_me) + (d.members || []).map(function (m) {
+      return who(m.name, 'Participa desde ' + new Date(m.joined_at).toLocaleDateString('pt-BR'), m.is_me,
+        d.is_owner && m.user_id ? '<button type="button" class="fn-chip" data-act="coopkick" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">Tirar</button>' : '');
+    }).join('');
+    if (inv) coopUrlC = coopLinkC(inv.token);
+    openSheet('<div class="fn-form">' +
+      '<p class="fn-note">Todas as pessoas veem e mudam o mesmo fichário: marcar, desmarcar, adicionar ou tirar cartas, nome e cor. Só o dono exclui o fichário. A coleção principal de cada pessoa continua separada.</p>' +
+      '<div class="fn-coop-list"><span class="fn-lbl">Pessoas · ' + people + ' de ' + max + '</span>' + list + '</div>' +
+      (people >= max ? '<div class="fn-warn">O fichário já tem o máximo de pessoas.</div>'
+        : inv ? '<label>Link de convite (vale até ' + new Date(inv.expires_at).toLocaleDateString('pt-BR') + ')<input id="fn-coop-url" type="text" readonly value="' + esc(coopUrlC) + '"></label>' +
+            '<canvas id="fn-coop-qr" width="200" height="200"></canvas>' +
+            '<div class="fn-row"><button type="button" class="fn-btn" data-act="coopcopy">' + I('clipboard', 14) + ' Copiar link</button><button type="button" class="fn-btn is-alt" data-act="coopwa">' + I('message', 14) + ' Enviar pelo WhatsApp</button></div>' +
+            '<div class="fn-row"><button type="button" class="fn-chip" data-act="coopnew">Gerar outro link</button><button type="button" class="fn-chip" data-act="coopoff">Cancelar links</button></div>'
+          : '<button type="button" class="fn-btn" data-act="coopnew">' + I('link', 14) + ' Gerar link de convite</button><p class="fn-note">O link vale 7 dias e serve para até ' + (max - people) + ' pessoa' + (max - people === 1 ? '' : 's') + '. Quem abrir precisa entrar com a conta do MyDeck.</p>') +
+      (!d.is_owner ? '<button type="button" class="fn-btn is-alt" data-act="coopleave">Sair deste fichário</button>' : '') +
+      '</div>', 'Fichário cooperativo · ' + (plainName(b.name) || 'Sem nome'));
+    var qr = $('#fn-coop-qr'); if (qr && window.QRCode) QRCode.toCanvas(qr, coopUrlC, { width: 200, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { }); else if (qr) qr.hidden = true;
+  }
+  async function refreshCoopSheetC() { var b = coopCurC; if (!b) return; var i = await sbClient.rpc('coop_info', { p_kind: 'cards', p_binder: b.id }); if (i.data) renderCoopC(i.data); }
+  async function coopNewC() {
+    var b = coopCurC; if (!b) return;
+    var r = await sbClient.rpc('coop_create_invite', { p_kind: 'cards', p_binder: b.id });
+    if (r.error) { toast(/Muitos/.test(r.error.message || '') ? 'Muitos links seguidos. Aguarde um pouco.' : 'Não foi possível gerar o link.'); return; }
+    refreshCoopSheetC();
+  }
+  function coopCopyC() {
+    if (!coopUrlC) return; var done = function () { toast('Link copiado!'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(coopUrlC).then(done, function () { var i = $('#fn-coop-url'); if (i) { i.select(); try { document.execCommand('copy'); } catch (e) { } } done(); });
+    else { var i = $('#fn-coop-url'); if (i) { i.select(); try { document.execCommand('copy'); } catch (e) { } } done(); }
+  }
+  function coopWaC() { if (coopUrlC) window.open('https://wa.me/?text=' + encodeURIComponent('Vamos completar juntos o fichário “' + (coopCurC ? plainName(coopCurC.name) : '') + '” no MyDeck? Entre por aqui: ' + coopUrlC), '_blank', 'noopener'); }
+  async function coopRevokeC() {
+    var b = coopCurC; if (!b || !confirm('Cancelar os links de convite? Quem já entrou continua no fichário.')) return;
+    var r = await sbClient.rpc('coop_revoke_invites', { p_kind: 'cards', p_binder: b.id });
+    if (r.error) { toast('Não foi possível cancelar.'); return; }
+    toast('Links cancelados.'); refreshCoopSheetC();
+  }
+  async function coopKickC(u, name) {
+    var b = coopCurC; if (!b || !u || !confirm('Tirar ' + (name || 'esta pessoa') + ' do fichário?')) return;
+    var r = await sbClient.rpc('coop_remove_member', { p_kind: 'cards', p_binder: b.id, p_user: u });
+    if (r.error) { toast('Não foi possível tirar.'); return; }
+    toast('Pessoa removida.'); await loadCoopC(); renderAll(); refreshCoopSheetC();
+  }
+  async function coopLeaveC() {
+    var b = coopCurC || cur.binder; if (!b || !confirm('Sair do fichário “' + (plainName(b.name) || 'Sem nome') + '”? Ele some da sua lista; as outras pessoas continuam com ele.')) return;
+    var r = await sbClient.rpc('coop_leave', { p_kind: 'cards', p_binder: b.id });
+    if (r.error) { toast('Não foi possível sair.'); return; }
+    closeSheet();
+    try { var i = customBinders.findIndex(function (x) { return String(x.id) === String(b.id); }); if (i >= 0) customBinders.splice(i, 1); } catch (e) { }
+    await loadCoopC(); progCache = {}; toast('Você saiu do fichário.'); pickSet('home');
+  }
+  // convite: fichario-novo.html?coop=<token>
+  function clearCoopParamC() { try { var u = new URL(location.href); u.searchParams.delete('coop'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { } }
+  async function handleCoopInviteC() {
+    if (!coopTokC || SHARE || DEMO) return;
+    if (!loggedIn()) { openSheet('<div class="fn-form"><p class="fn-note">Você recebeu um convite para um fichário cooperativo. <a href="./">Entre no MyDeck</a> e abra o link de novo para aceitar.</p></div>', 'Convite'); return; }
+    var tok = coopTokC; coopTokC = null;
+    var r = await sbClient.rpc('coop_invite_info', { p_token: tok }), d = r.data;
+    if (r.error || !d || !d.ok) { clearCoopParamC(); openSheet('<div class="fn-form"><p class="fn-note">' + (d && d.reason === 'expirado' ? 'Este convite expirou. Peça um link novo para quem convidou você.' : 'Este convite não vale mais.') + '</p></div>', 'Convite'); return; }
+    if (d.kind === 'sleeves') { location.replace('sleeves.html?coop=' + encodeURIComponent(tok)); return; }
+    clearCoopParamC();
+    if (d.already) { pickSet('cb:' + d.binder_id); toast('Você já participa deste fichário.'); return; }
+    coopInviteC = tok;
+    openSheet('<div class="fn-form"><p class="fn-note"><b>' + esc(d.owner_name) + '</b> convidou você para o fichário <b>“' + esc(plainName(d.name) || 'Sem nome') + '”</b>.</p>' +
+      '<p class="fn-note">Vocês vão marcar e editar o mesmo fichário: o que um marcar aparece para o outro. Hoje ele tem ' + d.people + ' pessoa' + (d.people === 1 ? '' : 's') + ' (máximo ' + d.max + '). A sua coleção principal continua só sua.</p>' +
+      (d.people >= d.max ? '<div class="fn-warn">O fichário já está cheio.</div>' : '<button type="button" class="fn-btn" data-act="coopjoin">Entrar no fichário</button>') + '</div>', 'Convite para cooperar');
+  }
+  async function coopJoinC() {
+    var tok = coopInviteC; if (!tok) return; coopInviteC = null;
+    var r = await sbClient.rpc('coop_join', { p_token: tok });
+    if (r.error || !r.data) { toast((r.error && r.error.message) || 'Não foi possível entrar.'); return; }
+    closeSheet();
+    await Promise.resolve(loadCustomBinders()); await loadCoopC(); progCache = {};
+    pickSet('cb:' + r.data.binder_id); toast('Pronto! Agora vocês completam este fichário juntos.');
+  }
+  // a versão do banco substitui a da tela (marcações e cartas que a outra pessoa mudou)
+  function applyCoopRowC(row) {
+    var bid = String(row.id);
+    delete manualOwnedMemory[bid];
+    if (manualSaveQueues[bid]) manualSaveQueues[bid].lastConfirmedMap = Object.assign({}, (row.filter_config && row.filter_config.manual_owned) || {});
+    try { var i = customBinders.findIndex(function (x) { return String(x.id) === bid; }); if (i >= 0) customBinders[i] = row; } catch (e) { }
+    var here = cur.binder && String(cur.binder.id) === bid;
+    progCache = {};
+    if (here && isCb(st.set)) { loadCur(); renderAll(); } else renderSide();
+  }
+  window.mdCoopConflict = function (id) {
+    setTimeout(async function () {
+      var r = await sbClient.from('custom_binders').select('*').eq('id', id).limit(1);
+      if (r.data && r.data[0]) applyCoopRowC(r.data[0]);
+      toast('Outra pessoa mudou este fichário agora. Atualizei a tela — faça de novo.');
+    }, 700);
+  };
+  // atualização automática do fichário cooperativo aberto
+  async function coopPollC() {
+    if (coopPollingC || document.hidden || SHARE || DEMO || !loggedIn()) return;
+    if (!isCb(st.set) || !cur.binder || !coopC[cur.binder.id]) return;
+    var bid = String(cur.binder.id), oq = (typeof orderQueues !== 'undefined' && orderQueues) ? orderQueues[bid] : null;
+    if (cbBusy || hasAnyManualQueueBusy() || (oq && (oq.inFlight || oq.dirty))) return; // espera as gravações daqui
+    coopPollingC = true;
+    try {
+      var r = await sbClient.from('custom_binders').select('*').eq('id', bid).limit(1);
+      if (r.error) return;
+      if (!r.data || !r.data[0]) {
+        try { var i = customBinders.findIndex(function (x) { return String(x.id) === bid; }); if (i >= 0) customBinders.splice(i, 1); } catch (e) { }
+        await loadCoopC(); toast('Você não participa mais deste fichário.'); pickSet('home'); return;
+      }
+      var row = r.data[0];
+      if (row.updated_at !== cur.binder.updated_at && !cbBusy && !hasAnyManualQueueBusy() && cur.binder && String(cur.binder.id) === bid) applyCoopRowC(row);
+    } finally { coopPollingC = false; }
+  }
+  function startCoopPollC() {
+    if (coopPollTC || SHARE || DEMO) return;
+    coopPollTC = setInterval(coopPollC, 5000);
+    setInterval(function () { if (loggedIn() && !document.hidden) loadCoopC().then(function () { renderSide(); }); }, 60000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) coopPollC(); });
+  }
+  // espera o login e os fichários chegarem uma vez (o app.js costuma carregá-los antes desta página)
+  function coopBootC() {
+    if (coopBooted || SHARE || DEMO) return; coopBooted = true;
+    var n = 0, t = setInterval(async function () {
+      n++;
+      var ready = loggedIn() && typeof customBinders !== 'undefined' && Array.isArray(customBinders) && (customBinders.length > 0 || n > 10);
+      if (!ready && n < 40) return;
+      clearInterval(t);
+      if (loggedIn()) { await loadCoopC(); renderSide(); if (isCb(st.set)) renderAll(); }
+      handleCoopInviteC(); startCoopPollC();
+    }, 400);
+  }
+
   function boot() {
     if (!engineReady()) { setTimeout(boot, 50); return; }
     if (!oldOff) { neutralizeOldRenderers(); oldOff = true; }
@@ -7345,6 +7519,7 @@ function hasAnySlotQueueBusy() {
 
     ensureFab();
     bind(); banner(); renderAll();
+    coopBootC();
 
     // 2. Garante o carregamento dos fichários personalizados (via motor ou direto do Supabase)
     var bindersFetchedForUid = null;
@@ -7372,7 +7547,6 @@ function hasAnySlotQueueBusy() {
           var res = await sbClient
             .from('custom_binders')
             .select('*')
-            .eq('user_id', currentUid)
             .order('updated_at', { ascending: false, nullsFirst: false })
             .order('created_at', { ascending: false });
 
@@ -7388,7 +7562,9 @@ function hasAnySlotQueueBusy() {
 
         bindersFetchedForUid = currentUid;
         progCache = {};
+        await loadCoopC();
         renderAll();
+        handleCoopInviteC(); startCoopPollC();
         if (typeof customBinders !== 'undefined' && customBinders.length > 0) {
           cleanupAndEnsureNatDex();
         }
