@@ -51,7 +51,7 @@
   async function loadCatalog() {
     var rows = [], from = 0, step = 1000;
     for (;;) {
-      var r = await sbClient.from('sleeves').select('id,name,series,region,category,year,image_url,status,submitted_by,created_at').order('created_at', { ascending: false }).range(from, from + step - 1);
+      var r = await sbClient.from('sleeves').select('id,name,series,region,category,year,image_url,status,submitted_by,created_at,pokemon').order('created_at', { ascending: false }).range(from, from + step - 1);
       if (r.error) {
         console.error('[sleeves]', r.error);
         showBanner(/sleeves|schema cache|does not exist/i.test(r.error.message || '') ? 'O banco ainda não tem as tabelas de sleeves (rode o SQL sleeves_15dez2026).' : 'Não foi possível carregar o catálogo de sleeves. Recarregue a página.');
@@ -83,13 +83,15 @@
   }
 
   // índice: sleeves aprovadas, por id e por série
-  var byId = {}, approvedList = [], seriesMap = {};
+  var byId = {}, approvedList = [], seriesMap = {}, pokeMap = {};
+  function pokesOf(s) { return Array.isArray(s.pokemon) ? s.pokemon : []; }
   function buildIndex() {
-    byId = {}; seriesMap = {};
+    byId = {}; seriesMap = {}; pokeMap = {};
     all.forEach(function (s) { byId[s.id] = s; });
     approvedList = all.filter(function (s) { return s.status === 'approved'; });
     approvedList.forEach(function (s) {
       var m = seriesMap[s.series] || (seriesMap[s.series] = { name: s.series, list: [], regions: {}, cats: {}, y0: null, y1: null });
+      pokesOf(s).forEach(function (pn) { var k = norm(pn); if (!k) return; var e = pokeMap[k] || (pokeMap[k] = { name: pn, key: k, list: [] }); e.list.push(s); });
       m.list.push(s); m.regions[s.region] = (m.regions[s.region] || 0) + 1; m.cats[s.category] = (m.cats[s.category] || 0) + 1;
       if (s.year) { m.y0 = m.y0 == null ? s.year : Math.min(m.y0, s.year); m.y1 = m.y1 == null ? s.year : Math.max(m.y1, s.year); }
     });
@@ -121,13 +123,15 @@
 
   // ── o que está aberto ──
   function isHome() { return st.view === 'home'; }
-  function viewKind() { return st.view === 'home' ? 'home' : st.view === 'all' ? 'all' : st.view.slice(0, 2) === 's:' ? 'series' : 'binder'; }
+  function viewKind() { var p = st.view.slice(0, 2); return st.view === 'home' ? 'home' : st.view === 'all' ? 'all' : p === 's:' ? 'series' : p === 'p:' ? 'poke' : 'binder'; }
+  function curPoke() { return viewKind() === 'poke' ? pokeMap[norm(st.view.slice(2))] || null : null; }
   function curSeries() { return viewKind() === 'series' ? seriesMap[st.view.slice(2)] || null : null; }
   function curBinder() { return viewKind() === 'binder' ? binderOf(st.view.slice(2)) : null; }
   function baseList() {
     var k = viewKind();
     if (k === 'all') return approvedList;
     if (k === 'series') { var m = curSeries(); return m ? m.list : []; }
+    if (k === 'poke') { var pk = curPoke(); return pk ? pk.list : []; }
     if (k === 'binder') { var b = curBinder(); return b ? binderList(b) : []; }
     return [];
   }
@@ -149,7 +153,7 @@
       if (st.region && s.region !== st.region) return false;
       if (st.cat && s.category !== st.cat) return false;
       if (st.year && String(s.year) !== st.year) return false;
-      if (words.length) { var t = norm(s.name + ' ' + s.series); for (var i = 0; i < words.length; i++) if (t.indexOf(words[i]) < 0) return false; }
+      if (words.length) { var t = norm(s.name + ' ' + s.series + ' ' + pokesOf(s).join(' ')); for (var i = 0; i < words.length; i++) if (t.indexOf(words[i]) < 0) return false; }
       return true;
     });
     if (st.sort === 'custom') return customSort(list);
@@ -174,6 +178,7 @@
     if (h === 'todas') return 'all';
     if (/^s=/.test(h)) return 's:' + h.slice(2);
     if (/^b=/.test(h)) return 'b:' + h.slice(2);
+    if (/^p=/.test(h)) return 'p:' + h.slice(2);
     return 'home';
   }
 
@@ -236,7 +241,7 @@
     if (!loaded) html += '<div class="fn-tree-empty">Carregando…</div>';
     return html;
   }
-  function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar série ou fichário…" autocomplete="off" aria-label="Buscar série ou fichário"><div class="fn-tree">' + treeHtml() + '</div>'; }
+  function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar série, fichário ou Pokémon…" autocomplete="off" aria-label="Buscar série, fichário ou Pokémon"><div class="fn-tree">' + treeHtml() + '</div>'; }
   function renderSide() {
     applySideCollapsed();
     var side = $('#sl-side');
@@ -248,11 +253,27 @@
   }
   function applyTreeFilter(root) {
     var inp = $('.fn-tsearch', root); if (!inp) return; var q = norm(inp.value.trim());
+    pokeResults(root, q);
     $$('.fn-blk', root).forEach(function (b) {
       var any = false;
       $$('.fn-set', b).forEach(function (r) { var ok = !q || (r.dataset.find || '').indexOf(q) >= 0; r.hidden = !ok; if (ok) any = true; });
       b.hidden = !!q && !any; if (q && any) b.classList.add('is-open');
     });
+  }
+  // Pokémon que batem com a busca da barra lateral (como em sleeves.juvian.dev/pokemon/…)
+  function pokeResults(root, q) {
+    var tree = $('.fn-tree', root); if (!tree) return;
+    var box = $('.sl-pokeres', tree); if (box) box.remove();
+    if (q.length < 2) return;
+    var hits = Object.keys(pokeMap).filter(function (k) { return k.indexOf(q) >= 0; }).sort(function (a, b) {
+      var pa = a.indexOf(q) === 0 ? 0 : 1, pb = b.indexOf(q) === 0 ? 0 : 1;
+      return pa - pb || pokeMap[b].list.length - pokeMap[a].list.length || byName(a, b);
+    }).slice(0, 8);
+    if (!hits.length) return;
+    var rows = hits.map(function (k) { var e = pokeMap[k]; return row('p:' + e.name, I('pokeball'), e.name, plural(e.list.length, 'sleeve'), loggedIn() ? prog(e.list) : null, '', '', k); }).join('');
+    var sec = document.createElement('section'); sec.className = 'fn-blk is-open sl-pokeres';
+    sec.innerHTML = '<div class="fn-blk-h" role="presentation"><span class="ch"></span><span class="t">Pokémon</span><span class="n">' + hits.length + '</span></div><div class="fn-blk-b">' + rows + '</div>';
+    tree.insertBefore(sec, tree.firstChild);
   }
   function toggleBlock(k) {
     var i = st.open.indexOf(k); if (i >= 0) st.open.splice(i, 1); else st.open.push(k);
@@ -295,6 +316,15 @@
       h = heroCore('Todas as sleeves', 'Catálogo completo · ' + approvedList.length + ' sleeves · ' + Object.keys(seriesMap).length + ' séries', prog(approvedList), '',
         '<a href="#" data-act="suggest">' + I('plus', 14) + ' Sugerir sleeve</a>');
       setTopBtn(I('box', 22), 'Sleeves', 'Todas as sleeves');
+    } else if (k === 'poke') {
+      var pk = curPoke();
+      if (!pk) h = '<div class="fn-hero-top"><div><h1>' + esc(st.view.slice(2)) + '</h1><p class="fn-hero-sub">' + (loaded ? 'Nenhuma sleeve com esse Pokémon no catálogo.' : 'Carregando…') + '</p></div></div>';
+      else {
+        var pys = pk.list.map(function (x) { return x.year; }).filter(Boolean), py0 = Math.min.apply(null, pys), py1 = Math.max.apply(null, pys);
+        h = heroCore('<span class="h-ico">' + I('pokeball', 26) + '</span>' + esc(pk.name), 'Sleeves com ' + esc(pk.name) + ' · ' + plural(pk.list.length, 'sleeve') + (pys.length ? ' · ' + (py0 === py1 ? py0 : py0 + '–' + py1) : ''), prog(pk.list), '',
+          '<a href="#" data-act="suggest">' + I('plus', 14) + ' Sugerir sleeve</a>');
+      }
+      setTopBtn(I('pokeball', 22), 'Pokémon', pk ? pk.name : st.view.slice(2));
     } else if (k === 'series') {
       var m = curSeries(), g = m ? groupOf(m.group) : null;
       if (!m) h = '<div class="fn-hero-top"><div><h1>Série não encontrada</h1><p class="fn-hero-sub">' + (loaded ? 'Escolha outra série na lista.' : 'Carregando…') + '</p></div></div>';
@@ -560,6 +590,7 @@
     var html = '<div class="fn-detail">' +
       '<div class="fn-detail-top"><button type="button" class="fn-detail-img sl-detail-img" data-bigimg="' + esc(id) + '" aria-label="Ampliar a sleeve">' + img(s, s.name) + '</button>' +
       '<div class="fn-detail-info"><h4>' + esc(s.name) + '</h4><p>' + esc(s.category) + ' · ' + esc(s.region) + (s.year ? ' · ' + s.year : '') + '<br>Série: <a href="#" data-go="s:' + esc(s.series) + '"><b>' + esc(s.series) + '</b></a>' +
+      (pokesOf(s).length ? '<br>Pokémon: ' + pokesOf(s).map(function (pn) { return '<a href="#" class="sl-pk" data-go="p:' + esc(pn) + '">' + esc(pn) + '</a>'; }).join(' ') : '') +
       (inCur ? '<br>Fichário: <b>' + esc(cb.name) + '</b>' : '') + '</p></div></div>' +
       '<div class="fn-vblocks"><div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + (on ? '✓' : '—') + '</b>' + (on ? 'Na sua coleção' : 'Você ainda não tem') + '</span>' +
       '<span class="fn-q"><button type="button" data-qty="-1" aria-label="Menos uma unidade"' + (on ? '' : ' disabled') + '>−</button><output aria-live="polite">' + qty + '</output><button type="button" data-qty="1" aria-label="Mais uma unidade">+</button></span></div></div></div>';
@@ -626,7 +657,7 @@
     toast((on ? 'Marcadas: ' : 'Desmarcadas: ') + plural(ids.length, 'sleeve') + '.');
   }
   function copyList() {
-    var list = viewList(), title = viewKind() === 'series' ? curSeries().name : viewKind() === 'binder' ? curBinder().name : 'Todas as sleeves';
+    var list = viewList(), title = viewKind() === 'series' ? curSeries().name : viewKind() === 'binder' ? curBinder().name : viewKind() === 'poke' && curPoke() ? 'Sleeves com ' + curPoke().name : 'Todas as sleeves';
     var txt = title + ' — ' + prog(list).have + '/' + list.length + '\n' + list.map(function (s) { return (owned[s.id] ? '✅ ' : '❌ ') + s.name + (s.year ? ' (' + s.year + ')' : '') + (owned[s.id] > 1 ? ' ×' + owned[s.id] : ''); }).join('\n');
     var done = function () { closeSheet(); toast('Lista copiada.'); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallbackCopy(txt); done(); });
@@ -844,7 +875,7 @@
     var list = approvedList.filter(function (s) {
       if (pick.series && s.series !== pick.series) return false;
       if (pick.onlyMine && !owned[s.id]) return false;
-      if (words.length) { var t = norm(s.name + ' ' + s.series); for (var i = 0; i < words.length; i++) if (t.indexOf(words[i]) < 0) return false; }
+      if (words.length) { var t = norm(s.name + ' ' + s.series + ' ' + pokesOf(s).join(' ')); for (var i = 0; i < words.length; i++) if (t.indexOf(words[i]) < 0) return false; }
       return true;
     }).sort(function (a, b) { return ((b.year || 0) - (a.year || 0)) || byName(a.name, b.name); });
     $('#sl-plist').innerHTML = (list.length ? '<div class="sl-pgrid">' + list.slice(0, pick.limit).map(function (s) {

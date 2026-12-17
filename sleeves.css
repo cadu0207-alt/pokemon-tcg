@@ -96,3 +96,8 @@
 @media (max-width:699px){
   .sl-bar .fn-bar-right{margin-left:0}
 }
+
+/* Pokémon da sleeve no detalhe (clicáveis: abrem todas as sleeves com aquele Pokémon) */
+.sl .fn-detail-info .sl-pk{display:inline-block;margin:4px 4px 0 0;padding:1px 9px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);font-size:12px;font-weight:600;text-decoration:none;line-height:1.6}
+.sl .fn-detail-info .sl-pk:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+.sl .sl-pokeres .fn-blk-h{cursor:default}

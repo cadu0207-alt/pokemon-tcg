@@ -36,6 +36,28 @@ async function get(id) {
   throw new Error('falhou ' + id);
 }
 
+// 2ª passada: a página mostra só 24 Pokémon ("Show all N"); refaz essas e procura a lista inteira no HTML
+const nomes = {}; Object.values(out).forEach(v => (v || []).forEach(t => { nomes[t.kind + '/' + t.slug] = t.name; }));
+function fullList(html, tags) {
+  const seen = new Set(tags.map(t => t.kind + '/' + t.slug)), more = [];
+  const re = /\\?\/(pokemon|character)\\?\/([a-z0-9][a-z0-9-]*)/g; let m;
+  while ((m = re.exec(html))) {
+    const k = m[1] + '/' + m[2]; if (seen.has(k)) continue; seen.add(k);
+    more.push({ kind: m[1], slug: m[2], name: nomes[k] || m[2].split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') });
+  }
+  return tags.concat(more);
+}
+const cheios = ids.filter(id => Array.isArray(out[id]) && out[id].length === 24 && !out[id].__full);
+for (const id of cheios) {
+  try {
+    const html = await get(id); if (!html) continue;
+    if (id === cheios[0]) { mkdirSync('data', { recursive: true }); writeFileSync('data/sleeves_pokemon_amostra_cheia.html', html.slice(0, 400000)); }
+    const tot = (/Show all\s*(\d+)/i.exec(html) || [])[1];
+    const full = fullList(html, out[id]); console.log('cheia', id, 'antes 24, agora', full.length, 'site diz', tot || '?');
+    out[id] = full;
+  } catch (e) { console.log(e.message); }
+  await sleep(500);
+}
 const todo = ids.filter(id => !(String(id) in out));
 console.log('total', ids.length, 'faltando', todo.length);
 let i = 0, falhas = 0, sem = 0;
