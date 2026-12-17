@@ -237,3 +237,56 @@ body:has(#inicio.pane.active) .feedback-send-btn, body:has(#dash.pane.active) .f
 #gsearch-dd .gs-name { font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; }
 #gsearch-dd .gs-set { font-family: 'DM Sans', system-ui, sans-serif; font-size: 12px; }
 #gsearch-dd .gs-empty { font-family: 'DM Sans', system-ui, sans-serif; font-size: 13px; }
+
+/* ══ 17/12/2026 — Início no celular ══════════════════════════════════════════════════════
+   Topo em 2 linhas (logo + sino/conta + atalhos só com ícone; depois a busca), barra de opinião
+   compacta e feed com letras e margens pensadas pra tela pequena. */
+@media (max-width: 640px) {
+  #pg-app header { padding: 10px 12px 10px; align-items: center; gap: 6px 8px; }
+  #pg-app header .hdr-logo-block { gap: 8px; }
+  #pg-app header .hdr-logo-img { height: 30px; width: auto; }
+  #pg-app header .back-btn { width: 36px; height: 36px; }
+  /* sino e conta na mesma linha da logo, à esquerda dos dois botões fixos do canto */
+  #pg-app header .hstatus { flex-basis: auto; flex-wrap: nowrap; margin-left: auto; margin-right: 84px; gap: 6px; }
+  #pg-app header #notif-wrap { margin-left: 0 !important; }
+  #pg-app header #user-chip { margin-left: 4px !important; padding: 3px 8px 3px 3px !important; }
+  #pg-app header #gsearch-wrap { margin: 2px 0 0; }
+  #pg-app header #gsearch { padding-top: 9px; padding-bottom: 9px; }
+  .top-fixed-actions { top: 12px; right: 10px; gap: 6px; }
+  .top-fixed-actions .wa-label, .top-fixed-actions .wa-label-short, #theme-toggle-label { display: none !important; }
+  .top-fixed-actions .wa-community-btn, .top-fixed-actions #theme-toggle-btn {
+    width: 36px; height: 36px; padding: 0 !important; justify-content: center; border-radius: 50%;
+  }
+  #pg-app header.hdr-compact { padding: 6px 12px; }
+  #pg-app header.hdr-compact .hdr-logo-img { height: 24px; }
+  .top-fixed-actions:has(~ #pg-app header.hdr-compact) { top: 6px; }
+
+  /* barra "Fale com o MyDeck" */
+  body:has(#inicio.pane.active) .feedback-bar { margin: 8px 12px 0; padding: 8px 8px 8px 12px; gap: 6px 8px; }
+  body:has(#inicio.pane.active) .feedback-bar-text { font-size: 12.5px; white-space: normal; flex-basis: 100%; }
+  body:has(#inicio.pane.active) .feedback-input { font-size: 13px; padding: 7px 12px; min-width: 0; }
+  body:has(#inicio.pane.active) .feedback-send-btn { width: 34px; height: 34px; }
+
+  /* conteúdo */
+  #pg-app #inicio.pane { padding-left: 12px; padding-right: 12px; padding-top: 6px; }
+  #inicio .sec-title { font-size: 17px; margin: 18px 2px 10px; }
+  #inicio .sec-title .sec-ico { width: 18px; height: 18px; }
+  #inicio .inicio-side-col .inicio-update-card { flex-basis: min(78vw, 280px); }
+  #inicio .inicio-news-card { padding: 12px; margin-bottom: 12px; border-radius: 14px; }
+  #inicio .inicio-news-media-wrap { margin-bottom: 10px; border-radius: 10px; }
+  #inicio .inicio-news-title { font-size: 18.5px; line-height: 1.25; }
+  #inicio .inicio-news-sub { font-size: 14px; line-height: 1.45; }
+  #inicio .inicio-news-snippet { font-size: 14.5px; line-height: 1.6; }
+  #inicio .inicio-news-foot { flex-wrap: wrap; gap: 6px 10px; }
+  #inicio .inicio-ranking-panel { padding: 12px; }
+  #inicio .inicio-ranking-tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+  #inicio .inicio-ranking-tab { padding-left: 4px; padding-right: 4px; text-align: center; }
+  #inicio .inicio-legal-footer { font-size: 11.5px; line-height: 1.6; padding: 16px 8px 0; }
+}
+@media (max-width: 400px) {
+  #pg-app header #user-display-name { display: none; }
+  /* a barra de baixo já tem "Início": o botão de casa do topo sai nas telas estreitas */
+  #pg-app header .back-btn { display: none; }
+  #pg-app header .hdr-logo-img { height: 26px; }
+  #pg-app header .hstatus { margin-right: 92px; }
+}

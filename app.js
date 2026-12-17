@@ -4691,6 +4691,8 @@ function initGlobalSearch(){
   header.insertBefore(wrap,st||null);
 
   const inp=wrap.querySelector('#gsearch'),dd=wrap.querySelector('#gsearch-dd');
+  // no celular o atalho de teclado "/" não faz sentido
+  try{const mq=matchMedia('(max-width: 640px)');const ph=()=>{inp.placeholder=mq.matches?'Buscar cartas, sleeves ou Pokémon':'Buscar cartas, sleeves ou Pokémon…  ( / )';};ph();mq.addEventListener('change',ph);}catch(e){}
   try{new MutationObserver(()=>{try{gsInjectChecks(dd);}catch(e){}}).observe(dd,{childList:true});}catch(e){}
   let deb=null;
   // Visitante anônimo na Início não recebe o auto-load dos sets SV/legados
