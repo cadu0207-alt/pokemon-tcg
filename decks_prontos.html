@@ -48,7 +48,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-body)}
 .dp-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .dp-btn{border:1px solid var(--border2);background:var(--surface);color:var(--text);padding:8px 14px;border-radius:99px;font:inherit;cursor:pointer;text-decoration:none;font-size:.88rem}
 .dp-btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
-.dp-x{float:right;background:none;border:0;font-size:1.6rem;color:var(--muted);cursor:pointer}
+.dp-tl{columns:2 220px;font-size:.92rem;line-height:1.8}.dp-tl small{color:var(--muted)}.dp-x{float:right;background:none;border:0;font-size:1.6rem;color:var(--muted);cursor:pointer}
 .dp-note{font-size:.78rem;color:var(--muted);margin-top:22px}
 @media(max-width:760px){.dp-wrap{grid-template-columns:1fr}.dp-menu{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);display:flex;overflow-x:auto;gap:4px;padding:8px}.dp-menu h4{display:none}.dp-menu button{white-space:nowrap;width:auto}.dp-menu button small{display:none}.dp-main{padding:16px}}
 </style>
@@ -126,7 +126,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-body)}
       (d.cost?' · custo estimado <b>'+money(d.cost)+'</b>':'')+(d.semPreco?' · '+d.semPreco+' carta(s) sem preço no MyDeck':'')+'</div>';
     [['P','Pokémon'],['T','Treinador'],['E','Energia']].forEach(function(g){
       var l=d.list.filter(function(c){return c[4]===g[0];}); if(!l.length)return;
-      h+='<h3>'+g[1]+' ('+l.reduce(function(s,c){return s+c[0];},0)+')</h3><div class="dp-cards">'+l.map(function(c){
+      h+='<h3>'+g[1]+' ('+l.reduce(function(s,c){return s+c[0];},0)+')</h3><div class="'+(window.DP_NOIMG?'dp-tl':'dp-cards')+'">'+l.map(function(c){
+        if(window.DP_NOIMG) return '<div><b>'+c[0]+'</b> '+esc(c[1])+' <small>'+esc(c[2]+' '+c[3])+'</small></div>';
         return '<div class="dp-c"><img loading="lazy" src="'+esc(img(c))+'" alt="'+esc(c[1])+'" onerror="this.style.visibility=\'hidden\'"><b>'+c[0]+'</b><small>'+esc(c[1])+'</small></div>';}).join('')+'</div>';
     });
     h+='<div class="dp-btns"><button class="dp-btn pri" data-copy>Copiar lista (TCG Live)</button>'+(d.listUrl?'<a class="dp-btn" target="_blank" rel="noopener" href="'+esc(d.listUrl)+'">Ver na Limitless ↗</a>':'')+'</div>';
