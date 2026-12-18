@@ -574,7 +574,8 @@
       </div>`;
       const qr = m.querySelector('#pf-sh-qr');
       const drawQr = () => { if (!qr.isConnected) return; if (window.QRCode && QRCode.toCanvas) QRCode.toCanvas(qr, url, { width: 200, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { }); else qr.remove(); };
-      if (qr) { if (window.QRCode || typeof window.mdLazy !== 'function') drawQr(); else window.mdLazy(drawQr); }
+      // a janela só entra na página depois de draw(); desenha no próximo quadro, quando o canvas já está nela
+      if (qr) setTimeout(() => { if (window.QRCode || typeof window.mdLazy !== 'function') drawQr(); else window.mdLazy(drawQr); }, 0);
     };
     draw();
     document.body.appendChild(m);
