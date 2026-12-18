@@ -5,7 +5,8 @@
 (function () {
   'use strict';
   var QS; try { QS = new URLSearchParams(location.search); } catch (e) { return; }
-  if (QS.get('prontos') !== '1') return;
+  // na pasta teste/ fica sempre ligado; na página principal só com ?prontos=1
+  if (QS.get('prontos') !== '1' && !/\/teste\//.test(location.pathname)) return;
 
   var D = null, cur = null, MIN = 30, VIEWS = [];
   function $(s) { return document.querySelector(s); }
