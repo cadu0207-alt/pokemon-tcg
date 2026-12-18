@@ -1735,12 +1735,23 @@
     } else if (r && r.error) console.error('[sleeves] link', r.error);
     renderAll();
   }
+
+  // 18/12/2026: botão flutuante de criação rápida, igual ao dos fichários
+  function ensureFab() {
+    if (document.getElementById('sl-fab-new')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'sl-fab-new'; btn.className = 'fn-fab'; btn.dataset.act = 'bnew';
+    btn.setAttribute('aria-label', 'Criar novo fichário de sleeves'); btn.title = 'Novo fichário de sleeves';
+    btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span>Novo fichário de sleeves</span>';
+    document.body.appendChild(btn);
+  }
   function boot() {
     if (typeof sbClient === 'undefined' || !sbClient) return; // app.js já mostra a tela de erro de conexão
     bind(); bindOrder();
     if (SHARE_TOK) { bootShare(); return; }
     st.view = fromHash(); if (viewKind() === 'binder') st.sort = 'custom';
     renderAll();
+    ensureFab();
     loadCatalog().then(function () { return loadMine(); }).then(function () { if (hasCustom() && st.sort === 'new') st.sort = 'custom'; renderAll(); armarVoltar(); handleCoopInvite(); startCoopPoll(); openSleeveParam(); });
     // o login chega de forma assíncrona
     setInterval(function () {

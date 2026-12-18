@@ -399,7 +399,12 @@
     }
     if (VIEW && /^(save|new|clear|import|doimport)$/.test(a)) return;
     if (a === 'save') save();
-    else if (a === 'new') replaceDeck(blank());
+    else if (a === 'new') {
+      if (replaceDeck(blank()) && el && el.id === 'dk-fab-new') {
+        var tb = $('#dk-tabs button[data-tab="deck"]'); if (tb && tb.offsetParent) tb.click();
+        var nm = $('#dk-name'); if (nm) { nm.scrollIntoView({ block: 'center' }); nm.focus(); nm.select(); }
+      }
+    }
     else if (a === 'clear') { if (deck.cards.length && confirm('Tirar todas as cartas deste deck?')) { deck.cards = []; changed(); } }
     else if (a === 'import') sheet('Importar lista', '<div class="dk-comp">Cole a lista no formato do Pokémon TCG Live ou da Limitless (ex.: <b>4 Arven SVI 166</b>). Ela substitui as cartas do deck atual.</div><textarea id="dk-text" aria-label="Lista de cartas"></textarea><div class="dk-row"><button type="button" class="fn-chip is-on" data-act="doimport">Importar</button></div>');
     else if (a === 'doimport') {
@@ -480,8 +485,19 @@
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { }
     if (s && String(deck.id) !== String(s.id)) replaceDeck(cleanDeck(s));
   }
+
+  // 18/12/2026: botão flutuante de criação rápida, igual ao dos fichários
+  function ensureFab() {
+    if (document.getElementById('dk-fab-new')) return;
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'dk-fab-new'; btn.className = 'fn-fab'; btn.dataset.act = 'new';
+    btn.setAttribute('aria-label', 'Criar novo deck'); btn.title = 'Novo deck';
+    btn.innerHTML = '<svg class="ico" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span>Novo deck</span>';
+    document.body.appendChild(btn);
+  }
   function boot() {
     buildCatalog(); linkSite(); if (!VIEW) loadDraft(); bind();
+    if (!VIEW) ensureFab();
     if (VIEW) { document.body.classList.add('dk-view'); $('#dk-cols').dataset.tab = 'deck'; var bk = $('.fn-back'); if (bk) { bk.href = './#perfil/' + VIEW.tok; bk.title = 'Voltar ao perfil'; } }
     $('#dk-set').innerHTML = '<option value="">Todas</option>' + SETS.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.code + ' — ' + s.name) + '</option>'; }).join('');
     renderAll();
