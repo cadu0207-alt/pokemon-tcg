@@ -1939,3 +1939,11 @@ body.fn-table-focus .fn-fab {
 .fn-sheet-detail .fn-vb-sub .fn-vb-n b { margin-right:6px; }
 .fn-sheet-detail .fn-vb-addlot { width:100%; height:34px; justify-content:center; border-style:dashed; font-size:12.5px; margin-top:0; }
 .fn-cond.c-grade { background:#7c5a00; border-color:#f2c94c; color:#fff; }
+/* Outra variação (assinada, alterada…) */
+.fn-var-in { display:flex; flex-direction:column; gap:6px; }
+.fn-var-in input { width:100%; height:34px; padding:0 10px; border-radius:7px; border:1px solid var(--border2); background:var(--surface2); color:var(--text); font:inherit; font-size:12.5px; box-sizing:border-box; }
+.fn-var-in input:focus { outline:none; border-color:var(--accent); }
+.fn-var-sug { display:flex; flex-wrap:wrap; gap:5px; }
+.fn-var-sug button { height:26px; padding:0 9px; border-radius:99px; border:1px solid var(--border2); background:var(--surface); color:var(--text2); font-size:11.5px; font-weight:600; cursor:pointer; }
+.fn-var-sug button:hover, .fn-var-sug button.is-on { border-color:var(--accent); color:var(--accent); }
+.fn-var.is-on .fn-grade-tg { color:var(--accent); }

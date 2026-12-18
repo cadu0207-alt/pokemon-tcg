@@ -162,6 +162,10 @@
     if (!e) return null;
     return { e: e, n: gradeNotes(e).indexOf(n) >= 0 ? n : '' };
   }
+  // 18/12/2026: outra variação da cópia (assinada, alterada, erro de impressão…), texto livre curto. Base: "var:texto"; lote: campo "v".
+  var VAR_PREFIX = 'var:';
+  var VAR_SUGGEST = ['Assinada', 'Alterada', 'Erro de impressão', 'Carimbada'];
+  function cleanVar(v) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); }
   function gradeLabel(g) { return g ? (g.e === 'Outra' ? 'Graduada' : g.e) + (g.n ? ' ' + g.n : '') : ''; }
   var CARD_CONDITIONS = [
     { code: 'M', label: 'Nova' },
@@ -182,18 +186,20 @@
 
   function isMetaOrigin(o) {
     var s = String(o || '');
-    return s.indexOf(COND_PREFIX) === 0 || s.indexOf(LOT_PREFIX) === 0 || s.indexOf(GRADE_PREFIX) === 0;
+    return s.indexOf(COND_PREFIX) === 0 || s.indexOf(LOT_PREFIX) === 0 || s.indexOf(GRADE_PREFIX) === 0 || s.indexOf(VAR_PREFIX) === 0;
   }
 
   function parseOriginsMeta(origins) {
     var plain = [];
     var cond = '';
     var lots = [];
-    var grade = null;
+    var grade = null, variant = '';
     (origins || []).forEach(function (o) {
       var s = String(o || '');
       if (!s) return;
-      if (s.indexOf(GRADE_PREFIX) === 0) {
+      if (s.indexOf(VAR_PREFIX) === 0) {
+        variant = cleanVar(s.slice(VAR_PREFIX.length));
+      } else if (s.indexOf(GRADE_PREFIX) === 0) {
         try { grade = cleanGrade(JSON.parse(s.slice(GRADE_PREFIX.length))); } catch (e) { }
       } else if (s.indexOf(COND_PREFIX) === 0) {
         var cd = s.slice(COND_PREFIX.length);
@@ -206,6 +212,7 @@
               qty: Math.max(1, Number(obj.q) || 1),
               cond: isValidCond(obj.c) ? obj.c : '',
               grade: cleanGrade(obj.g),
+              variant: cleanVar(obj.v),
               origins: Array.isArray(obj.o) ? obj.o.filter(function (x) { return x && !isMetaOrigin(x); }) : []
             });
           }
@@ -214,19 +221,23 @@
         plain.push(s);
       }
     });
-    return { plain: plain, cond: cond, lots: lots, grade: grade };
+    return { plain: plain, cond: cond, lots: lots, grade: grade, variant: variant };
   }
 
-  function buildOriginsMeta(plainOrigins, cond, lots, grade) {
+  // extra: objeto com .grade e .variant (o meta da base ou o próprio lote) — preserva graduação e variação
+  function buildOriginsMeta(plainOrigins, cond, lots, extra) {
+    extra = extra || {};
     var out = (plainOrigins || []).filter(function (o) { return o && !isMetaOrigin(o); });
     if (isValidCond(cond)) out.push(COND_PREFIX + cond);
-    var gB = cleanGrade(grade); if (gB) out.push(GRADE_PREFIX + JSON.stringify(gB));
+    var gB = cleanGrade(extra.grade); if (gB) out.push(GRADE_PREFIX + JSON.stringify(gB));
+    var vB = cleanVar(extra.variant); if (vB) out.push(VAR_PREFIX + vB);
     (lots || []).forEach(function (it) {
       var q = Number(it.qty) || 0;
       if (q <= 0) return;
       var payload = { q: q };
       if (isValidCond(it.cond)) payload.c = it.cond;
       var gL = cleanGrade(it.grade); if (gL) payload.g = gL;
+      var vL = cleanVar(it.variant); if (vL) payload.v = vL;
       var po = (it.origins || []).filter(function (x) { return x && !isMetaOrigin(x); });
       if (po.length) payload.o = po;
       out.push(LOT_PREFIX + JSON.stringify(payload));
@@ -246,7 +257,7 @@
     if (!e || e.qty <= 0) return;
     var meta = parseOriginsMeta(e.origins);
     var cleanLots = (list || []).filter(function (it) { return (Number(it.qty) || 0) > 0; });
-    var nextOrigins = buildOriginsMeta(meta.plain, meta.cond, cleanLots, meta.grade);
+    var nextOrigins = buildOriginsMeta(meta.plain, meta.cond, cleanLots, meta);
     setEntryByKey(baseKey, e.qty, nextOrigins);
   }
 
@@ -277,24 +288,25 @@
 
     var meta = parseOriginsMeta(e.origins);
     var nextCode = (!code || meta.cond === code) ? '' : code;
-    var nextOrigins = buildOriginsMeta(meta.plain, nextCode, meta.lots, meta.grade);
+    var nextOrigins = buildOriginsMeta(meta.plain, nextCode, meta.lots, meta);
     setEntry(n, ver, e.qty, nextOrigins);
   }
 
+  var varOpen = {}; // caixa "Outra variação" aberta ainda sem texto (por cópia)
   function setGradeSync(n, ver, lotIdx, field, value) {
     var c = findCard(n); if (!c || SHARE) return;
     var key = keyOf(st.set, c, ver);
     if (lotIdx != null && lotIdx !== '') {
       var list = lotsOf(key), i = Number(lotIdx);
       if (!list[i]) return;
-      list[i].grade = nextGrade(list[i].grade, field, value);
+      if (field === 'var') list[i].variant = value; else list[i].grade = nextGrade(list[i].grade, field, value);
       saveLots(key, list);
       patchOne(ck(c));
       return;
     }
     var e = entryOf(key); if (e.qty <= 0) return;
     var meta = parseOriginsMeta(e.origins);
-    setEntry(n, ver, e.qty, buildOriginsMeta(meta.plain, meta.cond, meta.lots, nextGrade(meta.grade, field, value)));
+    setEntry(n, ver, e.qty, buildOriginsMeta(meta.plain, meta.cond, meta.lots, field === 'var' ? { grade: meta.grade, variant: value } : { grade: nextGrade(meta.grade, field, value), variant: meta.variant }));
   }
   function nextGrade(g, field, value) {
     if (field === 'toggle') return g ? null : { e: 'PSA', n: '' };
@@ -334,7 +346,9 @@
     for (var gi = 0; gi < sl.length; gi++) {
       var gk = keyOf(id, c, sl[gi].ver), g0 = gradeOf(gk);
       if (g0 && grades.indexOf(gradeLabel(g0)) < 0) grades.push(gradeLabel(g0));
-      lotsOf(gk).forEach(function (l) { if (l.grade && grades.indexOf(gradeLabel(l.grade)) < 0) grades.push(gradeLabel(l.grade)); });
+      lotsOf(gk).forEach(function (l) { if (l.grade && grades.indexOf(gradeLabel(l.grade)) < 0) grades.push(gradeLabel(l.grade)); if (l.variant && grades.indexOf(l.variant) < 0) grades.push(l.variant); });
+      var e0 = entryOf(gk), v0 = e0 && e0.qty > 0 ? parseOriginsMeta(e0.origins).variant : '';
+      if (v0 && grades.indexOf(v0) < 0) grades.push(v0);
     }
     if (!codes.length && !grades.length) return '';
 
@@ -4791,14 +4805,22 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
       '</div>' : '') +
     '</div>';
   }
-  function renderCondBar(curCond, extraAttrs, grade) {
+  function renderVarBar(variant, extraAttrs) {
+    var on = !!variant || !!varOpen[extraAttrs];
+    return '<div class="fn-grade fn-var' + (on ? ' is-on' : '') + '">' +
+      '<label class="fn-grade-tg"><input type="checkbox" data-var-toggle="1"' + extraAttrs + (on ? ' checked' : '') + '><span>Outra variação</span></label>' +
+      (on ? '<div class="fn-var-in"><input type="text" maxlength="60" placeholder="Qual? Ex.: assinada pelo ilustrador, alterada…" value="' + esc(variant || '') + '" data-grade-field="var"' + extraAttrs + ' aria-label="Qual é a variação desta cópia">' +
+        '<div class="fn-var-sug">' + VAR_SUGGEST.map(function (t) { return '<button type="button" class="' + (t === variant ? 'is-on' : '') + '" data-var-pick="' + esc(t) + '"' + extraAttrs + '>' + esc(t) + '</button>'; }).join('') + '</div></div>' : '') +
+    '</div>';
+  }
+  function renderCondBar(curCond, extraAttrs, grade, variant) {
     return '<div class="fn-cond-box"><div class="fn-cond-t">Qualidade</div><div class="fn-cond-list">' +
       CARD_CONDITIONS.map(function (q) {
         var isOn = curCond === q.code;
         return '<button type="button" class="fn-cond-btn' + (isOn ? ' is-on' : '') + '" data-act="setcond"' + extraAttrs + ' data-cond="' + esc(q.code) + '" title="' + esc(q.label + ' · ' + condDiscLabel(q.code)) + '">' + esc(q.code) + '</button>';
       }).join('') +
       '</div><small class="fn-cond-hint">' + (grade ? 'Graduada: vale o preço cheio (sem desconto de qualidade)' : curCond ? esc(condLabel(curCond)) + ' · ' + esc(condDiscLabel(curCond)) : 'Sem qualidade marcada: vale o menor preço NM') + '</small>' +
-      renderGradeBar(grade, extraAttrs) + '</div>';
+      renderGradeBar(grade, extraAttrs) + renderVarBar(variant, extraAttrs) + '</div>';
   }
   function renderOriginBar(origins, extraAttrs) {
     var curOrig = '';
@@ -4859,7 +4881,8 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
       var on = e.qty > 0 || lots.length > 0;
       var at = ' data-n="' + esc(kId) + '" data-ver="' + esc(s.ver) + '"';
       var curCond = condOf(key);
-      var condBar = on ? renderCondBar(curCond, at, parseOriginsMeta(e.origins).grade) : '';
+      var metaE = parseOriginsMeta(e.origins);
+      var condBar = on ? renderCondBar(curCond, at, metaE.grade, metaE.variant) : '';
       var origBar = on ? renderOriginBar(e.origins, at) : '';
 
       function qtyInputHtml(kind, val, extraAttrs, ariaLbl) {
@@ -4877,7 +4900,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
  '<button type="button" data-lotqty="1"' + lotAt + ' aria-label="Mais uma cópia">+</button>' +
  '<button type="button" data-dellot="1"' + lotAt + ' aria-label="Remover esta condição">×</button>' +
  '</span></div>' +
- renderCondBar(lot.cond, lotAt, lot.grade) +
+ renderCondBar(lot.cond, lotAt, lot.grade, lot.variant) +
  renderOriginBar(lot.origins, lotAt) +
  '</div>';
  }).join('');
@@ -4936,10 +4959,10 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
 
  if (q === 0 && metaQ.lots.length > 0) {
  var promoted = metaQ.lots.shift();
- var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots, promoted.grade);
+ var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots, promoted);
  setEntry(dataset.n, dataset.ver, promoted.qty, nextOrig);
  } else {
- var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots, metaQ.grade) : [];
+ var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots, metaQ) : [];
  setEntry(dataset.n, dataset.ver, q, nextOrigQ);
  }
  }
@@ -6118,7 +6141,7 @@ function buildCondOriginsForTarget(key, code) {
     if ((Number(l.qty) || 0) <= 0) return l;
     return Object.assign({}, l, { cond: code });
   });
-  return buildOriginsMeta(meta.plain, nextCond, nextLots, meta.grade);
+  return buildOriginsMeta(meta.plain, nextCond, nextLots, meta);
 }
 
 function doBulkCond() {
@@ -6698,7 +6721,7 @@ function openBlocks() {
       var kBase = keyOf(st.set, cSel, dataset.ver);
       var eBase = entryOf(kBase);
       var meta = parseOriginsMeta(eBase.origins);
-      var nextOrigins = buildOriginsMeta(val ? [val] : [], meta.cond, meta.lots, meta.grade);
+      var nextOrigins = buildOriginsMeta(val ? [val] : [], meta.cond, meta.lots, meta);
       setEntry(dataset.n, dataset.ver, Math.max(1, eBase.qty), nextOrigins);
     }
   }
@@ -6966,10 +6989,10 @@ function openBlocks() {
           var metaQ = parseOriginsMeta(ee.origins);
           if (q === 0 && metaQ.lots.length > 0) {
             var promoted = metaQ.lots.shift();
-            var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots, promoted.grade);
+            var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots, promoted);
             setEntry(t.dataset.n, t.dataset.ver, promoted.qty, nextOrig);
           } else {
-            var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots, metaQ.grade) : [];
+            var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots, metaQ) : [];
             setEntry(t.dataset.n, t.dataset.ver, q, nextOrigQ);
           }
         }
@@ -7008,7 +7031,7 @@ function openBlocks() {
             var eAdd = entryOf(kAdd);
             var metaAdd = parseOriginsMeta(eAdd.origins);
             metaAdd.lots.push({ qty: 1, cond: '', origins: [] });
-            var nextOrigAdd = buildOriginsMeta(metaAdd.plain, metaAdd.cond, metaAdd.lots, metaAdd.grade);
+            var nextOrigAdd = buildOriginsMeta(metaAdd.plain, metaAdd.cond, metaAdd.lots, metaAdd);
             setEntry(t.dataset.n, t.dataset.ver, Math.max(1, eAdd.qty), nextOrigAdd);
           }
         }
@@ -7129,6 +7152,14 @@ function openBlocks() {
       else if (t.dataset.bnav != null) { var step = innerWidth >= 700 ? 2 : 1; st.bpage = Math.max(0, st.bpage + Number(t.dataset.bnav) * step); renderBody(); }
       else if (t.dataset.pocket != null) { st.pocket = t.dataset.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderBody(); }
     });
+    // 18/12/2026: sugestões de "Outra variação" (Assinada, Alterada…)
+    document.addEventListener('click', function (e) {
+      var pk = e.target.closest ? e.target.closest('[data-var-pick]') : null;
+      if (!pk) return;
+      e.preventDefault();
+      var d = pk.dataset;
+      setGradeSync(d.n, d.ver, d.lot, 'var', d.varPick);
+    });
     document.addEventListener('change', function (e) {
       if (e.target && e.target.id === 'fn-home-sort') {
         st.homeSort = e.target.value;
@@ -7152,6 +7183,12 @@ function openBlocks() {
  commitQtyInput(e.target);
  return;
  }
+      if (e.target && e.target.matches && e.target.matches('[data-var-toggle]')) {
+        var vd = e.target.dataset, vk = ' data-n="' + esc(vd.n) + '" data-ver="' + esc(vd.ver) + '"' + (vd.lot != null ? ' data-lot="' + vd.lot + '"' : '');
+        if (e.target.checked) { varOpen[vk] = true; var cV = findCard(vd.n); if (cV) patchOne(ck(cV)); setTimeout(function () { var inp = document.querySelector('#fn-overlay input[data-grade-field="var"][data-n="' + CSS.escape(vd.n) + '"][data-ver="' + CSS.escape(vd.ver) + '"]' + (vd.lot != null ? '[data-lot="' + vd.lot + '"]' : ':not([data-lot])')); if (inp) inp.focus(); }, 60); }
+        else { delete varOpen[vk]; setGradeSync(vd.n, vd.ver, vd.lot, 'var', ''); var cV2 = findCard(vd.n); if (cV2) patchOne(ck(cV2)); }
+        return;
+      }
       if (e.target && e.target.matches && e.target.matches('[data-grade-field]')) {
         var gd = e.target.dataset;
         setGradeSync(gd.n, gd.ver, gd.lot, gd.gradeField, gd.gradeField === 'toggle' ? '' : e.target.value);
