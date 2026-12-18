@@ -255,9 +255,9 @@
 @media (min-width: 901px) { .top-fixed-actions { --tfa-top: 38px; } }
 @media (min-width: 641px) and (max-width: 900px) { .top-fixed-actions { --tfa-top: 28px; } }
 @media (max-width: 400px) {
-  /* telas bem estreitas: "Sair" fica no perfil (Conta → Sair da conta) */
-  #pg-app header #user-chip button[onclick*="signOut"] { display: none !important; }
-  #pg-app header #user-chip { padding-right: 4px !important; }
+  /* telas bem estreitas: tudo um pouco menor para o botão de sair continuar no topo */
+  #pg-app header #user-chip { padding-right: 4px !important; gap: 5px !important; }
+  #pg-app header #user-chip .xp-badge-pill { padding: 3px 7px; font-size: 11px; }
   #pg-app header .hstatus { gap: 6px; margin-right: 84px; }
   #pg-app header #notif-bell { width: 34px; height: 34px; }
 }
@@ -359,3 +359,55 @@
 #pf-ed .pf-span2 { grid-column: 1 / -1; }
 #pf-ed .pf-fs .pf-note { margin: 0 0 10px; font-size: 12px; }
 @media (max-width: 480px) { #pf-ed .pf-grid2 { grid-template-columns: 1fr; } }
+
+/* ══ 18/12/2026 — Editar perfil em abas: Perfil, Envio e contato, Privacidade, Conta ══ */
+#pf-ed .pf-tabs { display: flex; gap: 4px; padding: 4px; margin: 0 0 16px; background: var(--n-surface2); border: 1px solid var(--n-border); border-radius: 999px; overflow-x: auto; scrollbar-width: none; }
+#pf-ed .pf-tabs::-webkit-scrollbar { display: none; }
+#pf-ed .pf-tabs button { flex: 1 0 auto; border: 0; background: none; color: var(--n-text2); font: 600 13px var(--n-body); padding: 8px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+#pf-ed .pf-tabs button.is-on { background: var(--n-surface); color: var(--n-text); box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+#pf-ed .pf-pane[hidden] { display: none; }
+#pf-ed .pf-ed-foot[hidden] { display: none; }
+/* privacidade e conta dentro da janela (antes estavam na página) */
+#pf-ed .pf-sw { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+#pf-ed .pf-sw input { position: absolute; opacity: 0; pointer-events: none; }
+#pf-ed .pf-sw-ui { flex-shrink: 0; width: 42px; height: 24px; border-radius: 999px; background: var(--n-border2); position: relative; transition: background .15s; margin-top: 2px; }
+#pf-ed .pf-sw-ui::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+#pf-ed .pf-sw input:checked + .pf-sw-ui { background: var(--n-teal); }
+#pf-ed .pf-sw input:checked + .pf-sw-ui::after { transform: translateX(18px); }
+#pf-ed .pf-sw input:focus-visible + .pf-sw-ui { outline: 2px solid var(--n-accent); outline-offset: 2px; }
+#pf-ed .pf-sw b { display: block; font-size: 14px; }
+#pf-ed .pf-sw small { display: block; font-size: 12.5px; color: var(--n-muted); line-height: 1.45; margin-top: 2px; }
+#pf-ed .pf-show { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 14px 0 0 54px; }
+#pf-ed .pf-show.off { opacity: .45; }
+#pf-ed .pf-chk { display: flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; min-height: 32px; }
+#pf-ed .pf-chk input { accent-color: var(--n-teal); width: 17px; height: 17px; flex-shrink: 0; }
+#pf-ed .pf-link { display: flex; gap: 8px; margin-top: 14px; }
+#pf-ed .pf-link input { flex: 1; min-width: 0; border-radius: 999px; font-size: 13px; }
+#pf-ed .pf-link-acts { display: flex; gap: 18px; margin: 10px 0 6px; flex-wrap: wrap; }
+#pf-ed .pf-lnk { background: none; border: 0; padding: 0; font: 600 13px var(--n-body); color: var(--n-accent); cursor: pointer; }
+#pf-ed .pf-priv > .pf-note { margin-top: 12px; }
+#pf-ed .pf-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--n-border); padding: 12px 2px; cursor: pointer; color: var(--n-text); font-family: var(--n-body); }
+#pf-ed .pf-row:first-child { border-top: 0; }
+#pf-ed .pf-row-i { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--n-surface2); color: var(--n-text2); }
+#pf-ed .pf-row b { display: block; font-size: 14px; }
+#pf-ed .pf-row small { display: block; font-size: 12.5px; color: var(--n-muted); }
+#pf-ed .pf-row-go { color: var(--n-muted); font-size: 20px; }
+#pf-ed .pf-row:hover b { color: var(--n-accent); }
+#pf-ed .pf-legal { display: flex; gap: 16px; padding: 12px 2px 2px; border-top: 1px solid var(--n-border); font-size: 12px; }
+#pf-ed .pf-legal a { color: var(--n-muted); }
+#perfil .pf-ach-wrap { margin-top: 26px; }
+@media (max-width: 480px) {
+  #pf-ed .pf-tabs { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; }
+  #pf-ed .pf-tabs button { border-radius: 12px; }
+  #pf-ed .pf-show { margin-left: 0; }
+}
+@media (max-width: 340px) {
+  #pg-app header .hdr-logo-img { height: 22px !important; }
+  .top-fixed-actions .wa-community-btn, .top-fixed-actions #theme-toggle-btn { width: 32px !important; height: 32px !important; }
+  .top-fixed-actions { top: 14px; }
+  #pg-app header #notif-bell { width: 32px; height: 32px; }
+  #pg-app header #user-chip { height: 32px; }
+  #pg-app header #user-avatar { width: 24px !important; height: 24px !important; }
+  #pg-app header .hstatus { margin-right: 80px !important; gap: 6px; }
+}
+@media (max-width: 340px) { #pg-app header #user-avatar { display: none !important; } #pg-app header #user-chip { padding-left: 8px !important; } }

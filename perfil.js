@@ -241,29 +241,26 @@
   function privHtml(d) {
     const sh = Object.assign({}, DEFAULT_SHOW, d.show || {});
     const link = d.is_public && d.public_token ? publicUrl(d.public_token) : '';
-    return `<section class="pf-card pf-priv"><h3>${ico('lock', 16)} Privacidade</h3>
+    return `<div class="pf-priv">
       <label class="pf-sw"><input type="checkbox" id="pf-public" ${d.is_public ? 'checked' : ''}><span class="pf-sw-ui"></span><span><b>Perfil público</b><small>Quem tiver o link vê só o que você marcar abaixo. E-mail, endereço, WhatsApp e valores nunca aparecem.</small></span></label>
       <div class="pf-show ${d.is_public ? '' : 'off'}">
         ${SHOW_OPTS.map(([k, l]) => `<label class="pf-chk"><input type="checkbox" data-show="${k}" ${sh[k] ? 'checked' : ''} ${d.is_public ? '' : 'disabled'}><span>${E(l)}</span></label>`).join('')}
       </div>
       ${link ? `<div class="pf-link"><input type="text" readonly value="${E(link)}" aria-label="Link do perfil público"><button type="button" class="pf-btn" data-act="copy">${ico('clipboard', 15)} Copiar</button></div>
       <div class="pf-link-acts"><button type="button" class="pf-lnk" data-act="preview">Ver como os outros veem</button><button type="button" class="pf-lnk" data-act="newlink">Gerar novo link</button></div>` : ''}
-    </section>`;
+      <small class="pf-note">As mudanças desta aba são salvas na hora.</small>
+    </div>`;
   }
 
   function contaHtml() {
-    const row = (act, ic, t, s) => `<button type="button" class="pf-row" data-act="${act}"><span class="pf-row-i">${ico(ic, 17)}</span><span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span><span class="pf-row-go">›</span></button>`;
-    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const row = (act, ic, t, sub) => `<button type="button" class="pf-row" data-act="${act}"><span class="pf-row-i">${ico(ic, 17)}</span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="pf-row-go">›</span></button>`;
     const muted = localStorage.getItem('xp_muted') === '1';
-    return `<section class="pf-card pf-conta"><h3>${ico('settings', 16)} Conta</h3>
-      ${row('endereco', 'pin', 'Endereço e WhatsApp', 'Usados em leilões, rifas e envios')}
+    return `<div class="pf-conta">
       ${row('notif', 'bell', 'Notificações', 'Avisos no site, no celular e por e-mail')}
       ${row('senha', 'lock', 'Trocar senha', '')}
-      ${row('tema', dark ? 'sun' : 'moon', 'Tema', dark ? 'Escuro — tocar para usar o claro' : 'Claro — tocar para usar o escuro')}
-      ${row('som', 'bell', 'Sons de XP', muted ? 'Desligados' : 'Ligados')}
-      ${row('sair', 'undo', 'Sair da conta', '')}
+      ${row('som', 'bell', 'Sons de XP', muted ? 'Desligados — tocar para ligar' : 'Ligados — tocar para desligar')}
       <div class="pf-legal"><a href="termos-de-uso.html">Termos de uso</a><a href="politica-privacidade.html">Política de privacidade</a></div>
-    </section>`;
+    </div>`;
   }
 
   let lastPublic = null;
@@ -274,10 +271,7 @@
       <h3 class="pf-sec">${ico('chart', 16)} Resumo</h3>
       <div class="pf-tiles">${tiles(d, true, R)}</div>
       ${sectionsHtml(R, true)}
-      <div class="pf-cols">
-        <div>${conquistasHtml(d)}</div>
-        <div>${privHtml(d)}${contaHtml()}</div>
-      </div>`;
+      <div class="pf-ach-wrap">${conquistasHtml(d)}</div>`;
   }
 
   function renderPublic(d) {
@@ -365,7 +359,7 @@
   // ── salvar privacidade/edição ──
   function currentShow() {
     const sh = Object.assign({}, DEFAULT_SHOW, st.show || {});
-    document.querySelectorAll('#perfil-root [data-show]').forEach(c => { sh[c.dataset.show] = c.checked; });
+    document.querySelectorAll('#pf-ed [data-show]').forEach(c => { sh[c.dataset.show] = c.checked; });
     return sh;
   }
   async function save(patch, quiet) {
@@ -405,7 +399,9 @@
     return true;
   }
 
-  function openEdit(focusAvatar, focusEnvio) {
+  function openEdit(tab) {
+    tab = ['perfil', 'envio', 'priv', 'conta'].indexOf(tab) >= 0 ? tab : (tab === 'avatar' ? 'perfil' : 'perfil');
+    const focusAvatar = arguments[0] === 'avatar';
     st._end = st._end || {};
     closeEd();
     const caps = Array.isArray(st.capturados) ? st.capturados : [];
@@ -414,6 +410,13 @@
     m.innerHTML = `<div class="pf-modal" role="dialog" aria-modal="true" aria-label="Editar perfil">
       <button type="button" class="pf-x" data-ed="close" aria-label="Fechar">${ico('x', 18)}</button>
       <h3>Editar perfil</h3>
+      <div class="pf-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="perfil">Perfil</button>
+        <button type="button" role="tab" data-tab="envio">Envio e contato</button>
+        <button type="button" role="tab" data-tab="priv">Privacidade</button>
+        <button type="button" role="tab" data-tab="conta">Conta</button>
+      </div>
+      <div class="pf-pane" data-pane="perfil">
       <label class="pf-f"><span>Nome de exibição</span>
         <div class="pf-name-row"><input id="pf-ed-nome" maxlength="30" value="${E(st.nome || '')}" autocomplete="off"><button type="button" class="pf-btn" data-ed="sortear" title="Sortear um nome">${ico('repeat', 15)} Sortear</button></div>
         <small>Escreva o seu (3 a 30 caracteres: letras, números, espaço e . _ - #) ou sorteie um. Nomes ofensivos, reservados ou já usados são recusados.</small>
@@ -425,7 +428,10 @@
       <label class="pf-f"><span>Estado</span>
         <select id="pf-ed-uf"><option value="">Não informar</option>${UFS.map(u => `<option ${st.uf === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
       </label>
-      <fieldset class="pf-fs" id="pf-ed-envio"><legend>Envio e contato <small>só você e quem envia seus pedidos veem</small></legend>
+      <div class="pf-f" id="pf-ed-avwrap-slot"></div>
+      </div>
+      <div class="pf-pane" data-pane="envio" hidden>
+      <fieldset class="pf-fs" id="pf-ed-envio"><legend>Endereço e WhatsApp <small>só você e quem envia seus pedidos veem</small></legend>
         <div class="pf-grid2">
           <label class="pf-f pf-span2"><span>Nome completo</span><input id="pf-ed-fn" maxlength="120" autocomplete="name" value="${E(st._end.full_name || '')}"></label>
           <label class="pf-f"><span>WhatsApp</span><input id="pf-ed-wa" inputmode="tel" autocomplete="tel" placeholder="(85) 98888-7777" value="${E(st._end.whatsapp || '')}"></label>
@@ -438,6 +444,9 @@
         </div>
         <small class="pf-note">Usados em leilões, rifas e envios. Não aparecem no perfil público.</small>
       </fieldset>
+      </div>
+      <div class="pf-pane" data-pane="priv" hidden id="pf-ed-priv">${privHtml(st)}</div>
+      <div class="pf-pane" data-pane="conta" hidden id="pf-ed-conta">${contaHtml()}</div>
       <div class="pf-f" id="pf-ed-avwrap"><span>Avatar <small>(Pokémon que você já capturou)</small></span>
         ${caps.length ? `<input id="pf-ed-busca" type="search" placeholder="Buscar Pokémon…" autocomplete="off">
           <div class="pf-avs" id="pf-ed-avs">
@@ -447,11 +456,24 @@
       </div>
       <div class="pf-ed-foot"><button type="button" class="pf-btn" data-ed="close">Cancelar</button><button type="button" class="pf-btn pf-btn-pri" data-ed="save">Salvar</button></div>
     </div>`;
+    // o avatar fica na aba Perfil
+    const avw = m.querySelector('#pf-ed-avwrap'), slot = m.querySelector('#pf-ed-avwrap-slot');
+    slot.replaceWith(avw);
     document.body.appendChild(m);
     document.addEventListener('keydown', edKey);
+    const showTab = (t) => {
+      m.querySelectorAll('.pf-tabs [data-tab]').forEach(x => { const on = x.dataset.tab === t; x.classList.toggle('is-on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      m.querySelectorAll('.pf-pane').forEach(x => { x.hidden = x.dataset.pane !== t; });
+      m.querySelector('.pf-ed-foot').hidden = t === 'priv' || t === 'conta';
+      m.querySelector('.pf-modal').scrollTop = 0;
+    };
+    m._showTab = showTab;
+    showTab(tab);
     let dex = st.avatar_dex || null;
     m.addEventListener('click', async (e) => {
       if (e.target === m) { closeEd(); return; }
+      const tb = e.target.closest('[data-tab]'); if (tb) { showTab(tb.dataset.tab); return; }
+      const ab = e.target.closest('[data-act]'); if (ab) { onAct(ab.dataset.act, ab); return; }
       const b = e.target.closest('[data-ed],[data-dex]'); if (!b) return;
       if (b.dataset.dex !== undefined) {
         dex = b.dataset.dex ? Number(b.dataset.dex) : null;
@@ -487,9 +509,15 @@
     });
     const cepIn = m.querySelector('#pf-ed-cep');
     cepIn.addEventListener('input', () => { const d = cepIn.value.replace(/\D/g, '').slice(0, 8); cepIn.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; });
-    if (focusEnvio) { const w = m.querySelector('#pf-ed-envio'); setTimeout(() => { w.scrollIntoView({ block: 'start', behavior: 'smooth' }); m.querySelector('#pf-ed-fn').focus({ preventScroll: true }); }, 50); }
+    m.addEventListener('change', onPrivChange);
+    if (tab === 'envio') m.querySelector('#pf-ed-fn').focus();
     else if (focusAvatar) { const w = m.querySelector('#pf-ed-avwrap'); if (w) setTimeout(() => w.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); }
-    else m.querySelector('#pf-ed-nome').focus();
+    else if (tab === 'perfil') m.querySelector('#pf-ed-nome').focus();
+  }
+
+  function refreshEdPanes() {
+    const p = document.getElementById('pf-ed-priv'); if (p) p.innerHTML = privHtml(st);
+    const c = document.getElementById('pf-ed-conta'); if (c) c.innerHTML = contaHtml();
   }
 
   // ── compartilhar: gera o link (o mesmo da área de Privacidade) com QR code ──
@@ -529,7 +557,7 @@
       else if (a === 'wa') window.open('https://wa.me/?text=' + encodeURIComponent('Meu perfil no MyDeck: ' + url), '_blank', 'noopener');
       else if (a === 'native') { try { await navigator.share({ title: 'Meu perfil no MyDeck', url }); } catch (err) { } }
       else if (a === 'view') { closeSh(); location.hash = 'perfil/' + st.public_token; }
-      else if (a === 'priv') { closeSh(); const p = document.querySelector('#perfil-root .pf-priv'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      else if (a === 'priv') { closeSh(); openEdit('priv'); }
       else if (a === 'publish') {
         if (busy) return; busy = true; b.disabled = true;
         try { if (await save({ is_public: true, show: Object.assign({}, DEFAULT_SHOW, st.show || {}) }, true)) { renderOwn(); draw(); say('Perfil público ativado.'); } }
@@ -549,33 +577,31 @@
     if (k === 'ilhas') { location.href = 'ilhas/'; return; }
     if (k === 'dash' && typeof goToTab === 'function') { goToTab('dash'); return; }
     if (k === 'wild') { const l = document.querySelector('.wp-launcher'); if (l) l.click(); else say('Abra o minigame pelo botão 🎮 no canto da tela.', 'info'); return; }
-    if (k === 'endereco') { openEdit(false, true); return; }
+    if (k === 'endereco') { openEdit('envio'); return; }
   }
 
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); say('Link copiado.'); }
-    catch (e) { const i = document.querySelector('#perfil-root .pf-link input'); if (i) { i.select(); document.execCommand('copy'); say('Link copiado.'); } }
+    catch (e) { const i = document.querySelector('#pf-ed .pf-link input, #pf-sh .pf-link input, #perfil-root .pf-link input'); if (i) { i.select(); document.execCommand('copy'); say('Link copiado.'); } }
   }
 
   async function onAct(a, el) {
-    if (a === 'edit') return openEdit(false);
-    if (a === 'avatar') return openEdit(true);
+    if (a === 'edit') return openEdit('perfil');
+    if (a === 'avatar') return openEdit('avatar');
     if (a === 'login' || a === 'signup') { if (typeof _showAuth === 'function') { _showAuth(true); if (a === 'signup' && typeof authSwitchTab === 'function') authSwitchTab('signup'); } return; }
     if (a === 'copy') return copy(publicUrl(st.public_token));
     if (a === 'share') return openShare();
-    if (a === 'preview') { location.hash = 'perfil/' + st.public_token; return; }
+    if (a === 'preview') { closeEd(); location.hash = 'perfil/' + st.public_token; return; }
     if (a === 'newlink') {
       if (!confirm('Gerar um link novo? O link atual deixa de funcionar.')) return;
       const { data, error } = await sbClient.rpc('profile_new_link');
       if (error) return say(errMsg(error), 'error');
-      st.public_token = data; renderOwn(); say('Link novo gerado.'); return;
+      st.public_token = data; refreshEdPanes(); say('Link novo gerado.'); return;
     }
     if (a === 'endereco') return goTo('endereco');
-    if (a === 'notif') { if (typeof notifOpenPanel === 'function') notifOpenPanel(); return; }
-    if (a === 'senha') { if (typeof showNewPasswordModal === 'function') showNewPasswordModal(); return; }
-    if (a === 'tema') { if (typeof toggleTheme === 'function') toggleTheme(); renderOwn(); return; }
-    if (a === 'som') { if (typeof xpToggleMute === 'function') xpToggleMute(); else localStorage.setItem('xp_muted', localStorage.getItem('xp_muted') === '1' ? '0' : '1'); renderOwn(); return; }
-    if (a === 'sair') { if (typeof signOut === 'function') signOut(); return; }
+    if (a === 'notif') { closeEd(); if (typeof notifOpenPanel === 'function') setTimeout(notifOpenPanel, 0); return; }
+    if (a === 'senha') { closeEd(); if (typeof showNewPasswordModal === 'function') showNewPasswordModal(); return; }
+    if (a === 'som') { if (typeof xpToggleMute === 'function') xpToggleMute(); else localStorage.setItem('xp_muted', localStorage.getItem('xp_muted') === '1' ? '0' : '1'); refreshEdPanes(); return; }
   }
 
   document.addEventListener('click', (e) => {
@@ -590,18 +616,18 @@
     const b = e.target.closest && e.target.closest('#perfil-root .pf-tile[data-go]'); if (!b) return;
     e.preventDefault(); goTo(b.dataset.go);
   });
-  document.addEventListener('change', (e) => {
-    const r = root(); if (!r || !r.contains(e.target) || !st) return;
+  function onPrivChange(e) {
+    if (!st) return;
     if (e.target.id === 'pf-public') {
       const on = e.target.checked;
-      save({ is_public: on, show: currentShow() }, true).then(ok => { if (ok) { renderOwn(); say(on ? 'Perfil público ativado.' : 'Perfil agora é só seu.'); } else e.target.checked = !on; });
+      save({ is_public: on, show: currentShow() }, true).then(ok => { if (ok) { refreshEdPanes(); renderOwn(); say(on ? 'Perfil público ativado.' : 'Perfil agora é só seu.'); } else e.target.checked = !on; });
       return;
     }
-    if (e.target.dataset.show) {
+    if (e.target.dataset && e.target.dataset.show) {
       clearTimeout(saveT);
       saveT = setTimeout(() => save({ show: currentShow() }, true).then(ok => ok && say('Privacidade atualizada.')), 400);
     }
-  });
+  }
 
   // clicar no nome/nível do topo abre o perfil (o botão de sair continua sendo só "sair")
   function wireChip() {
