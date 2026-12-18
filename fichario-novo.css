@@ -1912,3 +1912,6 @@ body.fn-table-focus .fn-fab {
 .fn-coop-n small{color:var(--muted);font-size:12px}
 #fn-coop-qr{justify-self:center;border-radius:8px;background:#fff}
 #fn-coop-url{width:100%}
+/* 18/12/2026: subdivisão "Meus" / "Cooperando" dentro de Personalizados */
+.fn-tree-sub{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
+.fn-tree-sub:first-child{padding-top:4px}
