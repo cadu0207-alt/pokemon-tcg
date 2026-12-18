@@ -198,11 +198,14 @@ async function renderAdminTab() {
     });
   }
   function start() {
-    const pane = document.getElementById('admin'); if (!pane) return;
-    limpa(pane);
-    let agendado = false;
-    new MutationObserver(() => { if (agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; limpa(pane); }); })
-      .observe(pane, { childList: true, subtree: true, characterData: true });
+    // 18/12/2026: também o Dashboard (conquistas e textos que vêm do banco)
+    ['admin', 'dash'].forEach(function (id) {
+      const pane = document.getElementById(id); if (!pane) return;
+      limpa(pane);
+      let agendado = false;
+      new MutationObserver(() => { if (agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; limpa(pane); }); })
+        .observe(pane, { childList: true, subtree: true, characterData: true });
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

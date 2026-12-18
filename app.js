@@ -1470,123 +1470,107 @@ function dashRarBadge(rare){
 }
 window.dashRarBadge=dashRarBadge;
 
+// ══ DASHBOARD (refeito 18/12/2026) ═══════════════════════════════════════════════════════════════
+// Visual do site, sem emojis e só com o que existe hoje: coleção (fichários), fichários personalizados, decks,
+// sleeves, minigame, conquistas e perfil. Saíram Total investido, Boosters, R$/booster, Fichário ÷ investido,
+// Raridades do Pull e Evolução mensal (vinham das Compras, que não estão mais no site).
+// Contagens de decks/sleeves/minigame/conquistas vêm de profile_me (o mesmo resumo da página de Perfil).
+const DASH_SVG={
+  coins:'<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
+  book:'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  check:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  folder:'<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/>',
+  decks:'<rect x="8" y="6" width="12" height="15" rx="2"/><path d="M16 6V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/>',
+  sleeve:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 8h14"/>',
+  ball:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><circle cx="12" cy="12" r="3"/>',
+  trophy:'<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>',
+  arrow:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>'
+};
+function dsvg(n,s){ s=s||18; return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DASH_SVG[n]||''}</svg>`; }
+function dashPlain(s){ return String(s||'').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]\s?/gu,'').trim(); }
+function dashFmtN(v){ return v==null?'–':Number(v).toLocaleString('pt-BR'); }
+// nome, sigla e imagem da coleção (a mesma imagem das gavetas do fichário)
+function dashSetInfo(id){
+  const meta=(typeof SET_META!=='undefined'&&SET_META[id])||null;
+  const cat=(typeof SET_CATALOG!=='undefined')?SET_CATALOG.find(s=>s.id===id):null;
+  const label=dashPlain(meta?meta.label:(cat?cat.label:String(id).toUpperCase()));
+  const parts=label.split(' — '), head=parts[0]||'', name=parts.length>1?parts.slice(1).join(' — '):label;
+  const m=head.match(/^([^(]+)\(([^)]+)\)/);
+  const code=m?m[1].trim():head.trim();
+  let sig=(typeof LMT_CODES!=='undefined'&&LMT_CODES[id])||(m?m[2].trim():'');
+  const hasImg=id==='cel30'||(typeof LMT_CODES!=='undefined'&&!!LMT_CODES[id]);
+  return{name,sub:sig&&sig!==code?sig+' · '+code:code,img:hasImg?'site-imagens/colecoes/'+id+'.png':'',color:(meta&&meta.color)||(cat&&cat.color)||'var(--accent)',upcoming:!!((meta&&meta.upcoming)||(cat&&cat.upcoming)),release:meta&&meta.releaseDate};
+}
+function dashSetIco(img){ return img?`<img alt="" loading="lazy" decoding="async" src="${img}" onerror="this.style.display='none'">`:dsvg('layers',20); }
+function dashBar(lbl,col,total,color,soft){
+  const p=total>0?(col/total*100):0;
+  return `<div class="dsh-bar"><div class="dsh-bar-l"><span>${lbl}</span><span>${col}/${total}</span></div><div class="dsh-bar-t"><i style="width:${p.toFixed(1)}%;background:${color}${soft?';opacity:.55':''}"></i></div></div>`;
+}
+
+let _dashProfile=null,_dashProfileAt=0,_dashProfileBusy=false;
+async function dashLoadProfile(force){
+  if(_dashProfileBusy||typeof sbClient==='undefined'||!sbClient||!uid())return;
+  if(!force&&_dashProfile&&Date.now()-_dashProfileAt<60000)return;
+  _dashProfileBusy=true;
+  try{ const r=await sbClient.rpc('profile_me'); if(!r.error&&r.data){_dashProfile=r.data;_dashProfileAt=Date.now();} }catch(e){}
+  _dashProfileBusy=false;
+  if(document.getElementById('dash')?.classList.contains('active'))dashRenderKpis();
+}
+function dashKpi(o){
+  const tag=o.href?'a':'button';
+  const attr=o.href?`href="${o.href}"`:`type="button" onclick="${o.onclick}"`;
+  return `<${tag} class="dsh-kpi" ${attr}><span class="dsh-kpi-ico">${dsvg(o.ico,18)}</span><span class="dsh-kpi-v">${o.v}</span><span class="dsh-kpi-l">${o.l}</span>${o.s?`<span class="dsh-kpi-s">${o.s}</span>`:''}</${tag}>`;
+}
+function dashRenderKpis(){
+  const el=document.getElementById('kpi-dash'); if(!el)return;
+  const p=_dashProfile||{}, has=!!_dashProfile;
+  const fichVal=typeof calcCollectedValue==='function'?calcCollectedValue():0;
+  const pess=(n,a,b)=>n==null?'':dashFmtN(n)+' '+(Number(n)===1?a:b);
+  el.innerHTML=
+    dashKpi({ico:'coins',v:'R$'+fmtR(fichVal),l:'Valor da coleção',s:pess(collected.size,'carta marcada','cartas marcadas'),href:'fichario-novo.html'})+
+    dashKpi({ico:'check',v:has?dashFmtN(p.sets_completos):'–',l:'Coleções completas',s:has?'de '+dashFmtN(p.colecoes)+' com cartas':'',href:'fichario-novo.html'})+
+    dashKpi({ico:'folder',v:has?dashFmtN(p.ficharios):'–',l:'Fichários personalizados',s:'Seus recortes de cartas',href:'fichario-novo.html'})+
+    dashKpi({ico:'decks',v:has?dashFmtN(p.decks):'–',l:'Decks',s:'Montados no MyDeck',href:'decks.html'})+
+    dashKpi({ico:'sleeve',v:has?dashFmtN(p.sleeves_unicos):'–',l:'Sleeves',s:has?pess(p.ficharios_sleeves,'fichário de sleeves','fichários de sleeves'):'',href:'sleeves.html'})+
+    dashKpi({ico:'ball',v:has?dashFmtN(p.pkm_especies):'–',l:'Pokémon capturados',s:has?pess(p.pkm_capturas,'captura no minigame','capturas no minigame'):'',onclick:"goToTab('inicio')"})+
+    dashKpi({ico:'trophy',v:has?dashFmtN(p.conq_feitas):'–',l:'Conquistas',s:has?'de '+dashFmtN(p.conq_total):'',onclick:"goToTab('perfil')"});
+}
+
 function renderDash(){
-  const invested=purchases.reduce((s,p)=>s+Number(p.price),0);
-  const bst=purchases.filter(p=>!p.acessorio);
-  const tb=bst.reduce((s,p)=>s+p.boost,0),tg=bst.reduce((s,p)=>s+Number(p.price),0);
-  const pull=pulledCards.reduce((s,c)=>s+Number(c.price||0),0);
-  const fichVal=calcCollectedValue();
-  // CORRIGIDO 27/07/2026: ROI usava `invested` (inclui acessórios — sleeves,
-  // caixas etc., que não geram valor de coleção), o que puxava o % pra baixo
-  // artificialmente. Agora usa `tg` (só boosters/cartas, mesma base já usada
-  // no R$/Booster logo abaixo).
-  const roi=tg>0?(fichVal/tg*100).toFixed(0):0;
-  const apb=tb>0?(tg/tb).toFixed(2):'0,00';
-  // 17/10/2026: conta nova (sem cartas, compras nem pulls) — em vez de uma parede de zeros, um passo a passo. Só depois
-  // que a carga dos dados terminou (_authLoadState==='ok'), pra não piscar pra quem já tem coleção enquanto carrega.
   const _emptyEl=document.getElementById('dash-empty');
   if(_emptyEl){
-    const _isNew=typeof _authLoadState!=='undefined'&&_authLoadState==='ok'&&collected.size===0&&purchases.length===0&&pulledCards.length===0;
+    const _isNew=typeof _authLoadState!=='undefined'&&_authLoadState==='ok'&&collected.size===0;
     _emptyEl.innerHTML=_isNew
-      ?`<section class="dash-empty-card" aria-label="Como começar">
-          <h3 class="dash-empty-title">Seu Dashboard ainda está vazio — comece por aqui</h3>
-          <ol class="dash-empty-steps">
-            <li><span class="dash-empty-n">1</span><div><b>Marque suas cartas</b><small>Abra um fichário e toque nas cartas que você já tem.</small></div><button type="button" class="btn-mini" onclick="goToTab('fichario')">Abrir Fichário</button></li>
-          </ol>
+      ?`<section class="dsh-empty" aria-label="Como começar">
+          <div class="dsh-empty-tx"><b>Seu Dashboard ainda está vazio</b><span>Marque as cartas que você já tem num fichário e o resumo da sua coleção aparece aqui.</span></div>
+          <a class="dsh-btn dsh-btn-pri" href="fichario-novo.html">Abrir fichários ${dsvg('arrow',15)}</a>
         </section>`
       :'';
   }
-  document.getElementById('kpi-dash').innerHTML=
-    kpiHTML('red',dico('wallet')+' Total Investido','R$'+fmtR(invested),purchases.length+' compras')+
-    kpiHTML('orange',dico('box')+' Boosters',''+tb,'~'+bst.reduce((a,p)=>a+(Number(p.cards)||0),0)+' cartas')+
-    kpiHTML('gold',dico('coins')+' R$/Booster','R$'+apb.replace('.',','),'média ponderada')+
-    kpiHTML('teal',dico('book')+' Valor Fichário','R$'+fmtR(fichVal),collected.size+' slots coletados','fichario')+
-    kpiHTML('blue',dico('trend')+' Fichário ÷ Investido',roi+'%','valor do fichário ÷ investido em cartas','fichario');
+  dashRenderKpis();
+  dashLoadProfile(false);
 
-  // Gráfico raridades com dot colorido
-  // CORRIGIDO 02/08/2026: classificador antigo usava .includes() com códigos
-  // em inglês (SAR/RR/UR/IR/RH) que não existem nos valores reais de `rar`
-  // (vêm de card.rare, em português — "Comum","Rara Ultra","Ultra Rara" etc.),
-  // então quase tudo caía em "Outro" (mesmo bug de design já corrigido uma vez
-  // em getSlots() — ver memória do projeto). Agora mapeia por valor exato
-  // (whitelist) e só cai num fallback por substring pra strings desconhecidas.
-  const RAR_BUCKET={
-    'Comum':['Comum','N'],'Regular':['Comum','N'],
-    'Incomum':['Incomum','N'],'Incomum (RH)':['Reverse Holo','RH'],
-    'Rara':['Rara','F'],'Rara (Holo)':['Rara Holo','F'],'Rara Holo':['Rara Holo','F'],
-    'Rara Dupla':['Dupla Rara','F'],'Rara Brilhante':['Rara Brilhante','F'],
-    'Rara Ilustrada':['Ilustr. Rara','SP'],'Ilustr. Rara':['Ilustr. Rara','SP'],
-    'Ilustração Rara (IR)':['Ilustr. Rara','SP'],
-    'Rara Ilustrada Especial':['Ilustr. Esp. Rara','SP'],'Ilustr. Esp. Rara':['Ilustr. Esp. Rara','SP'],
-    'Ilustracao Rara (SAR)':['Ilustr. Esp. Rara','SP'],'Ilustração Rara (SAR)':['Ilustr. Esp. Rara','SP'],
-    'Ultra Rara':['Rara Ultra','SP'],'Rara Ultra':['Rara Ultra','SP'],
-    'Ultra Rara Brilhante':['Rara Ultra Brilhante','SP'],
-    'Hiper Rara':['Hiper Rara','SP'],'ACE SPEC':['ACE SPEC','SP'],
-    'Super Rare':['Super Rare','SP'],'Art Rare':['Art Rare','SP'],
-    'Special Art Rare':['Special Art Rare','SP'],
-    'Mega Hyper Rare':['Mega Rara','SP'],'Mega Attack Rare':['Mega Rara','SP'],'Mega Ultra Rare':['Mega Rara','SP']
-  };
-  const rCount={},rVer={};
-  pulledCards.forEach(c=>{
-    const raw=c.rar||'';let k,ver;
-    if(RAR_BUCKET[raw]){[k,ver]=RAR_BUCKET[raw];}
-    else if(raw.startsWith('Promo')){k='Promo';ver='SP';}
-    else if(raw.includes('Ilustr')&&(raw.includes('SAR')||raw.includes('Espec')||raw.includes('Esp.'))){k='Ilustr. Esp. Rara';ver='SP';}
-    else if(raw.includes('Ilustr')){k='Ilustr. Rara';ver='SP';}
-    else if(raw.includes('Ultra')){k='Rara Ultra';ver='SP';}
-    else if(raw.includes('Dupla')){k='Dupla Rara';ver='F';}
-    else if(raw.includes('Holo')&&raw.includes('Rara')){k='Rara Holo';ver='F';}
-    else if(raw.includes('RH')){k='Reverse Holo';ver='RH';}
-    else{k='Outro';ver='N';}
-    rCount[k]=(rCount[k]||0)+1;rVer[k]=ver;
-  });
-  const rMax=Math.max(...Object.values(rCount),1);
-  document.getElementById('chart-rarity').innerHTML=Object.entries(rCount).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
-    const ver=rVer[k]||'N';const col=VER_COLOR[ver];
-    const dot=`<div style="width:9px;height:9px;border-radius:2px;background:${col};flex-shrink:0"></div>`;
-    return barHTML(k,v,rMax,col,''+v,dot);
-  }).join('')||'<div style="color:var(--muted);font-size:12px;padding:8px">Sem cartas ainda</div>';
-
-  // Gráfico gastos
-  const byDate={};purchases.forEach(p=>{byDate[p.date]=(byDate[p.date]||0)+Number(p.price);});
-  const dMax=Math.max(...Object.values(byDate),1);
-  const _cg=document.getElementById('chart-gastos'); // 17/10/2026: painel removido do Dashboard (a Evolução Mensal cobre); mantido só se existir
-  if(_cg)_cg.innerHTML=Object.entries(byDate).sort((a,b)=>a[0].localeCompare(b[0]))
-    .map(([d,v])=>barHTML(d.slice(5),v,dMax,'linear-gradient(90deg,var(--accent),var(--accent2))','R$'+fmtR(v))).join('');
-
-  // Destaques do Fichário — as 6 cartas MAIS VALIOSAS que o usuário tem.
-  // 17/10/2026: antes era sorteio (sort(()=>Math.random()-0.5)) — a lista mudava a cada visita e a cada slot salvo,
-  // e o sorteio era enviesado. Agora é determinístico: maior preço primeiro, empate por nome.
+  // As 6 cartas mais valiosas que a pessoa tem (maior preço primeiro, empate por nome).
   const allFich=getAllCardsWithSet();
   const owned=allFich.filter(c=>getSlots(c,c._setId).some(s=>collected.has(slotKey(c._setId+':',c.n,s.ver))));
   const pool=owned.sort((a,b)=>(b.price||0)-(a.price||0)||String(a.name).localeCompare(String(b.name))).slice(0,6);
-  document.getElementById('dash-highlights').innerHTML=pool.length>0?pool.map(c=>{
+  const hl=document.getElementById('dash-highlights'); if(!hl)return;
+  hl.innerHTML=pool.length>0?pool.map(c=>{
     const sid=c._setId;
     const slots=getSlots(c,sid);
     const colSlot=slots.find(s=>collected.has(slotKey(sid+':',c.n,s.ver)));
     const ver=colSlot?.ver||'N';
     const imgSrc=getBinderImg(c,sid);
-    const catMeta=SET_CATALOG.find(s=>s.id===sid);
-    const setShort=sid.toUpperCase().replace('SV3PT5','151').replace('SV8PT5','SV8.5').replace('SV6PT5','SV6.5').replace('SV4PT5','SV4.5');
+    const si=dashSetInfo(sid);
     const rb=dashRarBadge(c.rare);
-    // CORRIGIDO 02/08/2026: só chamava switchSet(), que atualiza o fichário
-    // por baixo dos panos mas nunca ativa a pane #fichario — clicar aqui a
-    // partir do Dashboard não levava a lugar nenhum visualmente. goToTab
-    // primeiro faz a troca de aba de verdade.
-    return`<div class="pc" role="link" tabindex="0" onclick="goToTab('fichario');switchSet('${sid}',null)">
-      <img class="pc-img" src="${imgSrc}" alt="${c.name}"
-        onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
-      <div class="fb" style="display:none"><div class="fb-n">${c.n}</div><div class="fb-name">${c.name}</div>
-        <div class="fb-stripe" style="background:${c.color||'#666'}"></div></div>
-      <div class="pc-info"><div class="pc-name">${c.name}</div>
-        <div class="pc-meta">${setShort} · ${c.n}</div>
-        <div class="pc-src">Fichário</div>
-        <div class="ver-dots"><div class="ver-dot" style="background:${VER_COLOR[ver]};border-color:${VER_COLOR[ver]}" title="${VER_LABEL[ver]}"></div></div></div>
-      <div class="pc-right"><span class="rb ${rb.cls}">${rb.lbl}</span>
-        ${c.price?`<div class="pc-price">R$${fmtR(c.price)}</div>`:''}</div>
-    </div>`;
-  }).join(''):`<div style="color:var(--muted);padding:16px;font-size:.85rem">Nenhuma carta coletada no fichário ainda.</div>`;
-
+    return`<a class="dsh-card" href="fichario-novo.html#${encodeURIComponent(sid)}">
+      <img class="dsh-card-img" src="${imgSrc}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">
+      <span class="dsh-card-tx"><b>${esc(dashPlain(c.name))}</b><small>${esc(si.name)} · ${esc(String(c.n))}</small>
+        <span class="dsh-card-ver"><i style="background:${VER_COLOR[ver]}"></i>${esc(VER_LABEL[ver]||'')}</span></span>
+      <span class="dsh-card-r"><span class="dsh-tag">${rb.lbl}</span>${c.price?`<b class="dsh-card-p">R$${fmtR(c.price)}</b>`:''}</span>
+    </a>`;
+  }).join(''):`<div class="dsh-none">Nenhuma carta marcada ainda. <a href="fichario-novo.html">Abrir fichários</a></div>`;
 }
 
 // ── 151 DE POBRE ────────────────────────────────────────────────
@@ -1875,134 +1859,68 @@ function updateDashProgress(){
     ?myCollections
     :SET_CATALOG.map(s=>s.id);
 
+  // 18/12/2026: cartões no visual do site (imagem da coleção, nome, sigla, barras e valores), sem emojis,
+  // abrindo direto o fichário novo.
   const _info={};
   const _htmlArr=activeIds.map(id=>{
     const meta=SET_META[id]||null;
     const cat=SET_CATALOG?SET_CATALOG.find(s=>s.id===id):null;
     const cards=SET_CARDS_MAP[id]?.()||[];
-    if(!meta&&!cat)return''; // set desconhecido
-    // 17/10/2026: uma passada só (antes: countSlotsFor ×2 + slotsAndValue = 3 passadas de getSlots por carta, a cada
-    // slot salvo). O resultado é idêntico.
+    if(!meta&&!cat)return'';
     const _st=dashSetStats(cards,id);
     const base=_st.base,sec=_st.sec;
     const tot=base.total+sec.total,col=base.col+sec.col;
     grand+=tot;grandC+=col;
     const pct=tot>0?(col/tot*100).toFixed(0):0;
-    // NOVO 27/07/2026: valor R$ já coletado e R$ faltante pra completar esta coleção.
     const{have,missing}=_st;
-    const valorRow=tot>0?`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:10px;font-family:'Space Mono',monospace">
-      <span style="color:var(--teal)">R$${fmtR(have)} coletado</span>
-      <span style="color:var(--muted)">faltam R$${fmtR(missing)}</span>
-    </div>`:'';
-
-    // 17/10/2026: metadados pra ordenar/recolher (ver depois do map): coleção "iniciada" = tem ao menos 1 slot e não é "em breve"
-    const _upc=!!((meta&&meta.upcoming)||(cat&&cat.upcoming));
-    _info[id]={id,pct:Number(pct)||0,started:col>0&&!_upc,upcoming:_upc,tot,have,missing,
-      lbl:meta?meta.label:cat.label,color:meta?meta.color:(cat.color||'#666')};
-    if(meta){
-      // ── Display completo (sets ME com SET_META) ──
-      const color=meta.color;
-      // CORRIGIDO 27/07/2026: cor hardcoded (#f0932b) não batia com nenhum token
-      // do design system — trocado por var(--accent2), a mesma laranja usada em
-      // "Boosters" e no resto do site.
-      const upBadge=meta.upcoming?`<div style="position:absolute;top:10px;right:10px;background:var(--accent2);color:#fff;font-size:9px;letter-spacing:1px;padding:2px 8px;border-radius:4px;font-family:'Space Mono',monospace">EM BREVE ${meta.releaseDate||''}</div>`:'';
-      // NOVO 02/08/2026: painel agora navega pro Fichário dessa coleção ao
-      // clicar — mesmo padrão de goToTab+switchSet usado nos outros cards
-      // do Dashboard que referenciam uma coleção.
-      return`<div class="panel panel-link" role="link" tabindex="0" style="border-color:${color}44;overflow:hidden;position:relative;${meta.upcoming?'opacity:.8':''}" onclick="goToTab('fichario');switchSet('${id}',null)">
-        ${upBadge}
-        <div style="position:absolute;right:-8px;top:-8px;width:70px;height:100px;opacity:.1;pointer-events:none">
-          <img loading="lazy" decoding="async" alt="" src="${imgThumb(meta.imgFn(meta.heroCard))}" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'">
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-          <div style="flex:1"><div style="font-weight:700;font-size:13px">${meta.label}</div>
-          <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace">${meta.upcoming?'Lançamento: '+(meta.releaseDate||'em breve'):(tot+' slots · master set')}</div></div>
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:30px;color:${color};line-height:1">${meta.upcoming?'?':pct+'%'}</div>
-        </div>
-        ${!meta.upcoming?`<div class="prog"><div class="prog-lbl"><span>Base</span><span>${base.col}/${base.total}</span></div>
-          <div class="prog-t" aria-hidden="true"><div class="prog-f" style="width:${base.total>0?(base.col/base.total*100).toFixed(1):0}%;background:${color}"></div></div></div>
-        ${sec.total>0?`<div class="prog" style="margin:0"><div class="prog-lbl"><span>Especiais</span><span>${sec.col}/${sec.total}</span></div>
-          <div class="prog-t" aria-hidden="true"><div class="prog-f" style="width:${sec.total>0?(sec.col/sec.total*100).toFixed(1):0}%;background:${color}88"></div></div></div>`:''}
-        ${valorRow}`:''}
-        <div style="margin-top:10px;font-size:10px;font-family:'Space Mono',monospace;color:var(--muted)">Chase: <span style="color:${color}">${chaseFor(id)||meta.chase}</span></div>
-      </div>`;
-    }else{
-      // ── Display simplificado (sets SV via SET_CATALOG) ──
-      const color=cat.color||'#666';
-      const upcoming=cat.upcoming||false;
-      return`<div class="panel panel-link" role="link" tabindex="0" style="border-color:${color}44;overflow:hidden;position:relative;${upcoming?'opacity:.7':''}" onclick="goToTab('fichario');switchSet('${id}',null)">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-          <div style="font-size:28px;line-height:1">${cat.emoji||'📦'}</div>
-          <div style="flex:1">
-            <div style="font-weight:700;font-size:12px;line-height:1.3">${cat.label}</div>
-            <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px">
-              ${upcoming?'em breve':(tot>0?tot+' slots · SV':'sem dados carregados')}</div>
-          </div>
-          <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;color:${color};line-height:1">${upcoming?'?':(tot>0?pct+'%':'–')}</div>
-        </div>
-        ${tot>0&&!upcoming?`
-        <div class="prog"><div class="prog-lbl"><span>Base</span><span>${base.col}/${base.total}</span></div>
-          <div class="prog-t" aria-hidden="true"><div class="prog-f" style="width:${base.total>0?(base.col/base.total*100).toFixed(1):0}%;background:${color}"></div></div></div>
-        ${sec.total>0?`<div class="prog" style="margin:0"><div class="prog-lbl"><span>Especiais</span><span>${sec.col}/${sec.total}</span></div>
-          <div class="prog-t" aria-hidden="true"><div class="prog-f" style="width:${(sec.col/sec.total*100).toFixed(1)}%;background:${color}88"></div></div></div>`:''}
-        ${valorRow}
-        `:`<div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;padding:6px 0">
-          ${upcoming?'Lançamento em breve':'Ative o set no Fichário para carregar as cartas'}</div>`}
-      </div>`;
-    }
+    const si=dashSetInfo(id);
+    const _upc=si.upcoming;
+    _info[id]={id,pct:Number(pct)||0,started:col>0&&!_upc,upcoming:_upc,tot,have,missing,lbl:si.name,sub:si.sub,img:si.img,color:si.color};
+    const chase=(typeof chaseFor==='function'&&chaseFor(id))||(meta&&dashPlain(meta.chase))||'';
+    return`<a class="dsh-set" href="fichario-novo.html#${encodeURIComponent(id)}">
+      <div class="dsh-set-top"><span class="dsh-set-ico">${dashSetIco(si.img)}</span>
+        <span class="dsh-set-tx"><b>${esc(si.name)}</b><small>${esc(si.sub)}${_upc?' · lançamento '+esc(si.release||'em breve'):(tot>0?' · '+tot+' cartas no master set':'')}</small></span>
+        <span class="dsh-set-pct">${_upc?'—':(tot>0?pct+'%':'—')}</span></div>
+      ${tot>0&&!_upc?dashBar('Base',base.col,base.total,si.color)+(sec.total>0?dashBar('Especiais',sec.col,sec.total,si.color,true):'')+
+        `<div class="dsh-set-foot"><span class="dsh-ok">R$${fmtR(have)} coletado</span><span>faltam R$${fmtR(missing)}</span></div>`:
+        `<div class="dsh-set-note">${_upc?'Lançamento em breve':'Abra a coleção no fichário para carregar as cartas'}</div>`}
+      ${chase&&tot>0&&!_upc?`<div class="dsh-set-chase">Carta mais cara: <b>${esc(dashPlain(chase))}</b></div>`:''}
+    </a>`;
   });
 
-  // 17/10/2026: antes os painéis saíam na ordem do catálogo — CEL30 (0%), ME06 ("em breve") e ME2.5 (0%) vinham
-  // ANTES das coleções que a pessoa realmente está montando. Agora: coleções com cartas, da mais completa pra
-  // menos; as sem cartas e as "em breve" ficam numa seção recolhida, em linhas de uma linha.
+  // Coleções com cartas primeiro (da mais completa); as outras ficam numa lista recolhida.
   const _items=activeIds.map((id,i)=>({html:_htmlArr[i],info:_info[id]})).filter(x=>x.html&&x.info);
   const _started=_items.filter(x=>x.info.started).sort((a,b)=>b.info.pct-a.info.pct||b.info.have-a.info.have);
   const _rest=_items.filter(x=>!x.info.started).sort((a,b)=>(a.info.upcoming-b.info.upcoming)||String(a.info.lbl).localeCompare(String(b.info.lbl)));
   const _restRows=_rest.map(x=>{
     const i=x.info;
     const right=i.upcoming?'em breve':(i.tot>0?'0% · faltam R$'+fmtR(i.missing):'sem dados');
-    return `<button type="button" class="dash-row" style="border-left-color:${i.color}" onclick="goToTab('fichario');switchSet('${i.id}',null)">
-      <span class="dash-row-lbl">${i.lbl}</span><span class="dash-row-val">${right}</span></button>`;
+    return `<a class="dsh-row" href="fichario-novo.html#${encodeURIComponent(i.id)}"><span class="dsh-row-ico">${dashSetIco(i.img)}</span>
+      <span class="dsh-row-tx"><b>${esc(i.lbl)}</b><small>${esc(i.sub)}</small></span><span class="dsh-row-v">${right}</span></a>`;
   }).join('');
   const html=_started.map(x=>x.html).join('')+(_rest.length
-    ?`<details class="dash-others"${_started.length?'':' open'}><summary>Outras coleções (${_rest.length}) — ainda sem cartas ou em breve</summary><div class="dash-others-list">${_restRows}</div></details>`
+    ?`<details class="dsh-others"${_started.length?'':' open'}><summary><span>Outras coleções</span><small>${_rest.length} ainda sem cartas ou em breve</small></summary><div class="dsh-others-list">${_restRows}</div></details>`
     :'');
 
-  // NOVO 27/07/2026: pedido do Eduardo — o Progresso Master Set deve incluir
-  // também os fichários personalizados que ele fixou (pinnedBinders), com o
-  // mesmo R$ coletado/faltante dos painéis oficiais. NÃO entram em
-  // grand/grandC (o resumo "Master Set Completo" lá embaixo) porque um
-  // fichário fixado é um recorte de cartas que já pertencem a algum set
-  // oficial — contar os dois somaria o mesmo slot 2x.
+  // Fichários personalizados fixados (não entram no total do master set para não contar a mesma carta 2x)
   const pinnedHtml=(typeof pinnedBinders!=='undefined'?pinnedBinders:[]).map(pid=>{
     const b=(typeof customBinders!=='undefined'?customBinders:[]).find(x=>String(x.id)===pid);
     if(!b)return'';
     const cards=getBinderCards(b);
     const{total,col,have,missing}=slotsAndValue(cards,null);
     const pct=total>0?(col/total*100).toFixed(0):0;
-    const color=b.cover_color||'#a855f7';
-    // CORRIGIDO 02/08/2026: mesmo bug do switchSet() sem goToTab — ver nota acima nos cards de "Destaques do Fichário".
-    return`<div class="panel panel-link" role="link" tabindex="0" style="border-color:${color}44;overflow:hidden;position:relative" onclick="goToTab('fichario');switchSet('__cb__${pid}',null)">
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
-        <div style="font-size:26px;line-height:1">${b.emoji||'📚'}</div>
-        <div style="flex:1"><div style="font-weight:700;font-size:12px;line-height:1.3">${esc(b.name)}</div>
-          <div style="font-size:9px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:2px">
-            ${total>0?total+' slots · fichário fixado':'sem cartas neste filtro'}</div></div>
-        <div style="font-family:'Bebas Neue',sans-serif;font-size:28px;color:${color};line-height:1">${total>0?pct+'%':'–'}</div>
-      </div>
-      ${total>0?`<div class="prog"><div class="prog-lbl"><span>Slots</span><span>${col}/${total}</span></div>
-        <div class="prog-t" aria-hidden="true"><div class="prog-f" style="width:${pct}%;background:${color}"></div></div></div>
-        <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);display:flex;justify-content:space-between;font-size:10px;font-family:'Space Mono',monospace">
-          <span style="color:var(--teal)">R$${fmtR(have)} coletado</span>
-          <span style="color:var(--muted)">faltam R$${fmtR(missing)}</span>
-        </div>`:''}
-    </div>`;
+    const color=b.cover_color||'var(--accent)';
+    return`<a class="dsh-set" href="fichario-novo.html#cb:${encodeURIComponent(pid)}">
+      <div class="dsh-set-top"><span class="dsh-set-ico">${dsvg('folder',20)}</span>
+        <span class="dsh-set-tx"><b>${esc(dashPlain(b.name))}</b><small>Fichário personalizado${total>0?' · '+total+' cartas':''}</small></span>
+        <span class="dsh-set-pct">${total>0?pct+'%':'—'}</span></div>
+      ${total>0?dashBar('Cartas',col,total,color)+`<div class="dsh-set-foot"><span class="dsh-ok">R$${fmtR(have)} coletado</span><span>faltam R$${fmtR(missing)}</span></div>`:'<div class="dsh-set-note">Sem cartas neste filtro</div>'}
+    </a>`;
   }).filter(Boolean).join('');
 
   const _ps=document.getElementById('progress-sets');
   if(_ps)_ps.innerHTML=(html+pinnedHtml)||
-    `<div style="color:var(--muted);font-size:12px;font-family:'Space Mono',monospace;padding:20px;text-align:center">
-      Nenhuma coleção ativa — vá em Fichário → Minhas Coleções para selecionar sets.</div>`;
+    `<div class="dsh-none">Nenhuma coleção ativa. <a href="fichario-novo.html">Escolha suas coleções no fichário</a></div>`;
 
   const pct=grand>0?(grandC/grand*100).toFixed(1):0;
   const allCards=Object.values(SET_CARDS_MAP).flatMap(fn=>fn());
@@ -2043,11 +1961,11 @@ function injectPatrimonioImpact(){
   if(!box){
     box=document.createElement('div');
     box.id='fm-patrimonio-impact';
-    box.style.cssText="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-family:'Space Mono',monospace;font-size:11px;display:flex;gap:18px;flex-wrap:wrap;align-items:center";
+    box.className='dsh-impact';
     parent.appendChild(box);
   }
-  box.innerHTML=`<span>Se completar os fichários ativos: <b style="color:var(--teal)">+R$${fmtR(missingValue)}</b></span>
-    <span style="color:var(--muted)">${missingCount} slots faltando · valor já coletado R$${fmtR(ownedValue)}</span>`;
+  box.innerHTML=`<span>Se completar as coleções ativas: <b class="dsh-ok">+R$${fmtR(missingValue)}</b></span>
+    <span class="dsh-muted">${missingCount} cartas faltando · valor já coletado R$${fmtR(ownedValue)}</span>`;
 }
 
 // ── GASTOS ──────────────────────────────────────────────────────
@@ -4907,58 +4825,59 @@ function renderEvolucao(){
 // Os dados vêm de scripts/snapshot_value.js, rodado 1x/dia via GitHub
 // Actions — não há gravação client-side aqui, só leitura.
 function renderPatrimonio(){
+  // 18/12/2026: visual do site (mesmo estilo do gráfico de uso do Admin): área + linha, eixo com valores redondos,
+  // cruz e quadro ao passar o mouse/dedo. Dados: value_history (snapshot diário).
   const el=document.getElementById('chart-patrimonio');
   if(!el)return;
   if(!valueHistory||valueHistory.length<2){
-    el.innerHTML='<div style="color:var(--muted);font-size:11px">Ainda sem histórico suficiente — o snapshot diário roda todo dia à noite. Volte amanhã.</div>';
+    el.innerHTML='<div class="dsh-none">Ainda sem histórico suficiente. O valor da coleção é registrado uma vez por dia, à noite. Volte amanhã.</div>';
     return;
   }
-  const W=760,H=180,PAD_L=54,PAD_R=14,PAD_T=14,PAD_B=26;
-  const vals=valueHistory.map(v=>Number(v.total_value)||0);
-  const minV=Math.min(...vals),maxV=Math.max(...vals);
-  const range=(maxV-minV)||1;
-  const n=valueHistory.length;
-  const x=i=>PAD_L+(n>1?i/(n-1):0)*(W-PAD_L-PAD_R);
-  const y=v=>PAD_T+(1-(v-minV)/range)*(H-PAD_T-PAD_B);
-  const pts=vals.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const areaPts=`${x(0).toFixed(1)},${(H-PAD_B).toFixed(1)} ${pts} ${x(n-1).toFixed(1)},${(H-PAD_B).toFixed(1)}`;
-  // Eixo Y: 3 linhas-guia (min, meio, max)
-  const guides=[minV,(minV+maxV)/2,maxV].map(v=>{
-    const yy=y(v).toFixed(1);
-    return`<line x1="${PAD_L}" y1="${yy}" x2="${W-PAD_R}" y2="${yy}" stroke="var(--border)" stroke-width="1" stroke-dasharray="3,3"/>
-      <text x="${PAD_L-6}" y="${+yy+3}" text-anchor="end" font-size="9" fill="var(--muted)" font-family="'Space Mono',monospace">R$${fmtR(v)}</text>`;
-  }).join('');
-  // Rótulos de data: primeiro, meio e último ponto
-  const dLbl=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'short'});
-  const idxs=n>2?[0,Math.floor((n-1)/2),n-1]:[0,n-1];
-  const dateLbls=idxs.map(i=>`<text x="${x(i).toFixed(1)}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--muted)" font-family="'Space Mono',monospace">${dLbl(valueHistory[i].date)}</text>`).join('');
-  const last=vals[n-1],first=vals[0];
-  const delta=last-first,deltaPct=first>0?(delta/first*100):0;
-  const deltaColor=delta>=0?'var(--teal)':'var(--accent)';
+  const W=760,H=220,L=62,R=16,T=14,B=28;
+  const rows=valueHistory, n=rows.length, vals=rows.map(v=>Number(v.total_value)||0);
+  let minV=Math.min(...vals),maxV=Math.max(...vals);
+  const pad=(maxV-minV)*.12||Math.max(1,maxV*.05); minV=Math.max(0,minV-pad); maxV=maxV+pad;
+  const x=i=>L+(n>1?i/(n-1):.5)*(W-L-R), y=v=>T+(1-(v-minV)/((maxV-minV)||1))*(H-T-B);
+  let grid='';
+  for(let k=0;k<=3;k++){const v=minV+(maxV-minV)*k/3,yy=y(v).toFixed(1);
+    grid+=`<line class="pt-grid" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}"/><text class="pt-ax" x="${L-8}" y="${+yy+3.5}" text-anchor="end">R$${Math.round(v).toLocaleString('pt-BR')}</text>`;}
+  const dl=(d,o)=>new Date(d+'T12:00:00').toLocaleDateString('pt-BR',o);
+  const ticks=Math.min(n,6); let xl='';
+  for(let k=0;k<ticks;k++){const i=Math.round(k*(n-1)/Math.max(1,ticks-1));
+    xl+=`<text class="pt-ax" x="${x(i).toFixed(1)}" y="${H-8}" text-anchor="${k===0?'start':k===ticks-1?'end':'middle'}">${dl(rows[i].date,{day:'2-digit',month:'short'})}</text>`;}
+  const d=vals.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+  const last=vals[n-1],first=vals[0],delta=last-first,deltaPct=first>0?delta/first*100:0;
   el.innerHTML=`
-    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;overflow:visible">
-      <defs>
-        <!-- CORRIGIDO 27/07/2026: usava --accent2 (laranja, mesma cor de
-             "Boosters"/gasto) — mas em todo o resto do dashboard teal =
-             "valor/dinheiro que você tem" (Valor Fichário, Valor Tirado).
-             Trocado pra teal, consistente com a linguagem de cor do resto
-             da tela. -->
-        <linearGradient id="pat-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="var(--teal)" stop-opacity="0.28"/>
-          <stop offset="100%" stop-color="var(--teal)" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      ${guides}
-      <polygon points="${areaPts}" fill="url(#pat-fill)"/>
-      <polyline points="${pts}" fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-      ${vals.map((v,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="${i===n-1?3.5:2}" fill="var(--teal)"><title>${valueHistory[i].date}: R$${fmtR(v)}</title></circle>`).join('')}
-      ${dateLbls}
-    </svg>
-    <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-family:'Space Mono',monospace;font-size:11px;display:flex;gap:18px;flex-wrap:wrap">
-      <span>Atual: <b>R$${fmtR(last)}</b></span>
-      <span>Variação no período: <b style="color:${deltaColor}">${delta>=0?'+':''}R$${fmtR(delta)} (${deltaPct>=0?'+':''}${deltaPct.toFixed(1)}%)</b></span>
-      <span>${n} dias registrados</span>
+    <div class="pt-sum">
+      <div><small>Valor atual</small><b>R$${fmtR(last)}</b></div>
+      <div><small>Variação no período</small><b class="${delta>=0?'dsh-ok':'dsh-bad'}">${delta>=0?'+':'−'}R$${fmtR(Math.abs(delta))} (${deltaPct>=0?'+':'−'}${Math.abs(deltaPct).toFixed(1).replace('.',',')}%)</b></div>
+      <div><small>Dias registrados</small><b>${n}</b></div>
+    </div>
+    <div class="pt-plot">
+      <svg class="pt-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do valor da coleção">
+        ${grid}
+        <path class="pt-area" d="${d} L${x(n-1).toFixed(1)} ${H-B} L${x(0).toFixed(1)} ${H-B} Z"/>
+        <path class="pt-line" d="${d}"/>
+        <circle class="pt-end" cx="${x(n-1).toFixed(1)}" cy="${y(last).toFixed(1)}" r="4.5"/>
+        ${xl}
+        <line class="pt-cross" x1="0" x2="0" y1="${T}" y2="${H-B}" style="display:none"/>
+        <circle class="pt-dot" r="5" style="display:none"/>
+        <rect class="pt-hit" x="${L}" y="0" width="${W-L-R}" height="${H}"/>
+      </svg>
+      <div class="pt-tip" hidden></div>
     </div>`;
+  const plot=el.querySelector('.pt-plot'),svg=el.querySelector('.pt-svg'),hit=el.querySelector('.pt-hit'),cross=el.querySelector('.pt-cross'),dot=el.querySelector('.pt-dot'),tip=el.querySelector('.pt-tip');
+  function show(ev){
+    const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const p=pt.matrixTransform(svg.getScreenCTM().inverse());
+    const i=Math.max(0,Math.min(n-1,Math.round((p.x-L)/(W-L-R)*(n-1)))),xi=x(i),yi=y(vals[i]);
+    cross.setAttribute('x1',xi);cross.setAttribute('x2',xi);cross.style.display='';dot.setAttribute('cx',xi);dot.setAttribute('cy',yi);dot.style.display='';
+    const t=dl(rows[i].date,{weekday:'long',day:'2-digit',month:'long'});
+    tip.innerHTML=`<div class="pt-tip-d">${t.charAt(0).toUpperCase()+t.slice(1)}</div><b>R$${fmtR(vals[i])}</b>`;tip.hidden=false;
+    const bw=plot.getBoundingClientRect().width,px=xi/W*bw,tw=tip.offsetWidth;
+    tip.style.left=Math.max(0,Math.min(bw-tw,px+(px>bw/2?-tw-12:12)))+'px';
+  }
+  function hide(){cross.style.display='none';dot.style.display='none';tip.hidden=true;}
+  hit.addEventListener('pointermove',show);hit.addEventListener('pointerdown',show);hit.addEventListener('pointerleave',hide);
 }
 
 // ── COMPARTILHAMENTO PÚBLICO DE FICHÁRIO (link + QR code) ─────────

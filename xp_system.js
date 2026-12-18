@@ -62,9 +62,9 @@ function xpDisplayName(userId, rawName) {
   return 'Treinador #' + String(userId || '').slice(-4).toUpperCase();
 }
 const XP_ACHV_CATEGORY_LABEL = {
-  wild_catch: '🐾 Minigame: capturas', wild_battle: '⚔️ Minigame: batalhas', leilao: '🔨 Leilão (encerrado)', loja: '🛍️ Loja (encerrada)',
-  set_complete: '📦 Sets Completos', master_set: '👑 Master Sets',
-  volume: '🗂️ Coleção', master_volume: '🏆 Marcos de sets', geral: '⭐ Gerais',
+  wild_catch: 'Minigame: capturas', wild_battle: 'Minigame: batalhas', leilao: 'Leilão (encerrado)', loja: 'Loja (encerrada)',
+  set_complete: 'Sets completos', master_set: 'Master sets',
+  volume: 'Coleção', master_volume: 'Marcos de sets', geral: 'Gerais',
 };
 // MIGRAÇÃO 23/08/2026: categorias novas ligadas às ações reais do
 // site (captura no minigame, leilão, loja) em vez de marcar carta no
@@ -156,7 +156,9 @@ function xpSoundMuted() { return localStorage.getItem('xp_muted') === '1'; }
 function xpToggleMute() {
   localStorage.setItem('xp_muted', xpSoundMuted() ? '0' : '1');
   const btn = document.getElementById('xp-mute-btn');
-  if (btn) btn.textContent = xpSoundMuted() ? '🔇' : '🔊';
+  if (btn) btn.innerHTML = xpSoundMuted()
+    ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m23 9-6 6"/><path d="m17 9 6 6"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
 }
 let xpAudioCtx = null;
 function xpPlaySound(kind) {
@@ -356,17 +358,17 @@ function xpRenderDashPanel() {
       const label = xpAchievementLabel(a);
       if (isUnlocked) {
         return `<div class="xp-achv-chip xp-achv-done" title="${xpEscapeHtml(a.description || '')}">
-          <span class="xp-achv-icon">${xpAchievementIcon(a)}</span>
+          <span class="xp-achv-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/><path d="M12 15v7"/></svg></span>
           <span>${xpEscapeHtml(label)}</span>
-          ${ua && ua.is_pioneer ? '<span class="xp-pioneer-badge" title="Primeiro a desbloquear!">🥇</span>' : ''}
-          <button class="xp-share-btn" title="Copiar pra compartilhar" onclick="xpShareAchievement('${String(a.code).replace(/[^a-zA-Z0-9_]/g, '')}')">↗</button>
+          ${ua && ua.is_pioneer ? '<span class="xp-pioneer-badge" title="Primeiro a desbloquear!">Pioneiro</span>' : ''}
+          <button class="xp-share-btn" title="Copiar pra compartilhar" onclick="xpShareAchievement('${String(a.code).replace(/[^a-zA-Z0-9_]/g, '')}')" aria-label="Copiar para compartilhar"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg></button>
         </div>`;
       }
       const p = xpState.progressByCode[a.code];
       const pctDone = p && p.target_count > 0 ? Math.min(100, Math.round((p.current_count / p.target_count) * 100)) : 0;
       const missing = p ? Math.max(0, p.target_count - p.current_count) : null;
       return `<div class="xp-achv-chip xp-achv-locked" title="${xpEscapeHtml(a.description || '')}">
-        <span class="xp-achv-icon">🔒</span>
+        <span class="xp-achv-icon"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
         <span>${xpEscapeHtml(label)}${missing != null ? ` — faltam ${missing}` : ''}</span>
         <div class="xp-achv-mini-track"><div class="xp-achv-mini-fill" style="width:${pctDone}%"></div></div>
       </div>`;
@@ -391,7 +393,7 @@ function xpRenderDashPanel() {
   let myRankBlock = '';
   if (!amIInTop10 && xpState.myRank) {
     myRankBlock = `
-      <div class="xp-board-divider">⋯</div>
+      <div class="xp-board-divider">…</div>
       <div class="xp-board-row xp-board-me">
         <span class="xp-board-pos">${xpState.myRank}º</span>
         <span class="xp-board-name">${myNameEsc}</span>
@@ -414,30 +416,30 @@ function xpRenderDashPanel() {
   wrap.innerHTML = `
     <div class="xp-progress-panel">
       <div class="xp-progress-top">
-        <div class="xp-progress-level">🏆 Nível ${prog.level}</div>
+        <div class="xp-progress-level">Nível ${prog.level}</div>
         <div class="xp-progress-title">${title}</div>
-        <button id="xp-mute-btn" class="xp-btn xp-btn-ghost xp-btn-sm" style="margin-left:auto" onclick="xpToggleMute()" title="Ligar/desligar som" aria-label="Ligar ou desligar o som">${xpSoundMuted() ? '🔇' : '🔊'}</button>
+        <button id="xp-mute-btn" class="xp-btn xp-btn-ghost xp-btn-sm" style="margin-left:auto" onclick="xpToggleMute()" title="Ligar/desligar som" aria-label="Ligar ou desligar o som">${xpSoundMuted() ? '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m23 9-6 6"/><path d="m17 9 6 6"/></svg>' : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>'}</button>
       </div>
       <div class="xp-progress-bar-track" role="progressbar" aria-label="Progresso para o próximo nível" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><div class="xp-progress-bar-fill" style="width:${pct}%"></div></div>
       <div class="xp-progress-sub">${(prog.total_xp || 0).toLocaleString('pt-BR')} XP — faltam ${Math.max(0, next - prog.total_xp).toLocaleString('pt-BR')} XP pro nível ${prog.level + 1}</div>
-      <button type="button" id="xp-toggle-btn" class="xp-btn xp-btn-ghost xp-btn-sm xp-toggle-btn" aria-expanded="${open}" aria-controls="xp-details" onclick="xpTogglePanel()">${open ? '▴ Ocultar conquistas e ranking' : '🎖️ Ver conquistas, ranking e atividade ▾'}</button>
+      <button type="button" id="xp-toggle-btn" class="xp-btn xp-btn-ghost xp-btn-sm xp-toggle-btn" aria-expanded="${open}" aria-controls="xp-details" onclick="xpTogglePanel()">${open ? 'Ocultar conquistas e ranking' : 'Ver conquistas, ranking e atividade'}</button>
     </div>
 
     <div id="xp-details"${open ? '' : ' hidden'}>
-    <div class="xp-name-row" style="margin-top:12px">Você é <b>${myNameEsc}</b> no ranking. <button class="xp-btn xp-btn-ghost xp-btn-sm" onclick="xpRerollName()">🎲 sortear outro nome</button></div>
+    <div class="xp-name-row" style="margin-top:12px">Você é <b>${myNameEsc}</b> no ranking. <button class="xp-btn xp-btn-ghost xp-btn-sm" onclick="xpRerollName()">Sortear outro nome</button></div>
     <div class="dual" style="margin-top:16px">
       <div class="panel">
-        <div class="panel-t">🎖️ Conquistas — roteiro completo</div>
+        <div class="panel-t">Conquistas</div>
         <div class="xp-achv-grid">${gallery || '<div class="xp-empty">Carregando conquistas…</div>'}</div>
       </div>
       <div class="panel">
-        <div class="panel-t">📊 Ranking — Top 10${xpState.myRank ? ` · Você: ${xpState.myRank}º` : ''}</div>
+        <div class="panel-t">Ranking — top 10${xpState.myRank ? ` · Você: ${xpState.myRank}º` : ''}</div>
         <div class="xp-board">${boardRows || '<div class="xp-empty">Ranking vazio por enquanto.</div>'}${myRankBlock}</div>
       </div>
     </div>
 
     <div class="panel" style="margin-top:16px">
-      <div class="panel-t">📰 Atividade recente</div>
+      <div class="panel-t">Atividade recente</div>
       <div class="xp-activity-feed">${activityRows || '<div class="xp-empty">Ninguém desbloqueou nada ainda.</div>'}</div>
     </div>
     </div>`;
@@ -452,7 +454,7 @@ function xpTogglePanel() {
   const open = d.hasAttribute('hidden');   // estava fechado => abre
   if (open) d.removeAttribute('hidden'); else d.setAttribute('hidden', '');
   b.setAttribute('aria-expanded', open ? 'true' : 'false');
-  b.textContent = open ? '▴ Ocultar conquistas e ranking' : '🎖️ Ver conquistas, ranking e atividade ▾';
+  b.textContent = open ? 'Ocultar conquistas e ranking' : 'Ver conquistas, ranking e atividade';
   try { localStorage.setItem('xp_panel_open', open ? '1' : '0'); } catch (e) { /* ok */ }
 }
 window.xpTogglePanel = xpTogglePanel;
@@ -483,7 +485,7 @@ function xpShareAchievement(code) {
 function xpToast(msg) {
   const el = document.createElement('div');
   el.className = 'xp-toast';
-  el.textContent = msg;
+  el.textContent = String(msg || '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]\s?/gu, '').trim();
   document.body.appendChild(el);
   xpBurst(el);
   setTimeout(() => {
