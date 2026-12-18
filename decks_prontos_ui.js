@@ -1,4 +1,4 @@
-/* Decks prontos na página Decks (TESTE: só aparece com ?prontos=1).
+/* Decks prontos na página Decks.
  * Dados em decks_prontos.js (scripts/build_decks_prontos.js, fonte Limitless TCG).
  * Barra esquerda: recortes logo abaixo de "+ Novo deck". Clicar mostra a galeria no lugar do editor;
  * clicar num deck abre a lista, e "Montar no editor" carrega a lista como deck novo. */
@@ -6,8 +6,6 @@
   'use strict';
   var QS; try { QS = new URLSearchParams(location.search); } catch (e) { return; }
   var MKEY = 'mydeck-prontos-aberto';
-  // na pasta teste/ fica sempre ligado; na página principal só com ?prontos=1
-  if (QS.get('prontos') !== '1' && !/\/teste\//.test(location.pathname)) return;
 
   var D = null, cur = null, menuOpen = false, MIN = 30, VIEWS = [];
   function $(s) { return document.querySelector(s); }
@@ -38,7 +36,7 @@
     if (!el) return;
     if (!D) { el.innerHTML = '<h3 class="dk-side-h">Decks prontos</h3><p class="dk-comp">Carregando…</p>'; return; }
     var openM = cur || menuOpen;
-    var h = '<button type="button" class="dk-pr-tog" data-prtog aria-expanded="' + openM + '"><span class="dk-side-h">Decks prontos <span class="dk-pr-test">teste</span></span><span class="dk-pr-ar">' + (openM ? '▾' : '▸') + '</span></button><div class="dk-pr-menu"' + (openM ? '' : ' hidden') + '>', g = '';
+    var h = '<button type="button" class="dk-pr-tog" data-prtog aria-expanded="' + openM + '"><span class="dk-side-h">Decks prontos</span><span class="dk-pr-ar">' + (openM ? '▾' : '▸') + '</span></button><div class="dk-pr-menu"' + (openM ? '' : ' hidden') + '>', g = '';
     VIEWS.forEach(function (v) {
       if (v.g && v.g !== g) { g = v.g; h += '<span class="dk-pr-g">' + esc(g) + '</span>'; }
       h += '<button type="button" data-pr="' + v.id + '" class="' + (v.id === cur ? 'is-on' : '') + '">' + esc(v.t) + '<small>' + v.list.length + '</small></button>';
