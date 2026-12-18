@@ -423,3 +423,8 @@
 #perfil .pf-achg .pf-ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); column-gap: 24px; }
 #perfil .pf-achg .pf-ach li { border-top: 1px solid var(--n-border); }
 @media (max-width: 640px) { #perfil .pf-achg .pf-ach { grid-template-columns: 1fr; } }
+
+/* ══ 18/12/2026 — faixa do topo: cor fixa, de ponta a ponta (vira a borda de baixo do topo) ══ */
+#pg-app > .stripe { display: none; }
+#pg-app > header { border-bottom: 2px solid var(--accent); }
+@media (min-width: 901px) { :root { --topbar-h: 106px; } }
