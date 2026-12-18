@@ -30,28 +30,49 @@ const STAFF_AREAS = [
   { key: 'moderacao', label: 'Moderação', hint: 'banir e desbanir contas na lista de Usuários (não vale para a equipe)' }
 ];
 
+// 18/12/2026: ao recarregar a página o cargo vem do banco (assíncrono). Antes os indicadores eram zerados a cada
+// chamada e, se a sessão voltava antes deste arquivo, a aba Admin nunca era mostrada de novo. Agora: só zera quando
+// a conta muda, marca __staffLoading enquanto consulta (ninguém é tirado da aba Admin nesse meio-tempo) e sempre
+// reaplica a tela no fim (applyStaffUi). Quem decide de verdade continua sendo o banco em cada ação.
+let __staffUid = null, __staffPromise = null;
 async function loadMyStaffAccess() {
-  window.__isStaffMember = false;
-  window.__staffPerms = [];
-  window.__isSiteAdmin = false;
-  if (!uid()) return;
-  if (typeof ADMIN_UIDS !== 'undefined' && ADMIN_UIDS.indexOf(uid()) !== -1) return; // dono: sempre admin
-  try {
-    // 18/12/2026: cargo de Admin dado pelo painel (tabela site_admins)
-    const r = await sbClient.rpc('am_i_site_admin');
-    if (!r.error && r.data === true) { window.__isSiteAdmin = true; return; }
-  } catch (e) { console.error('[staff_access] am_i_site_admin', e); }
-  try {
-    const { data, error } = await sbClient.rpc('get_my_staff_access');
-    if (error) { console.error('[staff_access] get_my_staff_access', error); return; }
-    if (data && data.is_staff) {
-      window.__isStaffMember = true;
-      window.__staffPerms = data.permissions || [];
-    }
-  } catch (e) {
-    console.error('[staff_access] get_my_staff_access', e);
+  const me = uid();
+  if (me !== __staffUid) {
+    window.__isStaffMember = false; window.__staffPerms = []; window.__isSiteAdmin = false;
+    __staffUid = me; __staffPromise = null;
   }
+  if (!me) { window.__staffLoading = false; return; }
+  if (typeof ADMIN_UIDS !== 'undefined' && ADMIN_UIDS.indexOf(me) !== -1) { window.__staffLoading = false; return; } // dono: sempre admin
+  if (__staffPromise) return __staffPromise;
+  window.__staffLoading = true;
+  __staffPromise = (async function () {
+    let admin = false, staff = false, perms = [];
+    try {
+      const r = await sbClient.rpc('am_i_site_admin');
+      if (!r.error && r.data === true) admin = true;
+    } catch (e) { console.error('[staff_access] am_i_site_admin', e); }
+    if (!admin) {
+      try {
+        const { data, error } = await sbClient.rpc('get_my_staff_access');
+        if (error) console.error('[staff_access] get_my_staff_access', error);
+        else if (data && data.is_staff) { staff = true; perms = data.permissions || []; }
+      } catch (e) { console.error('[staff_access] get_my_staff_access', e); }
+    }
+    if (uid() === me) { window.__isSiteAdmin = admin; window.__isStaffMember = staff; window.__staffPerms = perms; }
+  })();
+  try { await __staffPromise; } finally { window.__staffLoading = false; setTimeout(function () { __staffPromise = null; }, 30000); }
 }
+
+// Mostra/esconde a aba Admin e, se a página foi recarregada em #admin, volta para ela.
+function applyStaffUi() {
+  if (typeof updateAdminTabVisibility === 'function') updateAdminTabVisibility();
+  if (typeof isAdmin !== 'function' || !isAdmin()) return;
+  const pane = document.getElementById('admin');
+  const wantsAdmin = (location.hash || '').replace(/^#/, '').split('/')[0] === 'admin';
+  if (pane && pane.classList.contains('active')) { if (typeof renderAdminTab === 'function') renderAdminTab(); }
+  else if (wantsAdmin && typeof goToTab === 'function') goToTab('admin');
+}
+window.applyStaffUi = applyStaffUi;
 
 // hasPerm('lojas') → true pro Eduardo sempre, ou pra quem tem essa área
 // marcada em staff_access.permissions. Use isso (em vez de isAdminEditor
@@ -263,13 +284,10 @@ window.removeStaffMember = removeStaffMember;
     const original = window._updateUserChip;
     window._updateUserChip = function (user) {
       original(user);
-      loadMyStaffAccess().then(function () {
-        if (typeof updateAdminTabVisibility === 'function') updateAdminTabVisibility();
-        const pane = document.getElementById('admin');
-        if (pane && pane.classList.contains('active') && typeof renderAdminTab === 'function') renderAdminTab();
-      });
+      loadMyStaffAccess().then(applyStaffUi, applyStaffUi);
     };
-    if (currentUser) loadMyStaffAccess();
+    // a sessão pode ter voltado antes deste arquivo carregar: consulta e aplica a tela do mesmo jeito
+    if (currentUser) loadMyStaffAccess().then(applyStaffUi, applyStaffUi);
   }
   tryHook();
 })();

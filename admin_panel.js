@@ -36,7 +36,8 @@ function updateAdminTabVisibility() {
   // do menu mobile novo (.msheet).
   const sheetBtn = document.getElementById('msheet-tab-admin');
   if (sheetBtn) sheetBtn.style.display = show ? '' : 'none';
-  if (!show) {
+  if (!show && !window.__staffLoading) {
+    // (18/12/2026: enquanto o cargo ainda está sendo consultado, ninguém é tirado da aba)
     // Se por algum motivo a aba Admin estava ativa (ex: sessão expirou/
     // trocou de conta) e o usuário deixou de ser admin, volta pro Dashboard
     // em vez de deixar uma aba vazia e inacessível ativa.
