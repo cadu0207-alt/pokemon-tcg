@@ -245,7 +245,6 @@ body:has(#inicio.pane.active) .feedback-send-btn, body:has(#dash.pane.active) .f
   #pg-app header { padding: 10px 12px 10px; align-items: center; gap: 6px 8px; }
   #pg-app header .hdr-logo-block { gap: 8px; }
   #pg-app header .hdr-logo-img { height: 30px; width: auto; }
-  #pg-app header .back-btn { width: 36px; height: 36px; }
   /* sino e conta na mesma linha da logo, à esquerda dos dois botões fixos do canto */
   #pg-app header .hstatus { flex-basis: auto; flex-wrap: nowrap; margin-left: auto; margin-right: 84px; gap: 6px; }
   #pg-app header #notif-wrap { margin-left: 0 !important; }
@@ -285,8 +284,6 @@ body:has(#inicio.pane.active) .feedback-send-btn, body:has(#dash.pane.active) .f
 }
 @media (max-width: 400px) {
   #pg-app header #user-display-name { display: none; }
-  /* a barra de baixo já tem "Início": o botão de casa do topo sai nas telas estreitas */
-  #pg-app header .back-btn { display: none; }
   #pg-app header .hdr-logo-img { height: 26px; }
   #pg-app header .hstatus { margin-right: 92px; }
 }
