@@ -4832,7 +4832,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
     }
 
     var seen = {};
-    var options = [{ value: '', label: '— origem (sem origem) —' }];
+    var options = [{ value: '', label: 'Sem origem' }];
 
     function addOpt(val, lbl) {
       if (val == null || val === '' || seen[val]) return;
@@ -4860,17 +4860,31 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
     var menuHtml = options.map(function (o) {
       var isSel = o.value === activeOpt.value;
       return '<li class="origem-opcao' + (isSel ? ' is-selected' : '') + '" role="option" aria-selected="' + isSel + '" data-value="' + esc(o.value) + '"' + (extraAttrs || '') + '>' + esc(o.label) + '</li>';
-    }).join('');
+    }).join('') +
+      // 18/12/2026: origem escrita à mão
+      '<li class="origem-opcao origem-escrever" role="option" aria-selected="false" data-origem-write="1"' + (extraAttrs || '') + '>Escrever outra origem…</li>';
+    var isPreset = ['', 'Troca', 'Presente', 'Avulso'].indexOf(curOrig) >= 0 || (function () { try { return (purchases || []).some(function (p) { return p.product === curOrig; }); } catch (e) { return false; } })();
 
     return '<div class="fn-orig" style="margin-top:8px">' +
       '<div class="origem-control" data-origem-select>' +
       '<button type="button" class="origem-trigger" aria-haspopup="listbox" aria-expanded="false"' + (extraAttrs || '') + '>' +
-      '<span class="origem-valor">' + esc(activeOpt.label) + '</span>' +
+      '<span class="origem-valor' + (curOrig ? '' : ' is-empty') + '">' + esc(curOrig ? activeOpt.label : 'Origem') + '</span>' +
       '<span class="origem-chevron" aria-hidden="true">⌄</span>' +
       '</button>' +
       '<ul class="origem-menu" role="listbox" hidden>' + menuHtml + '</ul>' +
+      '<div class="origem-write" hidden><input type="text" maxlength="60" placeholder="Escreva a origem (ex.: feira, sorteio, loja X)" value="' + esc(isPreset ? '' : curOrig) + '" data-origem-input="1"' + (extraAttrs || '') + ' aria-label="Escrever a origem desta cópia">' +
+        '<button type="button" data-origem-ok="1"' + (extraAttrs || '') + '>Salvar</button></div>' +
       '</div>' +
       '</div>';
+  }
+  function cleanOrigin(v) {
+    var t = String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+    return t.replace(/^(cond|lot|grade|var):/i, '$1 ');
+  }
+  function saveWrittenOrigin(inp) {
+    if (!inp) return;
+    var v = cleanOrigin(inp.value);
+    applyOriginValue(inp.dataset, v);
   }
 
   function verBlocks(id, c) {
@@ -6794,6 +6808,25 @@ function openBlocks() {
       // 1. Tratamento do dropdown customizado de origem
       var origTrigger = e.target.closest ? e.target.closest('.origem-trigger') : null;
       var origOpcao = e.target.closest ? e.target.closest('.origem-opcao') : null;
+      var origWrite = e.target.closest ? e.target.closest('[data-origem-write]') : null;
+      var origOk = e.target.closest ? e.target.closest('[data-origem-ok]') : null;
+
+      if (origWrite) {
+        e.preventDefault(); e.stopPropagation();
+        var boxW = origWrite.closest('.origem-control');
+        closeAllOriginMenus();
+        if (boxW) {
+          var tr = boxW.querySelector('.origem-trigger'), wr = boxW.querySelector('.origem-write');
+          if (tr) tr.hidden = true;
+          if (wr) { wr.hidden = false; var inW = wr.querySelector('input'); if (inW) { inW.focus(); inW.select(); } }
+        }
+        return;
+      }
+      if (origOk) {
+        e.preventDefault(); e.stopPropagation();
+        saveWrittenOrigin(origOk.parentElement.querySelector('input[data-origem-input]'));
+        return;
+      }
 
       if (origTrigger) {
         e.preventDefault();
@@ -7151,6 +7184,15 @@ function openBlocks() {
       else if (t.dataset.close != null) closeSheet();
       else if (t.dataset.bnav != null) { var step = innerWidth >= 700 ? 2 : 1; st.bpage = Math.max(0, st.bpage + Number(t.dataset.bnav) * step); renderBody(); }
       else if (t.dataset.pocket != null) { st.pocket = t.dataset.pocket; LS.set('pocket', st.pocket); st.bpage = 0; renderBody(); }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!e.target || !e.target.matches || !e.target.matches('input[data-origem-input]')) return;
+      if (e.key === 'Enter') { e.preventDefault(); saveWrittenOrigin(e.target); }
+      else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        var box = e.target.closest('.origem-control');
+        if (box) { box.querySelector('.origem-write').hidden = true; var tr = box.querySelector('.origem-trigger'); if (tr) { tr.hidden = false; tr.focus(); } }
+      }
     });
     // 18/12/2026: sugestões de "Outra variação" (Assinada, Alterada…)
     document.addEventListener('click', function (e) {
