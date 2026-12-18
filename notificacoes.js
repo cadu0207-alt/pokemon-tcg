@@ -194,8 +194,14 @@ function notifRoute(n){
     return;
   }
   if(d.news_id){
-    if(typeof goToTab==='function')goToTab('inicio');
-    if(typeof openInicioArticle==='function')setTimeout(()=>openInicioArticle(d.news_id),250);
+    const openNews=()=>{
+      if(typeof goToTab==='function')goToTab('inicio');
+      if(typeof openInicioArticle==='function')setTimeout(()=>openInicioArticle(d.news_id),250);
+    };
+    // 18/12/2026: notícia nova pode depender de código novo (ex.: cartas na matéria) — com deploy novo,
+    // recarrega já abrindo a notícia (atualizacao.js); senão abre direto.
+    if(typeof mdUpdateNavigate==='function'){mdUpdateNavigate(location.pathname+'?noticia='+encodeURIComponent(d.news_id)).then(took=>{if(!took)openNews();});return;}
+    openNews();
     return;
   }
   if(d.event_id){   // evento de aparição do minigame: leva pra Início, onde fica o banner
@@ -550,6 +556,11 @@ if('serviceWorker' in navigator){
     const d=e.data;
     if(!d||d.type!=='notif-click')return;
     if(d.notificationId)notifMarkReadById(d.notificationId);
+    // 18/12/2026: app parado em segundo plano numa versão velha — se teve deploy, recarrega indo pro destino do aviso
+    if(d.auctionId&&d.url&&typeof mdUpdateNavigate==='function'){
+      mdUpdateNavigate(d.url).then(took=>{if(took)return;if(typeof aucPendingOpenId!=='undefined')aucPendingOpenId=d.auctionId;if(typeof goToTab==='function')goToTab('leilao');});
+      return;
+    }
     const clicked=d.notificationId?notifItems.find(x=>x.id===d.notificationId):null;
     if(clicked&&!d.auctionId){notifRoute(clicked);return;}
     if(d.auctionId){
