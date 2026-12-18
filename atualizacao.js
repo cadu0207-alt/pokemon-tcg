@@ -39,6 +39,9 @@
       if (['text', 'search', 'number', 'email', 'tel', 'url', 'textarea'].indexOf(t) < 0) continue;
       if (el.value && el.value !== el.defaultValue) return true;
     }
+    // editor de texto formatado (Admin → Conteúdo da Início)
+    var eds = document.querySelectorAll('[contenteditable="true"]');
+    for (var j = 0; j < eds.length; j++) if ((eds[j].textContent || '').trim() || eds[j].querySelector('img,table')) return true;
     return false;
   }
 

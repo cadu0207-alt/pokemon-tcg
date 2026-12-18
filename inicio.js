@@ -441,7 +441,7 @@ async function loadInicioFeed() {
 
   try {
     const [newsRes, videoRes, linkRes, artRes] = await Promise.all([
-      sbClient.from('pokemon_news').select('id,title,subtitle,body,media_type,media_url,author_uid,published_at').order('published_at', { ascending: false }).limit(30),
+      sbClient.from('pokemon_news').select('id,title,subtitle,body,body_html,media_type,media_url,author_uid,published_at').order('published_at', { ascending: false }).limit(30),
       sbClient.from('community_videos').select('id,platform,video_url,title,handle,created_at').order('created_at', { ascending: false }).limit(15),
       sbClient.from('community_links').select('id,title,url,category,icon,created_at').order('created_at', { ascending: false }).limit(15),
       sbClient.from('magazine_articles').select('id,title,subtitle,tag,is_featured,published_at').order('published_at', { ascending: false }).limit(15)
@@ -702,7 +702,7 @@ async function inicioRefreshNewsCommentCount(newsId) {
 async function openInicioArticle(newsId) {
   let n = INICIO_NEWS_CACHE[newsId];
   if (!n) {
-    const { data } = await sbClient.from('pokemon_news').select('id,title,subtitle,body,media_type,media_url,author_uid,published_at').eq('id', newsId).limit(1);
+    const { data } = await sbClient.from('pokemon_news').select('id,title,subtitle,body,body_html,media_type,media_url,author_uid,published_at').eq('id', newsId).limit(1);
     n = data && data[0];
   }
   const modal = document.getElementById('inicio-article-modal');
@@ -725,7 +725,8 @@ async function openInicioArticle(newsId) {
       '<h2 class="inicio-article-full-title">' + inicioEsc(inicioClean(n.title) || 'Notícia') + '</h2>' +
       (n.subtitle ? '<div class="inicio-article-full-sub">' + inicioEsc(n.subtitle) + '</div>' : '') +
       (mediaBlock ? '<div class="inicio-article-media-wrap">' + mediaBlock + '</div>' : '') +
-      '<div class="inicio-article-full-body">' + inicioRichBody(n.body) + '</div>' +
+      // 18/12/2026: texto formatado (editor do Admin) passa pela limpeza do rich_text.js; os antigos seguem como antes
+      '<div class="inicio-article-full-body' + (n.body_html ? ' is-html' : '') + '">' + (n.body_html && typeof mdSanitizeHtml === 'function' ? mdSanitizeHtml(n.body_html) : inicioRichBody(n.body)) + '</div>' +
       '<div class="inicio-comments-section">' +
         '<div class="inicio-comments-heading">' + inicioIco('message', 16) + ' Comentários</div>' +
         '<div class="inicio-comments" id="inicio-comments-' + n.id + '"></div>' +
