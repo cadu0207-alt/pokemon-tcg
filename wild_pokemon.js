@@ -229,11 +229,41 @@
     {d:151,s:"mew",n:"Mew",r:"ultra_rara"}
   ];
 
+
+  // 18/12/2026: ícones do jogo em SVG (sem emojis), na cor do texto — acompanham o tema do site.
+  const WP_ICO = {
+    bag: '<path d="M6 8h12l-1 12H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+    alert: '<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+    check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/>',
+    sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+    wind: '<path d="M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>',
+    save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2"/><path d="M17 21v-8H7v8M7 3v5h8"/>',
+    gem: '<path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/>',
+    swords: '<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4M7 17l-3 3M3 19l2 2"/>',
+    soundOn: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+    soundOff: '<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>',
+    power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>',
+    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    paw: '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.05Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/>',
+    x: '<path d="M18 6 6 18M6 6l12 12"/>',
+    back: '<path d="m15 18-6-6 6-6"/>',
+    down: '<path d="M12 5v14M19 12l-7 7-7-7"/>'
+  };
+  function wpIco(name, size) {
+    const z = size || 16;
+    return `<svg class="wp-ico" viewBox="0 0 24 24" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${WP_ICO[name] || WP_ICO.check}</svg>`;
+  }
+
   const WP_RARITY_META = {
-    comum:      { label: 'Comum',      color: '#9aa0c0', glow: 'none' },
-    rara:       { label: 'Rara',       color: '#06d6a0', glow: '0 0 14px #06d6a066' },
-    especial:   { label: 'Especial',   color: '#4cc9f0', glow: '0 0 18px #4cc9f088' },
-    ultra_rara: { label: 'Ultra-rara', color: '#ffd166', glow: '0 0 24px #ffd166aa' },
+    comum:      { label: 'Comum',      color: 'var(--wp-r-comum)', glow: 'none' },
+    rara:       { label: 'Rara',       color: 'var(--wp-r-rara)', glow: '0 0 14px #06d6a066' },
+    especial:   { label: 'Especial',   color: 'var(--wp-r-especial)', glow: '0 0 18px #4cc9f088' },
+    ultra_rara: { label: 'Ultra-rara', color: 'var(--wp-r-ultra)', glow: '0 0 24px #ffd166aa' },
   };
 
   // ── Pokébolas: tiers + chance de captura por raridade ─────────
@@ -458,7 +488,7 @@
       localStorage.removeItem(WP_STORAGE_GUEST); // respondeu (aceitou ou recusou): não pergunta mais
       if (data.ok && data.imported > 0) {
         const fora = pending.total > data.imported ? ' Só vão os comuns, até 10.' : '';
-        wpToastRaw('🎒', `${data.imported} Pokémon que você pegou sem conta ${data.imported === 1 ? 'foi' : 'foram'} pra sua conta.${fora}`, true);
+        wpToastRaw('bag', `${data.imported} Pokémon que você pegou sem conta ${data.imported === 1 ? 'foi' : 'foram'} pra sua conta.${fora}`, true);
       }
     } catch (e) { console.warn('[wp] importação do visitante — falha de conexão:', e); }
   }
@@ -510,7 +540,7 @@
         // aparelho viu a conta, avisa. (Só compara quando este aparelho já tinha sincronizado essa conta antes.)
         if (wasSynced) {
           const gains = WP_BALL_ORDER.map(t => [t, (wpBalls[t] || 0) - (prevBalls[t] || 0)]).filter(x => x[1] > 0);
-          if (gains.length) wpToastRaw('🎁', `Bolas novas na sua conta: ${gains.map(([t, n]) => `+${n} ${WP_BALL_META[t].label}`).join(', ')}`, true);
+          if (gains.length) wpToastRaw('gift', `Bolas novas na sua conta: ${gains.map(([t, n]) => `+${n} ${WP_BALL_META[t].label}`).join(', ')}`, true);
         }
         wpSaveJSON(WP_STORAGE_SYNCED_FOR, wpUid());
       }
@@ -615,7 +645,7 @@
   async function wpSetLoadout(principalId, teamIds) {
     if (!wpHasClient() || !wpUid()) return false;
     const { data, error } = await sbClient.rpc('set_wild_loadout', { p_principal_id: principalId, p_team_ids: teamIds });
-    if (error) { wpToastRaw('⚠️', error.message, false); return false; }
+    if (error) { wpToastRaw('alert', error.message, false); return false; }
     wpLoadout.principal_id = data.principal_id;
     wpLoadout.team_ids = data.team_ids || [];
     wpUpdateArenaButton();
@@ -625,7 +655,7 @@
   function wpBlockedByMin(entryId) {
     const e = wpEntryById(entryId);
     if (e && wpBelowMin(e)) {
-      wpToastRaw('🎚️', `${esc(wpBackpackDisplayName(e))} tem média ${wpStatAvg(e)} — abaixo do seu mínimo de ${wpMinAvg()}, não entra no time.`, false);
+      wpToastRaw('sliders', `${esc(wpBackpackDisplayName(e))} tem média ${wpStatAvg(e)} — abaixo do seu mínimo de ${wpMinAvg()}, não entra no time.`, false);
       return true;
     }
     return false;
@@ -635,7 +665,7 @@
     if (wpLoadout.principal_id !== entryId && wpBlockedByMin(entryId)) return false;
     const next = wpLoadout.principal_id === entryId ? null : entryId;
     const ok = await wpSetLoadout(next, wpLoadout.team_ids);
-    if (ok) wpToastRaw('⭐', next ? 'Definido como Principal.' : 'Não é mais o Principal.', true);
+    if (ok) wpToastRaw('star', next ? 'Definido como Principal.' : 'Não é mais o Principal.', true);
     return ok;
   }
 
@@ -645,12 +675,12 @@
       return wpSetLoadout(wpLoadout.principal_id, cur.filter(id => id !== entryId));
     }
     if (cur.length >= 3) {
-      wpToastRaw('🛡️', 'Sua equipe já tem 3 — tire alguém antes de adicionar outro.', false);
+      wpToastRaw('shield', 'Sua equipe já tem 3 — tire alguém antes de adicionar outro.', false);
       return false;
     }
     if (wpBlockedByMin(entryId)) return false;
     const ok = await wpSetLoadout(wpLoadout.principal_id, [...cur, entryId]);
-    if (ok) wpToastRaw('🛡️', 'Adicionado à Equipe.', true);
+    if (ok) wpToastRaw('shield', 'Adicionado à Equipe.', true);
     return ok;
   }
 
@@ -691,6 +721,18 @@
   // ── CSS ──────────────────────────────────────────────────────
   const wpStyle = document.createElement('style');
   wpStyle.textContent = `
+    /* 18/12/2026: cores do jogo seguem as do site (tema claro e escuro). */
+    :root {
+      --wp-bg: var(--surface, #f1ecdf); --wp-s1: var(--surface2, #ebe5d6); --wp-s2: var(--surface3, #e3dccb);
+      --wp-tx: var(--text, #24211c); --wp-tx2: var(--text2, #4a453c); --wp-mu: var(--muted, #655f53);
+      --wp-bd: var(--border, #dcd3c1); --wp-bd2: var(--border2, #c9bea8);
+      --wp-acc: var(--accent, #e63946); --wp-gold: var(--gold, #c8960a); --wp-ok: var(--teal, #06a37f); --wp-blue: var(--blue, #0e7898);
+      --wp-r-comum: var(--muted, #655f53); --wp-r-rara: var(--teal, #06a37f); --wp-r-especial: var(--blue, #0e7898); --wp-r-ultra: var(--gold, #c8960a);
+      --wp-shadow: 0 1px 2px rgba(40,34,24,.06), 0 8px 24px rgba(40,34,24,.14);
+      --wp-backdrop: rgba(36,33,28,.45);
+    }
+    [data-theme="dark"] { --wp-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.45); --wp-backdrop: rgba(0,0,0,.7); }
+
     .wp-spawn {
       position: fixed;
       z-index: 9998;
@@ -702,21 +744,21 @@
     }
     .wp-spawn img { position: relative; z-index: 2; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
     .wp-aura { position: absolute; inset: -20px; border-radius: 50%; pointer-events: none; z-index: 0; filter: blur(7px); }
-    .wp-aura-rara { background: radial-gradient(circle, #06d6a077 0%, transparent 68%); animation: wpAuraPulse 2.4s ease-in-out infinite; }
-    .wp-aura-especial { background: radial-gradient(circle, #4cc9f099 0%, transparent 68%); animation: wpAuraPulse 1.9s ease-in-out infinite; }
-    .wp-aura-ultra_rara { background: radial-gradient(circle, #ffd166cc 0%, transparent 68%); animation: wpAuraPulse 1.1s ease-in-out infinite; }
+    .wp-aura-rara { background: radial-gradient(circle, color-mix(in srgb, var(--wp-ok) 47%, transparent) 0%, transparent 68%); animation: wpAuraPulse 2.4s ease-in-out infinite; }
+    .wp-aura-especial { background: radial-gradient(circle, color-mix(in srgb, var(--wp-blue) 60%, transparent) 0%, transparent 68%); animation: wpAuraPulse 1.9s ease-in-out infinite; }
+    .wp-aura-ultra_rara { background: radial-gradient(circle, color-mix(in srgb, var(--wp-gold) 80%, transparent) 0%, transparent 68%); animation: wpAuraPulse 1.1s ease-in-out infinite; }
     @keyframes wpAuraPulse {
       0%, 100% { transform: scale(.82); opacity: .45; }
       50%      { transform: scale(1.18); opacity: .9; }
     }
     .wp-ring { position: absolute; inset: -11px; border-radius: 50%; pointer-events: none; z-index: 1; border: 2px solid transparent; }
-    .wp-ring-especial { border-top-color: #4cc9f0; border-right-color: #4cc9f055; animation: wpRingSpin 3s linear infinite; }
-    .wp-ring-ultra_rara { border-top-color: #ffd166; border-right-color: #ffd16688; border-bottom-color: #ffd16633; animation: wpRingSpin 1.5s linear infinite; }
+    .wp-ring-especial { border-top-color: var(--wp-blue); border-right-color: color-mix(in srgb, var(--wp-blue) 33%, transparent); animation: wpRingSpin 3s linear infinite; }
+    .wp-ring-ultra_rara { border-top-color: var(--wp-gold); border-right-color: color-mix(in srgb, var(--wp-gold) 53%, transparent); border-bottom-color: color-mix(in srgb, var(--wp-gold) 20%, transparent); animation: wpRingSpin 1.5s linear infinite; }
     @keyframes wpRingSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     .wp-sparkles { position: absolute; inset: -14px; pointer-events: none; z-index: 1; }
     .wp-sparkles span {
       position: absolute; width: 4px; height: 4px; border-radius: 50%;
-      background: #fff8d6; box-shadow: 0 0 7px 2px #ffd166cc;
+      background: #fff8d6; box-shadow: 0 0 7px 2px color-mix(in srgb, var(--wp-gold) 80%, transparent);
       animation: wpTwinkle 1.3s ease-in-out infinite;
     }
     @keyframes wpTwinkle {
@@ -768,20 +810,20 @@
     .wp-glow { position: absolute; inset: -6px; border-radius: 50%; pointer-events: none; }
     .wp-ballpicker {
       position: fixed; z-index: 9999;
-      background: linear-gradient(135deg, #1e1e1e, #262626);
-      border: 1px solid #5a5a5a55; border-radius: 14px;
+      background: var(--wp-s1);
+      border: 1px solid var(--wp-bd); border-radius: 14px;
       padding: 10px; display: flex; gap: 8px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.55);
+      box-shadow: var(--wp-shadow);
     }
     .wp-ball-btn {
       display: flex; flex-direction: column; align-items: center; gap: 2px;
-      background: #141414; border: 1px solid #ffffff14; border-radius: 10px;
-      padding: 8px 10px; cursor: pointer; color: #f2f2f2;
+      background: var(--wp-bg); border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); border-radius: 10px;
+      padding: 8px 10px; cursor: pointer; color: var(--wp-tx);
       font-family: 'DM Sans', sans-serif; font-size: 11px;
       transition: border-color .15s, transform .15s;
     }
-    .wp-ball-btn:hover:not(.wp-ball-disabled) { border-color: #ffd166aa; transform: translateY(-2px); }
-    .wp-ball-btn .wp-ball-qty { font-family: 'Space Mono', monospace; color: #9aa0c0; }
+    .wp-ball-btn:hover:not(.wp-ball-disabled) { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); transform: translateY(-2px); }
+    .wp-ball-btn .wp-ball-qty { font-family: 'DM Sans', system-ui, sans-serif; color: var(--wp-mu); }
     .wp-ball-disabled { opacity: .3; cursor: not-allowed; }
     .wp-ball-icon { object-fit: contain; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
     .wp-badge .wp-ball-icon { vertical-align: -3px; }
@@ -797,29 +839,29 @@
     }
     .wp-toast {
       position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%) translateY(20px);
-      background: linear-gradient(135deg, #1e1e1e, #262626);
-      border: 1px solid #ffd16655;
-      color: #f2f2f2;
+      background: var(--wp-s1);
+      border: 1px solid color-mix(in srgb, var(--wp-gold) 33%, transparent);
+      color: var(--wp-tx);
       padding: 12px 20px;
       border-radius: 12px;
       font-family: 'DM Sans', sans-serif;
       font-size: 14px;
       z-index: 10000;
       display: flex; align-items: center; gap: 10px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.5);
+      box-shadow: var(--wp-shadow);
       opacity: 0;
       transition: opacity .35s ease, transform .35s ease;
       max-width: 88vw;
     }
     .wp-toast.wp-show { opacity: 1; transform: translateX(-50%) translateY(0); }
     .wp-toast img { width: 34px; height: 34px; object-fit: contain; }
-    .wp-toast b { font-family: 'Bebas Neue', sans-serif; letter-spacing: .5px; }
-    .wp-toast.wp-fail { border-color: #e6394666; }
-    .wp-toast.wp-fail b { color: #e63946; }
+    .wp-toast b { font-family: 'Fraunces', Georgia, serif; letter-spacing: .5px; }
+    .wp-toast.wp-fail { border-color: color-mix(in srgb, var(--wp-acc) 40%, transparent); }
+    .wp-toast.wp-fail b { color: var(--wp-acc); }
     .wp-toast-avg {
       display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px;
-      background: #ffd16622; border: 1px solid #ffd16666; color: #ffd166;
-      font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; white-space: nowrap;
+      background: color-mix(in srgb, var(--wp-gold) 13%, transparent); border: 1px solid color-mix(in srgb, var(--wp-gold) 40%, transparent); color: var(--wp-gold);
+      font-family: 'DM Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700; white-space: nowrap;
     }
     /* 17/12/2026 (pedido do Eduardo): os jogos ficam num balão fixo no canto inferior direito, com o
        símbolo de videogame; ele abre um menu com o contador, o Batalhar e o ligar/desligar. */
@@ -827,13 +869,13 @@
       position: fixed; right: 18px; bottom: 18px; z-index: 9998;
       width: 52px; height: 52px; border-radius: 50%; padding: 0;
       display: grid; place-items: center; cursor: pointer;
-      background: #1e1e1e; color: #f2f2f2; border: 1px solid #5a5a5a66;
-      box-shadow: 0 6px 18px rgba(0,0,0,.45); transition: border-color .15s, transform .15s, opacity .15s;
+      background: var(--wp-s1); color: var(--wp-tx); border: 1px solid var(--wp-bd);
+      box-shadow: var(--wp-shadow); transition: border-color .15s, transform .15s, opacity .15s;
     }
-    .wp-launcher:hover, .wp-launcher.wp-open { border-color: #ffd166; transform: translateY(-2px); }
+    .wp-launcher:hover, .wp-launcher.wp-open { border-color: var(--wp-gold); transform: translateY(-2px); }
     .wp-launcher.wp-off { opacity: .6; }
     .wp-launcher svg { width: 26px; height: 26px; }
-    .wp-launcher .wp-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: #e63946; border: 2px solid #1e1e1e; }
+    .wp-launcher .wp-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--wp-acc); border: 2px solid var(--wp-s1); }
     .wp-panel {
       position: fixed; right: 18px; bottom: 80px; z-index: 9998;
       display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
@@ -848,13 +890,13 @@
     body:has(.ov.open) .wp-launcher, body:has(.ov.open) .wp-panel { display: none !important; }
     .wp-badge {
       position: fixed; left: 14px; bottom: 14px; z-index: 9997;
-      background: #1e1e1e; border: 1px solid #5a5a5a55;
-      color: #f2f2f2; font-family: 'Space Mono', monospace; font-size: 12.5px;
+      background: var(--wp-s1); border: 1px solid var(--wp-bd);
+      color: var(--wp-tx); font-family: 'DM Sans', system-ui, sans-serif; font-size: 12.5px;
       padding: 8px 12px; border-radius: 999px;
       display: flex; align-items: center; gap: 10px;
-      cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4);
+      cursor: pointer; box-shadow: var(--wp-shadow);
     }
-    .wp-badge:hover { border-color: #ffd166aa; }
+    .wp-badge:hover { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); }
     .wp-badge .wp-sound-btn, .wp-badge .wp-power-btn { cursor: pointer; opacity: .7; }
     .wp-badge .wp-sound-btn:hover, .wp-badge .wp-power-btn:hover { opacity: 1; }
     /* Minimizado (02/10/2026, pedido do Eduardo): badge e botão de Batalhar
@@ -868,17 +910,17 @@
       position: fixed; left: 0; bottom: 14px; z-index: 9997;
       width: 22px; height: 34px; border-radius: 0 10px 10px 0;
       display: flex; align-items: center; justify-content: center;
-      background: #1e1e1e; border: 1px solid #5a5a5a55; border-left: none;
+      background: var(--wp-s1); border: 1px solid var(--wp-bd); border-left: none;
       font-size: 13px; line-height: 1; cursor: pointer; opacity: .55;
       box-shadow: 2px 2px 8px rgba(0,0,0,.3); transition: opacity .15s, width .15s;
     }
     .wp-edge-tab:hover { opacity: 1; width: 28px; }
     .wp-panel .wp-edge-tab {
-      width: auto; height: auto; opacity: 1; border-left: 1px solid #5a5a5a55; border-radius: 999px;
-      padding: 8px 14px; color: #f2f2f2; font-family: 'Space Mono', monospace; font-size: 12.5px; gap: 6px;
-      box-shadow: 0 4px 14px rgba(0,0,0,.4);
+      width: auto; height: auto; opacity: 1; border-left: 1px solid var(--wp-bd); border-radius: 999px;
+      padding: 8px 14px; color: var(--wp-tx); font-family: 'DM Sans', system-ui, sans-serif; font-size: 12.5px; gap: 6px;
+      box-shadow: var(--wp-shadow);
     }
-    .wp-panel .wp-edge-tab:hover { width: auto; border-color: #ffd166aa; }
+    .wp-panel .wp-edge-tab:hover { width: auto; border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); }
     /* 29/08/2026: sobe acima da .mnav (barra inferior fixa do menu mobile
        novo) — senão a bolinha ficava atrás/colada nela no celular. */
     @media (max-width: 900px) {
@@ -886,98 +928,98 @@
       .wp-edge-tab { bottom: calc(66px + env(safe-area-inset-bottom, 0px)); }
     }
     .wp-modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 10001;
+      position: fixed; inset: 0; background: var(--wp-backdrop); z-index: 10001;
       display: flex; align-items: center; justify-content: center; padding: 24px;
     }
     .wp-modal {
-      background: #141414; border: 1px solid #5a5a5a44; border-radius: 16px;
+      background: var(--wp-bg); border: 1px solid var(--wp-bd); border-radius: 16px;
       max-width: 640px; width: 100%; max-height: 84vh; overflow-y: auto;
-      padding: 22px; font-family: 'DM Sans', sans-serif; color: #f2f2f2;
+      padding: 22px; font-family: 'DM Sans', sans-serif; color: var(--wp-tx);
     }
-    .wp-modal h3 { font-family: 'Bebas Neue', sans-serif; letter-spacing: .5px; font-size: 24px; margin: 0 0 4px; color: #ffd166; }
-    .wp-modal .wp-sub { color: #9aa0c0; font-size: 13px; margin-bottom: 14px; }
+    .wp-modal h3 { font-family: 'Fraunces', Georgia, serif; letter-spacing: .5px; font-size: 24px; margin: 0 0 4px; color: var(--wp-gold); }
+    .wp-modal .wp-sub { color: var(--wp-mu); font-size: 13px; margin-bottom: 14px; }
     .wp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     /* Cartão de apresentação e aba "Como jogar" (27/11/2026) — o cartão fica no meio da tela pra não cobrir os cantos
        onde o Pokémon aparece */
-    .wp-intro { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); z-index: 10000; width: min(330px, 86vw); background: linear-gradient(135deg, #1e1e1e, #262626); border: 1px solid #ffd16688; border-radius: 14px; padding: 14px 16px; color: #f2f2f2; font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.45; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
-    .wp-intro b { display: block; margin-bottom: 4px; color: #ffd166; }
+    .wp-intro { position: fixed; left: 50%; top: 32%; transform: translateX(-50%); z-index: 10000; width: min(330px, 86vw); background: var(--wp-s1); border: 1px solid color-mix(in srgb, var(--wp-gold) 53%, transparent); border-radius: 14px; padding: 14px 16px; color: var(--wp-tx); font-family: 'DM Sans', sans-serif; font-size: 14px; line-height: 1.45; box-shadow: var(--wp-shadow); }
+    .wp-intro b { display: block; margin-bottom: 4px; color: var(--wp-gold); }
     .wp-intro-actions { display: flex; gap: 8px; margin-top: 12px; }
-    .wp-help h4 { margin: 14px 0 6px; color: #ffd166; font-size: 14px; }
-    .wp-help ul { margin: 0; padding-left: 18px; color: #c9cee6; font-size: 13px; line-height: 1.55; }
-    .wp-help table { width: 100%; border-collapse: collapse; color: #f2f2f2; font-size: 12px; }
-    .wp-help th, .wp-help td { padding: 5px 4px; border-bottom: 1px solid #ffffff14; background: none; color: inherit; text-align: center; font-weight: 600; text-transform: none; letter-spacing: 0; }
+    .wp-help h4 { margin: 14px 0 6px; color: var(--wp-gold); font-size: 14px; }
+    .wp-help ul { margin: 0; padding-left: 18px; color: var(--wp-tx2); font-size: 13px; line-height: 1.55; }
+    .wp-help table { width: 100%; border-collapse: collapse; color: var(--wp-tx); font-size: 12px; }
+    .wp-help th, .wp-help td { padding: 5px 4px; border-bottom: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); background: none; color: inherit; text-align: center; font-weight: 600; text-transform: none; letter-spacing: 0; }
     .wp-help tbody th { text-align: left; white-space: nowrap; }
     .wp-help .wp-ball-icon { vertical-align: -4px; }
-    .wp-tab { background: #1e1e1e; border: 1px solid #ffffff14; border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px; color: #9aa0c0; }
-    .wp-tab.wp-tab-active { color: #ffd166; border-color: #ffd16655; }
-    .wp-inv-row { display: flex; align-items: center; gap: 12px; background: #1e1e1e; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
+    .wp-tab { background: var(--wp-s1); border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); border-radius: 8px; padding: 6px 14px; cursor: pointer; font-size: 13px; color: var(--wp-mu); }
+    .wp-tab.wp-tab-active { color: var(--wp-gold); border-color: color-mix(in srgb, var(--wp-gold) 33%, transparent); }
+    .wp-inv-row { display: flex; align-items: center; gap: 12px; background: var(--wp-s1); border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; }
     .wp-inv-row .wp-inv-label { flex: 1; font-size: 14px; }
-    .wp-inv-row .wp-inv-qty { font-family: 'Space Mono', monospace; font-size: 16px; color: #ffd166; }
+    .wp-inv-row .wp-inv-qty { font-family: 'DM Sans', system-ui, sans-serif; font-size: 16px; color: var(--wp-gold); }
     .wp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
-    .wp-cell { background: #1e1e1e; border-radius: 10px; padding: 8px; text-align: center; border: 1px solid #ffffff0d; }
+    .wp-cell { background: var(--wp-s1); border-radius: 10px; padding: 8px; text-align: center; border: 1px solid color-mix(in srgb, var(--wp-tx) 5%, transparent); }
     .wp-cell img { width: 48px; height: 48px; object-fit: contain; opacity: .25; filter: grayscale(1); }
     .wp-cell.wp-got img { opacity: 1; filter: none; }
-    .wp-cell .wp-n { font-size: 10px; margin-top: 4px; color: #9aa0c0; }
-    .wp-cell.wp-got .wp-n { color: #06d6a0; }
+    .wp-cell .wp-n { font-size: 10px; margin-top: 4px; color: var(--wp-mu); }
+    .wp-cell.wp-got .wp-n { color: var(--wp-ok); }
     .wp-cell .wp-r { font-size: 8.5px; text-transform: uppercase; letter-spacing: .5px; }
-    .wp-close { float: right; background: none; border: none; color: #9aa0c0; font-size: 20px; cursor: pointer; }
+    .wp-close { float: right; background: none; border: none; color: var(--wp-mu); font-size: 20px; cursor: pointer; }
 
     /* ── Mochila ──────────────────────────────────────────────── */
     .wp-bp-cell { cursor: pointer; position: relative; transition: transform .15s, border-color .15s; }
-    .wp-bp-cell:hover { transform: translateY(-2px); border-color: #ffd16655; }
+    .wp-bp-cell:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--wp-gold) 33%, transparent); }
     .wp-bp-cell img { opacity: 1; filter: none; }
-    .wp-bp-cell .wp-bp-nick { font-size: 10px; margin-top: 4px; color: #f2f2f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .wp-bp-cell.wp-bp-exceptional { border-color: #ffd166aa; box-shadow: 0 0 14px #ffd16655; }
+    .wp-bp-cell .wp-bp-nick { font-size: 10px; margin-top: 4px; color: var(--wp-tx); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .wp-bp-cell.wp-bp-exceptional { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--wp-gold) 33%, transparent); }
     .wp-bp-exceptional-tag { position: absolute; top: 2px; right: 4px; font-size: 12px; }
-    .wp-bp-empty { color: #9aa0c0; font-size: 13px; text-align: center; padding: 20px 10px; }
+    .wp-bp-empty { color: var(--wp-mu); font-size: 13px; text-align: center; padding: 20px 10px; }
     .wp-statbar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-    .wp-statbar-label { width: 68px; font-size: 12px; color: #9aa0c0; flex-shrink: 0; }
-    .wp-statbar-track { flex: 1; height: 8px; background: #262626; border-radius: 4px; overflow: hidden; }
-    .wp-statbar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, #06d6a0, #4cc9f0); }
-    .wp-statbar-val { width: 28px; text-align: right; font-family: 'Space Mono', monospace; font-size: 12px; color: #f2f2f2; }
+    .wp-statbar-label { width: 68px; font-size: 12px; color: var(--wp-mu); flex-shrink: 0; }
+    .wp-statbar-track { flex: 1; height: 8px; background: var(--wp-s2); border-radius: 4px; overflow: hidden; }
+    .wp-statbar-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--wp-ok), var(--wp-blue)); }
+    .wp-statbar-val { width: 28px; text-align: right; font-family: 'DM Sans', system-ui, sans-serif; font-size: 12px; color: var(--wp-tx); }
     .wp-bp-avg-card {
       display: flex; align-items: center; justify-content: space-between;
-      background: linear-gradient(135deg, #ffd16622, #4cc9f022);
-      border: 1px solid #ffd16655; border-radius: 10px;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--wp-gold) 13%, transparent), color-mix(in srgb, var(--wp-blue) 13%, transparent));
+      border: 1px solid color-mix(in srgb, var(--wp-gold) 33%, transparent); border-radius: 10px;
       padding: 10px 16px; margin-bottom: 14px;
     }
-    .wp-bp-avg-label { font-family: 'DM Sans', sans-serif; font-size: 13px; color: #f2f2f2; font-weight: 700; }
-    .wp-bp-avg-val { font-family: 'Bebas Neue', sans-serif; font-size: 30px; letter-spacing: 1px; color: #ffd166; }
+    .wp-bp-avg-label { font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--wp-tx); font-weight: 700; }
+    .wp-bp-avg-val { font-family: 'Fraunces', Georgia, serif; font-size: 30px; letter-spacing: 1px; color: var(--wp-gold); }
     .wp-bp-detail-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
     .wp-bp-detail-head img { width: 72px; height: 72px; object-fit: contain; }
     .wp-bp-nick-input {
-      background: #1e1e1e; border: 1px solid #5a5a5a55; border-radius: 8px; color: #f2f2f2;
+      background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 8px; color: var(--wp-tx);
       font-family: 'DM Sans', sans-serif; font-size: 14px; padding: 6px 10px; width: 100%; margin-top: 4px;
     }
-    .wp-bp-nick-input:focus { outline: none; border-color: #ffd16688; }
+    .wp-bp-nick-input:focus { outline: none; border-color: color-mix(in srgb, var(--wp-gold) 53%, transparent); }
     .wp-bp-actions { display: flex; gap: 8px; margin-top: 16px; }
     .wp-bp-btn {
       flex: 1; text-align: center; padding: 10px; border-radius: 10px; cursor: pointer;
-      font-family: 'DM Sans', sans-serif; font-size: 13px; border: 1px solid #ffffff14; background: #1e1e1e; color: #f2f2f2;
+      font-family: 'DM Sans', sans-serif; font-size: 13px; border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); background: var(--wp-s1); color: var(--wp-tx);
     }
-    .wp-bp-btn:hover { border-color: #ffffff33; }
-    .wp-bp-btn-danger { color: #e63946; }
-    .wp-bp-btn-danger.wp-bp-confirm { background: #e6394622; border-color: #e6394666; }
+    .wp-bp-btn:hover { border-color: color-mix(in srgb, var(--wp-tx) 20%, transparent); }
+    .wp-bp-btn-danger { color: var(--wp-acc); }
+    .wp-bp-btn-danger.wp-bp-confirm { background: color-mix(in srgb, var(--wp-acc) 13%, transparent); border-color: color-mix(in srgb, var(--wp-acc) 40%, transparent); }
     .wp-bp-btn-back { flex: 0 0 auto; padding: 10px 14px; }
     .wp-bp-full-banner {
-      background: #ffd16618; border: 1px solid #ffd16655; border-radius: 10px; padding: 10px 14px;
-      font-size: 13px; margin-bottom: 12px; color: #ffd166;
+      background: color-mix(in srgb, var(--wp-gold) 9%, transparent); border: 1px solid color-mix(in srgb, var(--wp-gold) 33%, transparent); border-radius: 10px; padding: 10px 14px;
+      font-size: 13px; margin-bottom: 12px; color: var(--wp-gold);
     }
     .wp-bp-tag-row { display: flex; gap: 6px; margin-top: 8px; }
-    .wp-cap-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 10px; border: 1px dashed #ffffff1f; border-radius: 10px; font-size: 12px; color: #9aa0c0; }
-    .wp-cap-lbl { font-weight: 700; color: #f2f2f2; }
-    .wp-cap-input { width: 64px; padding: 5px 8px; border-radius: 8px; border: 1px solid #ffffff22; background: #1e1e1e; color: #f2f2f2; font: inherit; }
+    .wp-cap-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; padding: 8px 10px; border: 1px dashed color-mix(in srgb, var(--wp-tx) 12%, transparent); border-radius: 10px; font-size: 12px; color: var(--wp-mu); }
+    .wp-cap-lbl { font-weight: 700; color: var(--wp-tx); }
+    .wp-cap-input { width: 64px; padding: 5px 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--wp-tx) 13%, transparent); background: var(--wp-s1); color: var(--wp-tx); font: inherit; }
     .wp-cap-bar .wp-bp-btn { padding: 6px 12px; }
     .wp-cap-note { flex: 1 1 180px; font-size: 11px; }
     /* Eventos de aparição (pacote D, 17/10/2026) */
-    .wp-ev-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 14px; border-radius: 12px; border: 1px solid #ffd16655; background: linear-gradient(135deg, #ffd16622, #e6394622); color: #f2f2f2; font-size: 13px; line-height: 1.4; }
+    .wp-ev-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wp-gold) 33%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--wp-gold) 13%, transparent), color-mix(in srgb, var(--wp-acc) 13%, transparent)); color: var(--wp-tx); font-size: 13px; line-height: 1.4; }
     .wp-ev-banner b { font-size: 14px; }
     .wp-ev-banner img { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
     .wp-ev-ic { font-size: 26px; flex: none; }
-    .wp-ev-sub { color: #c9cee6; font-size: 12px; margin-top: 2px; }
-    .wp-ev-live { border-color: #ffd166; box-shadow: 0 0 0 1px #ffd16633, 0 0 18px #ffd16633; }
-    .wp-ev-live .wp-ev-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #e63946; animation: wp-ev-pulse 1.2s ease-in-out infinite; }
-    .wp-ev-count { font-variant-numeric: tabular-nums; font-weight: 700; color: #ffd166; }
+    .wp-ev-sub { color: var(--wp-tx2); font-size: 12px; margin-top: 2px; }
+    .wp-ev-live { border-color: var(--wp-gold); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wp-gold) 20%, transparent), 0 0 18px color-mix(in srgb, var(--wp-gold) 20%, transparent); }
+    .wp-ev-live .wp-ev-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--wp-acc); animation: wp-ev-pulse 1.2s ease-in-out infinite; }
+    .wp-ev-count { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--wp-gold); }
     @keyframes wp-ev-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
     @media (prefers-reduced-motion: reduce) { .wp-ev-live .wp-ev-dot { animation: none; } }
     /* 27/11/2026: no tema claro o banner da Início saía com texto branco em fundo claro. A janela do jogo é sempre
@@ -986,51 +1028,133 @@
     [data-theme="light"] #inicio-wild-event-slot .wp-ev-sub { color: #3d4257; }
     [data-theme="light"] #inicio-wild-event-slot .wp-ev-count { color: #8a3b00; }
     .wp-ev-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 12px; }
-    .wp-ev-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #9aa0c0; }
-    .wp-ev-form select, .wp-ev-form input { padding: 7px 8px; border-radius: 8px; border: 1px solid #ffffff22; background: #1e1e1e; color: #f2f2f2; font: inherit; font-size: 13px; }
+    .wp-ev-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--wp-mu); }
+    .wp-ev-form select, .wp-ev-form input { padding: 7px 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--wp-tx) 13%, transparent); background: var(--wp-s1); color: var(--wp-tx); font: inherit; font-size: 13px; }
     .wp-ev-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    .wp-ev-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #ffffff14; border-radius: 10px; margin-bottom: 6px; font-size: 12px; color: #c9cee6; }
+    .wp-ev-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); border-radius: 10px; margin-bottom: 6px; font-size: 12px; color: var(--wp-tx2); }
     .wp-ev-row > span:first-child { flex: 1; }
     .wp-bp-cell.wp-bp-over { opacity: .5; filter: grayscale(.5); }
     .wp-bp-tag-btn {
       flex: 1; text-align: center; padding: 8px; border-radius: 10px; cursor: pointer; font-size: 12px;
-      border: 1px solid #ffffff14; background: #1e1e1e; color: #9aa0c0;
+      border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); background: var(--wp-s1); color: var(--wp-mu);
     }
-    .wp-bp-tag-btn.wp-bp-tag-active { border-color: #ffd166aa; color: #ffd166; background: #ffd16614; }
+    .wp-bp-tag-btn.wp-bp-tag-active { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); color: var(--wp-gold); background: color-mix(in srgb, var(--wp-gold) 8%, transparent); }
     .wp-bp-cell-tags { position: absolute; top: 2px; left: 4px; font-size: 11px; display: flex; gap: 2px; }
 
     /* ── Arena (batalhas) ─────────────────────────────────────── */
     .wp-arena-btn {
       position: fixed; left: 14px; bottom: 64px; z-index: 9997;
-      background: linear-gradient(135deg, #2a0f14, #1e1e1e); border: 1px solid #e6394666;
-      color: #f2f2f2; font-family: 'Space Mono', monospace; font-size: 12.5px;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--wp-acc) 12%, var(--wp-s1)), var(--wp-s1)); border: 1px solid color-mix(in srgb, var(--wp-acc) 40%, transparent);
+      color: var(--wp-tx); font-family: 'DM Sans', system-ui, sans-serif; font-size: 12.5px;
       padding: 8px 14px; border-radius: 999px; cursor: pointer;
-      box-shadow: 0 4px 14px rgba(0,0,0,.4); transition: border-color .15s, transform .15s;
+      box-shadow: var(--wp-shadow); transition: border-color .15s, transform .15s;
     }
-    .wp-arena-btn:hover { border-color: #e63946; transform: translateY(-2px); }
+    .wp-arena-btn:hover { border-color: var(--wp-acc); transform: translateY(-2px); }
     .wp-arena-btn.wp-arena-disabled { opacity: .55; }
     @media (max-width: 900px) {
       .wp-arena-btn { bottom: calc(116px + env(safe-area-inset-bottom, 0px)); }
     }
     .wp-battle-modal { max-width: 460px; }
-    .wp-battle-format { text-align: center; color: #9aa0c0; font-size: 12px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; }
+    .wp-battle-format { text-align: center; color: var(--wp-mu); font-size: 12px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; }
     .wp-battle-duel { margin-bottom: 22px; }
     .wp-battle-vs { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
     .wp-battle-side { flex: 1; text-align: center; }
     .wp-battle-side img { width: 56px; height: 56px; object-fit: contain; transition: transform .15s, filter .15s; }
     .wp-battle-side.wp-battle-hit img { transform: scale(.85); filter: brightness(1.6); }
-    .wp-battle-vs-label { font-family: 'Bebas Neue', sans-serif; color: #5a5a5a; font-size: 18px; }
-    .wp-battle-hpbar-track { height: 10px; background: #262626; border-radius: 5px; overflow: hidden; margin-top: 6px; }
-    .wp-battle-hpbar-fill { height: 100%; background: linear-gradient(90deg, #06d6a0, #4cc9f0); transition: width .35s ease; }
-    .wp-battle-hpbar-fill.wp-battle-low { background: linear-gradient(90deg, #e63946, #ffd166); }
-    .wp-battle-dmg { font-family: 'Space Mono', monospace; font-size: 12px; color: #e63946; height: 16px; margin-top: 2px; }
-    .wp-battle-dmg.wp-battle-crit { color: #ffd166; font-weight: 700; }
-    .wp-battle-duel-result { text-align: center; font-size: 12px; color: #9aa0c0; margin-top: 4px; }
-    .wp-battle-banner { text-align: center; padding: 16px; border-radius: 12px; margin-top: 6px; font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: .5px; }
-    .wp-battle-banner.wp-win { background: #06d6a022; border: 1px solid #06d6a066; color: #06d6a0; }
-    .wp-battle-banner.wp-lose { background: #e6394622; border: 1px solid #e6394666; color: #e63946; }
-    .wp-battle-record { text-align: center; font-size: 12px; color: #9aa0c0; margin-top: 6px; }
-  `;
+    .wp-battle-vs-label { font-family: 'Fraunces', Georgia, serif; color: var(--wp-mu); font-size: 18px; }
+    .wp-battle-hpbar-track { height: 10px; background: var(--wp-s2); border-radius: 5px; overflow: hidden; margin-top: 6px; }
+    .wp-battle-hpbar-fill { height: 100%; background: linear-gradient(90deg, var(--wp-ok), var(--wp-blue)); transition: width .35s ease; }
+    .wp-battle-hpbar-fill.wp-battle-low { background: linear-gradient(90deg, var(--wp-acc), var(--wp-gold)); }
+    .wp-battle-dmg { font-family: 'DM Sans', system-ui, sans-serif; font-size: 12px; color: var(--wp-acc); height: 16px; margin-top: 2px; }
+    .wp-battle-dmg.wp-battle-crit { color: var(--wp-gold); font-weight: 700; }
+    .wp-battle-duel-result { text-align: center; font-size: 12px; color: var(--wp-mu); margin-top: 4px; }
+    .wp-battle-banner { text-align: center; padding: 16px; border-radius: 12px; margin-top: 6px; font-family: 'Fraunces', Georgia, serif; font-size: 22px; letter-spacing: .5px; }
+    .wp-battle-banner.wp-win { background: color-mix(in srgb, var(--wp-ok) 13%, transparent); border: 1px solid color-mix(in srgb, var(--wp-ok) 40%, transparent); color: var(--wp-ok); }
+    .wp-battle-banner.wp-lose { background: color-mix(in srgb, var(--wp-acc) 13%, transparent); border: 1px solid color-mix(in srgb, var(--wp-acc) 40%, transparent); color: var(--wp-acc); }
+    .wp-battle-record { text-align: center; font-size: 12px; color: var(--wp-mu); margin-top: 6px; }
+  
+    /* ── Janela do jogo no estilo do site (18/12/2026) ── */
+    .wp-ico { flex: none; vertical-align: -3px; }
+    .wp-panel, .wp-panel:not([hidden]) { display: none !important; }
+    .wp-launcher { background: var(--wp-bg); color: var(--wp-tx); border: 1px solid var(--wp-bd); box-shadow: var(--wp-shadow); }
+    .wp-launcher:hover { border-color: var(--wp-acc); color: var(--wp-acc); }
+    .wp-launcher .wp-dot { border-color: var(--wp-bg); }
+    .wp-modal { position: relative; background: var(--wp-bg); border: 1px solid var(--wp-bd); box-shadow: var(--wp-shadow); padding: 24px; scrollbar-color: var(--wp-bd2) transparent; }
+    .wp-modal h3 { color: var(--wp-tx); font-weight: 700; font-size: 26px; letter-spacing: 0; line-height: 1.15; margin: 0 44px 6px 0; }
+    .wp-modal .wp-sub { color: var(--wp-mu); font-size: 13.5px; line-height: 1.45; }
+    .wp-close { position: absolute; top: 14px; right: 14px; float: none; width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; color: var(--wp-mu); border: 1px solid var(--wp-bd); background: var(--wp-s1); }
+    .wp-close:hover { color: var(--wp-acc); border-color: var(--wp-acc); }
+    .wp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 0 0 12px; }
+    .wp-stat { background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+    .wp-stat b { font: 700 22px 'Fraunces', Georgia, serif; color: var(--wp-tx); font-variant-numeric: tabular-nums; }
+    .wp-stat b small { font-size: 13px; color: var(--wp-mu); font-weight: 600; }
+    .wp-stat span { font-size: 12px; color: var(--wp-mu); }
+    .wp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+    .wp-act { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--wp-bd); background: var(--wp-s1); color: var(--wp-tx2); font: 600 13px 'DM Sans', system-ui, sans-serif; cursor: pointer; }
+    .wp-act:hover { border-color: var(--wp-acc); color: var(--wp-acc); }
+    .wp-act[hidden] { display: none; }
+    .wp-act.wp-act-main { background: var(--wp-acc); border-color: var(--wp-acc); color: #fff; font-weight: 700; }
+    .wp-act.wp-act-main:hover { filter: brightness(1.07); color: #fff; }
+    .wp-act.wp-act-main.wp-act-off { background: transparent; color: var(--wp-acc); }
+    .wp-act.wp-act-on { color: var(--wp-ok); border-color: color-mix(in srgb, var(--wp-ok) 45%, var(--wp-bd)); }
+    .ws-open { display: flex !important; align-items: center; justify-content: center; gap: 8px; background: var(--wp-s1) !important; border: 1px solid var(--wp-bd) !important; color: var(--wp-tx) !important; }
+    .ws-open:hover { border-color: var(--wp-acc) !important; }
+    .wp-tabs { gap: 6px; padding: 4px; background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 999px; width: fit-content; max-width: 100%; }
+    .wp-tab { border: 0; background: transparent; border-radius: 999px; padding: 7px 14px; color: var(--wp-tx2); font-weight: 600; }
+    .wp-tab:hover { color: var(--wp-tx); }
+    .wp-tab.wp-tab-active { background: var(--wp-acc); color: #fff; }
+    .wp-cell { background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 12px; }
+    .wp-cell .wp-n { color: var(--wp-mu); font-weight: 600; }
+    .wp-cell.wp-got { background: var(--wp-bg); }
+    .wp-cell.wp-got .wp-n { color: var(--wp-tx); font-weight: 700; }
+    [data-theme="dark"] .wp-cell img { opacity: .3; }
+    .wp-cell img { opacity: .35; filter: grayscale(1) contrast(.6); }
+    .wp-cell .wp-r { font-weight: 700; }
+    .wp-inv-row { background: var(--wp-s1); border: 1px solid var(--wp-bd); }
+    .wp-inv-row .wp-inv-qty { color: var(--wp-tx); font-weight: 700; }
+    .wp-help h4 { color: var(--wp-tx); font: 700 16px 'Fraunces', Georgia, serif; }
+    .wp-help ul { color: var(--wp-tx2); }
+    .wp-help th, .wp-help td { border-bottom-color: var(--wp-bd); }
+    .wp-bp-full-banner { color: var(--wp-tx); background: color-mix(in srgb, var(--wp-gold) 12%, var(--wp-bg)); border-color: color-mix(in srgb, var(--wp-gold) 45%, var(--wp-bd)); display: flex; gap: 8px; align-items: flex-start; }
+    .wp-bp-avg-card { background: var(--wp-s1); border-color: var(--wp-bd); }
+    .wp-bp-avg-label { color: var(--wp-tx); }
+    .wp-bp-avg-val { color: var(--wp-tx); font-weight: 700; letter-spacing: 0; }
+    .wp-bp-btn, .wp-bp-tag-btn { border-radius: 999px; border-color: var(--wp-bd); display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
+    .wp-bp-btn:hover { border-color: var(--wp-acc); }
+    .wp-bp-tag-btn.wp-bp-tag-active { color: var(--wp-acc); border-color: var(--wp-acc); background: color-mix(in srgb, var(--wp-acc) 10%, transparent); }
+    .wp-bp-cell-tags { color: var(--wp-acc); gap: 3px; }
+    .wp-bp-exceptional-tag { color: var(--wp-gold); }
+    .wp-bp-cell.wp-bp-exceptional { border-color: var(--wp-gold); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wp-gold) 40%, transparent); }
+    .wp-statbar-fill { background: var(--wp-ok); }
+    .wp-battle-hpbar-fill { background: var(--wp-ok); }
+    .wp-battle-hpbar-fill.wp-battle-low { background: var(--wp-acc); }
+    .wp-battle-banner { font-weight: 700; letter-spacing: 0; }
+    .wp-toast { background: var(--wp-bg); border-color: var(--wp-bd); color: var(--wp-tx); }
+    .wp-toast-ic { display: grid; place-items: center; color: var(--wp-ok); }
+    .wp-toast.wp-fail .wp-toast-ic { color: var(--wp-acc); }
+    .wp-toast b { font-weight: 700; letter-spacing: 0; }
+    .wp-intro { background: var(--wp-bg); border-color: var(--wp-bd); color: var(--wp-tx); box-shadow: var(--wp-shadow); }
+    .wp-intro b { color: var(--wp-tx); font-family: 'Fraunces', Georgia, serif; font-size: 16px; }
+    .wp-ballpicker { background: var(--wp-bg); border-color: var(--wp-bd); }
+    .wp-ball-btn { background: var(--wp-s1); border-color: var(--wp-bd); color: var(--wp-tx); }
+    .wp-ball-btn:hover:not(.wp-ball-disabled) { border-color: var(--wp-acc); }
+    .wp-ev-banner { color: var(--wp-tx); background: color-mix(in srgb, var(--wp-gold) 12%, var(--wp-bg)); border-color: color-mix(in srgb, var(--wp-gold) 45%, var(--wp-bd)); }
+    .wp-ev-ic { color: var(--wp-gold); display: grid; place-items: center; }
+    .wp-ev-sub { color: var(--wp-tx2); }
+    .wp-ev-count { color: var(--wp-tx); }
+    .wp-ev-row .wp-ico { color: var(--wp-gold); }
+    @media (max-width: 520px) {
+      .wp-modal-backdrop { padding: 12px; }
+      .wp-modal { padding: 18px 14px; max-height: 88vh; }
+      .wp-modal h3 { font-size: 22px; }
+      .wp-tabs { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .wp-tab { flex: 1 0 auto; text-align: center; padding: 7px 8px; font-size: 12.5px; white-space: nowrap; }
+      .wp-stats { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
+      .wp-stat { padding: 8px 10px; }
+      .wp-stat b { font-size: 19px; }
+      .wp-act { flex: 1 1 auto; justify-content: center; }
+    }
+`;
   document.head.appendChild(wpStyle);
 
   document.addEventListener('keydown', (e) => {
@@ -1194,7 +1318,7 @@
     wpActiveMon = null;
     wpClosePicker();
     // só avisa quem estava escolhendo a bola — quem ignorou o Pokémon não é incomodado
-    if (choosing) wpToastRaw('💨', 'O Pokémon foi embora antes da bola. Sua bola não foi gasta.', false);
+    if (choosing) wpToastRaw('wind', 'O Pokémon foi embora antes da bola. Sua bola não foi gasta.', false);
   }
 
   // ── Seletor de pokébola ─────────────────────────────────────
@@ -1213,7 +1337,7 @@
 
     const totalBalls = WP_BALL_ORDER.reduce((s, t) => s + (wpBalls[t] || 0), 0);
     if (totalBalls === 0) {
-      wpToastRaw('🎒', 'Sem pokébolas! Você ganha 1 Great Ball no primeiro acesso do dia e até 5 Poké Balls usando o site.', false);
+      wpToastRaw('bag', 'Sem pokébolas! Você ganha 1 Great Ball no primeiro acesso do dia e até 5 Poké Balls usando o site.', false);
       return;
     }
 
@@ -1342,7 +1466,7 @@
       el.classList.add('wp-fled');
       setTimeout(() => el.remove(), 550);
       // 17/10/2026: o servidor agora também recusa por limite/intervalo — mostra o motivo dele (a bola não é gasta)
-      wpToastRaw('⚠️', (result.error && result.error !== 'conexão') ? `${result.error} (sua bola não foi gasta)` : 'Não deu pra confirmar agora e o Pokémon foi embora. Sua bola não foi gasta.', false);
+      wpToastRaw('alert', (result.error && result.error !== 'conexão') ? `${result.error} (sua bola não foi gasta)` : 'Não deu pra confirmar agora e o Pokémon foi embora. Sua bola não foi gasta.', false);
       if (!wpActiveEl) wpActiveMon = null; // outro pode ter aparecido enquanto a resposta não vinha
       return;
     }
@@ -1353,7 +1477,7 @@
       const gains = WP_BALL_ORDER.map(t => [t, (result.balls[t] || 0) - (wpBalls[t] || 0)]).filter(x => x[1] > 0);
       wpBalls = result.balls;
       wpSaveBalls();
-      if (gains.length) setTimeout(() => wpToastRaw('🎁', `Bolas novas: ${gains.map(([t, n]) => `+${n} ${WP_BALL_META[t].label}`).join(', ')}`, true), 2400);
+      if (gains.length) setTimeout(() => wpToastRaw('gift', `Bolas novas: ${gains.map(([t, n]) => `+${n} ${WP_BALL_META[t].label}`).join(', ')}`, true), 2400);
     }
     wpUpdateBadge();
 
@@ -1366,7 +1490,7 @@
       // Convite pra criar conta, uma vez, no 1º comum que o visitante guarda neste aparelho
       if (!(wpHasClient() && wpUid()) && mon.r === 'comum' && wpDeviceNeverSynced() && !wpLoadJSON(WP_STORAGE_GUEST_TIP, false)) {
         wpSaveJSON(WP_STORAGE_GUEST_TIP, true);
-        setTimeout(() => wpToastRaw('💾', 'Crie sua conta neste aparelho pra guardar: até 10 Pokémon comuns vão junto.', true), 3900);
+        setTimeout(() => wpToastRaw('save', 'Crie sua conta neste aparelho pra guardar: até 10 Pokémon comuns vão junto.', true), 3900);
       }
 
       // Mochila — o indivíduo já rolado/persistido volta pronto no
@@ -1394,14 +1518,14 @@
       setTimeout(() => el.remove(), 500);
       wpSoundCatch();
       if (wpBelowNow) {
-        wpToastRaw('🎚️', `${mon.n} (média ${wpStatAvg(wpBelowNow)}) ficou abaixo do seu mínimo de ${wpMinAvg()} — voltou pra natureza. Conta na Pokédex e deu XP.`, true);
+        wpToastRaw('sliders', `${mon.n} (média ${wpStatAvg(wpBelowNow)}) ficou abaixo do seu mínimo de ${wpMinAvg()} — voltou pra natureza. Conta na Pokédex e deu XP.`, true);
       } else if (result.backpack_entry && result.backpack_entry.exceptional) {
-        wpToastRaw('💠', `Espécime PERFEITO! ${mon.n} rolou os 5 stats altos — abra a mochila pra ver.`, true);
+        wpToastRaw('gem', `Espécime PERFEITO! ${mon.n} rolou os 5 stats altos — abra a mochila pra ver.`, true);
       } else {
         wpToastCatch(mon, true, null, result.backpack_entry);
       }
       if (result.backpack_full && !wpBelowNow) {
-        setTimeout(() => wpToastRaw('🎒', `Mochila cheia (${result.backpack_count}/${result.backpack_cap}) — abra e libere algum Pokémon quando quiser.`, false), 1600);
+        setTimeout(() => wpToastRaw('bag', `Mochila cheia (${result.backpack_count}/${result.backpack_cap}) — abra e libere algum Pokémon quando quiser.`, false), 1600);
       }
 
       // Reflete XP/nível/conquistas novas no painel do Dashboard e no
@@ -1429,7 +1553,7 @@
     const el = document.createElement('div');
     el.className = `wp-toast ${success === false ? 'wp-fail' : ''}`;
     el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `<span style="font-size:22px">${emoji}</span><span>${text}</span>`;
+    el.innerHTML = `<span class="wp-toast-ic">${wpIco(WP_ICO[emoji] ? emoji : (success === false ? 'alert' : 'check'), 22)}</span><span>${text}</span>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('wp-show'));
     setTimeout(() => { el.classList.remove('wp-show'); setTimeout(() => el.remove(), 350); }, 3400);
@@ -1507,19 +1631,20 @@
     const totalCaught = Object.keys(wpCatches).length;
     const totalBalls = WP_BALL_ORDER.reduce((s, t) => s + (wpBalls[t] || 0), 0);
     wpApplyMinimized();
-    const bagPart = wpBackpackLoaded ? ` · 🎒 ${wpBackpack.length}/${wpBackpackCap}` : '';
+    const bagPart = wpBackpackLoaded ? ` · Mochila ${wpBackpack.length}/${wpBackpackCap}` : '';
     // Não existe emoji de pokébola de verdade no Unicode — reaproveita o
     // mesmo ícone (imagem) já usado no seletor de bola/inventário, só que
     // pequeno, em vez de usar um emoji genérico (bola de basebol) no lugar.
     // 27/11/2026: quem ainda não capturou nada vê o nome do jogo no lugar dos números (eram só ícones, sem explicação)
     const progressPart = totalCaught
-      ? `🐾 ${totalCaught}/${WP_KANTO151.length}${bagPart}`
+      ? `${totalCaught}/${WP_KANTO151.length}${bagPart}`
       : 'Pokémon escondidos';
     wpBadgeEl.querySelector('.wp-badge-text').innerHTML = wpEnabled
       ? `${wpBallIconHtml('pokeball', 13)} ${totalBalls} · ${progressPart}`
       : `Minigame desligado`;
     const powerBtn = wpBadgeEl.querySelector('.wp-power-btn');
-    if (powerBtn) { powerBtn.textContent = '🎮'; powerBtn.title = 'Minimizar minigame e batalha'; }
+    if (powerBtn) { powerBtn.innerHTML = wpIco('power', 15); powerBtn.title = 'Minimizar minigame e batalha'; }
+    wpSyncModalActions();
   }
 
   // Minimizado = minigame desligado: esconde badge + botão de Batalhar e
@@ -1538,7 +1663,6 @@
     if (!wpPanelEl) return;
     wpPanelEl.hidden = !open;
     wpLauncherEl.classList.toggle('wp-open', open);
-    wpLauncherEl.setAttribute('aria-expanded', open ? 'true' : 'false');
   }
   function wpEnsurePanel() {
     if (wpPanelEl) return wpPanelEl;
@@ -1546,16 +1670,16 @@
     wpLauncherEl.type = 'button';
     wpLauncherEl.className = 'wp-launcher';
     wpLauncherEl.title = 'Jogos do MyDeck';
-    wpLauncherEl.setAttribute('aria-label', 'Abrir os jogos do MyDeck');
-    wpLauncherEl.setAttribute('aria-haspopup', 'true');
-    wpLauncherEl.setAttribute('aria-expanded', 'false');
+    wpLauncherEl.setAttribute('aria-label', 'Abrir a Pokédex do minigame');
+    wpLauncherEl.setAttribute('aria-haspopup', 'dialog');
     wpLauncherEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.8 3.6a2.3 2.3 0 0 1-3.9 1.1L14.3 15.5h-4.6l-2.4 2.2a2.3 2.3 0 0 1-3.9-1.1L2.6 13A5 5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="12.5" r=".6" fill="currentColor"/></svg>';
     wpPanelEl = document.createElement('div');
     wpPanelEl.className = 'wp-panel';
     wpPanelEl.hidden = true;
     wpPanelEl.setAttribute('role', 'group');
     wpPanelEl.setAttribute('aria-label', 'Jogos do MyDeck');
-    wpLauncherEl.addEventListener('click', (e) => { e.stopPropagation(); wpSetPanel(wpPanelEl.hidden); });
+    // 18/12/2026: o botão abre a Pokédex direto (som, ligar/desligar e Batalhar ficam no topo da janela)
+    wpLauncherEl.addEventListener('click', (e) => { e.stopPropagation(); if (document.querySelector('.wp-modal-backdrop')) return; wpOpenDex('dex'); });
     // abrir a Pokédex ou uma batalha fecha o menu; som e ligar/desligar deixam aberto
     wpPanelEl.addEventListener('click', (e) => {
       if (e.target.closest('.wp-badge-text, .wp-arena-btn')) setTimeout(() => wpSetPanel(false), 0);
@@ -1574,13 +1698,14 @@
     wpEnsurePanel();
     wpBadgeEl = document.createElement('div');
     wpBadgeEl.className = 'wp-badge';
-    wpBadgeEl.innerHTML = `<span class="wp-badge-text" role="button" tabindex="0" data-wp-kb="1" aria-label="Abrir Pokédex, mochila e inventário"></span><span class="wp-sound-btn" role="button" tabindex="0" data-wp-kb="1" aria-label="Ligar ou desligar o som do minigame" title="Som">${wpSoundOn ? '🔊' : '🔇'}</span><span class="wp-power-btn" role="button" tabindex="0" data-wp-kb="1" aria-label="Minimizar o minigame e a batalha" title="Minimizar minigame e batalha">🎮</span>`;
+    wpBadgeEl.innerHTML = `<span class="wp-badge-text" role="button" tabindex="0" data-wp-kb="1" aria-label="Abrir Pokédex, mochila e inventário"></span><span class="wp-sound-btn" role="button" tabindex="0" data-wp-kb="1" aria-label="Ligar ou desligar o som do minigame" title="Som">${wpIco(wpSoundOn ? 'soundOn' : 'soundOff', 15)}</span><span class="wp-power-btn" role="button" tabindex="0" data-wp-kb="1" aria-label="Minimizar o minigame e a batalha" title="Minimizar minigame e batalha">${wpIco('power', 15)}</span>`;
     wpBadgeEl.querySelector('.wp-badge-text').addEventListener('click', () => wpOpenDex(wpIsNewcomer() ? 'help' : 'dex')); // 17/10/2026: antes passava o MouseEvent como "tab" e o modal abria vazio
     wpBadgeEl.querySelector('.wp-sound-btn').addEventListener('click', (e) => {
       e.stopPropagation();
       wpSoundOn = !wpSoundOn;
       wpSaveJSON(WP_STORAGE_SOUND, wpSoundOn);
-      e.target.textContent = wpSoundOn ? '🔊' : '🔇';
+      e.currentTarget.innerHTML = wpIco(wpSoundOn ? 'soundOn' : 'soundOff', 15);
+      wpSyncModalActions();
       if (wpSoundOn) wpSoundCatch();
     });
     wpBadgeEl.querySelector('.wp-power-btn').addEventListener('click', (e) => {
@@ -1592,7 +1717,7 @@
     wpEdgeTabEl.className = 'wp-edge-tab wp-min';
     wpEdgeTabEl.title = 'Mostrar minigame e batalha';
     wpEdgeTabEl.setAttribute('role', 'button'); wpEdgeTabEl.setAttribute('tabindex', '0'); wpEdgeTabEl.setAttribute('data-wp-kb', '1'); wpEdgeTabEl.setAttribute('aria-label', 'Ligar o minigame e a batalha');
-    wpEdgeTabEl.textContent = '🎮 Ligar o minigame';
+    wpEdgeTabEl.textContent = 'Ligar o minigame';
     wpEdgeTabEl.addEventListener('click', () => wpSetEnabled(true));
     wpPanelEl.appendChild(wpEdgeTabEl);
     wpUpdateBadge();
@@ -1615,7 +1740,7 @@
     wpIntroEl = document.createElement('div');
     wpIntroEl.className = 'wp-intro';
     wpIntroEl.setAttribute('role', 'status');
-    wpIntroEl.innerHTML = `<b>🐾 Pokémon escondidos</b>
+    wpIntroEl.innerHTML = `<b>Pokémon escondidos</b>
       Eles espiam pelos cantos da tela. Clique (ou toque) no Pokémon e escolha uma bola pra capturar.
       <div class="wp-intro-actions">
         <button type="button" class="wp-bp-btn" data-act="help">Como jogar</button>
@@ -1670,7 +1795,7 @@
         <li>Nos eventos, com hora marcada e banner na Início, certos Pokémon aparecem bem mais.</li>
       </ul>
       <h4>Não quer jogar agora?</h4>
-      <ul><li>Os jogos ficam no botão 🎮 do canto inferior direito. Dentro dele, o 🎮 do contador esconde o jogo e “Ligar o minigame” traz de volta.</li></ul>
+      <ul><li>O botão de videogame no canto inferior direito abre esta janela. Aqui no topo, “Minigame ligado” esconde os Pokémon que aparecem pelo site, e tocar de novo traz eles de volta.</li></ul>
     </div>`;
   }
 
@@ -1678,6 +1803,39 @@
   function wpCloseModal(backdrop) {
     backdrop.remove();
     wpSyncClock();
+  }
+
+
+  // Botões do topo da janela (18/12/2026): Batalhar, som e ligar/desligar — antes ficavam no menu do botão de videogame.
+  function wpSyncModalActions() {
+    document.querySelectorAll('.wp-modal-backdrop .wp-actions').forEach(box => {
+      const b = box.querySelector('.wp-act-battle'), so = box.querySelector('.wp-act-sound'), pw = box.querySelector('.wp-act-power');
+      if (b) {
+        const logged = wpHasClient() && wpUid();
+        b.hidden = !logged;
+        const label = wpArenaEl ? wpArenaEl.textContent : 'Batalhar';
+        b.innerHTML = wpIco('swords', 16) + '<span>' + esc(label) + '</span>';
+        b.classList.toggle('wp-act-off', !!(wpArenaEl && wpArenaEl.classList.contains('wp-arena-disabled')));
+        b.classList.add('wp-act-main');
+      }
+      if (so) { so.innerHTML = wpIco(wpSoundOn ? 'soundOn' : 'soundOff', 16) + `<span>Som ${wpSoundOn ? 'ligado' : 'desligado'}</span>`; so.setAttribute('aria-pressed', wpSoundOn ? 'true' : 'false'); }
+      if (pw) { pw.innerHTML = wpIco('power', 16) + `<span>Minigame ${wpEnabled ? 'ligado' : 'desligado'}</span>`; pw.setAttribute('aria-pressed', wpEnabled ? 'true' : 'false'); pw.classList.toggle('wp-act-on', wpEnabled); }
+    });
+  }
+  function wpWireModalActions(backdrop) {
+    const box = backdrop.querySelector('.wp-actions'); if (!box) return;
+    box.querySelector('.wp-act-battle').addEventListener('click', () => {
+      if (wpLoadoutLoaded && !wpLoadoutReady()) { const t = backdrop.querySelector('.wp-tab[data-tab="mochila"]'); if (t) t.click(); wpToastRaw('shield', 'Escolha 1 Principal e uma Equipe de 3 na mochila pra batalhar.', false); return; }
+      wpCloseModal(backdrop); wpStartBattle();
+    });
+    box.querySelector('.wp-act-sound').addEventListener('click', () => {
+      wpSoundOn = !wpSoundOn; wpSaveJSON(WP_STORAGE_SOUND, wpSoundOn);
+      const sb = wpBadgeEl && wpBadgeEl.querySelector('.wp-sound-btn'); if (sb) sb.innerHTML = wpIco(wpSoundOn ? 'soundOn' : 'soundOff', 15);
+      if (wpSoundOn) wpSoundCatch();
+      wpSyncModalActions();
+    });
+    box.querySelector('.wp-act-power').addEventListener('click', () => wpSetEnabled(!wpEnabled));
+    wpSyncModalActions();
   }
 
   function wpOpenDex(tab) {
@@ -1704,22 +1862,32 @@
       return `<div class="wp-cell ${got ? 'wp-got' : ''}">
         <img src="${wpSpriteUrl(mon.d)}" alt="" loading="lazy" decoding="async">
         <div class="wp-n">${got ? mon.n : '???'}</div>
-        <div class="wp-r" style="color:${got ? meta.color : '#5a5a5a'}">${got ? meta.label : ''}</div>
+        <div class="wp-r" style="color:${got ? meta.color : 'transparent'}">${got ? meta.label : ''}</div>
       </div>`;
     }).join('');
 
     backdrop.innerHTML = `<div class="wp-modal">
-      <button class="wp-close" aria-label="Fechar">×</button>
-      <h3>🐾 Pokémon Escondidos</h3>
-      <div class="wp-sub">${totalCaught}/${WP_KANTO151.length} capturados — flagre os Pokémon que aparecem espiando pelo site</div>
-      ${window.wsSolo && window.wsSolo.enabled() ? '<button type="button" class="ws-open">🗺️ Modo solo: Kanto (teste)</button>' : ''}
+      <button class="wp-close" aria-label="Fechar">${wpIco('x', 18)}</button>
+      <h3>Pokémon Escondidos</h3>
+      <div class="wp-sub">Flagre os Pokémon que aparecem espiando pelo site e monte sua Pokédex de Kanto.</div>
+      <div class="wp-stats">
+        <div class="wp-stat"><b>${totalCaught}<small>/${WP_KANTO151.length}</small></b><span>capturados</span></div>
+        <div class="wp-stat"><b>${WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0)}</b><span>pokébolas</span></div>
+        ${wpBackpackLoaded ? `<div class="wp-stat"><b>${wpBackpack.length}<small>/${wpBackpackCap}</small></b><span>na mochila</span></div>` : ''}
+      </div>
+      <div class="wp-actions">
+        <button type="button" class="wp-act wp-act-battle"></button>
+        <button type="button" class="wp-act wp-act-sound"></button>
+        <button type="button" class="wp-act wp-act-power"></button>
+      </div>
+      ${window.wsSolo && window.wsSolo.enabled() ? `<button type="button" class="ws-open">${wpIco('map', 18)} Modo solo: Kanto (teste)</button>` : ''}
       <div class="wp-ev-modal-banner" style="margin-top:10px">${wpEventBannerHtml()}</div>
       <div class="wp-tabs">
         <div class="wp-tab" data-tab="dex">Pokédex</div>
         <div class="wp-tab" data-tab="mochila">Mochila</div>
         <div class="wp-tab" data-tab="inv">Inventário</div>
         <div class="wp-tab" data-tab="help" role="button" tabindex="0" data-wp-kb="1">Como jogar</div>
-        ${wpEventIsAdmin() ? '<div class="wp-tab" data-tab="ev">⚡ Eventos</div>' : ''}
+        ${wpEventIsAdmin() ? '<div class="wp-tab" data-tab="ev">Eventos</div>' : ''}
       </div>
       <div class="wp-panel-ev" style="display:${tab === 'ev' ? 'block' : 'none'}"></div>
       <div class="wp-panel-dex wp-grid" style="display:${tab === 'dex' ? 'grid' : 'none'}">${dexHtml}</div>
@@ -1733,6 +1901,7 @@
     const mochilaPanel = backdrop.querySelector('.wp-panel-mochila');
 
     backdrop.querySelector('.wp-close').addEventListener('click', () => wpCloseModal(backdrop));
+    wpWireModalActions(backdrop);
     const soloBtn = backdrop.querySelector('.ws-open');
     if (soloBtn) soloBtn.addEventListener('click', () => { wpCloseModal(backdrop); window.wsSolo.open(); });
     backdrop.querySelectorAll('.wp-tab').forEach(t => {
@@ -1770,7 +1939,7 @@
     }
 
     const fullBanner = wpBackpack.length > wpBackpackCap
-      ? `<div class="wp-bp-full-banner">🎒 Mochila cheia (${wpBackpack.length}/${wpBackpackCap}) — clique em algum pra liberar espaço.</div>`
+      ? `<div class="wp-bp-full-banner">Mochila cheia (${wpBackpack.length}/${wpBackpackCap}). Clique em algum pra liberar espaço.</div>`
       : '';
 
     if (!wpLoadoutLoaded) await wpFetchLoadout();
@@ -1778,26 +1947,26 @@
     const capNow = wpMinAvg();
     const bad = wpTeamBelowMin();
     const capBar = `<div class="wp-cap-bar">
-      <span class="wp-cap-lbl">🎚️ Média mínima pra ficar na mochila</span>
+      <span class="wp-cap-lbl">${wpIco('sliders', 14)} Média mínima pra ficar na mochila</span>
       <input type="number" id="wp-cap-input" class="wp-cap-input" min="1" max="100" value="${capNow !== null ? capNow : WP_MIN_AVG_DEFAULT}" aria-label="Média mínima de stats para o Pokémon ficar na mochila">
       <button type="button" id="wp-cap-btn" class="wp-bp-btn">${capNow !== null ? 'Desligar' : 'Ligar'}</button>
       <span class="wp-cap-note">${capNow !== null ? `Pokémon com média abaixo de ${capNow} voltam pra natureza ao capturar (a captura vale na Pokédex e dá XP) e não entram no time. Vale só pra você.` : 'Desligado — qualquer Pokémon fica na mochila e pode ir pro time.'}</span>
       ${capNow !== null && wpBackpack.some(e => wpBelowMin(e)) ? `<button type="button" id="wp-cap-purge" class="wp-bp-btn wp-bp-btn-danger">Liberar os ${wpBackpack.filter(e => wpBelowMin(e)).length} abaixo do mínimo</button>` : ''}
     </div>
-    ${bad.length ? `<div class="wp-bp-full-banner">⚠️ ${bad.length === 1 ? '1 Pokémon do seu time está' : bad.length + ' Pokémon do seu time estão'} abaixo do mínimo (${bad.map(e => `${esc(wpBackpackDisplayName(e))} ${wpStatAvg(e)}`).join(', ')}). Troque quando quiser — a batalha continua liberada.</div>` : ''}`;
+    ${bad.length ? `<div class="wp-bp-full-banner">${bad.length === 1 ? '1 Pokémon do seu time está' : bad.length + ' Pokémon do seu time estão'} abaixo do mínimo (${bad.map(e => `${esc(wpBackpackDisplayName(e))} ${wpStatAvg(e)}`).join(', ')}). Troque quando quiser — a batalha continua liberada.</div>` : ''}`;
 
     container.innerHTML = fullBanner + capBar + `<div class="wp-grid">${wpBackpack.map(entry => {
       const meta = WP_RARITY_META[entry.rarity];
       const isPrincipal = wpLoadout.principal_id === entry.id;
       const isTeam = (wpLoadout.team_ids || []).includes(entry.id);
-      const tags = (isPrincipal ? '⭐' : '') + (isTeam ? '🛡️' : '');
+      const tags = (isPrincipal ? wpIco('star', 12) : '') + (isTeam ? wpIco('shield', 12) : '');
       const over = wpBelowMin(entry);
       return `<div class="wp-cell wp-bp-cell ${entry.exceptional ? 'wp-bp-exceptional' : ''} ${over ? 'wp-bp-over' : ''}" data-id="${entry.id}" ${over ? `title="Média ${wpStatAvg(entry)} — abaixo do seu mínimo de ${capNow}"` : ''}>
-        ${entry.exceptional ? '<span class="wp-bp-exceptional-tag">💠</span>' : ''}
+        ${entry.exceptional ? `<span class="wp-bp-exceptional-tag" title="Espécime excepcional">${wpIco('gem', 12)}</span>` : ''}
         ${tags ? `<span class="wp-bp-cell-tags">${tags}</span>` : ''}
         <img src="${wpSpriteUrl(entry.dex)}" alt="" loading="lazy" decoding="async">
         <div class="wp-bp-nick">${esc(wpBackpackDisplayName(entry))}</div>
-        <div class="wp-r" style="color:${meta.color}">${meta.label}${over ? ` · ⬇ ${wpStatAvg(entry)}` : ''}</div>
+        <div class="wp-r" style="color:${meta.color}">${meta.label}${over ? ` · ${wpIco('down', 10)} ${wpStatAvg(entry)}` : ''}</div>
       </div>`;
     }).join('')}</div>`;
 
@@ -1813,13 +1982,13 @@
       const inTeam = new Set([wpLoadout.principal_id, ...(wpLoadout.team_ids || [])].filter(Boolean));
       const victims = wpBackpack.filter(e => wpBelowMin(e) && !inTeam.has(e.id));
       const kept = wpBackpack.filter(e => wpBelowMin(e) && inTeam.has(e.id)).length;
-      if (!victims.length) { wpToastRaw('🎚️', 'Os que estão abaixo do mínimo estão no seu time — tire-os do time primeiro.', false); return; }
+      if (!victims.length) { wpToastRaw('sliders', 'Os que estão abaixo do mínimo estão no seu time — tire-os do time primeiro.', false); return; }
       const lista = victims.slice(0, 12).map(e => `${wpBackpackDisplayName(e)} (${wpStatAvg(e)})`).join(', ') + (victims.length > 12 ? '…' : '');
       if (!confirm(`Liberar ${victims.length} Pokémon abaixo de ${capNow} de média pra sempre?\n\n${lista}\n\nNão dá pra desfazer.` + (kept ? `\n(${kept} abaixo do mínimo estão no time e ficam de fora.)` : ''))) return;
       purgeBtn.disabled = true; purgeBtn.textContent = 'Liberando…';
       let ok = 0;
       for (const e of victims) { if (await wpReleaseBackpack(e.id)) ok++; }
-      wpToastRaw('🎒', `${ok} Pokémon voltaram pra natureza.`, true);
+      wpToastRaw('bag', `${ok} Pokémon voltaram pra natureza.`, true);
       wpRenderMochilaGrid(container);
     });
     capInput.addEventListener('change', () => {
@@ -1857,19 +2026,19 @@
           <div class="wp-sub" style="margin:4px 0 0"><span style="color:${meta.color}">${meta.label}</span> · capturado em ${caughtDate}</div>
         </div>
       </div>
-      ${entry.exceptional ? `<div class="wp-bp-full-banner">💠 Espécime Excepcional — os 5 stats vieram altos. Raríssimo!</div>` : ''}
+      ${entry.exceptional ? `<div class="wp-bp-full-banner">${wpIco('gem', 14)} Espécime Excepcional — os 5 stats vieram altos. Raríssimo!</div>` : ''}
       <div class="wp-bp-avg-card">
         <span class="wp-bp-avg-label">Média Geral</span>
         <span class="wp-bp-avg-val">${avg}</span>
       </div>
       ${statsHtml}
-      ${wpBelowMin(entry) ? `<div class="wp-bp-full-banner">🎚️ Média ${avg} — abaixo do seu mínimo de ${wpMinAvg()}. ${(wpLoadout.principal_id === entry.id || (wpLoadout.team_ids || []).includes(entry.id)) ? 'Ele ainda está no time; tire e libere quando quiser.' : 'Não dá pra colocar no time.'}</div>` : ''}
+      ${wpBelowMin(entry) ? `<div class="wp-bp-full-banner">Média ${avg} — abaixo do seu mínimo de ${wpMinAvg()}. ${(wpLoadout.principal_id === entry.id || (wpLoadout.team_ids || []).includes(entry.id)) ? 'Ele ainda está no time; tire e libere quando quiser.' : 'Não dá pra colocar no time.'}</div>` : ''}
       <div class="wp-bp-tag-row">
-        <div class="wp-bp-tag-btn ${wpLoadout.principal_id === entry.id ? 'wp-bp-tag-active' : ''}" data-act="principal">⭐ Principal (1x1)</div>
-        <div class="wp-bp-tag-btn ${(wpLoadout.team_ids || []).includes(entry.id) ? 'wp-bp-tag-active' : ''}" data-act="team">🛡️ Equipe (3x3)</div>
+        <div class="wp-bp-tag-btn ${wpLoadout.principal_id === entry.id ? 'wp-bp-tag-active' : ''}" data-act="principal">${wpIco('star', 14)} Principal (1x1)</div>
+        <div class="wp-bp-tag-btn ${(wpLoadout.team_ids || []).includes(entry.id) ? 'wp-bp-tag-active' : ''}" data-act="team">${wpIco('shield', 14)} Equipe (3x3)</div>
       </div>
       <div class="wp-bp-actions">
-        <div class="wp-bp-btn wp-bp-btn-back" data-act="back">← Voltar</div>
+        <div class="wp-bp-btn wp-bp-btn-back" data-act="back">${wpIco('back', 14)} Voltar</div>
         <div class="wp-bp-btn wp-bp-btn-danger" data-act="release">Liberar</div>
       </div>
     `;
@@ -1903,10 +2072,10 @@
       releaseBtn.textContent = 'Liberando…';
       wpReleaseBackpack(entry.id).then((ok) => {
         if (ok) {
-          wpToastRaw('🎒', `${esc(wpBackpackDisplayName(entry))} voltou pra natureza.`, true);
+          wpToastRaw('bag', `${esc(wpBackpackDisplayName(entry))} voltou pra natureza.`, true);
           wpRenderMochilaGrid(container);
         } else {
-          wpToastRaw('⚠️', 'Não deu pra liberar agora, tenta de novo.', false);
+          wpToastRaw('alert', 'Não deu pra liberar agora, tenta de novo.', false);
         }
       });
     });
@@ -1920,7 +2089,7 @@
     wpArenaEl = document.createElement('div');
     wpArenaEl.className = 'wp-arena-btn';
     wpArenaEl.setAttribute('role', 'button'); wpArenaEl.setAttribute('tabindex', '0'); wpArenaEl.setAttribute('data-wp-kb', '1');
-    wpArenaEl.textContent = '⚔️ Batalhar';
+    wpArenaEl.textContent = 'Batalhar';
     wpArenaEl.addEventListener('click', wpStartBattle);
     wpEnsurePanel().prepend(wpArenaEl);
     wpUpdateArenaButton();
@@ -1929,50 +2098,51 @@
 
   function wpUpdateArenaButton() {
     if (!wpArenaEl) return;
+    setTimeout(wpSyncModalActions, 0);
     if (!wpHasClient() || !wpUid()) {
       // 17/10/2026: visitante não batalha — o balão "Faça login pra batalhar" ficava fixo por cima do conteúdo
       // (celular) e da sidebar (desktop). Some até haver login; o convite pra criar conta é a faixa de
       // boas-vindas da Início.
-      wpArenaEl.textContent = '⚔️ Faça login pra batalhar';
+      wpArenaEl.textContent = 'Faça login pra batalhar';
       wpArenaEl.classList.add('wp-arena-disabled');
       wpArenaEl.style.display = 'none';
       return;
     }
     wpArenaEl.style.display = '';
     if (!wpLoadoutLoaded) {
-      wpArenaEl.textContent = '⚔️ Batalhar';
+      wpArenaEl.textContent = 'Batalhar';
       wpArenaEl.classList.remove('wp-arena-disabled');
       return;
     }
     if (!wpLoadoutReady()) {
-      wpArenaEl.textContent = '⚔️ Defina sua Equipe';
+      wpArenaEl.textContent = 'Defina sua Equipe';
       wpArenaEl.classList.add('wp-arena-disabled');
     } else {
       const record = (wpLoadout.wins != null) ? ` (${wpLoadout.wins}V-${wpLoadout.losses}D)` : '';
-      wpArenaEl.textContent = `⚔️ Batalhar${record}`;
+      wpArenaEl.textContent = `Batalhar${record}`;
       wpArenaEl.classList.remove('wp-arena-disabled');
     }
   }
 
   async function wpStartBattle() {
     if (wpBattleBusy) return;
-    if (!wpHasClient() || !wpUid()) { wpToastRaw('⚔️', 'Faça login pra batalhar.', false); return; }
+    if (!wpHasClient() || !wpUid()) { wpToastRaw('swords', 'Faça login pra batalhar.', false); return; }
     if (!wpLoadoutLoaded) await wpFetchLoadout();
     if (!wpLoadoutReady()) {
-      wpToastRaw('🛡️', 'Defina seu Pokémon Principal e sua Equipe de 3 na mochila primeiro.', false);
+      wpToastRaw('shield', 'Defina seu Pokémon Principal e sua Equipe de 3 na mochila primeiro.', false);
       wpOpenDex('mochila');
       return;
     }
     wpBattleBusy = true;
     const original = wpArenaEl.textContent;
-    wpArenaEl.textContent = '⚔️ Buscando rival…';
+    wpArenaEl.textContent = 'Buscando rival…';
     wpArenaEl.classList.add('wp-arena-disabled');
 
     const { data, error } = await sbClient.rpc('battle_random_opponent');
 
     wpBattleBusy = false;
     if (error) {
-      wpToastRaw('⚠️', error.message, false);
+      wpToastRaw('alert', error.message, false);
       wpUpdateArenaButton();
       return;
     }
@@ -1988,8 +2158,8 @@
     backdrop.className = 'wp-modal-backdrop';
 
     backdrop.innerHTML = `<div class="wp-modal wp-battle-modal">
-      <button class="wp-close" aria-label="Fechar">×</button>
-      <h3>⚔️ Arena</h3>
+      <button class="wp-close" aria-label="Fechar">${wpIco('x', 18)}</button>
+      <h3>Arena</h3>
       <div class="wp-battle-format">${result.format === '1x1' ? 'Duelo 1x1' : 'Batalha em Equipe 3x3'}</div>
       <div class="wp-battle-list"></div>
       <div class="wp-battle-final" style="display:none"></div>
@@ -2126,7 +2296,7 @@
     if (d === tomorrow) return 'Amanhã';
     return new Intl.DateTimeFormat('pt-BR', { timeZone: WP_EVENT_TZ, day: '2-digit', month: '2-digit' }).format(new Date(iso));
   }
-  function wpEventEmoji(ev) { return ev.kind === 'species' ? '🎯' : (ev.rarity === 'ultra_rara' ? '🌟' : '⚡'); }
+  function wpEventEmoji(ev) { return wpIco(ev.kind === 'species' ? 'target' : (ev.rarity === 'ultra_rara' ? 'star' : 'bolt'), 24); }
   function wpEventDesc(ev) {
     if (ev.kind === 'species') return `${esc(ev.name || ev.slug)} aparece bem mais`;
     return ev.rarity === 'ultra_rara' ? 'Pokémon ultra-raros aparecem bem mais' : 'Pokémon raros aparecem bem mais';
@@ -2218,15 +2388,15 @@
       const [kind, rarity] = kindSel.value.split(':');
       const startVal = container.querySelector('#wp-ev-start').value;
       const startIso = startNow ? new Date().toISOString() : (startVal ? new Date(startVal).toISOString() : null);
-      if (!startIso) { wpToastRaw('⚠️', 'Escolha o horário de início.', false); return; }
+      if (!startIso) { wpToastRaw('alert', 'Escolha o horário de início.', false); return; }
       const btns = container.querySelectorAll('.wp-ev-actions button'); btns.forEach(b => { b.disabled = true; });
       const { error } = await sbClient.rpc('wild_event_create', {
         p_kind: kind, p_rarity: rarity || null, p_slug: kind === 'species' ? container.querySelector('#wp-ev-sp').value : null,
         p_starts_at: startIso, p_minutes: Number(container.querySelector('#wp-ev-dur').value), p_boost: Number(container.querySelector('#wp-ev-boost').value),
       });
       btns.forEach(b => { b.disabled = false; });
-      if (error) { wpToastRaw('⚠️', esc(error.message), false); return; }
-      wpToastRaw('✅', startNow ? 'Evento começou!' : 'Evento agendado — o aviso já foi pro sino de quem joga.', true);
+      if (error) { wpToastRaw('alert', esc(error.message), false); return; }
+      wpToastRaw('check', startNow ? 'Evento começou!' : 'Evento agendado — o aviso já foi pro sino de quem joga.', true);
       await wpEventRefresh();
       loadList();
     };
@@ -2241,12 +2411,12 @@
       box.innerHTML = data.map(ev => {
         const live = Date.parse(ev.starts_at) <= wpEventNow() && wpEventNow() < Date.parse(ev.ends_at);
         const past = Date.parse(ev.ends_at) <= wpEventNow();
-        return `<div class="wp-ev-row"><span>${wpEventEmoji(ev)} <b>${esc(ev.title)}</b><br>${wpEventDay(ev.starts_at)}, ${wpEventHm(ev.starts_at)}–${wpEventHm(ev.ends_at)} · ${ev.boost_pct}% · ${live ? '🔴 ao vivo' : (past ? 'encerrado' : 'agendado')}</span>${past ? '' : `<button type="button" class="wp-bp-btn wp-bp-btn-danger" data-cancel="${ev.id}">Cancelar</button>`}</div>`;
+        return `<div class="wp-ev-row"><span>${wpEventEmoji(ev)} <b>${esc(ev.title)}</b><br>${wpEventDay(ev.starts_at)}, ${wpEventHm(ev.starts_at)}–${wpEventHm(ev.ends_at)} · ${ev.boost_pct}% · ${live ? 'ao vivo' : (past ? 'encerrado' : 'agendado')}</span>${past ? '' : `<button type="button" class="wp-bp-btn wp-bp-btn-danger" data-cancel="${ev.id}">Cancelar</button>`}</div>`;
       }).join('');
       box.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', async () => {
         if (!confirm('Cancelar este evento? O aviso ainda não lido some do sino de quem recebeu.')) return;
         const { error: e2 } = await sbClient.rpc('wild_event_cancel', { p_id: Number(b.dataset.cancel) });
-        if (e2) { wpToastRaw('⚠️', esc(e2.message), false); return; }
+        if (e2) { wpToastRaw('alert', esc(e2.message), false); return; }
         await wpEventRefresh();
         loadList();
       }));

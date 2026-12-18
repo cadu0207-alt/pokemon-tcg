@@ -423,7 +423,7 @@
     const aoInclinar = e => { if (e.gamma == null) return; if (base === null) base = e.beta; mirar(e.gamma / 28, 0.4 + (e.beta - base) / 50); };
     if (!parado && window.DeviceOrientationEvent && window.matchMedia('(pointer: coarse)').matches) {
       const botao = document.createElement('button');
-      botao.type = 'button'; botao.className = 'wm-botao'; botao.textContent = '📱 Mover com o celular';
+      botao.type = 'button'; botao.className = 'wm-botao'; botao.textContent = 'Mover com o celular';
       botao.addEventListener('click', async () => {
         try {
           if (typeof DeviceOrientationEvent.requestPermission === 'function' && (await DeviceOrientationEvent.requestPermission()) !== 'granted') return;

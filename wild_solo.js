@@ -180,56 +180,56 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    .ws-open { display: block; width: 100%; margin: 0 0 14px; padding: 11px 14px; border-radius: 12px; border: 1px solid #ffd16688; background: linear-gradient(135deg, #ffd16622, #4cc9f022); color: #f2f2f2; font: 700 14px 'DM Sans', sans-serif; cursor: pointer; }
-    .wp-modal-backdrop.ws-backdrop { position: fixed; inset: 0; z-index: 10005; background: rgba(0,0,0,.75); display: flex; align-items: flex-end; justify-content: center; padding: 24px 0 0; }
-    .ws-sheet { width: 100%; max-width: 560px; height: min(94vh, 780px); height: min(94dvh, 780px); display: flex; flex-direction: column; background: #141414; color: #f2f2f2; border: 1px solid #5a5a5a55; border-bottom: 0; border-radius: 22px 22px 0 0; font-family: 'DM Sans', sans-serif; animation: ws-up .38s cubic-bezier(.2,.9,.3,1.15); overflow: hidden; box-shadow: 0 40px 0 #141414; }
+    .ws-open { display: block; width: 100%; margin: 0 0 14px; padding: 11px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wp-gold) 53%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--wp-gold) 13%, transparent), color-mix(in srgb, var(--wp-blue) 13%, transparent)); color: var(--wp-tx); font: 700 14px 'DM Sans', sans-serif; cursor: pointer; }
+    .wp-modal-backdrop.ws-backdrop { position: fixed; inset: 0; z-index: 10005; background: var(--wp-backdrop); display: flex; align-items: flex-end; justify-content: center; padding: 24px 0 0; }
+    .ws-sheet { width: 100%; max-width: 560px; height: min(94vh, 780px); height: min(94dvh, 780px); display: flex; flex-direction: column; background: var(--wp-bg); color: var(--wp-tx); border: 1px solid var(--wp-bd); border-bottom: 0; border-radius: 22px 22px 0 0; font-family: 'DM Sans', sans-serif; animation: ws-up .38s cubic-bezier(.2,.9,.3,1.15); overflow: hidden; box-shadow: 0 40px 0 var(--wp-bg); }
     @keyframes ws-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-    .ws-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #ffffff12; }
-    .ws-head h3 { flex: 1; margin: 0; font-size: 17px; color: #ffd166; }
-    .ws-head button { background: none; border: 1px solid #ffffff22; color: #c9cee6; border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
+    .ws-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid color-mix(in srgb, var(--wp-tx) 7%, transparent); }
+    .ws-head h3 { flex: 1; margin: 0; font: 700 19px 'Fraunces', Georgia, serif; color: var(--wp-tx); }
+    .ws-head button { background: none; border: 1px solid color-mix(in srgb, var(--wp-tx) 13%, transparent); color: var(--wp-tx2); border-radius: 999px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
     .ws-body { flex: 1; overflow-y: auto; padding: 14px; }
-    .ws-note { font-size: 12.5px; color: #9aa0c0; line-height: 1.5; margin: 0 0 12px; }
+    .ws-note { font-size: 12.5px; color: var(--wp-mu); line-height: 1.5; margin: 0 0 12px; }
     .ws-type { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; color: #181818; background: var(--c); }
-    .ws-btn { padding: 11px 14px; border-radius: 12px; border: 1px solid #ffffff22; background: #262626; color: #f2f2f2; font: 700 14px 'DM Sans', sans-serif; cursor: pointer; }
+    .ws-btn { padding: 11px 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wp-tx) 13%, transparent); background: var(--wp-s2); color: var(--wp-tx); font: 700 14px 'DM Sans', sans-serif; cursor: pointer; }
     .ws-btn:disabled { opacity: .4; cursor: default; }
-    .ws-primary { background: #ffd166; color: #1a1300; border-color: #ffd166; width: 100%; }
-    .ws-sticky { position: sticky; bottom: 0; box-shadow: 0 -10px 14px #141414; }
+    .ws-primary { background: var(--wp-acc); color: #fff; border-color: var(--wp-acc); width: 100%; border-radius: 999px; }
+    .ws-sticky { position: sticky; bottom: 0; box-shadow: 0 -10px 14px var(--wp-bg); }
     .ws-mapa .wm-caixa { max-width: min(430px, calc((94vh - 235px) * .7826)); max-width: min(430px, calc((94dvh - 235px) * .7826)); min-width: 280px; }
     @media (pointer: coarse) { .ws-mapa .wm-caixa { max-width: min(430px, calc((94dvh - 270px) * .7826)); min-width: 270px; } }
     .ws-mapa .ws-city.ws-locked { cursor: default; }
     .ws-soon { text-align: center; margin: 10px 0; }
     .ws-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-    .ws-card { text-align: center; background: #1e1e1e; border: 2px solid #ffffff12; border-radius: 14px; padding: 10px 6px; cursor: pointer; color: inherit; font: inherit; }
+    .ws-card { text-align: center; background: var(--wp-s1); border: 2px solid color-mix(in srgb, var(--wp-tx) 7%, transparent); border-radius: 14px; padding: 10px 6px; cursor: pointer; color: inherit; font: inherit; }
     .ws-card img { width: 72px; height: 72px; object-fit: contain; }
     .ws-card b { display: block; font-size: 13px; margin: 4px 0; }
     .ws-trail { display: flex; flex-direction: column; gap: 8px; }
-    .ws-step { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid #ffffff14; background: #1e1e1e; color: inherit; font: inherit; cursor: pointer; }
+    .ws-step { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); background: var(--wp-s1); color: inherit; font: inherit; cursor: pointer; }
     .ws-step:disabled { opacity: .4; cursor: default; }
-    .ws-step.ws-next { border-color: #ffd166; }
-    .ws-step.ws-gym { background: linear-gradient(135deg, #ffd16618, #b6a13633); }
-    .ws-num { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #262b40; font-weight: 700; font-size: 13px; }
+    .ws-step.ws-next { border-color: var(--wp-gold); }
+    .ws-step.ws-gym { background: linear-gradient(135deg, color-mix(in srgb, var(--wp-gold) 9%, transparent), #b6a13633); }
+    .ws-num { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--wp-s2); font-weight: 700; font-size: 13px; }
     .ws-step img { width: 34px; height: 34px; object-fit: contain; }
     .ws-step .ws-grow { flex: 1; font-size: 13px; }
     .ws-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-bottom: 12px; }
     .ws-pick { position: relative; padding: 8px 4px; }
     .ws-pick img { width: 52px; height: 52px; }
-    .ws-pick.ws-on { border-color: #ffd166; }
-    .ws-order { position: absolute; top: 4px; left: 6px; background: #ffd166; color: #1a1300; border-radius: 999px; width: 18px; height: 18px; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
-    .ws-avg { font-size: 11px; color: #9aa0c0; }
-    .ws-member { background: #1e1e1e; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; font-size: 12px; }
+    .ws-pick.ws-on { border-color: var(--wp-gold); }
+    .ws-order { position: absolute; top: 4px; left: 6px; background: var(--wp-gold); color: #1a1300; border-radius: 999px; width: 18px; height: 18px; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+    .ws-avg { font-size: 11px; color: var(--wp-mu); }
+    .ws-member { background: var(--wp-s1); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; font-size: 12px; }
     .ws-slotrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 5px; }
-    .ws-slotrow select { background: #262626; color: #f2f2f2; border: 1px solid #ffffff22; border-radius: 8px; padding: 4px 6px; font: inherit; }
+    .ws-slotrow select { background: var(--wp-s2); color: var(--wp-tx); border: 1px solid color-mix(in srgb, var(--wp-tx) 13%, transparent); border-radius: 8px; padding: 4px 6px; font: inherit; }
     .ws-stage { position: relative; height: 300px; border-radius: 14px; overflow: hidden; background: linear-gradient(#1b2a4a, #243b2f); }
     .ws-side { position: absolute; width: 48%; }
     .ws-side.ws-p { left: 2%; bottom: 8px; }
     .ws-side.ws-f { right: 2%; top: 8px; }
     .ws-side img { display: block; margin: 0 auto; width: 110px; height: 110px; object-fit: contain; animation: ws-idle 1.8s ease-in-out infinite; }
     @keyframes ws-idle { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(.98, 1.04); } }
-    .ws-info { background: #141414cc; border-radius: 10px; padding: 5px 8px; font-size: 12px; }
-    .ws-hp { height: 8px; background: #262b40; border-radius: 4px; overflow: hidden; margin: 3px 0; }
-    .ws-hp i { display: block; height: 100%; background: #06d6a0; transition: width .35s; }
-    .ws-hp i.ws-low { background: #e63946; }
-    .ws-energy { letter-spacing: 2px; color: #ffd166; font-size: 11px; }
+    .ws-info { background: var(--wp-bg)cc; border-radius: 10px; padding: 5px 8px; font-size: 12px; }
+    .ws-hp { height: 8px; background: var(--wp-s2); border-radius: 4px; overflow: hidden; margin: 3px 0; }
+    .ws-hp i { display: block; height: 100%; background: var(--wp-ok); transition: width .35s; }
+    .ws-hp i.ws-low { background: var(--wp-acc); }
+    .ws-energy { letter-spacing: 2px; color: var(--wp-gold); font-size: 11px; }
     .ws-lunge-p { animation: ws-lunge-p .36s ease !important; }
     .ws-lunge-f { animation: ws-lunge-f .36s ease !important; }
     @keyframes ws-lunge-p { 45% { transform: translate(46px, -26px) scale(1.08); } }
@@ -238,19 +238,24 @@
     @keyframes ws-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-7px); } 80% { transform: translateX(5px); } }
     .ws-faint { animation: ws-faint .6s ease-in forwards !important; }
     @keyframes ws-faint { to { transform: translateY(46px) rotate(14deg); opacity: 0; } }
-    .ws-shield img { filter: drop-shadow(0 0 10px #9be7ff) drop-shadow(0 0 4px #4cc9f0); }
-    .ws-float { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); font-weight: 800; font-size: 26px; color: #ffd166; text-shadow: 0 2px 0 #000, 0 0 6px #000; pointer-events: none; animation: ws-float .9s ease-out forwards; }
+    .ws-shield img { filter: drop-shadow(0 0 10px #9be7ff) drop-shadow(0 0 4px var(--wp-blue)); }
+    .ws-float { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); font-weight: 800; font-size: 26px; color: var(--wp-gold); text-shadow: 0 2px 0 #000, 0 0 6px #000; pointer-events: none; animation: ws-float .9s ease-out forwards; }
     @keyframes ws-float { to { transform: translate(-50%, -46px); opacity: 0; } }
-    .ws-log { min-height: 38px; text-align: center; font-size: 13px; margin: 8px 0; color: #c9cee6; }
+    .ws-log { min-height: 38px; text-align: center; font-size: 13px; margin: 8px 0; color: var(--wp-tx2); }
     .ws-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .ws-moves .ws-btn { text-align: left; padding: 9px 10px; }
-    .ws-moves small { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-weight: 400; font-size: 11px; color: #9aa0c0; }
-    .ws-good { color: #06d6a0 !important; } .ws-bad { color: #ff8d8d !important; }
+    .ws-moves small { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-weight: 400; font-size: 11px; color: var(--wp-mu); }
+    .ws-good { color: var(--wp-ok) !important; } .ws-bad { color: #ff8d8d !important; }
     .ws-result { text-align: center; padding: 20px 8px; }
     .ws-result h4 { font-size: 26px; margin: 0 0 8px; }
     .ws-badge { width: 90px; height: 90px; margin: 10px auto; display: block; }
     @media (prefers-reduced-motion: reduce) { .ws-sheet, .ws-side img, .ws-float { animation: none; } }
-  `;
+  
+    .ws-head button { display: inline-flex; align-items: center; gap: 6px; border-color: var(--wp-bd); }
+    .ws-head button:hover { border-color: var(--wp-acc); color: var(--wp-acc); }
+    .ws-stage .ws-info { background: rgba(20,20,20,.78); color: #f2f2f2; }
+    .ws-ico { vertical-align: -3px; }
+`;
   document.head.appendChild(style);
 
   const badgeSvg = '<svg class="ws-badge" viewBox="0 0 100 100" aria-label="Insígnia de Pedra"><polygon points="50,4 90,28 90,72 50,96 10,72 10,28" fill="#8d8a80" stroke="#ffd166" stroke-width="5"/><polygon points="50,22 72,50 50,78 28,50" fill="#c9bba8"/></svg>';
@@ -262,7 +267,7 @@
     root = document.createElement('div');
     root.className = 'wp-modal-backdrop ws-backdrop'; // a classe do minigame também pausa o relógio da aparição
     root.innerHTML = `<div class="ws-sheet" role="dialog" aria-modal="true" aria-label="Modo solo">
-      <div class="ws-head"><h3>Modo solo</h3><button type="button" data-go="map">🗺️ Mapa</button><button type="button" data-go="close" aria-label="Fechar">✕</button></div>
+      <div class="ws-head"><h3>Modo solo</h3><button type="button" data-go="map"><svg class="ws-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg> Mapa</button><button type="button" data-go="close" aria-label="Fechar"><svg class="ws-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
       <div class="ws-body"></div></div>`;
     document.body.appendChild(root);
     body = root.querySelector('.ws-body');
@@ -358,11 +363,11 @@
       }).join('')}</div>
       ${chosen.map(r => {
         const slots = slotsFor(r), types = typesOf(r.dex);
-        return `<div class="ws-member"><b>${esc(r.nick || species(r.dex).n)}</b>${['Fraco', 'Médio', 'Forte'].map((label, s) => `<div class="ws-slotrow"><span>${label}${RULES.cost[s] ? ` · ${RULES.cost[s]} ⚡` : ''}</span>${types.length > 1
+        return `<div class="ws-member"><b>${esc(r.nick || species(r.dex).n)}</b>${['Fraco', 'Médio', 'Forte'].map((label, s) => `<div class="ws-slotrow"><span>${label}${RULES.cost[s] ? ` · ${RULES.cost[s]} <svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>` : ''}</span>${types.length > 1
           ? `<select data-member="${esc(r.id)}" data-slot="${s}" aria-label="Golpe ${label.toLowerCase()}">${types.map(t => `<option value="${t}" ${slots[s] === t ? 'selected' : ''}>${TYPES[t].moves[s]} (${TYPES[t].name})</option>`).join('')}</select>`
           : `<span>${TYPES[types[0]].moves[s]} ${typeTag(types[0])}</span>`}</div>`).join('')}</div>`;
       }).join('')}
-      <button type="button" class="ws-btn ws-primary ws-sticky" data-go="fight">⚔️ Lutar</button>`);
+      <button type="button" class="ws-btn ws-primary ws-sticky" data-go="fight"><svg class="ws-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4M7 17l-3 3M3 19l2 2"/></svg> Lutar</button>`);
     body.scrollTop = keep;
     body.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.id, pos = save.team.indexOf(id);
@@ -407,8 +412,8 @@
       const box = body.querySelector('.ws-moves');
       box.innerHTML = [0, 1, 2].map(s => {
         const t = me.slots[s], m = multiplier(t, foe.types);
-        return `<button type="button" class="ws-btn" data-slot="${s}" ${locked || me.energy < RULES.cost[s] ? 'disabled' : ''} style="border-left:4px solid ${TYPES[t].color}">${TYPES[t].moves[s]}<small><span class="${m > 1 ? 'ws-good' : m < 1 ? 'ws-bad' : ''}">${m > 1 ? '▲ vantagem' : m < 1 ? '▼ pouco efeito' : TYPES[t].name}</span><span>${RULES.cost[s] ? `${RULES.cost[s]} ⚡` : 'livre'}</span></small></button>`;
-      }).join('') + `<button type="button" class="ws-btn" data-defend="1" ${locked ? 'disabled' : ''}>🛡️ Defender<small><span>metade do dano</span><span>+1 ⚡</span></small></button>`;
+        return `<button type="button" class="ws-btn" data-slot="${s}" ${locked || me.energy < RULES.cost[s] ? 'disabled' : ''} style="border-left:4px solid ${TYPES[t].color}">${TYPES[t].moves[s]}<small><span class="${m > 1 ? 'ws-good' : m < 1 ? 'ws-bad' : ''}">${m > 1 ? '▲ vantagem' : m < 1 ? '▼ pouco efeito' : TYPES[t].name}</span><span>${RULES.cost[s] ? `${RULES.cost[s]} <svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>` : 'livre'}</span></small></button>`;
+      }).join('') + `<button type="button" class="ws-btn" data-defend="1" ${locked ? 'disabled' : ''}><svg class="ws-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg> Defender<small><span>metade do dano</span><span>+1 <svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span></small></button>`;
       box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => turn(b.dataset.defend ? { type: 'defend' } : { type: 'move', slot: Number(b.dataset.slot) })));
     }
     async function turn(action) {
