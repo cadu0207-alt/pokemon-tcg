@@ -1256,10 +1256,6 @@ function applyThemeIcon(t){
   const meta=document.querySelector('meta[name="theme-color"]');
   if(icon) icon.innerHTML = (typeof MD_ICO==='function') ? MD_ICO(t==='dark' ? 'sun' : 'moon',{size:15}) : (t==='dark' ? '☀️' : '🌙');
   if(meta) meta.setAttribute('content', t==='dark' ? '#1c1c1c' : '#f7f3e9');
-  // 18/12/2026: no celular o botão de tema fica no menu "Mais"
-  const mi=document.getElementById('msheet-theme-ic'), ml=document.getElementById('msheet-theme-lb');
-  if(mi) mi.innerHTML=(typeof MD_ICO==='function')?MD_ICO(t==='dark'?'sun':'moon',{size:22}):'';
-  if(ml) ml.textContent=t==='dark'?'Modo claro':'Modo escuro';
 }
 function toggleTheme(){
   const cur=document.documentElement.getAttribute('data-theme')||'light';
