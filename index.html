@@ -202,6 +202,7 @@
       </div>
       <div id="user-chip"style="display:none;align-items:center;gap:8px;margin-left:12px;padding:4px 10px 4px 4px;background:var(--surface2);border:1px solid var(--border);border-radius:30px">
         <img id="user-avatar" style="width:26px;height:26px;border-radius:50%;object-fit:cover;background:var(--border)" src="" onerror="this.style.display='none'">
+        <span id="user-initial" aria-hidden="true"></span>
         <span id="user-display-name" style="font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text);max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
         <button onclick="signOut()" title="Sair" style="background:none;border:none;color:var(--muted);font-size:14px;cursor:pointer;padding:0;line-height:1" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--muted)'">⏻</button>
       </div>

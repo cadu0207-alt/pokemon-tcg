@@ -1172,3 +1172,29 @@
 /* Menu "Mais" do celular: sair da conta (18/12/2026) */
 .msheet-item.msheet-logout { color: var(--accent); }
 .msheet-item.msheet-logout .msheet-ic { color: var(--accent); }
+
+/* Celular/tablet (menu "Mais"): o chip do topo vira só uma bolinha com a foto de perfil (18/12/2026).
+   Nome, nível e botão de sair saem daqui — sair fica no menu "Mais". Sem foto: a inicial do nome. */
+#user-initial { display: none; }
+@media (max-width: 900px) {
+  #pg-app header #user-chip {
+    width: 36px; height: 36px; padding: 0 !important; gap: 0 !important; justify-content: center;
+    overflow: hidden; position: relative;
+  }
+  #pg-app header #user-chip #user-display-name,
+  #pg-app header #user-chip .xp-badge-pill,
+  #pg-app header #user-chip button[onclick*="signOut"] { display: none !important; }
+  #pg-app header #user-chip #user-avatar { display: block !important; width: 34px !important; height: 34px !important; border: 0; }
+  #pg-app header #user-chip #user-avatar.pf-chip-av { padding: 3px; }
+  #pg-app header #user-chip:has(#user-avatar[src=""]),
+  #pg-app header #user-chip:has(#user-avatar[style*="none"]) { padding-left: 0 !important; }
+  #pg-app header #user-chip:has(#user-avatar[src=""]) #user-avatar,
+  #pg-app header #user-chip:has(#user-avatar[style*="none"]) #user-avatar { display: none !important; }
+  #pg-app header #user-chip:has(#user-avatar[src=""]) #user-initial,
+  #pg-app header #user-chip:has(#user-avatar[style*="none"]) #user-initial {
+    display: grid; place-items: center; width: 100%; height: 100%;
+    font: 800 15px 'DM Sans', system-ui, sans-serif; color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+}
+@media (max-width: 340px) { #pg-app header #user-chip { width: 32px; height: 32px; } #pg-app header #user-chip #user-avatar { width: 30px !important; height: 30px !important; } }

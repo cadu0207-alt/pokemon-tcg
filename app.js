@@ -295,6 +295,8 @@ function _updateUserChip(user){
   // full_name do Google — usam m.username (definido no cadastro) como nome
   // de exibição, com fallback pro email caso nem isso exista.
   if(nm) nm.textContent=(m.full_name||m.name||m.username||user.email||'').split(' ')[0];
+  const ini=document.getElementById('user-initial');
+  if(ini) ini.textContent=((m.full_name||m.name||m.username||user.email||'?').trim().charAt(0)||'?').toUpperCase();
   if(typeof window.perfilOnAuth==='function')window.perfilOnAuth(user);
 }
 
