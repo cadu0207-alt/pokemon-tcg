@@ -1508,6 +1508,25 @@ function dashBar(lbl,col,total,color,soft){
   return `<div class="dsh-bar"><div class="dsh-bar-l"><span>${lbl}</span><span>${col}/${total}</span></div><div class="dsh-bar-t"><i style="width:${p.toFixed(1)}%;background:${color}${soft?';opacity:.55':''}"></i></div></div>`;
 }
 
+// Coleções oficiais em que a pessoa tem cartas (pelas chaves marcadas; os fichários de Pokédex "dex-…" não contam)
+function dashSetsWithCards(){
+  const ids=new Set();
+  const known=id=>(typeof SET_CATALOG!=='undefined'&&SET_CATALOG.some(s=>s.id===id))||(typeof SET_META!=='undefined'&&!!SET_META[id]);
+  collected.forEach(k=>{const id=String(k).split(':')[0]; if(id&&known(id))ids.add(id);});
+  return [...ids];
+}
+// Contagem real feita no navegador: coleção completa = todas as cartas do master set marcadas.
+function dashCollectionStats(){
+  const ids=dashSetsWithCards(); let complete=0,unknown=0;
+  ids.forEach(id=>{
+    const cards=(SET_CARDS_MAP[id]&&SET_CARDS_MAP[id]())||[];
+    if(!cards.length){unknown++;return;}
+    const st=dashSetStats(cards,id), tot=st.base.total+st.sec.total, col=st.base.col+st.sec.col;
+    if(tot>0&&col>=tot)complete++;
+  });
+  if(unknown&&typeof loadLazySets==='function')loadLazySets(); // carrega as coleções antigas e redesenha
+  return{withCards:ids.length,complete,loading:unknown>0};
+}
 let _dashProfile=null,_dashProfileAt=0,_dashProfileBusy=false;
 async function dashLoadProfile(force){
   if(_dashProfileBusy||typeof sbClient==='undefined'||!sbClient||!uid())return;
@@ -1529,7 +1548,7 @@ function dashRenderKpis(){
   const pess=(n,a,b)=>n==null?'':dashFmtN(n)+' '+(Number(n)===1?a:b);
   el.innerHTML=
     dashKpi({ico:'coins',v:'R$'+fmtR(fichVal),l:'Valor da coleção',s:pess(collected.size,'carta marcada','cartas marcadas'),href:'fichario-novo.html'})+
-    dashKpi({ico:'check',v:has?dashFmtN(p.sets_completos):'–',l:'Coleções completas',s:has?'de '+dashFmtN(p.colecoes)+' com cartas':'',href:'fichario-novo.html'})+
+    (function(){const cs=dashCollectionStats();return dashKpi({ico:'check',v:cs.loading?'…':dashFmtN(cs.complete),l:cs.complete===1?'Coleção completa':'Coleções completas',s:'de '+dashFmtN(cs.withCards)+(cs.withCards===1?' coleção com cartas':' coleções com cartas'),href:'fichario-novo.html'});})()+
     dashKpi({ico:'folder',v:has?dashFmtN(p.ficharios):'–',l:'Fichários personalizados',s:'Seus recortes de cartas',href:'fichario-novo.html'})+
     dashKpi({ico:'decks',v:has?dashFmtN(p.decks):'–',l:'Decks',s:'Montados no MyDeck',href:'decks.html'})+
     dashKpi({ico:'sleeve',v:has?dashFmtN(p.sleeves_unicos):'–',l:'Sleeves',s:has?pess(p.ficharios_sleeves,'fichário de sleeves','fichários de sleeves'):'',href:'sleeves.html'})+
@@ -1855,9 +1874,10 @@ function updateDashProgress(){
   // Object.keys(SET_META), que só tem os sets ME — se myCollections ficasse
   // vazio, todos os sets SV desapareciam do progresso "Master Set" nesse
   // cenário. SET_CATALOG cobre ME+SV.
-  const activeIds=(typeof myCollections!=='undefined'&&myCollections.length)
-    ?myCollections
-    :SET_CATALOG.map(s=>s.id);
+  // 18/12/2026: entram as coleções ativas E todas as outras em que a pessoa já tem cartas (antes, sets fora da lista
+  // de ativas — como SV9/SV10 — sumiam do progresso mesmo com dezenas de cartas marcadas).
+  const _baseIds=(typeof myCollections!=='undefined'&&myCollections.length)?myCollections:SET_CATALOG.map(s=>s.id);
+  const activeIds=[...new Set([..._baseIds,...dashSetsWithCards()])];
 
   // 18/12/2026: cartões no visual do site (imagem da coleção, nome, sigla, barras e valores), sem emojis,
   // abrindo direto o fichário novo.
@@ -1892,14 +1912,17 @@ function updateDashProgress(){
   const _items=activeIds.map((id,i)=>({html:_htmlArr[i],info:_info[id]})).filter(x=>x.html&&x.info);
   const _started=_items.filter(x=>x.info.started).sort((a,b)=>b.info.pct-a.info.pct||b.info.have-a.info.have);
   const _rest=_items.filter(x=>!x.info.started).sort((a,b)=>(a.info.upcoming-b.info.upcoming)||String(a.info.lbl).localeCompare(String(b.info.lbl)));
-  const _restRows=_rest.map(x=>{
+  // Só coleções com progresso de verdade: as 6 mais completas em cartões, as demais com cartas em "Outras coleções".
+  const _MAXCARDS=6, _extra=_started.slice(_MAXCARDS);
+  _started.length=Math.min(_started.length,_MAXCARDS);
+  const _restRows=_extra.map(x=>{
     const i=x.info;
-    const right=i.upcoming?'em breve':(i.tot>0?'0% · faltam R$'+fmtR(i.missing):'sem dados');
+    const right=i.pct+'% · faltam R$'+fmtR(i.missing);
     return `<a class="dsh-row" href="fichario-novo.html#${encodeURIComponent(i.id)}"><span class="dsh-row-ico">${dashSetIco(i.img)}</span>
       <span class="dsh-row-tx"><b>${esc(i.lbl)}</b><small>${esc(i.sub)}</small></span><span class="dsh-row-v">${right}</span></a>`;
   }).join('');
-  const html=_started.map(x=>x.html).join('')+(_rest.length
-    ?`<details class="dsh-others"${_started.length?'':' open'}><summary><span>Outras coleções</span><small>${_rest.length} ainda sem cartas ou em breve</small></summary><div class="dsh-others-list">${_restRows}</div></details>`
+  const html=_started.map(x=>x.html).join('')+(_extra.length
+    ?`<details class="dsh-others"><summary><span>Outras coleções</span><small>${_extra.length} com cartas marcadas</small></summary><div class="dsh-others-list">${_restRows}</div></details>`
     :'');
 
   // Fichários personalizados fixados (não entram no total do master set para não contar a mesma carta 2x)
@@ -1920,7 +1943,7 @@ function updateDashProgress(){
 
   const _ps=document.getElementById('progress-sets');
   if(_ps)_ps.innerHTML=(html+pinnedHtml)||
-    `<div class="dsh-none">Nenhuma coleção ativa. <a href="fichario-novo.html">Escolha suas coleções no fichário</a></div>`;
+    `<div class="dsh-none">Você ainda não marcou cartas em nenhuma coleção. <a href="fichario-novo.html">Abrir fichários</a></div>`;
 
   const pct=grand>0?(grandC/grand*100).toFixed(1):0;
   const allCards=Object.values(SET_CARDS_MAP).flatMap(fn=>fn());
@@ -4824,55 +4847,79 @@ function renderEvolucao(){
 // ── EVOLUÇÃO DO PATRIMÔNIO (snapshot diário via value_history) ────
 // Os dados vêm de scripts/snapshot_value.js, rodado 1x/dia via GitHub
 // Actions — não há gravação client-side aqui, só leitura.
+let _ptDays=(function(){try{const raw=localStorage.getItem('dash_pt_days');if(raw===null)return 90;const v=+raw;return [30,90,0].indexOf(v)>=0?v:90;}catch(e){return 90;}})();
+function setPtDays(d){_ptDays=d;try{localStorage.setItem('dash_pt_days',String(d));}catch(e){}renderPatrimonio();}
+function ptNice(v){ if(v<=0)return 1; const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p; }
 function renderPatrimonio(){
-  // 18/12/2026: visual do site (mesmo estilo do gráfico de uso do Admin): área + linha, eixo com valores redondos,
-  // cruz e quadro ao passar o mouse/dedo. Dados: value_history (snapshot diário).
+  // 18/12/2026 (2ª versão): período 30/90 dias/tudo, eixo do tempo pelas datas reais (dias sem registro não
+  // "encolhem" o gráfico), eixo de valor começando no zero com números redondos, maior valor marcado, quadro com a
+  // mudança em relação ao registro anterior e tabela. Dados: value_history (um registro por dia, à noite).
   const el=document.getElementById('chart-patrimonio');
   if(!el)return;
   if(!valueHistory||valueHistory.length<2){
     el.innerHTML='<div class="dsh-none">Ainda sem histórico suficiente. O valor da coleção é registrado uma vez por dia, à noite. Volte amanhã.</div>';
     return;
   }
-  const W=760,H=220,L=62,R=16,T=14,B=28;
-  const rows=valueHistory, n=rows.length, vals=rows.map(v=>Number(v.total_value)||0);
-  let minV=Math.min(...vals),maxV=Math.max(...vals);
-  const pad=(maxV-minV)*.12||Math.max(1,maxV*.05); minV=Math.max(0,minV-pad); maxV=maxV+pad;
-  const x=i=>L+(n>1?i/(n-1):.5)*(W-L-R), y=v=>T+(1-(v-minV)/((maxV-minV)||1))*(H-T-B);
+  const DAY=864e5, t=d=>new Date(d+'T12:00:00').getTime();
+  const lastT=t(valueHistory[valueHistory.length-1].date);
+  let rows=_ptDays?valueHistory.filter(v=>t(v.date)>lastT-_ptDays*DAY):valueHistory.slice();
+  if(rows.length<2)rows=valueHistory.slice(-2);
+  const n=rows.length, vals=rows.map(v=>Number(v.total_value)||0), ts=rows.map(v=>t(v.date));
+  const W=760,H=240,L=64,R=18,T=22,B=28;
+  const t0=ts[0],t1=ts[n-1]||t0+DAY;
+  const maxRaw=Math.max(...vals), step=ptNice(maxRaw/4), maxV=step*Math.ceil(maxRaw/step||1);
+  const x=tt=>L+((tt-t0)/((t1-t0)||1))*(W-L-R), y=v=>T+(1-v/maxV)*(H-T-B);
+  const brl=v=>'R$'+Math.round(v).toLocaleString('pt-BR');
   let grid='';
-  for(let k=0;k<=3;k++){const v=minV+(maxV-minV)*k/3,yy=y(v).toFixed(1);
-    grid+=`<line class="pt-grid" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}"/><text class="pt-ax" x="${L-8}" y="${+yy+3.5}" text-anchor="end">R$${Math.round(v).toLocaleString('pt-BR')}</text>`;}
+  for(let v=0;v<=maxV+1e-6;v+=step){const yy=y(v).toFixed(1);
+    grid+=`<line class="pt-grid" x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}"/><text class="pt-ax" x="${L-8}" y="${+yy+3.5}" text-anchor="end">${brl(v)}</text>`;}
   const dl=(d,o)=>new Date(d+'T12:00:00').toLocaleDateString('pt-BR',o);
-  const ticks=Math.min(n,6); let xl='';
-  for(let k=0;k<ticks;k++){const i=Math.round(k*(n-1)/Math.max(1,ticks-1));
-    xl+=`<text class="pt-ax" x="${x(i).toFixed(1)}" y="${H-8}" text-anchor="${k===0?'start':k===ticks-1?'end':'middle'}">${dl(rows[i].date,{day:'2-digit',month:'short'})}</text>`;}
-  const d=vals.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+  const span=(t1-t0)/DAY, nt=Math.min(6,Math.max(2,Math.round(span/7)+1)); let xl='';
+  for(let k=0;k<nt;k++){const tt=t0+(t1-t0)*k/(nt-1), d=new Date(tt).toISOString().slice(0,10);
+    xl+=`<text class="pt-ax" x="${x(tt).toFixed(1)}" y="${H-8}" text-anchor="${k===0?'start':k===nt-1?'end':'middle'}">${dl(d,{day:'2-digit',month:'short'})}</text>`;}
+  const d=vals.map((v,i)=>(i?'L':'M')+x(ts[i]).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
   const last=vals[n-1],first=vals[0],delta=last-first,deltaPct=first>0?delta/first*100:0;
+  const iMax=vals.indexOf(maxRaw), iMin=vals.indexOf(Math.min(...vals));
+  const sign=v=>(v>=0?'+':'−'), pctTxt=v=>Math.abs(v).toFixed(1).replace('.',',')+'%';
+  const mx=x(ts[iMax]),my=y(maxRaw), lblRight=mx<W-150;
+  const chips=[[30,'30 dias'],[90,'90 dias'],[0,'Tudo']].map(([v,l])=>`<button type="button" class="pt-chip${_ptDays===v?' on':''}" onclick="setPtDays(${v})">${l}</button>`).join('');
+  const table=rows.slice().reverse().map((r,j)=>{const i=n-1-j,ch=i>0?vals[i]-vals[i-1]:null;
+    return `<tr><td>${dl(r.date,{day:'2-digit',month:'2-digit',year:'numeric'})}</td><td>R$${fmtR(vals[i])}</td><td class="${ch==null?'':ch>=0?'dsh-ok':'dsh-bad'}">${ch==null||Math.abs(ch)<.005?'—':sign(ch)+'R$'+fmtR(Math.abs(ch))}</td></tr>`;}).join('');
   el.innerHTML=`
-    <div class="pt-sum">
-      <div><small>Valor atual</small><b>R$${fmtR(last)}</b></div>
-      <div><small>Variação no período</small><b class="${delta>=0?'dsh-ok':'dsh-bad'}">${delta>=0?'+':'−'}R$${fmtR(Math.abs(delta))} (${deltaPct>=0?'+':'−'}${Math.abs(deltaPct).toFixed(1).replace('.',',')}%)</b></div>
-      <div><small>Dias registrados</small><b>${n}</b></div>
+    <div class="pt-head">
+      <div class="pt-sum">
+        <div><small>Valor atual</small><b>R$${fmtR(last)}</b></div>
+        <div><small>Variação ${_ptDays?'em '+_ptDays+' dias':'desde o início'}</small><b class="${delta>=0?'dsh-ok':'dsh-bad'}">${sign(delta)}R$${fmtR(Math.abs(delta))} <span>(${sign(deltaPct)}${pctTxt(deltaPct)})</span></b></div>
+        <div><small>Maior valor</small><b>R$${fmtR(maxRaw)} <span>${dl(rows[iMax].date,{day:'2-digit',month:'short'})}</span></b></div>
+        <div><small>Menor valor</small><b>R$${fmtR(vals[iMin])} <span>${dl(rows[iMin].date,{day:'2-digit',month:'short'})}</span></b></div>
+      </div>
+      <div class="pt-chips">${chips}</div>
     </div>
     <div class="pt-plot">
       <svg class="pt-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do valor da coleção">
         ${grid}
-        <path class="pt-area" d="${d} L${x(n-1).toFixed(1)} ${H-B} L${x(0).toFixed(1)} ${H-B} Z"/>
+        <path class="pt-area" d="${d} L${x(t1).toFixed(1)} ${y(0)} L${x(t0).toFixed(1)} ${y(0)} Z"/>
         <path class="pt-line" d="${d}"/>
-        <circle class="pt-end" cx="${x(n-1).toFixed(1)}" cy="${y(last).toFixed(1)}" r="4.5"/>
+        ${iMax!==n-1?`<circle class="pt-max" cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="4"/><text class="pt-maxlbl" x="${(mx+(lblRight?8:-8)).toFixed(1)}" y="${(my+4).toFixed(1)}" text-anchor="${lblRight?'start':'end'}">maior: R$${fmtR(maxRaw)}</text>`:''}
+        <circle class="pt-end" cx="${x(t1).toFixed(1)}" cy="${y(last).toFixed(1)}" r="4.5"/>
         ${xl}
         <line class="pt-cross" x1="0" x2="0" y1="${T}" y2="${H-B}" style="display:none"/>
         <circle class="pt-dot" r="5" style="display:none"/>
         <rect class="pt-hit" x="${L}" y="0" width="${W-L-R}" height="${H}"/>
       </svg>
       <div class="pt-tip" hidden></div>
-    </div>`;
+    </div>
+    <details class="pt-table"><summary>Ver tabela</summary><div class="pt-table-wrap"><table><thead><tr><th>Dia</th><th>Valor</th><th>Mudança</th></tr></thead><tbody>${table}</tbody></table></div></details>`;
   const plot=el.querySelector('.pt-plot'),svg=el.querySelector('.pt-svg'),hit=el.querySelector('.pt-hit'),cross=el.querySelector('.pt-cross'),dot=el.querySelector('.pt-dot'),tip=el.querySelector('.pt-tip');
   function show(ev){
     const pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const p=pt.matrixTransform(svg.getScreenCTM().inverse());
-    const i=Math.max(0,Math.min(n-1,Math.round((p.x-L)/(W-L-R)*(n-1)))),xi=x(i),yi=y(vals[i]);
+    const tt=t0+(p.x-L)/(W-L-R)*(t1-t0); let i=0,best=Infinity; ts.forEach((v,k)=>{const dd=Math.abs(v-tt);if(dd<best){best=dd;i=k;}});
+    const xi=x(ts[i]),yi=y(vals[i]);
     cross.setAttribute('x1',xi);cross.setAttribute('x2',xi);cross.style.display='';dot.setAttribute('cx',xi);dot.setAttribute('cy',yi);dot.style.display='';
-    const t=dl(rows[i].date,{weekday:'long',day:'2-digit',month:'long'});
-    tip.innerHTML=`<div class="pt-tip-d">${t.charAt(0).toUpperCase()+t.slice(1)}</div><b>R$${fmtR(vals[i])}</b>`;tip.hidden=false;
+    const wd=dl(rows[i].date,{weekday:'long',day:'2-digit',month:'long'}), ch=i>0?vals[i]-vals[i-1]:null;
+    tip.innerHTML=`<div class="pt-tip-d">${wd.charAt(0).toUpperCase()+wd.slice(1)}</div><b>R$${fmtR(vals[i])}</b>`+
+      (ch!=null&&Math.abs(ch)>=.005?`<div class="pt-tip-c ${ch>=0?'dsh-ok':'dsh-bad'}">${sign(ch)}R$${fmtR(Math.abs(ch))} no dia</div>`:'');
+    tip.hidden=false;
     const bw=plot.getBoundingClientRect().width,px=xi/W*bw,tw=tip.offsetWidth;
     tip.style.left=Math.max(0,Math.min(bw-tw,px+(px>bw/2?-tw-12:12)))+'px';
   }
