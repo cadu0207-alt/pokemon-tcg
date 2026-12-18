@@ -50,7 +50,7 @@ function renderHomeContentAdmin() {
   holder.innerHTML =
     '<div class="hc-block">' +
       '<div class="hc-block-title">Notícia do mundo Pokémon</div>' +
-      '<div class="hc-block-hint">Título obrigatório, subtítulo opcional — vira a matéria que abre no feed. Imagem ou vídeo (YouTube/TikTok tocam embutidos) são opcionais. Dica: com "Imagem" escolhida você pode enviar o arquivo, arrastar a foto pra cá ou colar uma imagem copiada (Ctrl+V).</div>' +
+      '<div class="hc-block-hint">Vira a matéria que abre no feed. Imagem ou vídeo são opcionais; com Imagem escolhida dá para enviar, arrastar ou colar (Ctrl+V) a foto.</div>' +
       '<input id="hc-news-title" placeholder="Título da matéria" maxlength="140">' +
       '<input id="hc-news-subtitle" placeholder="Subtítulo (opcional)" maxlength="200">' +
       '<textarea id="hc-news-body" placeholder="Texto da notícia..." maxlength="4000"></textarea>' +
@@ -61,7 +61,7 @@ function renderHomeContentAdmin() {
           '<option value="video">Vídeo (URL — YouTube/TikTok tocam embutidos, outros só linkam)</option>' +
         '</select>' +
         '<input id="hc-news-media-url" placeholder="URL do vídeo" style="display:none" oninput="hcNewsUrlChanged()">' +
-        '<button class="btn-mini" id="hc-news-publish-btn" onclick="hcPublishNews()">📨 Publicar notícia</button>' +
+        '<button class="btn-mini hc-primary" id="hc-news-publish-btn" onclick="hcPublishNews()">📨 Publicar notícia</button>' +
       '</div>' +
       // Envio de imagem (09/10/2026): só aparece com "Imagem" escolhida
       '<div id="hc-news-img-box" class="hc-img-box" style="display:none">' +
@@ -77,6 +77,7 @@ function renderHomeContentAdmin() {
 
     '<div class="hc-block">' +
       '<div class="hc-block-title">Vídeo da comunidade</div>' +
+      '<div class="hc-block-hint">Vídeo do TikTok ou do YouTube que aparece na Início.</div>' +
       '<div class="hc-row">' +
         '<select id="hc-video-platform"><option value="tiktok">TikTok</option><option value="youtube">YouTube</option></select>' +
         '<input id="hc-video-url" placeholder="URL do vídeo">' +
@@ -84,25 +85,27 @@ function renderHomeContentAdmin() {
       '<div class="hc-row">' +
         '<input id="hc-video-title" placeholder="Título/legenda" maxlength="120">' +
         '<input id="hc-video-handle" placeholder="@handle ou canal (opcional)" maxlength="60">' +
-        '<button class="btn-mini" onclick="hcPublishVideo()">📨 Adicionar vídeo</button>' +
+        '<button class="btn-mini hc-primary" onclick="hcPublishVideo()">📨 Adicionar vídeo</button>' +
       '</div>' +
       '<div id="hc-video-list" class="hc-list"></div>' +
     '</div>' +
 
     '<div class="hc-block">' +
       '<div class="hc-block-title">Link útil</div>' +
+      '<div class="hc-block-hint">Atalho para um site da comunidade, agrupado pela categoria.</div>' +
       '<div class="hc-row">' +
         '<input id="hc-link-icon" placeholder="Emoji" style="max-width:70px" maxlength="4">' +
         '<input id="hc-link-title" placeholder="Título" maxlength="80">' +
         '<input id="hc-link-url" placeholder="URL">' +
         '<input id="hc-link-category" placeholder="Categoria (ex: Comunidade)" maxlength="40">' +
-        '<button class="btn-mini" onclick="hcPublishLink()">📨 Adicionar link</button>' +
+        '<button class="btn-mini hc-primary" onclick="hcPublishLink()">📨 Adicionar link</button>' +
       '</div>' +
       '<div id="hc-link-list" class="hc-list"></div>' +
     '</div>' +
 
     '<div class="hc-block">' +
       '<div class="hc-block-title">Artigo da Revista MyDeck</div>' +
+      '<div class="hc-block-hint">Texto próprio do MyDeck. Marque como capa para ele abrir a edição.</div>' +
       '<div class="hc-row">' +
         '<input id="hc-art-title" placeholder="Título" maxlength="140">' +
         '<input id="hc-art-tag" placeholder="Tag (ex: Mercado, Estratégia)" maxlength="40">' +
@@ -111,7 +114,7 @@ function renderHomeContentAdmin() {
       '<textarea id="hc-art-body" placeholder="Texto do artigo..." maxlength="8000"></textarea>' +
       '<div class="hc-row">' +
         '<label class="staff-perm-check"><input type="checkbox" id="hc-art-featured"> Marcar como capa da edição</label>' +
-        '<button class="btn-mini" onclick="hcPublishArticle()">📨 Publicar artigo</button>' +
+        '<button class="btn-mini hc-primary" onclick="hcPublishArticle()">📨 Publicar artigo</button>' +
       '</div>' +
       '<div id="hc-article-list" class="hc-list"></div>' +
     '</div>' +
@@ -375,7 +378,7 @@ async function hcLoadNewsList() {
           '<div class="hc-list-snippet">' + snippet + '</div>' +
           '<div class="hc-list-meta">' + dt + ' · 👁 ' + (views[n.id] || 0) + ' visualizações · 💬 ' + (comments[n.id] || 0) + ' comentários</div>' +
         '</div>' +
-        '<button class="update-item-del" title="Apagar" onclick="hcDeleteNews(\'' + n.id + '\')">✕</button>' +
+        '<button class="update-item-del" title="Apagar" onclick="hcDeleteNews(\'' + n.id + '\')">×</button>' +
       '</div>'
     );
   }).join('');
@@ -426,7 +429,7 @@ async function hcLoadVideoList() {
       '<div class="hc-list-item">' +
         '<div class="hc-list-main"><div class="hc-list-snippet">' + (v.platform === 'tiktok' ? 'TikTok' : 'YouTube') + ' — ' + hcEsc(v.title) + '</div>' +
         '<div class="hc-list-meta">' + hcEsc(v.handle || '') + '</div></div>' +
-        '<button class="update-item-del" title="Apagar" onclick="hcDeleteVideo(\'' + v.id + '\')">✕</button>' +
+        '<button class="update-item-del" title="Apagar" onclick="hcDeleteVideo(\'' + v.id + '\')">×</button>' +
       '</div>'
     );
   }).join('');
@@ -477,7 +480,7 @@ async function hcLoadLinkList() {
       '<div class="hc-list-item">' +
         '<div class="hc-list-main"><div class="hc-list-snippet">' + hcEsc(l.icon || '🔗') + ' ' + hcEsc(l.title) + '</div>' +
         '<div class="hc-list-meta">' + hcEsc(l.category || '') + '</div></div>' +
-        '<button class="update-item-del" title="Apagar" onclick="hcDeleteLink(\'' + l.id + '\')">✕</button>' +
+        '<button class="update-item-del" title="Apagar" onclick="hcDeleteLink(\'' + l.id + '\')">×</button>' +
       '</div>'
     );
   }).join('');
@@ -536,7 +539,7 @@ async function hcLoadArticleList() {
       '<div class="hc-list-item">' +
         '<div class="hc-list-main"><div class="hc-list-snippet">' + (a.is_featured ? '⭐ ' : '') + hcEsc(a.title) + '</div>' +
         '<div class="hc-list-meta">' + hcEsc(a.tag || '') + ' · ' + dt + '</div></div>' +
-        '<button class="update-item-del" title="Apagar" onclick="hcDeleteArticle(\'' + a.id + '\')">✕</button>' +
+        '<button class="update-item-del" title="Apagar" onclick="hcDeleteArticle(\'' + a.id + '\')">×</button>' +
       '</div>'
     );
   }).join('');

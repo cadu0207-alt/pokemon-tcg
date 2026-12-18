@@ -156,7 +156,7 @@ function centGradeLabel(company, grade, pctBig) {
 // próxima. Fontes: guias públicos de PSA/BGS/CGC (ver conversa).
 const CENT_SUBGRADE_GUIDE = {
   corners: {
-    label: '📐 Cantos',
+    label: 'Cantos',
     hint: 'Cheque puxando levemente a unha na ponta de cada canto — se sentir "áspero" ou desfiado (fraying), já não é 10.',
     scale: [
       [10, 'Perfeitos, sem nenhum arredondamento ou desfiado, mesmo na lupa'],
@@ -167,7 +167,7 @@ const CENT_SUBGRADE_GUIDE = {
     ]
   },
   edges: {
-    label: '📏 Bordas',
+    label: 'Bordas',
     hint: 'Passe o olho rente à lateral da carta sob luz — procure lasca (chipping) ou fio branco exposto.',
     scale: [
       [10, 'Lisas e limpas nas 4 laterais, sem nenhuma lasca ou ponto branco'],
@@ -178,7 +178,7 @@ const CENT_SUBGRADE_GUIDE = {
     ]
   },
   surface: {
-    label: '✨ Superfície',
+    label: 'Superfície',
     hint: 'Incline a carta sob uma luz forte (luz rasante) e gire devagar — risco, vinco e "print line" só aparecem assim.',
     scale: [
       [10, 'Sem risco, vinco, mancha ou defeito de impressão em nenhum ângulo de luz'],
@@ -209,7 +209,7 @@ function renderCentralizacao() {
 
 function centUploadScreenHTML() {
   return `
-    <div class="sec-title" style="margin:0 0 6px">🎯 Avaliação de Centralização (pré-graduação)</div>
+    <div class="sec-title" style="margin:0 0 6px">Avaliação de Centralização (pré-graduação)</div>
     <div class="mkt-note" style="margin-bottom:20px">
       Ferramenta pra estimar sua nota <b>antes de mandar a carta pra graduação</b> (PSA, BGS, CGC) — combina a
       medição de <b>centralização</b> (pelos pontos) com uma autoavaliação guiada de <b>cantos, bordas e
@@ -218,7 +218,7 @@ function centUploadScreenHTML() {
     </div>
 
     <div class="panel" style="max-width:640px;margin-bottom:20px">
-      <div class="panel-t">📋 Como usar</div>
+      <div class="panel-t">Como usar</div>
       <ol class="cent-steps">
         <li>Coloque a carta sobre um <b>fundo branco</b>, bem iluminada, sem sombra forte.</li>
         <li>Fotografe <b>de cima, o mais reto possível</b>.</li>
@@ -236,13 +236,13 @@ function centUploadScreenHTML() {
 
     <label class="cent-upload-zone" id="cent-upload-zone">
       <input type="file" id="cent-file-input" accept="image/*" style="display:none" onchange="centHandleFile(this.files[0]); this.value=''">
-      <span style="font-size:28px">📷</span>
+      <span class="cent-up-ico"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
       <span style="margin-top:8px">Clique, arraste ou cole (Ctrl+V) a foto da carta</span>
       <span style="font-size:10px;color:var(--muted);margin-top:4px">JPG, PNG — só neste navegador, não é salva</span>
     </label>
     <label class="fic-btn" style="display:inline-block;margin-top:10px;cursor:pointer">
       <input type="file" accept="image/*" capture="environment" style="display:none" onchange="centHandleFile(this.files[0]); this.value=''">
-      📸 Tirar foto agora (celular)
+      Tirar foto agora (celular)
     </label>
   `;
 }
@@ -325,7 +325,7 @@ function centStartTool() {
 // ── CALIBRAÇÃO DE PERSPECTIVA (4 cantos) ──────────────────────────
 function centRenderCalib(holder) {
   holder.innerHTML = `
-    <div class="sec-title" style="margin:0 0 6px">📐 Corrigir perspectiva (opcional)</div>
+    <div class="sec-title" style="margin:0 0 6px">Corrigir perspectiva (opcional)</div>
     <div class="mkt-note" style="margin-bottom:16px">
       Se a foto foi tirada com a carta meio de lado (perspectiva/ângulo, diferente de foto só torta), arraste
       os <b>4 pontos numerados</b> pros <b>cantos exatos da carta</b> — não do fundo branco. A ferramenta
@@ -344,9 +344,9 @@ function centRenderCalib(holder) {
     </div>
 
     <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
-      <button class="fic-btn fic-btn-primary" onclick="centApplyCalib()">✅ Aplicar correção e continuar</button>
-      <button class="fic-btn" onclick="centSkipCalib()">⏭️ Pular (foto já está reta)</button>
-      <button class="fic-btn" onclick="centReset()">🗑️ Trocar foto</button>
+      <button class="fic-btn fic-btn-primary" onclick="centApplyCalib()">Aplicar correção e continuar</button>
+      <button class="fic-btn" onclick="centSkipCalib()">Pular (foto já está reta)</button>
+      <button class="fic-btn" onclick="centReset()">Trocar foto</button>
     </div>
   `;
   centBindCornerDrag();
@@ -534,14 +534,14 @@ function centDist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 // ── FERRAMENTA (imagem + retângulos + resultado) ─────────────────
 function centRenderTool(holder) {
   holder.innerHTML = `
-    <div class="sec-title" style="margin:0 0 6px">🎯 Avaliação de Centralização (pré-graduação)</div>
+    <div class="sec-title" style="margin:0 0 6px">Avaliação de Centralização (pré-graduação)</div>
     <div class="mkt-note" style="margin-bottom:16px">
       Arraste os <b>4 pontos vermelhos</b> até a borda externa da carta e os <b>4 pontos dourados</b> até a borda
       interna — um em cada lado. O resultado atualiza sozinho.
     </div>
 
     <div class="cent-warn" id="cent-warn">
-      ⚠️ <b>Se a carta não estiver alinhada com as linhas-guia</b> (reta vertical + horizontal), use a
+      <b>Se a carta não estiver alinhada com as linhas-guia</b> (reta vertical + horizontal), use a
       <b>rotação</b> pra alinhar. Use o <b>zoom e mover foto</b> pra encaixar a carta nas réguas de cm antes de
       marcar os 8 pontos — isso deixa a medição mais precisa.
     </div>
@@ -555,7 +555,7 @@ function centRenderTool(holder) {
       <div class="cent-main">
         <div class="cent-toolbar">
           <div class="cent-tool-group">
-            <span class="cent-tool-lbl">🔍 Zoom</span>
+            <span class="cent-tool-lbl">Zoom</span>
             <button class="fic-btn" onclick="centNudgeZoom(-0.1)">−</button>
             <input type="range" id="cent-zoom-slider" min="0.4" max="3" step="0.05" value="${CENT.zoom}" oninput="centSetZoom(this.value)">
             <button class="fic-btn" onclick="centNudgeZoom(0.1)">+</button>
@@ -588,7 +588,7 @@ function centRenderTool(holder) {
         </div>
 
         <div class="cent-pan-row">
-          <span class="cent-tool-lbl">✋ Mover foto</span>
+          <span class="cent-tool-lbl">Mover foto</span>
           <div class="cent-pan-pad">
             <button class="fic-btn cent-pan-btn" style="grid-area:up" onclick="centNudgePan(0,-20)" title="Mover pra cima">↑</button>
             <button class="fic-btn cent-pan-btn" style="grid-area:left" onclick="centNudgePan(-20,0)" title="Mover pra esquerda">←</button>
@@ -600,15 +600,15 @@ function centRenderTool(holder) {
         </div>
 
         <div class="cent-corner-row">
-          <span class="cent-tool-lbl">🔎 Inspecionar canto</span>
-          <button class="fic-btn" onclick="centInspectCorner('tl')">↖ Sup. esq.</button>
-          <button class="fic-btn" onclick="centInspectCorner('tr')">↗ Sup. dir.</button>
-          <button class="fic-btn" onclick="centInspectCorner('bl')">↙ Inf. esq.</button>
-          <button class="fic-btn" onclick="centInspectCorner('br')">↘ Inf. dir.</button>
+          <span class="cent-tool-lbl">Inspecionar canto</span>
+          <button class="fic-btn" onclick="centInspectCorner('tl')">Sup. esq.</button>
+          <button class="fic-btn" onclick="centInspectCorner('tr')">Sup. dir.</button>
+          <button class="fic-btn" onclick="centInspectCorner('bl')">Inf. esq.</button>
+          <button class="fic-btn" onclick="centInspectCorner('br')">Inf. dir.</button>
         </div>
 
         <div class="cent-rotate-row">
-          <span class="cent-rotate-lbl">🔄 Alinhar rotação</span>
+          <span class="cent-rotate-lbl">Alinhar rotação</span>
           <input type="range" id="cent-rotate-slider" min="-15" max="15" step="0.1" value="${CENT.rotation}"
                  oninput="centSetRotation(this.value)">
           <span class="cent-rotate-val" id="cent-rotate-val">${CENT.rotation.toFixed(1)}°</span>
@@ -618,12 +618,12 @@ function centRenderTool(holder) {
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
           <button class="fic-btn" onclick="centResetPoints()">↺ Resetar pontos</button>
           <button class="fic-btn" onclick="centResetZoomPan()">↺ Resetar zoom/posição</button>
-          <button class="fic-btn" onclick="centOpenCalib()">📐 Recalibrar perspectiva</button>
-          <button class="fic-btn" onclick="centReset()">🗑️ Trocar foto</button>
+          <button class="fic-btn" onclick="centOpenCalib()">Recalibrar perspectiva</button>
+          <button class="fic-btn" onclick="centReset()">Trocar foto</button>
         </div>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-          <button class="fic-btn fic-btn-primary" onclick="centCopyResult()">📋 Copiar resultado</button>
-          <button class="fic-btn fic-btn-primary" onclick="centDownloadImage()">🖼️ Baixar imagem com as marcações</button>
+          <button class="fic-btn fic-btn-primary" onclick="centCopyResult()">Copiar resultado</button>
+          <button class="fic-btn fic-btn-primary" onclick="centDownloadImage()">Baixar imagem com as marcações</button>
         </div>
       </div>
     </div>
@@ -646,7 +646,7 @@ function centWorthHTML() {
   const opt = (v) => `<option value="${v}" ${w.co === v ? 'selected' : ''}>${v}</option>`;
   return `
     <div class="panel cent-result" style="margin-top:16px" id="cent-worth-panel">
-      <div class="panel-t">💰 Vale a pena graduar?</div>
+      <div class="panel-t">Vale a pena graduar?</div>
       <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:10px">
         Preencha com valores reais de venda recente da MESMA carta. Inclua no custo a taxa da empresa, o frete e impostos.
       </div>
@@ -711,7 +711,7 @@ function centSubgradesHTML() {
     `<option value="${v}" ${CENT.backPct == v ? 'selected' : ''}>${v}/${100 - v}</option>`).join('');
   const backBlock = `
       <div class="cent-subgrade-block">
-        <div class="cent-subgrade-lbl">🔄 Centralização do verso (opcional)</div>
+        <div class="cent-subgrade-lbl">Centralização do verso (opcional)</div>
         <div class="cent-subgrade-hint">O verso também conta pro 10 (PSA ≤ 75/25, CGC Gem Mint ≤ 75/25, TAG ~65/35 no TCG). Meça igual à frente (outra foto) ou estime a olho. A BGS não entra: não há número confiável do verso.</div>
         <select class="cv-select" id="cent-back" style="width:100%">
           <option value="">— não medi o verso —</option>${backOpts}
@@ -719,7 +719,7 @@ function centSubgradesHTML() {
       </div>`;
   return `
     <div class="panel cent-result" style="margin-top:16px">
-      <div class="panel-t">🧐 Autoavaliação — Cantos, Bordas e Superfície</div>
+      <div class="panel-t">Autoavaliação — Cantos, Bordas e Superfície</div>
       <div style="font-size:10px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:10px">
         Esses 3 critérios não dá pra medir com pontos na imagem — dependem de luz rasante e toque. Compare a
         carta com as descrições e escolha a nota mais próxima. Use o botão "Inspecionar canto" pra dar zoom.
@@ -1101,7 +1101,7 @@ function centRenderResult() {
 
   if (leftB <= 0 || rightB <= 0 || topB <= 0 || bottomB <= 0) {
     box.innerHTML = `
-      <div class="panel-t">📐 Resultado</div>
+      <div class="panel-t">Resultado</div>
       <div style="font-size:11px;color:var(--muted);font-family:'Space Mono',monospace">
         Ajuste os pontos dourados (borda interna) pra dentro dos pontos vermelhos (borda externa) em todos os
         4 lados pra calcular a centralização.
@@ -1136,7 +1136,7 @@ function centRenderResult() {
   }).join('');
 
   box.innerHTML = `
-    <div class="panel-t">📐 Resultado</div>
+    <div class="panel-t">Resultado</div>
     <div class="cent-axis-line"><b>Esquerda/Direita:</b> ${lr.label}${mmLR} <span class="cent-axis-note">(${lr.note})</span></div>
     <div class="cent-axis-line"><b>Topo/Base:</b> ${tb.label}${mmTB} <span class="cent-axis-note">(${tb.note})</span></div>
     ${ppm ? '' : `<div class="cent-axis-note" style="margin-top:4px">Sem correção de perspectiva não dá pra mostrar as bordas em mm — use "Recalibrar perspectiva" marcando os 4 cantos da carta.</div>`}
