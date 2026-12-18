@@ -153,6 +153,10 @@
     { code: 'D', label: 'Danificada' }
   ];
 
+  // 18/12/2026: desconto no valor pela qualidade (mesma tabela de app.js COND_FACTOR)
+  var COND_FACTOR = window.MD_COND_FACTOR || { M: 1, NM: 1, SP: 0.85, MP: 0.7, HP: 0.5, D: 0.3 };
+  function condFactor(code) { return COND_FACTOR[code] != null ? COND_FACTOR[code] : 1; }
+  function condDiscLabel(code) { var f = condFactor(code); return f >= 1 ? 'valor cheio' : '−' + Math.round((1 - f) * 100) + '% no valor'; }
   function isValidCond(code) {
     return CARD_CONDITIONS.some(function (x) { return x.code === code; });
   }
@@ -4309,7 +4313,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       var rl = rareLabel(c.rare); rar[rl] = rar[rl] || { got: 0, tot: 0, rank: rareRank(c.rare) };
       slotsOf(id, c).forEach(function (sl) {
         var p = priceOf(id, c, sl), k = has(keyOf(id, c, sl.ver)); rar[rl].tot++;
-        if (k) { own += p; ownN++; rar[rl].got++; ver[sl.ver] = (ver[sl.ver] || 0) + 1; if (!bestO || p > bestO.p) bestO = { c: c, v: sl.ver, p: p }; }
+        if (k) { own += p * condFactor(condOf(keyOf(id, c, sl.ver))); ownN++; rar[rl].got++; ver[sl.ver] = (ver[sl.ver] || 0) + 1; if (!bestO || p > bestO.p) bestO = { c: c, v: sl.ver, p: p }; }
         else { miss += p; missN++; missing.push({ c: c, v: sl.ver, p: p }); if (!bestM || p > bestM.p) bestM = { c: c, v: sl.ver, p: p }; }
       });
     });
@@ -4717,9 +4721,9 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
     return '<div class="fn-cond-box"><div class="fn-cond-list">' +
       CARD_CONDITIONS.map(function (q) {
         var isOn = curCond === q.code;
-        return '<button type="button" class="fn-cond-btn' + (isOn ? ' is-on' : '') + '" data-act="setcond"' + extraAttrs + ' data-cond="' + esc(q.code) + '" title="' + esc(q.label) + '">' + esc(q.code) + '</button>';
+        return '<button type="button" class="fn-cond-btn' + (isOn ? ' is-on' : '') + '" data-act="setcond"' + extraAttrs + ' data-cond="' + esc(q.code) + '" title="' + esc(q.label + ' · ' + condDiscLabel(q.code)) + '">' + esc(q.code) + '</button>';
       }).join('') +
-      '</div></div>';
+      '</div><small class="fn-cond-hint">' + (curCond ? esc(condLabel(curCond)) + ' · ' + esc(condDiscLabel(curCond)) : 'Sem qualidade marcada: vale o menor preço NM') + '</small></div>';
   }
   function renderOriginBar(origins, extraAttrs) {
     var curOrig = '';

@@ -1436,6 +1436,22 @@ function safeJSON(obj){return JSON.stringify(obj).replace(/"/g,'&quot;').replace
 // somou a tabela `collection` inteira, sem esse filtro. Agora soma por
 // TODOS os sets em SET_CARDS_MAP, igual ao snapshot, pra nunca mais
 // divergir por causa de myCollections. Ver [[project_mycollections_sync_futuro]].
+// 18/12/2026: desconto pela qualidade marcada no fichário (origins "cond:XX" e lotes "lot:{q,c}").
+// Sem qualidade marcada = 100% do preço (o preço das cartas caras já é o menor NM da Liga).
+// MESMA TABELA em fichario-novo.js e scripts/snapshot_value.js — mudar nos três.
+const COND_FACTOR={M:1,NM:1,SP:.85,MP:.7,HP:.5,D:.3};
+window.MD_COND_FACTOR=COND_FACTOR;
+function condUnits(entry){
+  if(!entry)return 1;
+  let base=Math.max(0,+entry.qty||0)||1,cond='',extra=0;
+  (entry.origins||[]).forEach(o=>{
+    const s=String(o||'');
+    if(s.startsWith('cond:')){const c=s.slice(5);if(COND_FACTOR[c]!=null)cond=c;}
+    else if(s.startsWith('lot:')){try{const l=JSON.parse(s.slice(4));const q=+l.q||0;if(q>0)extra+=q*(COND_FACTOR[l.c]!=null?COND_FACTOR[l.c]:1);}catch(e){}}
+  });
+  return base*(cond?COND_FACTOR[cond]:1)+extra;
+}
+window.mdCondUnits=condUnits;
 function calcCollectedValue(){
   let total=0;
   Object.keys(SET_CARDS_MAP).forEach(sid=>{
@@ -1445,8 +1461,7 @@ function calcCollectedValue(){
         const key=slotKey(sid+':',c.n,s.ver);
         if(collected.has(key)){
           const p=s.price||c.price;
-          const qty=collectedQty.get(key)?.qty||1;
-          if(p)total+=p*qty;
+          if(p)total+=p*condUnits(collectedQty.get(key));
         }
       });
     });

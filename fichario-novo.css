@@ -1915,3 +1915,4 @@ body.fn-table-focus .fn-fab {
 /* 18/12/2026: subdivisão "Meus" / "Cooperando" dentro de Personalizados */
 .fn-tree-sub{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
 .fn-tree-sub:first-child{padding-top:4px}
+.fn-cond-hint { display:block; margin-top:6px; font-size:11.5px; color:var(--muted); }

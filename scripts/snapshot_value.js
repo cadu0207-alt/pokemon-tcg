@@ -219,7 +219,7 @@ async function fetchAllCollectionRows() {
   let offset = 0;
   const rows = [];
   for (;;) {
-    const r = await sbFetch('collection?select=user_id,slot_key,quantity&order=user_id.asc', {
+    const r = await sbFetch('collection?select=user_id,slot_key,quantity,origins&order=user_id.asc', {
       headers: { Range: offset + '-' + (offset + PAGE - 1) },
     });
     const page = await r.json();
@@ -228,6 +228,18 @@ async function fetchAllCollectionRows() {
     offset += PAGE;
   }
   return rows;
+}
+
+// 18/12/2026: desconto pela qualidade marcada (mesma tabela de app.js COND_FACTOR e fichario-novo.js).
+const COND_FACTOR = { M: 1, NM: 1, SP: 0.85, MP: 0.7, HP: 0.5, D: 0.3 };
+function condUnits(qty, origins) {
+  let cond = '', extra = 0;
+  (origins || []).forEach(function (o) {
+    const s = String(o || '');
+    if (s.indexOf('cond:') === 0) { const c = s.slice(5); if (COND_FACTOR[c] != null) cond = c; }
+    else if (s.indexOf('lot:') === 0) { try { const l = JSON.parse(s.slice(4)); const q = Number(l.q) || 0; if (q > 0) extra += q * (COND_FACTOR[l.c] != null ? COND_FACTOR[l.c] : 1); } catch (e) {} }
+  });
+  return qty * (cond ? COND_FACTOR[cond] : 1) + extra;
 }
 
 // rows: [{slot_key, quantity}] -- mesma logica de calcCollectedValue() em
@@ -245,7 +257,7 @@ function valueForSlots(rows) {
     const entry = priceMap[setId] ? priceMap[setId][n] : undefined;
     if (!entry) continue;
     const price = entry[ver] != null ? entry[ver] : entry._fallback;
-    if (price) total += price * qty;
+    if (price) total += price * condUnits(qty, row.origins);
   }
   return Math.round(total * 100) / 100;
 }
@@ -269,7 +281,7 @@ async function main() {
   const byUser = {};
   for (const r of rows) {
     if (!byUser[r.user_id]) byUser[r.user_id] = [];
-    byUser[r.user_id].push({ slot_key: r.slot_key, quantity: r.quantity });
+    byUser[r.user_id].push({ slot_key: r.slot_key, quantity: r.quantity, origins: r.origins });
   }
 
   const userIds = Object.keys(byUser);

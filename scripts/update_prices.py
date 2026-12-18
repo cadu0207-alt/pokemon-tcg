@@ -201,7 +201,7 @@ def fetch_liga_prices(url: str, debug_key: str = "") -> dict:
         # Extrai número da carta + menor preço de cada tile
         prices = page.evaluate(r"""
             () => {
-                const out = {};
+                const out = {}, links = {};
                 // Cada carta na grade é (ou contém) um link para a página da carta.
                 document.querySelectorAll("a[href*='view=cards/card']").forEach(a => {
                     const href = decodeURIComponent(a.getAttribute('href') || '');
@@ -212,6 +212,7 @@ def fetch_liga_prices(url: str, debug_key: str = "") -> dict:
                     if (!m) m = href.match(/\s(\d{1,3})\)/);
                     if (m) n = m[1].padStart(3, '0');
                     if (!n) return;
+                    if (!(n in links)) links[n] = a.href;
 
                     // menor preço: primeiro "R$ x,xx" dentro do tile (container pai)
                     let tile = a;
@@ -226,7 +227,7 @@ def fetch_liga_prices(url: str, debug_key: str = "") -> dict:
                         }
                     }
                 });
-                return out;
+                return { prices: out, links: links };
             }
         """)
 
@@ -235,7 +236,147 @@ def fetch_liga_prices(url: str, debug_key: str = "") -> dict:
             page.close()
         except Exception:
             pass
-    return {k: float(v) for k, v in prices.items()}
+    _LIGA_LINKS[debug_key or url] = dict(prices.get("links") or {})
+    return {k: float(v) for k, v in (prices.get("prices") or {}).items()}
+
+
+# ── Preço NM em português nas cartas caras (18/12/2026) ─────────────────────
+# A busca da Liga mostra o menor preço de QUALQUER anúncio (qualquer estado e idioma).
+# Para as cartas a partir de NM_LIMITE (pelo preço da busca), o robô abre a página
+# da carta e pega o menor preço entre os anúncios NM (ou M) em português. Sem anúncio
+# NM em português, usa o menor NM em qualquer idioma; sem NM nenhum, fica o preço da busca.
+# O site aplica o desconto da qualidade marcada pela pessoa (SP −15%, MP −30%...).
+#   --sem-nm          pula esta etapa (só a busca, como antes)
+#   --nm-limite 20    muda o valor mínimo (R$) para abrir a página da carta
+#   --nm-max 250      máximo de páginas de carta por coleção (proteção contra bloqueio)
+# ATENÇÃO: o formato da página da carta na Liga foi deduzido, não conferido. Rode
+# primeiro com --dry-run --only me04: a 1ª página aberta fica salva em
+# debug_screenshots/nm_<set>_<num>.html para conferir se as ofertas foram lidas.
+_LIGA_LINKS = {}
+NM_LIMITE = 20.0
+NM_MAX_POR_SET = 250
+
+_NM_EXTRACT_JS = r"""
+() => {
+  const Q = /^(M|NM|SP|MP|HP|D)$/;
+  const QNAME = [[/praticamente nova|near mint/i, 'NM'], [/levemente|slightly/i, 'SP'], [/moderadamente|moderately/i, 'MP'],
+                 [/muito usada|heavily/i, 'HP'], [/danificada|damaged/i, 'D'], [/^nova$|\bmint\b/i, 'M']];
+  const priceIn = (t) => (t.match(/R\$\s?[\d.]+,\d{2}/g) || []).map(x => parseFloat(x.replace(/[^\d,]/g, '').replace(',', '.')));
+  const qualOf = (el) => {
+    const t = (el.textContent || '').trim();
+    if (Q.test(t)) return t;
+    const tt = (el.getAttribute && (el.getAttribute('title') || el.getAttribute('alt') || el.getAttribute('data-original-title'))) || '';
+    for (const [re, code] of QNAME) if (re.test(tt)) return code;
+    const m = tt.match(/\((M|NM|SP|MP|HP|D)\)/); return m ? m[1] : '';
+  };
+  // marcadores de qualidade: folhas com o código (NM, SP...) ou com o nome no title
+  const marks = [];
+  document.querySelectorAll('body *').forEach(el => {
+    if (el.children.length > 2) return;
+    const q = qualOf(el); if (q) marks.push([el, q]);
+  });
+  // fica só o marcador mais interno (ex.: <td><span>NM</span></td> conta uma vez)
+  const inner = marks.filter(([el]) => !marks.some(([o]) => o !== el && el.contains(o)));
+  const rows = new Map();
+  inner.forEach(([el, q]) => {
+    // sobe até o maior ancestral que ainda tem UMA qualidade só e algum preço: é a linha do anúncio
+    let row = null, cur = el;
+    for (let i = 0; i < 10 && cur.parentElement; i++) {
+      cur = cur.parentElement;
+      const qs = inner.filter(([m]) => cur.contains(m)).length;
+      if (qs > 1) break;
+      if (priceIn(cur.innerText || '').length) row = cur;
+    }
+    if (!row || rows.has(row)) return;
+    const txt = row.innerText || '';
+    const ps = priceIn(txt).filter(v => v > 0); if (!ps.length) return;
+    const langAttr = Array.from(row.querySelectorAll('[title],[alt]')).map(x => (x.getAttribute('title') || '') + ' ' + (x.getAttribute('alt') || '')).join(' ');
+    const lang = /portugu/i.test(langAttr + ' ' + txt) || /\bPT\b/.test(txt + ' ' + langAttr) ? 'pt' : (/ingl|english|japon|japan|espanh|span|alem|german|franc|french|ital|chin|corea|korean/i.test(langAttr + ' ' + txt) ? 'outro' : '');
+    rows.set(row, { q, price: Math.min(...ps), lang, reverse: /reverse/i.test(txt) });
+  });
+  return Array.from(rows.values());
+}
+"""
+
+
+def fetch_liga_nm_price(card_url: str, debug_path: str = "") -> tuple:
+    """Abre a página de uma carta na Liga e devolve (preco, origem) — origem 'nm_pt', 'nm' ou ''."""
+    ctx = _liga_context()
+    page = ctx.new_page()
+    try:
+        page.goto(card_url, wait_until="domcontentloaded", timeout=45000)
+        for _ in range(60):  # desafio do Cloudflare se resolve sozinho em alguns segundos
+            try:
+                title = (page.title() or "").lower()
+            except Exception:
+                title = ""
+            if "just a moment" not in title and "um momento" not in title and page.locator("text=/R\\$\\s?\\d/").count() > 0:
+                break
+            page.wait_for_timeout(1000)
+        page.wait_for_timeout(1200)
+        for txt in ("Mostrar mais", "Ver mais", "Carregar mais"):  # algumas cartas paginam as lojas
+            try:
+                btn = page.locator(f"button:has-text('{txt}'), a:has-text('{txt}')")
+                if btn.count() > 0:
+                    btn.first.click(timeout=1500)
+                    page.wait_for_timeout(900)
+            except Exception:
+                pass
+        if debug_path:
+            os.makedirs(os.path.dirname(debug_path), exist_ok=True)
+            with open(debug_path, "w", encoding="utf-8") as f:
+                f.write(page.content())
+        offers = page.evaluate(_NM_EXTRACT_JS) or []
+    finally:
+        try:
+            page.close()
+        except Exception:
+            pass
+    nm = [o for o in offers if o.get("q") in ("NM", "M") and not o.get("reverse")]
+    nm_pt = [o["price"] for o in nm if o.get("lang") == "pt"]
+    if nm_pt:
+        return min(nm_pt), "nm_pt", len(offers)
+    if nm:
+        return min(o["price"] for o in nm), "nm", len(offers)
+    return 0.0, "", len(offers)
+
+
+def apply_nm_prices(set_key: str, prices: dict, dry: bool) -> dict:
+    """Troca, nas cartas caras, o menor preço da busca pelo menor NM (de preferência em português)."""
+    if "--sem-nm" in sys.argv:
+        return prices
+    limite = float(_arg_value("--nm-limite", str(NM_LIMITE)))
+    maximo = int(_arg_value("--nm-max", str(NM_MAX_POR_SET)))
+    links = _LIGA_LINKS.get(set_key) or {}
+    caras = sorted([n for n, v in prices.items() if v >= limite and links.get(n)], key=lambda n: -prices[n])[:maximo]
+    if not caras:
+        return prices
+    print(f"     🔎 NM: abrindo {len(caras)} cartas a partir de R${limite:.0f}…")
+    out, achou, falhou, pt, debug_feito = dict(prices), 0, 0, 0, False
+    for n in caras:
+        dbg = "" if debug_feito else os.path.join("debug_screenshots", f"nm_{set_key}_{n}.html")
+        debug_feito = True
+        try:
+            val, origem, n_ofertas = fetch_liga_nm_price(links[n], dbg)
+        except Exception as e:
+            val, origem, n_ofertas = 0.0, "", 0
+            print(f"       ⚠️  #{n}: {type(e).__name__}: {e}")
+        if val > 0:
+            out[n] = val
+            achou += 1
+            pt += origem == "nm_pt"
+            if dry:
+                print(f"       #{n}: busca R${prices[n]:.2f} → NM{' PT' if origem == 'nm_pt' else ''} R${val:.2f} ({n_ofertas} ofertas lidas)")
+        else:
+            falhou += 1
+            if dry:
+                print(f"       #{n}: sem NM ({n_ofertas} ofertas lidas) — fica R${prices[n]:.2f}")
+        time.sleep(1.5)
+    print(f"     🔎 NM: {achou} com preço NM ({pt} em português), {falhou} ficaram com o preço da busca")
+    if achou == 0 and caras:
+        print("     ⚠️  Nenhum NM encontrado — o formato da página da carta pode ser outro. "
+              "Confira o HTML salvo em debug_screenshots/ e me mande se precisar ajustar.")
+    return out
 
 
 # ── Extração via Playwright — MYP Cards (mypcards.com) ───────────────────────
@@ -808,6 +949,8 @@ def _run_liga(repo_root: str, dry: bool) -> tuple:
                 print(f"     ⚠️  Menos de {MIN_CARDS_PARA_GRAVAR} cards — layout da Liga pode ter mudado. NÃO gravando.")
                 all_ok = False
                 continue
+
+            prices = apply_nm_prices(s["key"], prices, dry)
 
             updates, skipped, alertas = update_js_file(filepath, prices, dry)
             total += updates
