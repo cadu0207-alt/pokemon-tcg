@@ -1052,3 +1052,7 @@
 #dash .pt-table td { padding:7px 12px; border-top:1px solid var(--n-border); color:var(--n-text); }
 #dash .pt-table td:not(:first-child), #dash .pt-table th:not(:first-child) { text-align:right; }
 @media (max-width:640px) { #dash .pt-sum { gap:12px 18px; } #dash .pt-sum b { font-size:17px !important; } }
+/* 18/12/2026: Início com largura limitada, como Dashboard/Admin/Centralização — assim o mosaico de cartas
+   do fundo aparece dos dois lados da página */
+#pg-app #inicio.pane { max-width:1240px; margin-left:auto !important; margin-right:auto; }
+#pg-app #centralizacao.pane { max-width:1280px; }

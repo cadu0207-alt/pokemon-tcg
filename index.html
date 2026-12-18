@@ -1450,23 +1450,36 @@
     return pool;
   }
 
-  for(let i=0;i<NUM_ROWS;i++){
-    const row=document.createElement('div');
-    row.className='amrow';
-    row.dataset.row=i;
-    const goRight=(i%2===0);
-    row.style.animation=`${goRight?'scrollRight':'scrollLeft'} ${SPEEDS_BASE[i%SPEEDS_BASE.length]}s linear infinite`;
-
-    const pool=makePool(i).slice(0,24);
-    const tiles=[...pool,...pool];
-    tiles.forEach(t=>{
-      const c=document.createElement('div');
-      c.className='amcard';
-      c.style.backgroundPosition=`-${(t%SPRITE_COLS)*TILE_W}px -${Math.floor(t/SPRITE_COLS)*TILE_H}px`;
-      row.appendChild(c);
-    });
-    container.appendChild(row);
+  // 18/12/2026: cada metade da fileira precisa ser pelo menos tão larga quanto a tela — antes eram 24 cartas
+  // (≈860px) e, em telas largas, o lado direito ficava vazio. Agora o número de cartas acompanha a largura.
+  let _builtFor=0;
+  function build(){
+    const perHalf=Math.max(24,Math.ceil(window.innerWidth/(TILE_W+4))+4);
+    if(perHalf<=_builtFor)return;
+    _builtFor=perHalf;
+    container.querySelectorAll('.amrow').forEach(r=>r.remove());
+    for(let i=0;i<NUM_ROWS;i++){
+      const row=document.createElement('div');
+      row.className='amrow';
+      row.dataset.row=i;
+      const goRight=(i%2===0);
+      // velocidade proporcional ao tamanho da fileira, para o ritmo continuar o mesmo
+      const dur=SPEEDS_BASE[i%SPEEDS_BASE.length]*perHalf/24;
+      row.style.animation=`${goRight?'scrollRight':'scrollLeft'} ${dur.toFixed(1)}s linear infinite`;
+      const pool=makePool(i), half=[];
+      for(let k=0;k<perHalf;k++)half.push(pool[k%pool.length]);
+      [...half,...half].forEach(t=>{
+        const c=document.createElement('div');
+        c.className='amcard';
+        c.style.backgroundPosition=`-${(t%SPRITE_COLS)*TILE_W}px -${Math.floor(t/SPRITE_COLS)*TILE_H}px`;
+        row.appendChild(c);
+      });
+      container.appendChild(row);
+    }
   }
+  build();
+  let _rz=null;
+  window.addEventListener('resize',function(){clearTimeout(_rz);_rz=setTimeout(build,250);});
 
   let _mmPending=false,_mmY=0;
   document.addEventListener('mousemove',function(e){
