@@ -285,7 +285,6 @@
     const row = (act, ic, t, sub) => `<button type="button" class="pf-row" data-act="${act}"><span class="pf-row-i">${ico(ic, 17)}</span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="pf-row-go">›</span></button>`;
     const muted = localStorage.getItem('xp_muted') === '1';
     return `<div class="pf-conta">
-      ${row('notif', 'bell', 'Notificações', 'Avisos no site, no celular e por e-mail')}
       ${row('senha', 'lock', 'Trocar senha', '')}
       ${row('som', 'bell', 'Sons de XP', muted ? 'Desligados — tocar para ligar' : 'Ligados — tocar para desligar')}
       <div class="pf-legal"><a href="termos-de-uso.html">Termos de uso</a><a href="politica-privacidade.html">Política de privacidade</a></div>
@@ -372,6 +371,7 @@
     st._enderecoOk = !!(st._end.full_name && st._end.whatsapp);
     renderOwn();
     syncChip();
+    if (pendingEdit) { const t = pendingEdit; pendingEdit = null; openEdit(t); }
   }
 
   // avatar do topo = Pokémon escolhido
@@ -429,7 +429,7 @@
   }
 
   function openEdit(tab) {
-    tab = ['perfil', 'envio', 'priv', 'conta'].indexOf(tab) >= 0 ? tab : (tab === 'avatar' ? 'perfil' : 'perfil');
+    tab = ['perfil', 'envio', 'priv', 'notif', 'conta'].indexOf(tab) >= 0 ? tab : (tab === 'avatar' ? 'perfil' : 'perfil');
     const focusAvatar = arguments[0] === 'avatar';
     st._end = st._end || {};
     closeEd();
@@ -443,6 +443,7 @@
         <button type="button" role="tab" data-tab="perfil">Perfil</button>
         <button type="button" role="tab" data-tab="envio">Envio e contato</button>
         <button type="button" role="tab" data-tab="priv">Privacidade</button>
+        <button type="button" role="tab" data-tab="notif">Notificações</button>
         <button type="button" role="tab" data-tab="conta">Conta</button>
       </div>
       <div class="pf-pane" data-pane="perfil">
@@ -475,6 +476,7 @@
       </fieldset>
       </div>
       <div class="pf-pane" data-pane="priv" hidden id="pf-ed-priv">${privHtml(st)}</div>
+      <div class="pf-pane" data-pane="notif" hidden id="pf-ed-notif" data-notif-settings>${typeof notifSettingsHtml === 'function' ? notifSettingsHtml() : ''}</div>
       <div class="pf-pane" data-pane="conta" hidden id="pf-ed-conta">${contaHtml()}</div>
       <div class="pf-f" id="pf-ed-avwrap"><span>Avatar <small>(Pokémon que você já capturou)</small></span>
         ${caps.length ? `<input id="pf-ed-busca" type="search" placeholder="Buscar Pokémon…" autocomplete="off">
@@ -493,7 +495,8 @@
     const showTab = (t) => {
       m.querySelectorAll('.pf-tabs [data-tab]').forEach(x => { const on = x.dataset.tab === t; x.classList.toggle('is-on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
       m.querySelectorAll('.pf-pane').forEach(x => { x.hidden = x.dataset.pane !== t; });
-      m.querySelector('.pf-ed-foot').hidden = t === 'priv' || t === 'conta';
+      m.querySelector('.pf-ed-foot').hidden = t === 'priv' || t === 'conta' || t === 'notif';
+      if (t === 'notif' && typeof notifPushRefreshState === 'function') notifPushRefreshState();
       m.querySelector('.pf-modal').scrollTop = 0;
     };
     m._showTab = showTab;
@@ -680,6 +683,15 @@
   });
 
   window.renderPerfil = renderPerfil;
+  // 18/12/2026: abre Editar perfil numa aba (ex.: Notificações, pelo sino). Se o perfil ainda não carregou, abre a aba
+  // Perfil e mostra o editor assim que os dados chegarem.
+  let pendingEdit = null;
+  window.perfilOpenEdit = function (tab) {
+    if (!myUid()) { if (typeof _showAuth === 'function') _showAuth(true); return; }
+    if (st) { openEdit(tab); return; }
+    pendingEdit = tab;
+    if (typeof goToTab === 'function') goToTab('perfil');
+  };
   window.perfilOnAuth = function (user) {
     if (!user) st = null;
     wireChip();

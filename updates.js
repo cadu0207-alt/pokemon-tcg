@@ -136,25 +136,5 @@ async function deleteUpdate(id) {
 }
 
 // ── HOOKS ────────────────────────────────────────────────────────
-(function hookUpdatesIntoApp() {
-  const tryHook = () => {
-    if (typeof window._updateUserChip !== 'function' || typeof window.go !== 'function') {
-      setTimeout(tryHook, 50);
-      return;
-    }
-    const originalUpdateChip = window._updateUserChip;
-    window._updateUserChip = function (user) {
-      originalUpdateChip(user);
-      if (user) renderUpdatesLog(); else {
-        const holder = document.getElementById('updates-log-wrap');
-        if (holder) holder.innerHTML = '';
-      }
-    };
-    const originalGo = window.go;
-    window.go = function (id, el) {
-      originalGo(id, el);
-      if (id === 'dash' && typeof renderUpdatesLog === 'function') renderUpdatesLog();
-    };
-  };
-  tryHook();
-})();
+// 18/12/2026: o mural flutuante "Mensagens e Atualizações" saiu do site (as novidades continuam na Início).
+

@@ -27,7 +27,13 @@ let notifMinigameEnabled=null; // avisos de evento do minigame (notification_pre
 let notifMinigameBusy=false;
 
 const NOTIF_LIMIT=30;
-const NOTIF_ICON={auction_outbid:'🔔',auction_closed:'🏁',auction_won:'🏆',auction_ending:'⏰',site_update:'🆕',news:'🗞️',new_auction:'🔨',new_raffle:'🎟️',mk_order_new:'🛒',mk_consign:'📦',mk_order_update:'📦',wild_event:'⚡',wild_event_info:'⚡'};
+// 18/12/2026: ícones desenhados do site (sem emojis)
+const NOTIF_ICON_NAME={auction_outbid:'bell',auction_closed:'check',auction_won:'trophy',auction_ending:'bell',site_update:'megaphone',news:'news',new_auction:'coins',new_raffle:'coins',mk_order_new:'box',mk_consign:'box',mk_order_update:'box',wild_event:'bolt',wild_event_info:'bolt'};
+function notifIco(type,size){
+  const n=NOTIF_ICON_NAME[type]||'bell';
+  try{if(typeof MD_ICO==='function')return MD_ICO(n,{size:size||18});}catch(e){}
+  return'';
+}
 
 // ── CARGA ──────────────────────────────────────────────────────────
 async function notifLoad(){
@@ -223,35 +229,32 @@ function notifRender(){
   if(bell){
     bell.setAttribute('aria-label',notifUnread?`Notificações (${notifUnread} não lidas)`:'Notificações');
   }
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
 }
 
+// textos que já vieram com emoji do banco aparecem sem eles (18/12/2026)
+function notifPlain(t){ return String(t||'').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]\s?/gu,'').trim(); }
 function notifRenderPanel(){
   const panel=document.getElementById('notif-panel');
   if(!panel)return;
   const items=notifItems.length
     ?notifItems.map(n=>`
       <button type="button" class="notif-item${n.read_at?'':' unread'}" onclick="notifOpen(${n.id})">
-        <span class="notif-item-ic">${NOTIF_ICON[n.type]||'🔔'}</span>
+        <span class="notif-item-ic">${notifIco(n.type,18)}</span>
         <span class="notif-item-main">
-          <span class="notif-item-title">${esc(n.title)}</span>
-          <span class="notif-item-body">${esc(n.body||'')}</span>
+          <span class="notif-item-title">${esc(notifPlain(n.title))}</span>
+          <span class="notif-item-body">${esc(notifPlain(n.body))}</span>
         </span>
         <span class="notif-item-time">${notifTimeAgo(n.created_at)}</span>
       </button>`).join('')
-    :`<div class="notif-empty">Nenhuma notificação ainda.<br>Você será avisado aqui quando um lance seu for coberto, um leilão em que participou encerrar o MyDeck tiver novidades ou sair um novo leilão ou rifa.</div>`;
+    :`<div class="notif-empty">Nenhuma notificação ainda.<br>Você será avisado aqui quando o MyDeck tiver novidades, notícias ou eventos do minigame.</div>`;
   panel.innerHTML=`
     <div class="notif-panel-head">
       <span>Notificações</span>
       <button type="button" class="notif-markall" onclick="notifMarkAllRead()"${notifUnread?'':' disabled'}>Marcar todas como lidas</button>
     </div>
     <div class="notif-list">${items}</div>
-    ${notifEmailRowHtml()}
-    ${notifLotsRowHtml()}
-    ${notifNewsRowHtml()}
-    ${notifMinigameRowHtml()}
-    ${notifDropsRowHtml()}
-    ${notifPushRowHtml()}`;
+    <div class="notif-foot"><button type="button" class="notif-cfg" onclick="notifOpenSettings()">${(typeof MD_ICO==='function'?MD_ICO('settings',{size:15}):'')}<span>Configurar avisos</span></button></div>`;
 }
 
 // ── PAINEL (abrir/fechar/posicionar) ───────────────────────────────
@@ -330,7 +333,7 @@ function notifShowToast(n){
   const el=document.createElement('div');
   el.className='md-toast md-toast-info notif-toast';
   el.setAttribute('role','status');
-  el.innerHTML=`<strong>${NOTIF_ICON[n.type]||'🔔'} ${esc(n.title)}</strong><span>${esc(n.body||'')}</span>`;
+  el.innerHTML=`<strong>${esc(notifPlain(n.title))}</strong><span>${esc(notifPlain(n.body))}</span>`;
   el.onclick=()=>{el.remove();notifOpen(n.id);};
   wrap.appendChild(el);
   requestAnimationFrame(()=>el.classList.add('show'));
@@ -403,7 +406,7 @@ async function notifPushRefreshState(){
       next=(sub&&Notification.permission==='granted'&&notifPushOptIn())?'on':'off';
     }catch(e){next='off';}
   }
-  if(next!==notifPushState){notifPushState=next;if(notifPanelOpen)notifRenderPanel();}
+  if(next!==notifPushState){notifPushState=next;notifRefreshUi();}
 }
 
 function notifPushRowHtml(){
@@ -448,7 +451,7 @@ async function notifPushRegister(sub){
 
 async function notifPushEnable(){
   if(notifPushState==='busy'||!notifPushSupported())return;
-  notifPushState='busy';notifRenderPanel();
+  notifPushState='busy';notifRefreshUi();
   try{
     // requestPermission precisa sair DIRETO do clique (nenhum await antes)
     const perm=await Notification.requestPermission();
@@ -479,7 +482,7 @@ async function notifPushEnable(){
 
 async function notifPushDisable(){
   if(notifPushState==='busy')return;
-  notifPushState='busy';notifRenderPanel();
+  notifPushState='busy';notifRefreshUi();
   try{
     notifPushSetOptIn(false);
     const reg=await notifSwReady();
@@ -580,7 +583,7 @@ async function notifEmailLoad(){
   notifLotsEnabled=data?('lots_email_enabled' in data?data.lots_email_enabled!==false:null):true;
   // só mostra o botão se a coluna existe no banco (com ou sem linha salva)
   notifMinigameEnabled=loaded.includes('minigame_enabled')?(data?data.minigame_enabled!==false:true):null;
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
 }
 
 function notifEmailRowHtml(){
@@ -597,7 +600,7 @@ async function notifEmailSet(on){
   notifEmailBusy=true;
   const prev=notifEmailEnabled;
   notifEmailEnabled=on;               // otimista; volta se o banco recusar
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
   const{error}=await sbClient.from('notification_prefs')
     .upsert({user_id:notifUserId,email_enabled:on,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   notifEmailBusy=false;
@@ -608,7 +611,7 @@ async function notifEmailSet(on){
   }else{
     toast(on?'Avisos por e-mail ativados':'Avisos por e-mail desativados');
   }
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
 }
 
 // Novidades e notícias (etapa 4): liga/desliga sino + push desse tipo.
@@ -624,7 +627,7 @@ async function notifNewsSet(on){
   notifNewsBusy=true;
   const prev=notifNewsEnabled;
   notifNewsEnabled=on;
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
   const{error}=await sbClient.from('notification_prefs')
     .upsert({user_id:notifUserId,news_enabled:on,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   notifNewsBusy=false;
@@ -635,7 +638,7 @@ async function notifNewsSet(on){
   }else{
     toast(on?'Novidades e notícias ativadas':'Novidades e notícias desativadas');
   }
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
 }
 
 // Avisos do minigame (E2, 27/11/2026): sino + push dos eventos de aparição, sem desligar as novidades do site.
@@ -652,7 +655,7 @@ async function notifMinigameSet(on){
   notifMinigameBusy=true;
   const prev=notifMinigameEnabled;
   notifMinigameEnabled=on;
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
   const{error}=await sbClient.from('notification_prefs')
     .upsert({user_id:notifUserId,minigame_enabled:on,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   notifMinigameBusy=false;
@@ -663,7 +666,7 @@ async function notifMinigameSet(on){
   }else{
     toast(on?'Avisos de eventos do minigame ativados':'Avisos de eventos do minigame desativados');
   }
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
 }
 
 // E-mails de novos leilões (1 por rodada): liga/desliga só esse e-mail. O "desativar
@@ -680,7 +683,7 @@ async function notifLotsSet(on){
   notifLotsBusy=true;
   const prev=notifLotsEnabled;
   notifLotsEnabled=on;
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
   const{error}=await sbClient.from('notification_prefs')
     .upsert({user_id:notifUserId,lots_email_enabled:on,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   notifLotsBusy=false;
@@ -691,7 +694,7 @@ async function notifLotsSet(on){
   }else{
     toast(on?'E-mails de novos leilões ativados':'E-mails de novos leilões desativados');
   }
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
 }
 
 // Novos leilões e rifas (etapa 5): liga/desliga sino + push desse tipo.
@@ -707,7 +710,7 @@ async function notifDropsSet(on){
   notifDropsBusy=true;
   const prev=notifDropsEnabled;
   notifDropsEnabled=on;
-  if(notifPanelOpen)notifRenderPanel();
+  notifRefreshUi();
   const{error}=await sbClient.from('notification_prefs')
     .upsert({user_id:notifUserId,drops_enabled:on,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   notifDropsBusy=false;
@@ -718,7 +721,50 @@ async function notifDropsSet(on){
   }else{
     toast(on?'Avisos de novos leilões e rifas ativados':'Avisos de novos leilões e rifas desativados');
   }
+  notifRefreshUi();
+}
+
+
+// ================================================================
+// CONFIGURAÇÕES DE AVISOS NA EDIÇÃO DE PERFIL (18/12/2026)
+// As opções saíram do painel do sino e foram para Editar perfil → Notificações. Mesmo estado e mesmas
+// funções de salvar; qualquer lugar com [data-notif-settings] é redesenhado quando algo muda.
+// Leilões e rifas estão adormecidos, então as duas opções deles não aparecem.
+// ================================================================
+function notifRefreshUi(){
   if(notifPanelOpen)notifRenderPanel();
+  document.querySelectorAll('[data-notif-settings]').forEach(function(el){el.innerHTML=notifSettingsHtml();});
+}
+function notifSwitchRow(title,sub,on,fn,disabled){
+  return `<label class="nset-row${disabled?' is-off':''}"><span class="nset-tx"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span>`+
+    `<span class="nset-sw"><input type="checkbox" role="switch" ${on?'checked':''} ${disabled?'disabled':''} onchange="${fn}(this.checked)"><i></i></span></label>`;
+}
+function notifSettingsHtml(){
+  if(!notifUserId)return'<p class="nset-note">Entre na sua conta para configurar os avisos.</p>';
+  if(notifEmailEnabled===null)return'<p class="nset-note">Carregando…</p>';
+  const mail=(typeof currentUser!=='undefined'&&currentUser&&currentUser.email)?esc(currentUser.email):'';
+  let h='<div class="nset-group"><div class="nset-h">No site e no celular</div>';
+  if(notifNewsEnabled!==null)h+=notifSwitchRow('Novidades e notícias do MyDeck','Aparecem no sino e, se ativado abaixo, no celular.',notifNewsEnabled,'notifNewsSet');
+  if(notifMinigameEnabled!==null)h+=notifSwitchRow('Eventos do minigame','Quando aparece um evento de Pokémon.',notifNewsEnabled!==false&&notifMinigameEnabled,'notifMinigameSet',notifNewsEnabled===false);
+  h+=notifPushSettingsRow()+'</div>';
+  h+='<div class="nset-group"><div class="nset-h">Por e-mail</div>';
+  h+=notifSwitchRow('Avisos por e-mail',mail?'Enviados para '+mail+'.':'',notifEmailEnabled,'notifEmailSet');
+  h+='</div><p class="nset-note">As mudanças são salvas na hora.</p>';
+  return h;
+}
+function notifPushSettingsRow(){
+  const s=notifPushState;
+  if(s==='unknown'||s==='unsupported')return'';
+  if(s==='ios-install')return'<div class="nset-row is-info"><span class="nset-tx"><b>Avisos com o app fechado</b><small>No iPhone, adicione o MyDeck à Tela de Início (Compartilhar, depois Adicionar à Tela de Início) e abra por lá.</small></span></div>';
+  if(s==='blocked')return'<div class="nset-row is-info"><span class="nset-tx"><b>Avisos com o app fechado</b><small>Bloqueados neste navegador. Libere nas configurações do site para receber.</small></span></div>';
+  if(s==='busy')return'<div class="nset-row is-info"><span class="nset-tx"><b>Avisos com o app fechado</b><small>Aguarde…</small></span></div>';
+  return notifSwitchRow('Avisos com o app fechado','Neste aparelho, mesmo sem o site aberto.',s==='on','notifPushToggle');
+}
+function notifPushToggle(on){ if(on)notifPushEnable(); else notifPushDisable(); }
+// Botão "Configurar avisos" do sino e link dos e-mails: abre Editar perfil → Notificações
+function notifOpenSettings(){
+  notifClosePanel();
+  if(typeof window.perfilOpenEdit==='function')window.perfilOpenEdit('notif');
 }
 
 // /?notif=prefs (link do rodapé dos e-mails): abre o painel e limpa o
@@ -730,7 +776,7 @@ function notifHandlePrefsLink(){
     p.delete('notif');
     const q=p.toString();
     history.replaceState(null,'',window.location.pathname+(q?'?'+q:'')+window.location.hash);
-    setTimeout(()=>{if(notifUserId&&!notifPanelOpen)notifOpenPanel();},700);
+    setTimeout(()=>{if(notifUserId)notifOpenSettings();},900);
   }catch(e){}
 }
 
