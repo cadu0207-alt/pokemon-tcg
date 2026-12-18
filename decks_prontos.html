@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Decks prontos (teste) — MyDeck</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="logo-mydeck.png">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fichario-novo.css">
+<script>try{var t=localStorage.getItem('mydeck-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<style>
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--f-body)}
+.dp-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;height:var(--top-h);padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border)}
+.dp-top a{color:var(--text2);text-decoration:none}.dp-top b{font-family:var(--f-head);font-size:1.15rem}
+.dp-test{margin-left:auto;font-size:.75rem;background:var(--gold-soft);color:var(--gold);padding:3px 8px;border-radius:99px;font-weight:700}
+.dp-wrap{display:grid;grid-template-columns:250px 1fr;min-height:calc(100vh - var(--top-h))}
+.dp-menu{border-right:1px solid var(--border);padding:16px 10px;position:sticky;top:var(--top-h);height:calc(100vh - var(--top-h));overflow:auto;box-sizing:border-box}
+.dp-menu h4{margin:14px 10px 6px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.dp-menu button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border:0;color:var(--text2);padding:9px 10px;border-radius:var(--r-sm);font:inherit;cursor:pointer}
+.dp-menu button:hover{background:var(--surface2)}.dp-menu button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.dp-menu button small{color:var(--muted);font-weight:400}
+.dp-main{padding:22px 26px 60px;max-width:1150px}
+.dp-main h1{font-family:var(--f-head);margin:0 0 4px;font-size:1.7rem}
+.dp-sub{color:var(--muted);margin:0 0 18px;font-size:.92rem;line-height:1.45}
+.dp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.dp-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;cursor:pointer;transition:border-color .15s}
+.dp-card:hover{border-color:var(--border2)}
+.dp-hd{display:flex;align-items:center;gap:10px}
+.dp-rank{font-family:var(--f-head);font-weight:800;font-size:1.3rem;color:var(--muted);min-width:28px}
+.dp-ic{display:flex}.dp-ic img{width:44px;height:44px;object-fit:contain;image-rendering:pixelated}
+.dp-nm{font-weight:700;line-height:1.2}
+.dp-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dp-st{background:var(--surface2);border-radius:var(--r-sm);padding:6px 8px}
+.dp-st span{display:block;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.dp-st b{font-size:.98rem}
+.dp-bar{height:5px;background:var(--surface2);border-radius:9px;overflow:hidden}.dp-bar i{display:block;height:100%;background:var(--accent)}
+.up{color:var(--teal)}.down{color:var(--accent)}
+.dp-ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+.dp-ov[hidden]{display:none}
+.dp-sh{background:var(--bg);border-radius:var(--r-lg);max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:18px 20px}
+.dp-sh h2{font-family:var(--f-head);margin:0 0 4px}
+.dp-sh h3{margin:16px 0 8px;font-size:.9rem;color:var(--text2)}
+.dp-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.dp-c{position:relative}.dp-c img{width:100%;border-radius:5px;display:block;background:var(--surface2);aspect-ratio:63/88}
+.dp-c b{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.78);color:#fff;border-radius:6px;padding:1px 7px;font-size:.85rem}
+.dp-c small{display:block;font-size:.68rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.dp-btn{border:1px solid var(--border2);background:var(--surface);color:var(--text);padding:8px 14px;border-radius:99px;font:inherit;cursor:pointer;text-decoration:none;font-size:.88rem}
+.dp-btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.dp-x{float:right;background:none;border:0;font-size:1.6rem;color:var(--muted);cursor:pointer}
+.dp-note{font-size:.78rem;color:var(--muted);margin-top:22px}
+@media(max-width:760px){.dp-wrap{grid-template-columns:1fr}.dp-menu{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);display:flex;overflow-x:auto;gap:4px;padding:8px}.dp-menu h4{display:none}.dp-menu button{white-space:nowrap;width:auto}.dp-menu button small{display:none}.dp-main{padding:16px}}
+</style>
+</head>
+<body>
+<header class="dp-top"><a href="decks.html">‹ Decks</a><b>Decks prontos</b><span class="dp-test">PÁGINA DE TESTE</span></header>
+<div class="dp-wrap">
+  <nav class="dp-menu" id="menu"></nav>
+  <main class="dp-main" id="main"></main>
+</div>
+<div class="dp-ov" id="ov" hidden><div class="dp-sh" id="sh"></div></div>
+<script src="decks_prontos.js"></script>
+<script>
+(function(){
+  var D = window.MD_DECKS_PRONTOS, F = D.fisicos.decks, O = D.online.decks;
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function money(v){return 'R$ '+v.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+,)/g,'.');}
+  var top100 = O.slice(0,100), MIN = 30; // amostra mínima para taxa de vitória
+  var solid = top100.filter(function(d){return d.uso>=MIN;});
+  var VIEWS = [
+    {g:'Torneios físicos', id:'fis', t:'10 mais usados', src:'f', list:F.slice(0,10),
+     sub:'Participação nos grandes torneios presenciais (Regionais, Internacionais, Mundial) segundo a Limitless TCG. A lista mostrada é um exemplo real do arquétipo.'},
+    {g:'Torneios online', id:'uso', t:'20 mais usados', list:O.slice(0,20),
+     sub:'Os arquétipos mais jogados nos torneios online.'},
+    {id:'win', t:'Mais vencem', list:solid.slice().sort(function(a,b){return b.winrate-a.winrate;}).slice(0,20),
+     sub:'Maior taxa de vitória entre os 100 arquétipos mais usados (mínimo de '+MIN+' jogadores, para não premiar sorte de amostra pequena).'},
+    {id:'bar', t:'Mais baratos', list:top100.filter(function(d){return d.cost>0;}).sort(function(a,b){return a.cost-b.cost;}).slice(0,20),
+     sub:'Os 20 mais baratos de montar entre os 100 mais usados. O custo usa o menor preço de cada carta no MyDeck, com energia básica fora da conta.'},
+    {id:'cb', t:'Custo-benefício', list:solid.filter(function(d){return d.winrate>=47&&d.cost>0;}).sort(function(a,b){return a.cost-b.cost;}).slice(0,20),
+     sub:'Decks competitivos (taxa de vitória de pelo menos 47%) do mais barato para o mais caro. É a melhor porta de entrada.'},
+    {id:'tit', t:'Mais títulos', list:O.filter(function(d){return d.titulos;}).sort(function(a,b){return b.titulos-a.titulos||b.top8-a.top8;}).slice(0,20),
+     sub:'Os que mais ganharam torneios (1º lugar), com o número de top 8 como desempate.'},
+    {id:'alta', t:'Em alta', list:solid.filter(function(d){return d.tendencia!=null;}).sort(function(a,b){return b.tendencia-a.tendencia;}).slice(0,15),
+     sub:'Os que mais cresceram em uso na segunda metade do período em relação à primeira.'},
+    {id:'r100', t:'Até R$ 100', list:top100.filter(function(d){return d.cost>0&&d.cost<=100;}).sort(function(a,b){return b.winrate-a.winrate;}),
+     sub:'Todos os decks do meta que saem por até R$ 100, ordenados por taxa de vitória.'}
+  ];
+  var cur = location.hash.slice(1) || 'fis';
+
+  function menu(){
+    var h='', g='';
+    VIEWS.forEach(function(v){ if(v.g&&v.g!==g){g=v.g;h+='<h4>'+esc(g)+'</h4>';} h+='<button data-v="'+v.id+'" class="'+(v.id===cur?'on':'')+'">'+esc(v.t)+'<small>'+v.list.length+'</small></button>'; });
+    document.getElementById('menu').innerHTML=h;
+  }
+  function st(l,v){return '<div class="dp-st"><span>'+l+'</span><b>'+v+'</b></div>';}
+  function card(d,i,v){
+    var f = v.src==='f', max = v.list[0] ? (f?v.list[0].share:Math.max.apply(null,v.list.map(function(x){return x.share;}))) : 1;
+    var s = f
+      ? st('Uso',d.share.toFixed(1)+'%')+st('Pontos',d.points)+st('Custo',d.cost?money(d.cost):'—')
+      : st('Uso',d.share.toFixed(1)+'%')+st('Vitória',d.winrate.toFixed(1)+'%')+st('Custo',d.cost?money(d.cost):'—')+
+        st('Jogadores',d.uso)+st('Top 8 / títulos',d.top8+' / '+d.titulos)+st('Tendência',d.tendencia==null?'—':'<span class="'+(d.tendencia>=0?'up':'down')+'">'+(d.tendencia>=0?'▲ ':'▼ ')+Math.abs(d.tendencia)+'%</span>');
+    return '<div class="dp-card" data-i="'+i+'"><div class="dp-hd"><span class="dp-rank">'+(i+1)+'</span><span class="dp-ic">'+
+      d.icons.map(function(u){return '<img src="'+esc(u)+'" alt="" loading="lazy">';}).join('')+'</span><span class="dp-nm">'+esc(d.name)+'</span></div>'+
+      '<div class="dp-bar"><i style="width:'+Math.min(100,d.share/max*100)+'%"></i></div><div class="dp-stats">'+s+'</div></div>';
+  }
+  function render(){
+    var v = VIEWS.filter(function(x){return x.id===cur;})[0] || VIEWS[0]; cur=v.id;
+    var per = v.src==='f' ? 'Meta atual dos torneios presenciais.' : 'Últimos '+D.online.dias+' dias · '+D.online.torneios+' torneios Standard (16+ jogadores) · '+D.online.jogadores.toLocaleString('pt-BR')+' jogadores.';
+    document.getElementById('main').innerHTML='<h1>'+esc((v.g?v.g+' · ':'Online · ')+v.t)+'</h1><p class="dp-sub">'+esc(v.sub)+'<br>'+esc(per)+'</p>'+
+      '<div class="dp-grid">'+(v.list.map(function(d,i){return card(d,i,v);}).join('')||'<p>Nenhum deck neste recorte.</p>')+'</div>'+
+      '<p class="dp-note">Dados: Limitless TCG (limitlesstcg.com e play.limitlesstcg.com). Atualizado em '+new Date(D.geradoEm).toLocaleString('pt-BR')+'. A vitória conta empate como ⅓ de vitória.</p>';
+    menu();
+  }
+  function img(c){var n=/^\d+$/.test(c[3])?String(parseInt(c[3],10)).padStart(3,'0'):c[3];return 'https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/'+c[2]+'/'+c[2]+'_'+n+'_R_EN_SM.png';}
+  function txt(d){
+    var out=[];[['P','Pokémon'],['T','Trainer'],['E','Energy']].forEach(function(g){
+      var l=d.list.filter(function(c){return c[4]===g[0];}); if(!l.length)return;
+      out.push(g[1]+': '+l.reduce(function(s,c){return s+c[0];},0)); l.forEach(function(c){out.push(c[0]+' '+c[1]+' '+c[2]+' '+c[3]);}); out.push('');
+    }); return out.join('\n');
+  }
+  var openDeck=null;
+  function open(d){
+    openDeck=d;
+    var h='<button class="dp-x" data-close>×</button><h2>'+esc(d.name)+'</h2><div class="dp-sub">'+esc(d.origem||'')+
+      (d.cost?' · custo estimado <b>'+money(d.cost)+'</b>':'')+(d.semPreco?' · '+d.semPreco+' carta(s) sem preço no MyDeck':'')+'</div>';
+    [['P','Pokémon'],['T','Treinador'],['E','Energia']].forEach(function(g){
+      var l=d.list.filter(function(c){return c[4]===g[0];}); if(!l.length)return;
+      h+='<h3>'+g[1]+' ('+l.reduce(function(s,c){return s+c[0];},0)+')</h3><div class="dp-cards">'+l.map(function(c){
+        return '<div class="dp-c"><img loading="lazy" src="'+esc(img(c))+'" alt="'+esc(c[1])+'" onerror="this.style.visibility=\'hidden\'"><b>'+c[0]+'</b><small>'+esc(c[1])+'</small></div>';}).join('')+'</div>';
+    });
+    h+='<div class="dp-btns"><button class="dp-btn pri" data-copy>Copiar lista (TCG Live)</button>'+(d.listUrl?'<a class="dp-btn" target="_blank" rel="noopener" href="'+esc(d.listUrl)+'">Ver na Limitless ↗</a>':'')+'</div>';
+    document.getElementById('sh').innerHTML=h; document.getElementById('ov').hidden=false;
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-v]'); if(b){cur=b.dataset.v;history.replaceState(null,'','#'+cur);render();scrollTo(0,0);return;}
+    var c=e.target.closest('.dp-card'); if(c){var v=VIEWS.filter(function(x){return x.id===cur;})[0];var d=v.list[+c.dataset.i];if(d&&d.list)open(d);return;}
+    if(e.target.closest('[data-copy]')&&openDeck){navigator.clipboard.writeText(txt(openDeck)).then(function(){e.target.textContent='Copiada ✓';});return;}
+    if(e.target.id==='ov'||e.target.closest('[data-close]'))document.getElementById('ov').hidden=true;
+  });
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')document.getElementById('ov').hidden=true;});
+  render();
+})();
+</script>
+</body>
+</html>
