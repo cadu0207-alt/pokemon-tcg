@@ -42,6 +42,37 @@ function hcTruncate(s, max) {
 
 function hcNewsDrawerOpen() { try { return localStorage.getItem('admin_drawer_materias') === '1'; } catch (e) { return false; } }
 
+// 18/12/2026: textos da notícia e do artigo num editor no estilo do Word (rich_text.js). Sem o editor carregado,
+// volta para a caixa de texto simples.
+function hcEditor(id, ph, max) {
+  return typeof mdxEditorHtml === 'function'
+    ? mdxEditorHtml(id, ph, max)
+    : '<textarea id="' + id + '" placeholder="' + ph + '" maxlength="' + max + '"></textarea>';
+}
+function hcBodyOf(id) {
+  if (typeof mdxGetHtml === 'function' && document.getElementById(id + '-mdx')) {
+    const html = mdxGetHtml(id);
+    return { html: html || null, text: html ? mdxGetText(id) : '', tooLong: !mdxCheck(id) };
+  }
+  const el = document.getElementById(id);
+  return { html: null, text: el ? el.value.trim() : '', tooLong: false };
+}
+function hcBodyClear(id) {
+  if (typeof mdxClear === 'function' && document.getElementById(id + '-mdx')) mdxClear(id);
+  else { const el = document.getElementById(id); if (el) el.value = ''; }
+}
+// imagens coladas, arrastadas ou escolhidas dentro do texto: vão para o mesmo bucket das notícias
+window.mdxUploadImage = async function (file) {
+  if (!hasPerm('inicio')) throw new Error('Sem permissão.');
+  if (!file || !/^image\//.test(file.type || '')) throw new Error('Escolha um arquivo de imagem.');
+  if (file.size > HC_NEWS_IMG_MAX_INPUT) throw new Error('Imagem grande demais (máx. 25 MB).');
+  const prep = await hcPrepareNewsImage(file);
+  const path = uid() + '/texto-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + prep.ext;
+  const { error } = await sbClient.storage.from(HC_NEWS_BUCKET).upload(path, prep.blob, { contentType: prep.type, cacheControl: '31536000', upsert: false });
+  if (error) throw new Error(error.message || 'Falha no envio.');
+  return sbClient.storage.from(HC_NEWS_BUCKET).getPublicUrl(path).data.publicUrl;
+};
+
 function renderHomeContentAdmin() {
   const holder = document.getElementById('home-content-admin-wrap');
   if (!holder) return;
@@ -53,7 +84,7 @@ function renderHomeContentAdmin() {
       '<div class="hc-block-hint">Vira a matéria que abre no feed. Imagem ou vídeo são opcionais; com Imagem escolhida dá para enviar, arrastar ou colar (Ctrl+V) a foto.</div>' +
       '<input id="hc-news-title" placeholder="Título da matéria" maxlength="140">' +
       '<input id="hc-news-subtitle" placeholder="Subtítulo (opcional)" maxlength="200">' +
-      '<textarea id="hc-news-body" placeholder="Texto da notícia..." maxlength="4000"></textarea>' +
+      hcEditor('hc-news-body', 'Texto da notícia…', 20000) +
       '<div class="hc-row">' +
         '<select id="hc-news-media-type" onchange="hcToggleNewsMediaInput()">' +
           '<option value="none">Sem mídia</option>' +
@@ -111,7 +142,7 @@ function renderHomeContentAdmin() {
         '<input id="hc-art-tag" placeholder="Tag (ex: Mercado, Estratégia)" maxlength="40">' +
       '</div>' +
       '<input id="hc-art-subtitle" placeholder="Subtítulo (opcional)" maxlength="200">' +
-      '<textarea id="hc-art-body" placeholder="Texto do artigo..." maxlength="8000"></textarea>' +
+      hcEditor('hc-art-body', 'Texto do artigo…', 40000) +
       '<div class="hc-row">' +
         '<label class="staff-perm-check"><input type="checkbox" id="hc-art-featured"> Marcar como capa da edição</label>' +
         '<button class="btn-mini hc-primary" onclick="hcPublishArticle()">Publicar artigo</button>' +
@@ -127,6 +158,7 @@ function renderHomeContentAdmin() {
       '<div class="adm-blk-b"><div id="hc-news-list" class="hc-list"></div></div>' +
     '</div>';
 
+  if (typeof mdxInit === 'function') { mdxInit('hc-news-body'); mdxInit('hc-art-body'); }
   hcNewsInitImageDrop();
   hcLoadNewsList();
   hcLoadVideoList();
@@ -313,13 +345,13 @@ async function hcPublishNews() {
   if (!hasPerm('inicio')) return;
   const titleEl = document.getElementById('hc-news-title');
   const subEl = document.getElementById('hc-news-subtitle');
-  const bodyEl = document.getElementById('hc-news-body');
   const typeEl = document.getElementById('hc-news-media-type');
   const urlEl = document.getElementById('hc-news-media-url');
   const title = titleEl.value.trim();
-  const body = bodyEl.value.trim();
+  const bd = hcBodyOf('hc-news-body'), body = bd.text;
   if (!title) { alert('Escreva o título da matéria.'); return; }
-  if (!body) { alert('Escreva o texto da notícia.'); return; }
+  if (!body && !bd.html) { alert('Escreva o texto da notícia.'); return; }
+  if (bd.tooLong) { alert('O texto passou do limite de caracteres.'); return; }
   if (hcNewsImgBusy) { alert('Aguarde: a imagem ainda está sendo enviada.'); return; }
 
   const mediaType = typeEl.value;
@@ -327,13 +359,13 @@ async function hcPublishNews() {
   if (mediaType === 'image' && !mediaUrl) { alert('Você escolheu "Imagem", mas ainda não enviou nenhuma. Envie a imagem ou mude para "Sem mídia".'); return; }
 
   const { error } = await sbClient.from('pokemon_news').insert({
-    title: title, subtitle: subEl.value.trim() || null, body: body,
+    title: title, subtitle: subEl.value.trim() || null, body: body || title, body_html: bd.html,
     media_type: mediaType, media_url: mediaUrl, author_uid: uid()
   });
   if (error) { alert('Erro ao publicar: ' + error.message); return; }
 
   hcNewsImgPath = null; // a imagem enviada agora pertence à notícia publicada: não apagar mais
-  titleEl.value = ''; subEl.value = ''; bodyEl.value = ''; urlEl.value = ''; typeEl.value = 'none'; hcToggleNewsMediaInput();
+  titleEl.value = ''; subEl.value = ''; hcBodyClear('hc-news-body'); urlEl.value = ''; typeEl.value = 'none'; hcToggleNewsMediaInput();
   hcNewsImgStatus('');
   hcLoadNewsList();
 }
@@ -500,12 +532,12 @@ async function hcPublishArticle() {
   const titleEl = document.getElementById('hc-art-title');
   const tagEl = document.getElementById('hc-art-tag');
   const subEl = document.getElementById('hc-art-subtitle');
-  const bodyEl = document.getElementById('hc-art-body');
   const featEl = document.getElementById('hc-art-featured');
 
   const title = titleEl.value.trim();
-  const body = bodyEl.value.trim();
-  if (!title || !body) { alert('Preencha título e texto do artigo.'); return; }
+  const bd = hcBodyOf('hc-art-body'), body = bd.text;
+  if (!title || (!body && !bd.html)) { alert('Preencha título e texto do artigo.'); return; }
+  if (bd.tooLong) { alert('O texto passou do limite de caracteres.'); return; }
 
   // Só um artigo é capa por vez — desmarca o anterior antes de marcar o novo.
   if (featEl.checked) {
@@ -514,11 +546,11 @@ async function hcPublishArticle() {
 
   const { error } = await sbClient.from('magazine_articles').insert({
     title: title, subtitle: subEl.value.trim() || null, tag: tagEl.value.trim() || null,
-    body: body, is_featured: !!featEl.checked, author_uid: uid()
+    body: body || title, body_html: bd.html, is_featured: !!featEl.checked, author_uid: uid()
   });
   if (error) { alert('Erro: ' + error.message); return; }
 
-  titleEl.value = ''; tagEl.value = ''; subEl.value = ''; bodyEl.value = ''; featEl.checked = false;
+  titleEl.value = ''; tagEl.value = ''; subEl.value = ''; hcBodyClear('hc-art-body'); featEl.checked = false;
   hcLoadArticleList();
 }
 window.hcPublishArticle = hcPublishArticle;

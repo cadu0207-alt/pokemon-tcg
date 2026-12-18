@@ -1,0 +1,5 @@
+-- 18/12/2026: editor no estilo do Word para notícias e artigos (Admin → Conteúdo da Início).
+-- pokemon_news.body_html e magazine_articles.body_html guardam o texto formatado; "body" segue com o texto puro.
+-- Gatilho texto_html_guard recusa script/iframe/svg/style/form…, atributos on*=, javascript:/data:/vbscript: e
+-- expression(), e limita a 200 mil caracteres. Na tela, todo HTML passa pelo DOMPurify (rich_text.js) com lista
+-- fechada de etiquetas/atributos/estilos. Migração: noticias_texto_formatado_18dez2026.
