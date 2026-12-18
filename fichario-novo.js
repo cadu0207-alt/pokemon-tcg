@@ -1,4 +1,4 @@
-/* Fichário (beta) — interface nova do MyDeck.
+/* Fichário — interface do MyDeck.
 - Usa o MESMO motor do site (app.js): login, leitura da coleção, toggleSlot(), saveSlot() e catálogos.
 - Nenhuma marcação, qualidade, lote ou progresso é salvo no localStorage: tudo vai para o banco (Supabase).
 - Modo demonstração (?demo): coleção fictícia só na tela, não grava nada. */
@@ -1863,6 +1863,8 @@ var DEX_GEN_FALLBACK = [
     if (DEMO) { if (!demoCb) demoCbInit(); return demoCb; }
     try { return (customBinders || []).filter(function (b) { var t = cbType(b); return b && (t === 'manual' || t === 'preset' || t === 'artist'); }); } catch (e) { return []; }
   }
+  // 18/12/2026: fichário de outra pessoa em que eu coopero (não fui eu que criei) → sub-aba "Cooperando"
+  function isCoopOther(b) { return !!(b && !DEMO && !SHARE && b.user_id && typeof uid === 'function' && uid() && b.user_id !== uid()); }
   function cbOnlyBinders() { return cbBinders().filter(function (b) { return cbType(b) !== 'artist'; }); }
   function artBinders() { return cbBinders().filter(function (b) { return cbType(b) === 'artist'; }); }
   function cbSorted() { return cbOnlyBinders().slice().sort(function (a, b) { return (cbIsFav(b) ? 1 : 0) - (cbIsFav(a) ? 1 : 0); }); }
@@ -2203,7 +2205,7 @@ function cbTreeHtml() {
     var bs = cbSorted();
     var pks = pkBinders();
     var isOpen = openBlocks().indexOf('__cb') >= 0 || (isCb(st.set) && (!cur.binder || cbType(cur.binder) !== 'artist')) || isPk(st.set);
-    var rows = bs.map(function (b) {
+    function cbRow(b) {
       var p = cbProg(b), nm = plainName(b.name) || 'Sem nome';
       var isManual = cbType(b) === 'manual';
       return '<button type="button" class="fn-set has-custom-color' + (isManual ? ' is-manual-color' : '') + ('cb:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="cb:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' ' + cbKind(b))) + '">' +
@@ -2211,16 +2213,21 @@ function cbTreeHtml() {
         '<span class="tx"><b>' + esc(nm) + '</b><small>' + p.cards + ' carta' + (p.cards === 1 ? '' : 's') + (cbIsFav(b) ? ' · favoritas' : '') + coopTagC(b) + '</small>' +
         '<div class="mini"><i style="width:' + p.pct + '%"></i></div></span>' +
         '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
-    }).join('');
-    rows += pks.map(function (b) {
+    }
+    var mineCb = bs.filter(function (b) { return !isCoopOther(b); }), coopCb = bs.filter(isCoopOther);
+    var minePk = pks.filter(function (b) { return !isCoopOther(b); }), coopPk = pks.filter(isCoopOther);
+    function pkRow(b) {
       var p = pkProg(b), nm = plainName(b.name) || 'Sem nome';
       return '<button type="button" class="fn-set has-custom-color is-manual-color' + ('pk:' + b.id === st.set ? ' is-cur' : '') + '"' + binderColors(b) + ' data-pick="pk:' + esc(b.id) + '" data-find="' + esc(normTxt(nm + ' pokemon fichario')) + '">' +
         '<span class="em">' + pkIco(b, 18) + '</span>' +
         '<span class="tx"><b>' + esc(nm) + '</b><small>' + p.filled + ' carta' + (p.filled === 1 ? '' : 's') + ' · Pokémon</small>' +
         '<div class="mini"><i style="width:' + p.pct + '%"></i></div></span>' +
         '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
-    }).join('');
+    }
+    var hasCoop = coopCb.length + coopPk.length > 0;
+    var rows = (hasCoop ? '<div class="fn-tree-sub">Meus</div>' : '') + mineCb.map(cbRow).join('') + minePk.map(pkRow).join('');
     rows += '<button type="button" class="fn-set" data-act="cbnew" data-find="novo fichario personalizado criar"><span class="em">' + MD_ICO('plus', { size: 18 }) + '</span><span class="tx"><b>Novo fichário</b><small>Escolher cartas</small></span></button>';
+    if (hasCoop) rows += '<div class="fn-tree-sub">Cooperando</div>' + coopCb.map(cbRow).join('') + coopPk.map(pkRow).join('');
     var totCount = bs.length + pks.length;
     return '<section class="fn-blk' + (isOpen ? ' is-open' : '') + '" data-blk-id="__cb">' +
       '<button type="button" class="fn-blk-h" data-blk="__cb" aria-expanded="' + isOpen + '">' +
@@ -2382,14 +2389,17 @@ function cbTreeHtml() {
       return (tb - ta) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
     });
 
-    var geraisTiles = '', geraisCount = sortedGerais.length, fav = favBinder();
-    sortedGerais.forEach(function (it) {
+    // "Meus": os que eu criei. "Cooperando": os de outras pessoas em que eu coopero.
+    var geraisTiles = '', coopTiles = '', fav = favBinder(), geraisCount = 0, coopCount = 0;
+    function tileOf(it) {
       var b = it.b, p = it.p, nm = plainName(b.name) || 'Sem nome';
-      if (it.kind === 'pk') {
-        geraisTiles += homeTile('pk:' + b.id, pkIco(b, 24), nm, p.filled + ' carta' + (p.filled === 1 ? '' : 's') + ' · Pokémon', p.pct, b);
-      } else {
-        geraisTiles += homeTile('cb:' + b.id, bIco(b, 24), nm, p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · ' + cbKind(b), p.pct, b);
-      }
+      return it.kind === 'pk'
+        ? homeTile('pk:' + b.id, pkIco(b, 24), nm, p.filled + ' carta' + (p.filled === 1 ? '' : 's') + ' · Pokémon', p.pct, b)
+        : homeTile('cb:' + b.id, bIco(b, 24), nm, p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · ' + cbKind(b) + coopTagC(b), p.pct, b);
+    }
+    sortedGerais.forEach(function (it) {
+      if (isCoopOther(it.b)) { coopTiles += tileOf(it); coopCount++; }
+      else { geraisTiles += tileOf(it); geraisCount++; }
     });
     if (!fav) {
       geraisTiles += '<div class="fn-hcard is-hint"><span class="em">' + I('star', 24) + '</span><span class="tx"><b>Favoritos</b><small>Abra uma carta e toque em “Favoritar”: o fichário Favoritos aparece aqui.</small></span></div>';
@@ -2397,7 +2407,7 @@ function cbTreeHtml() {
 
     // 2. Sub-aba Pokédex
     var dexTiles = '', dexList = sortHomeBinders(
-      dexBinders(),
+      dexBinders().filter(function (b) { return !isCoopOther(b); }),
       st.homeSort,
       function (b) { return dexProg(b).filled; },
       function (b) { return dexProg(b).pct; },
@@ -2414,7 +2424,7 @@ function cbTreeHtml() {
 
     // 3. Sub-aba Artistas
     var artTiles = '', artList = sortHomeBinders(
-      artBinders(),
+      artBinders().filter(function (b) { return !isCoopOther(b); }),
       st.homeSort,
       function (b) { return cbProg(b).cards; },
       function (b) { return cbProg(b).pct; },
@@ -2447,7 +2457,14 @@ function cbTreeHtml() {
       '</label>' +
     '</div>';
 
-    out += homeSubSection('__home_gerais', 'Gerais', geraisTiles, geraisCount);
+    dexBinders().concat(artBinders()).filter(isCoopOther).forEach(function (b) {
+      var isDex = dexBinders().indexOf(b) >= 0, p = isDex ? dexProg(b) : cbProg(b), nm = plainName(b.name) || 'Sem nome';
+      coopTiles += isDex ? homeTile('dex:' + b.id, bIco(b, 24, 'masterdex'), nm, 'Pokédex · ' + p.got + '/' + p.tot + ' espécies' + coopTagC(b), p.pct, b)
+                         : homeTile('cb:' + b.id, bIco(b, 24, 'artist'), nm, p.cards + ' carta' + (p.cards === 1 ? '' : 's') + ' · Artista' + coopTagC(b), p.pct, b);
+      coopCount++;
+    });
+    out += homeSubSection('__home_gerais', 'Meus', geraisTiles, geraisCount);
+    if (coopCount) out += homeSubSection('__home_coop', 'Cooperando', coopTiles, coopCount);
     out += homeSubSection('__home_dex', 'Pokédex', dexTiles, dexList.length,
       '<button type="button" class="fn-hcard is-hint" style="cursor:pointer" data-act="dexnew"><span class="em">' + MD_ICO('pokedex', { size: 24 }) + '</span><span class="tx"><b>Criar Pokédex</b><small>Monte seu fichário nacional ou por região.</small></span></button>');
     out += homeSubSection('__home_art', 'Artistas', artTiles, artList.length,

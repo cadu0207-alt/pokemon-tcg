@@ -263,10 +263,14 @@
     var html = row('home', I('home'), 'Meus fichários', 'Visão geral', null, ' fn-home-row', '', 'meus fichários visão geral início');
     var pa = prog(approvedList, mineOwned);
     html += row('all', I('box'), 'Todas as sleeves', approvedList.length + ' no catálogo', loggedIn() ? pa : null, ' fn-home-row', '', 'todas as sleeves catálogo completo');
-    var brows = (loggedIn() ? bList() : []).map(function (b) {
+    function brow(b) {
       var p = prog(binderList(b), bOwned(b));
       return row(bKey(b), bIco(b), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · fixo' : '') + coopTag(b), p, bCls(b), bColors(b), b.name + (isFavB(b) ? ' favoritos estrela' : '') + ' fichario personalizado');
-    }).join('') + '<button type="button" class="fn-set" data-act="bnew" data-find="novo fichário personalizado criar"><span class="em">' + I('plus') + '</span><span class="tx"><b>Novo fichário</b><small>Escolher sleeves</small></span></button>';
+    }
+    var allB = loggedIn() ? bList() : [], mineB = allB.filter(function (b) { return !isCoopOther(b); }), coopB = allB.filter(isCoopOther);
+    var brows = (coopB.length ? '<div class="fn-tree-sub">Meus</div>' : '') + mineB.map(brow).join('') +
+      '<button type="button" class="fn-set" data-act="bnew" data-find="novo fichário personalizado criar"><span class="em">' + I('plus') + '</span><span class="tx"><b>Novo fichário</b><small>Escolher sleeves</small></span></button>' +
+      (coopB.length ? '<div class="fn-tree-sub">Cooperando</div>' + coopB.map(brow).join('') : '');
     html += block('__b', 'Personalizados', brows, loggedIn() ? bList().length : 0);
     GROUPS.forEach(function (g) {
       var names = seriesOf(g.id); if (!names.length) return;
@@ -585,9 +589,13 @@
     if (!loggedIn()) return '<div class="fn-empty">Entre no MyDeck para ver e montar os seus fichários de sleeves. <a href="./">Entrar</a></div>';
     var out = '<div class="sl-home-head"><h2 class="fn-home-h">Personalizados</h2><label class="sl-home-sort">Ordenar:<select id="sl-home-sort" aria-label="Ordenar fichários">' +
       HOME_SORTS.map(function (o) { return '<option value="' + o[0] + '"' + (st.homeSort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label></div>';
-    var bs = [favOrPh()].concat(sortItems(binders.filter(function (b) { return !isFavB(b); }), function (b) { return b.name; }, function (b) { return prog(binderList(b), bOwned(b)); }, function (b) { return b.created_at || ''; }));
-    out += homeSub('__home_b', 'Fichários', bs.map(function (b) { var p = prog(binderList(b), bOwned(b)); return homeTile(bKey(b), bIco(b, 24), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · Favoritos' : ' · Fichário personalizado') + coopTag(b), p, b); }).join('') +
+    // "Meus": os que eu criei. "Cooperando": os de outras pessoas em que eu coopero.
+    var sorted = sortItems(binders.filter(function (b) { return !isFavB(b); }), function (b) { return b.name; }, function (b) { return prog(binderList(b), bOwned(b)); }, function (b) { return b.created_at || ''; });
+    var bs = [favOrPh()].concat(sorted.filter(function (b) { return !isCoopOther(b); })), cs = sorted.filter(isCoopOther);
+    var tile = function (b) { var p = prog(binderList(b), bOwned(b)); return homeTile(bKey(b), bIco(b, 24), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · Favoritos' : ' · Fichário personalizado') + coopTag(b), p, b); };
+    out += homeSub('__home_b', 'Meus', bs.map(tile).join('') +
       '<button type="button" class="fn-hcard is-hint sl-hint" data-act="bnew"><span class="em">' + I('plus', 24) + '</span><span class="tx"><b>Novo fichário</b><small>Junte sleeves de qualquer série, do jeito que quiser.</small></span></button>', bs.length, 'fichário');
+    if (cs.length) out += homeSub('__home_coop', 'Cooperando', cs.map(tile).join(''), cs.length, 'fichário');
     var gl = sortItems(Object.keys(goals).filter(function (n) { return seriesMap[n]; }), function (n) { return n; }, function (n) { return prog(seriesMap[n].list, mineOwned); }, function () { return ''; });
     out += homeSub('__home_g', 'Séries que sigo', gl.map(seriesTile).join('') ||
       '<div class="fn-hcard is-hint"><span class="em">' + I('star', 24) + '</span><span class="tx"><b>Seguir uma série</b><small>Abra uma série e toque em “Seguir série”: ela aparece aqui.</small></span></div>', gl.length, 'série');
@@ -1060,6 +1068,8 @@
     // um fichário de outra pessoa que aparece na lista é cooperativo, mesmo antes da resposta acima
     binders.forEach(function (b) { if (b.user_id !== uid() && !coop[b.id]) coop[b.id] = { binder_id: b.id, people: 2, owner_name: 'outra pessoa', is_owner: false }; });
   }
+  // 18/12/2026: fichário de outra pessoa em que eu coopero → sub-aba "Cooperando"
+  function isCoopOther(b) { return !!(b && !b._ph && b.user_id && uid() && b.user_id !== uid()); }
   function coopOf(b) { return b && !b._ph ? coop[b.id] || null : null; }
   function coopTag(b) { var c = coopOf(b); return c ? ' · cooperativo (' + c.people + ')' : ''; }
   function coopLinkOf(tok) { return new URL('sleeves.html?coop=' + encodeURIComponent(tok), location.href).href; }
