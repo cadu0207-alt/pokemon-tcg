@@ -1221,3 +1221,9 @@
 #admin .hc-editing[hidden] { display:none; }
 @media (max-width:560px) { #admin .hc-edit-btn { padding:0 10px; } #admin .hc-edit-btn svg + * { display:none; } }
 #admin .hc-list-open .hc-list-meta { font-weight:400; }
+
+/* Dashboard: números grandes não saem da caixa (18/12/2026) */
+#dash .dsh-kpi { min-width:0; container-type:inline-size; }
+#dash .dsh-kpi-v { max-width:100%; font-size:clamp(15px, 13.5cqi, 24px) !important; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#dash .dsh-kpi-v .dsh-cur { font-size:.62em; font-weight:700; margin-right:3px; color:var(--n-text2); }
+#dash .dsh-kpi-l, #dash .dsh-kpi-s { max-width:100%; overflow-wrap:anywhere; }

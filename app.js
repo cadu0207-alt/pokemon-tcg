@@ -1542,6 +1542,12 @@ async function dashLoadProfile(force){
   _dashProfileBusy=false;
   if(document.getElementById('dash')?.classList.contains('active'))dashRenderKpis();
 }
+// 18/12/2026: valor com separador de milhar e "R$" menor; acima de R$ 100 mil sem centavos (cabe na caixa)
+function dashMoney(v){
+  v=+v||0;
+  const n=v.toLocaleString('pt-BR',v>=100000?{maximumFractionDigits:0}:{minimumFractionDigits:2,maximumFractionDigits:2});
+  return `<small class="dsh-cur">R$</small>${n}`;
+}
 function dashKpi(o){
   const tag=o.href?'a':'button';
   const attr=o.href?`href="${o.href}"`:`type="button" onclick="${o.onclick}"`;
@@ -1553,7 +1559,7 @@ function dashRenderKpis(){
   const fichVal=typeof calcCollectedValue==='function'?calcCollectedValue():0;
   const pess=(n,a,b)=>n==null?'':dashFmtN(n)+' '+(Number(n)===1?a:b);
   el.innerHTML=
-    dashKpi({ico:'coins',v:'R$'+fmtR(fichVal),l:'Valor da coleção',s:pess(collected.size,'carta marcada','cartas marcadas'),href:'fichario-novo.html'})+
+    dashKpi({ico:'coins',v:dashMoney(fichVal),l:'Valor da coleção',s:pess(collected.size,'carta marcada','cartas marcadas'),href:'fichario-novo.html'})+
     (function(){const cs=dashCollectionStats();return dashKpi({ico:'check',v:cs.loading?'…':dashFmtN(cs.complete),l:cs.complete===1?'Coleção completa':'Coleções completas',s:'de '+dashFmtN(cs.withCards)+(cs.withCards===1?' coleção com cartas':' coleções com cartas'),href:'fichario-novo.html'});})()+
     dashKpi({ico:'folder',v:has?dashFmtN(p.ficharios):'–',l:'Fichários personalizados',s:'Seus recortes de cartas',href:'fichario-novo.html'})+
     dashKpi({ico:'decks',v:has?dashFmtN(p.decks):'–',l:'Decks',s:'Montados no MyDeck',href:'decks.html'})+
