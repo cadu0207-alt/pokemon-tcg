@@ -195,7 +195,23 @@
     .ws-primary { background: var(--wp-acc); color: #fff; border-color: var(--wp-acc); width: 100%; border-radius: 999px; }
     .ws-sticky { position: sticky; bottom: 0; box-shadow: 0 -10px 14px var(--wp-bg); }
     .ws-mapa .wm-caixa { max-width: min(430px, calc((94vh - 235px) * .7826)); max-width: min(430px, calc((94dvh - 235px) * .7826)); min-width: 280px; }
-    @media (pointer: coarse) { .ws-mapa .wm-caixa { max-width: min(430px, calc((94dvh - 270px) * .7826)); min-width: 270px; } }
+    /* 18/12/2026: computador = janela grande no centro; celular = tela inteira, com botão de sair */
+    @media (min-width: 761px) {
+      .wp-modal-backdrop.ws-backdrop { align-items: center; padding: 3vh 24px; }
+      .ws-sheet { max-width: 1000px; height: min(94vh, 1000px); height: min(94dvh, 1000px); border-bottom: 1px solid var(--wp-bd); border-radius: 22px; box-shadow: var(--wp-shadow); animation: ws-pop .25s ease-out; }
+      .ws-mapa .wm-caixa { max-width: min(680px, calc((94dvh - 230px) * .7826)); }
+      .ws-body { padding: 18px 28px; }
+      .ws-body > *:not(.ws-mapa) { max-width: 760px; margin-left: auto !important; margin-right: auto !important; }
+      .ws-body > .ws-btn { display: block; }
+      .ws-head { padding: 14px 20px; }
+    }
+    @keyframes ws-pop { from { transform: scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+    @media (max-width: 760px) {
+      .wp-modal-backdrop.ws-backdrop { padding: 0; align-items: stretch; }
+      .ws-sheet { max-width: none; height: 100vh; height: 100dvh; border: 0; border-radius: 0; box-shadow: none; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .ws-mapa .wm-caixa { max-width: min(560px, calc((100dvh - 190px) * .7826)); min-width: 260px; }
+    }
+    .ws-head .ws-exit { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
     .ws-mapa .ws-city.ws-locked { cursor: default; }
     .ws-soon { text-align: center; margin: 10px 0; }
     .ws-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
@@ -267,7 +283,7 @@
     root = document.createElement('div');
     root.className = 'wp-modal-backdrop ws-backdrop'; // a classe do minigame também pausa o relógio da aparição
     root.innerHTML = `<div class="ws-sheet" role="dialog" aria-modal="true" aria-label="Modo solo">
-      <div class="ws-head"><h3>Modo solo</h3><button type="button" data-go="map"><svg class="ws-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg> Mapa</button><button type="button" data-go="close" aria-label="Fechar"><svg class="ws-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+      <div class="ws-head"><h3>Modo solo</h3><button type="button" data-go="map"><svg class="ws-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg> Mapa</button><button type="button" class="ws-exit" data-go="close" aria-label="Sair do modo solo"><svg class="ws-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg> Sair</button></div>
       <div class="ws-body"></div></div>`;
     document.body.appendChild(root);
     body = root.querySelector('.ws-body');

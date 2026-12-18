@@ -298,8 +298,8 @@
   }
 
   const CSS = `
-    .wm-caixa { position: relative; width: 100%; max-width: 430px; margin: 0 auto; aspect-ratio: ${W} / ${H}; border-radius: 18px; overflow: hidden; perspective: 900px; touch-action: pan-y; user-select: none; -webkit-user-select: none; background: #0d3f66; box-shadow: 0 14px 30px rgba(0,0,0,.55), inset 0 0 0 2px #ffffff22; }
-    .wm-palco { position: absolute; inset: 0; transform-style: preserve-3d; }
+    .wm-caixa { position: relative; width: 100%; max-width: 430px; margin: 0 auto; aspect-ratio: ${W} / ${H}; border-radius: 18px; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; background: #0d3f66; box-shadow: 0 14px 30px rgba(0,0,0,.55), inset 0 0 0 2px #ffffff22; }
+    .wm-palco { position: absolute; inset: 0; }
     .wm-camada { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
     .wm-camada .ws-city { pointer-events: auto; cursor: pointer; outline: none; }
     .wm-camada .ws-city:focus-visible rect:nth-of-type(2), .wm-camada .ws-city:hover rect:nth-of-type(2) { fill: #2b3556; }
@@ -364,8 +364,7 @@
     const caixa = document.createElement('div');
     caixa.className = 'wm-caixa';
     caixa.innerHTML = `<div class="wm-palco">${Object.entries(desenhos).map(([nome, html]) => {
-      const z = ALTURAS[nome], escala = (900 - z) / 900 * (nome === 'mar' ? 1.08 : 1);
-      return `<svg class="wm-camada" data-camada="${nome}" viewBox="0 0 ${W} ${H}" style="transform:translateZ(${z}px) scale(${escala.toFixed(4)})" ${nome === 'placas' ? '' : 'aria-hidden="true"'}>${html}</svg>`;
+      return `<svg class="wm-camada" data-camada="${nome}" viewBox="0 0 ${W} ${H}" ${nome === 'placas' ? '' : 'aria-hidden="true"'}>${html}</svg>`;
     }).join('')}</div><div class="wm-tarde"></div><div class="wm-luz"></div><div class="wm-sol" aria-hidden="true"></div>`;
     alvo.appendChild(caixa);
 
@@ -382,7 +381,7 @@
 
     function aplicar() {
       const x = agora.x, baixo = agora.y;
-      if (!parado) palco.style.transform = `rotateY(${(x * 8).toFixed(2)}deg) rotateX(${((0.45 - baixo) * 9).toFixed(2)}deg)`;
+      // 18/12/2026: mapa plano (2D) — sem inclinar; o sol continua mexendo luz e sombras
       const px = 50 + x * 40, py = 6 + baixo * 24;
       sol.style.left = `${px}%`; sol.style.top = `${py}%`;
       luz.style.background = `radial-gradient(circle at ${px}% ${py}%, rgba(255,246,200,.95), rgba(255,220,150,.25) 38%, rgba(15,25,60,.55) 100%)`;
@@ -421,7 +420,7 @@
     // celular: inclinar o aparelho também move o sol (o iPhone pede permissão no toque do botão)
     let base = null;
     const aoInclinar = e => { if (e.gamma == null) return; if (base === null) base = e.beta; mirar(e.gamma / 28, 0.4 + (e.beta - base) / 50); };
-    if (!parado && window.DeviceOrientationEvent && window.matchMedia('(pointer: coarse)').matches) {
+    if (false) { // 18/12/2026: sem inclinar pelo celular no mapa 2D
       const botao = document.createElement('button');
       botao.type = 'button'; botao.className = 'wm-botao'; botao.textContent = 'Mover com o celular';
       botao.addEventListener('click', async () => {
