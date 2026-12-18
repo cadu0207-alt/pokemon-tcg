@@ -126,8 +126,8 @@ function authSwitchTab(tab){
   const formLogin=document.getElementById('auth-form-login'), formSignup=document.getElementById('auth-form-signup');
   const msg=document.getElementById('auth-msg'); if(msg) msg.style.display='none';
   const isLogin=tab==='login';
-  if(tabLogin){tabLogin.style.background=isLogin?'#e63946':'transparent';tabLogin.style.color=isLogin?'#fff':'#9aa0b8';}
-  if(tabSignup){tabSignup.style.background=!isLogin?'#e63946':'transparent';tabSignup.style.color=!isLogin?'#fff':'#9aa0b8';}
+  if(tabLogin){tabLogin.classList.toggle('is-on',isLogin);tabLogin.setAttribute('aria-selected',isLogin?'true':'false');}
+  if(tabSignup){tabSignup.classList.toggle('is-on',!isLogin);tabSignup.setAttribute('aria-selected',!isLogin?'true':'false');}
   if(formLogin) formLogin.style.display=isLogin?'flex':'none';
   if(formSignup) formSignup.style.display=!isLogin?'flex':'none';
 }
@@ -138,7 +138,10 @@ function authTogglePw(id,btn){
   if(!inp) return;
   const show=inp.type==='password';
   inp.type=show?'text':'password';
-  if(btn){ btn.textContent=show?'🙈':'👁'; btn.setAttribute('aria-label',show?'Esconder senha':'Mostrar senha'); }
+  if(btn){ btn.innerHTML=show
+    ?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.7 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.2M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg>'
+    :'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    btn.setAttribute('aria-label',show?'Esconder senha':'Mostrar senha'); }
 }
 window.authTogglePw=authTogglePw;
 
@@ -147,9 +150,8 @@ function _authMsg(text,type){
   if(!el) return;
   el.textContent=text;
   el.style.display='block';
-  el.style.background=type==='error'?'rgba(230,57,70,.14)':'rgba(6,214,160,.14)';
-  el.style.color=type==='error'?'#ff8a94':'#6ee7c2';
-  el.style.border=`1px solid ${type==='error'?'rgba(230,57,70,.3)':'rgba(6,214,160,.3)'}`;
+  el.classList.toggle('is-error',type==='error');
+  el.classList.toggle('is-ok',type!=='error');
 }
 
 async function doSignInEmail(){
@@ -222,7 +224,8 @@ window.authForgotPassword=authForgotPassword;
 
 function _showAuth(show){
   const ov=document.getElementById('auth-overlay');
-  if(ov) ov.style.display=show?'flex':'none';
+  if(ov) ov.style.display=show?'block':'none';
+  if(show&&typeof window.authMosaicLoad==='function') window.authMosaicLoad();
 }
 // Saída da tela de login (14/12/2026): antes o visitante só escapava recarregando a página.
 function authClose(){
