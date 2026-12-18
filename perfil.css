@@ -1244,3 +1244,7 @@
 #gsearch-dd .fm-gs-check.is-part { background:color-mix(in srgb, var(--gold) 18%, transparent); color:var(--gold); }
 #gsearch-dd .gs-empty { padding:18px 12px; }
 #gsearch-dd .gs-set .gs-set-sym { height:14px; max-width:20px; }
+/* Busca: título "Cartas"/"Sleeves" rola junto com a lista e imagem da carta maior (18/12/2026) */
+#gsearch-dd .gs-sec { position:static !important; }
+#gsearch-dd .gs-item img:not(.gs-set-ico) { width:48px; height:67px; border-radius:6px; }
+#gsearch-dd .gs-item { padding:8px 10px; }
