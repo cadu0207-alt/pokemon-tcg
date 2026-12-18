@@ -80,7 +80,8 @@ function renderHomeContentAdmin() {
 
   holder.innerHTML =
     '<div class="hc-block">' +
-      '<div class="hc-block-title">Notícia do mundo Pokémon</div>' +
+      '<div class="hc-block-title" id="hc-news-block-title">Notícia do mundo Pokémon</div>' +
+      '<div id="hc-news-editing" class="hc-editing" hidden><span>Editando a matéria <b id="hc-news-editing-t"></b>. Ao salvar, ela é atualizada no site sem mudar a data nem avisar de novo.</span><button type="button" class="btn-mini" onclick="hcCancelEditNews()">Cancelar edição</button></div>' +
       '<div class="hc-block-hint">Vira a matéria que abre no feed. Imagem ou vídeo são opcionais; com Imagem escolhida dá para enviar, arrastar ou colar (Ctrl+V) a foto.</div>' +
       '<input id="hc-news-title" placeholder="Título da matéria" maxlength="140">' +
       '<input id="hc-news-subtitle" placeholder="Subtítulo (opcional)" maxlength="200">' +
@@ -155,7 +156,11 @@ function renderHomeContentAdmin() {
       '<button type="button" class="adm-blk-h" aria-expanded="' + hcNewsDrawerOpen() + '" onclick="toggleAdminDrawer(\'materias\')">' +
         '<span class="adm-ch" aria-hidden="true"></span><span class="adm-t">Matérias publicadas</span><span class="adm-n" id="hc-news-count"></span>' +
       '</button>' +
-      '<div class="adm-blk-b"><div id="hc-news-list" class="hc-list"></div></div>' +
+      '<div class="adm-blk-b">' +
+        '<div class="hc-news-search"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
+          '<input type="search" id="hc-news-q" placeholder="Buscar matéria pelo título…" aria-label="Buscar matéria pelo título" oninput="hcRenderNewsList()"></div>' +
+        '<div id="hc-news-list" class="hc-list"></div>' +
+      '</div>' +
     '</div>';
 
   if (typeof mdxInit === 'function') { mdxInit('hc-news-body'); mdxInit('hc-art-body'); }
@@ -358,11 +363,13 @@ async function hcPublishNews() {
   const mediaUrl = mediaType === 'none' ? null : urlEl.value.trim() || null;
   if (mediaType === 'image' && !mediaUrl) { alert('Você escolheu "Imagem", mas ainda não enviou nenhuma. Envie a imagem ou mude para "Sem mídia".'); return; }
 
-  const { error } = await sbClient.from('pokemon_news').insert({
-    title: title, subtitle: subEl.value.trim() || null, body: body || title, body_html: bd.html,
-    media_type: mediaType, media_url: mediaUrl, author_uid: uid()
-  });
-  if (error) { alert('Erro ao publicar: ' + error.message); return; }
+  const fields = { title: title, subtitle: subEl.value.trim() || null, body: body || title, body_html: bd.html, media_type: mediaType, media_url: mediaUrl };
+  const editing = hcEditingNewsId;
+  const { error } = editing
+    ? await sbClient.from('pokemon_news').update(fields).eq('id', editing)
+    : await sbClient.from('pokemon_news').insert(Object.assign({ author_uid: uid() }, fields));
+  if (error) { alert((editing ? 'Erro ao salvar: ' : 'Erro ao publicar: ') + error.message); return; }
+  if (editing) hcSetNewsEditing(null);
 
   hcNewsImgPath = null; // a imagem enviada agora pertence à notícia publicada: não apagar mais
   titleEl.value = ''; subEl.value = ''; hcBodyClear('hc-news-body'); urlEl.value = ''; typeEl.value = 'none'; hcToggleNewsMediaInput();
@@ -370,6 +377,10 @@ async function hcPublishNews() {
   hcLoadNewsList();
 }
 window.hcPublishNews = hcPublishNews;
+
+// ── MATÉRIAS PUBLICADAS: busca e edição (18/12/2026) ─────────────────────────────────────────────────
+let hcNewsRows = [], hcNewsViews = {}, hcNewsComments = {}, hcEditingNewsId = null;
+const HC_ICO_EDIT = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 
 async function hcLoadNewsList() {
   const holder = document.getElementById('hc-news-list');
@@ -380,46 +391,110 @@ async function hcLoadNewsList() {
     .from('pokemon_news')
     .select('id,title,body,media_type,published_at')
     .order('published_at', { ascending: false })
-    .limit(30);
+    .limit(500);
 
   if (error) { holder.innerHTML = '<div class="admin-stats-loading">Erro: ' + hcEsc(error.message) + '</div>'; return; }
-  const rows = data || [];
+  hcNewsRows = data || [];
   const cnt = document.getElementById('hc-news-count');
-  if (cnt) cnt.innerHTML = '<b>' + rows.length + '</b>' + (rows.length === 30 ? ' mais recentes' : (rows.length === 1 ? ' matéria' : ' matérias'));
-  if (!rows.length) { holder.innerHTML = '<div class="admin-stats-loading">Nenhuma notícia publicada.</div>'; return; }
+  if (cnt) cnt.innerHTML = '<b>' + hcNewsRows.length + '</b>' + (hcNewsRows.length === 1 ? ' matéria' : ' matérias');
 
-  let views = {};
+  hcNewsViews = {}; hcNewsComments = {};
   try {
     const { data: vdata } = await sbClient.rpc('fn_news_view_counts');
-    (vdata || []).forEach(function (v) { views[v.news_id] = v.views; });
+    (vdata || []).forEach(function (v) { hcNewsViews[v.news_id] = v.views; });
   } catch (e) {}
-
-  let comments = {};
   try {
-    const ids = rows.map(function (r) { return r.id; });
-    const { data: cdata } = await sbClient.from('pokemon_news_comments').select('news_id').in('news_id', ids);
-    (cdata || []).forEach(function (c) { comments[c.news_id] = (comments[c.news_id] || 0) + 1; });
+    const ids = hcNewsRows.slice(0, 200).map(function (r) { return r.id; });
+    if (ids.length) {
+      const { data: cdata } = await sbClient.from('pokemon_news_comments').select('news_id').in('news_id', ids);
+      (cdata || []).forEach(function (c) { hcNewsComments[c.news_id] = (hcNewsComments[c.news_id] || 0) + 1; });
+    }
   } catch (e) {}
+  hcRenderNewsList();
+}
 
+const hcNorm = function (t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+function hcRenderNewsList() {
+  const holder = document.getElementById('hc-news-list');
+  if (!holder) return;
+  const qEl = document.getElementById('hc-news-q');
+  const q = hcNorm(qEl ? qEl.value.trim() : '');
+  const rows = q ? hcNewsRows.filter(function (n) { return hcNorm(n.title || n.body).indexOf(q) >= 0; }) : hcNewsRows;
+  if (!hcNewsRows.length) { holder.innerHTML = '<div class="admin-stats-loading">Nenhuma notícia publicada.</div>'; return; }
+  if (!rows.length) { holder.innerHTML = '<div class="admin-stats-loading">Nenhuma matéria com “' + hcEsc(qEl.value.trim()) + '” no título.</div>'; return; }
   holder.innerHTML = rows.map(function (n) {
     const dt = n.published_at ? new Date(n.published_at).toLocaleDateString('pt-BR') : '';
     const snippet = n.title ? hcEsc(n.title) : hcEsc(hcTruncate(n.body, 90));
+    const id = hcEsc(n.id);
     return (
-      '<div class="hc-list-item">' +
-        '<div class="hc-list-main">' +
+      '<div class="hc-list-item' + (n.id === hcEditingNewsId ? ' is-editing' : '') + '">' +
+        '<button type="button" class="hc-list-main hc-list-open" title="Editar esta matéria" onclick="hcEditNews(\'' + id + '\')">' +
           '<div class="hc-list-snippet">' + snippet + '</div>' +
-          '<div class="hc-list-meta">' + dt + ' · 👁 ' + (views[n.id] || 0) + ' visualizações · 💬 ' + (comments[n.id] || 0) + ' comentários</div>' +
-        '</div>' +
-        '<button class="update-item-del" title="Apagar" onclick="hcDeleteNews(\'' + n.id + '\')">×</button>' +
+          '<div class="hc-list-meta">' + dt + ' · ' + (hcNewsViews[n.id] || 0) + ' visualizações · ' + (hcNewsComments[n.id] || 0) + ' comentários</div>' +
+        '</button>' +
+        '<button type="button" class="btn-mini hc-edit-btn" onclick="hcEditNews(\'' + id + '\')">' + HC_ICO_EDIT + ' Editar</button>' +
+        '<button class="update-item-del" title="Apagar" aria-label="Apagar matéria" onclick="hcDeleteNews(\'' + id + '\')">×</button>' +
       '</div>'
     );
   }).join('');
 }
+window.hcRenderNewsList = hcRenderNewsList;
+
+function hcSetNewsEditing(row) {
+  hcEditingNewsId = row ? row.id : null;
+  const box = document.getElementById('hc-news-editing');
+  if (box) { box.hidden = !row; const t = document.getElementById('hc-news-editing-t'); if (t) t.textContent = row ? '“' + (row.title || '') + '”' : ''; }
+  const btn = document.getElementById('hc-news-publish-btn');
+  if (btn) btn.textContent = row ? 'Salvar alterações' : 'Publicar notícia';
+  const blk = document.getElementById('hc-news-block-title');
+  if (blk) blk.closest('.hc-block').classList.toggle('is-editing', !!row);
+  hcRenderNewsList();
+}
+
+async function hcEditNews(id) {
+  if (!hasPerm('inicio')) return;
+  if (hcEditingNewsId !== id && (document.getElementById('hc-news-title').value.trim() || hcBodyOf('hc-news-body').text) &&
+      !confirm('O formulário da notícia tem texto. Trocar pelo conteúdo desta matéria?')) return;
+  const { data, error } = await sbClient.from('pokemon_news').select('id,title,subtitle,body,body_html,media_type,media_url').eq('id', id).maybeSingle();
+  if (error || !data) { alert('Não consegui abrir essa matéria' + (error ? ': ' + error.message : '.')); return; }
+  document.getElementById('hc-news-title').value = data.title || '';
+  document.getElementById('hc-news-subtitle').value = data.subtitle || '';
+  let html = data.body_html;
+  if (!html) {
+    html = typeof inicioRichBody === 'function' ? inicioRichBody(data.body || '')
+      : String(data.body || '').split(/\n{2,}/).map(function (p) { return '<p>' + hcEsc(p).replace(/\n/g, '<br>') + '</p>'; }).join('');
+  }
+  if (typeof mdxSetHtml === 'function') mdxSetHtml('hc-news-body', html);
+  await hcNewsImgClear(true);
+  const sel = document.getElementById('hc-news-media-type');
+  sel.value = ['image', 'video'].indexOf(data.media_type) >= 0 ? data.media_type : 'none';
+  hcToggleNewsMediaInput();
+  const urlEl = document.getElementById('hc-news-media-url');
+  urlEl.value = sel.value === 'none' ? '' : (data.media_url || '');
+  hcNewsUrlChanged();
+  hcNewsImgStatus('');
+  hcSetNewsEditing(data);
+  const blk = document.getElementById('hc-news-block-title');
+  if (blk) blk.closest('.hc-block').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+window.hcEditNews = hcEditNews;
+
+async function hcCancelEditNews() {
+  if (!confirm('Descartar as mudanças desta edição?')) return;
+  document.getElementById('hc-news-title').value = '';
+  document.getElementById('hc-news-subtitle').value = '';
+  hcBodyClear('hc-news-body');
+  const sel = document.getElementById('hc-news-media-type'); sel.value = 'none'; hcToggleNewsMediaInput();
+  hcNewsImgStatus('');
+  hcSetNewsEditing(null);
+}
+window.hcCancelEditNews = hcCancelEditNews;
 
 async function hcDeleteNews(id) {
   if (!confirm('Apagar essa notícia? Os comentários dela também somem.')) return;
   const { error } = await sbClient.from('pokemon_news').delete().eq('id', id);
   if (error) { alert('Erro: ' + error.message); return; }
+  if (id === hcEditingNewsId) hcSetNewsEditing(null);
   hcLoadNewsList();
 }
 window.hcDeleteNews = hcDeleteNews;

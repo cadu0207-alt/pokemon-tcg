@@ -109,6 +109,17 @@
     cta: SV('<rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h8"/>'),
     table: SV('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>'),
     hr: SV('<path d="M3 12h18"/>'),
+    imgSm: SV('<rect x="8" y="8" width="8" height="8" rx="1"/>'),
+    imgMd: SV('<rect x="6" y="6" width="12" height="12" rx="1.5"/>'),
+    imgBg: SV('<rect x="4" y="4" width="16" height="16" rx="1.5"/>'),
+    imgLg: SV('<rect x="2" y="3" width="20" height="18" rx="2"/>'),
+    flLeft: SV('<rect x="3" y="5" width="9" height="8" rx="1"/><path d="M15 6h6"/><path d="M15 10h6"/><path d="M3 17h18"/>'),
+    flCenter: SV('<rect x="7" y="4" width="10" height="9" rx="1"/><path d="M3 17h18"/><path d="M6 21h12"/>'),
+    flRight: SV('<rect x="12" y="5" width="9" height="8" rx="1"/><path d="M3 6h6"/><path d="M3 10h6"/><path d="M3 17h18"/>'),
+    caption: SV('<rect x="3" y="3" width="18" height="12" rx="2"/><path d="M7 19h10"/>'),
+    alt: SV('<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>'),
+    swap: SV('<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'),
+    trash: SV('<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
     clear: SV('<path d="M4 7V4h16v3"/><path d="M5 20h6"/><path d="M13 4 8 20"/><path d="m15 15 5 5"/><path d="m20 15-5 5"/>')
   };
   var COLORS = ['#24211c', '#655f53', '#e63946', '#c2410c', '#b07a00', '#06a37f', '#257de0', '#7c3aed', '#db2777'];
@@ -132,6 +143,13 @@
         grp('Inserir', btn('link', IC.link, 'Link (Ctrl+K)') + btn('unlink', IC.unlink, 'Remover link') + btn('image', IC.image, 'Imagem') + btn('card', IC.card, 'Carta') + btn('cta', IC.cta, 'Botão de chamada') +
           btn('table', IC.table, 'Tabela') + btn('hr', IC.hr, 'Linha horizontal')) +
         grp('Limpar', btn('removeFormat', IC.clear, 'Limpar formatação')) +
+      '</div>' +
+      // 18/12/2026: aba "Imagem" — aparece ao clicar numa imagem do texto (como "Formato da Imagem" do Word)
+      '<div class="mdx-imgbar" role="toolbar" aria-label="Imagem selecionada" hidden>' +
+        '<span class="mdx-imgbar-t">Imagem</span>' +
+        grp('Tamanho', btn('img-sz-p', IC.imgSm, 'Pequena (1/3)') + btn('img-sz-m', IC.imgMd, 'Média (1/2)') + btn('img-sz-g', IC.imgBg, 'Grande (3/4)') + btn('img-sz-', IC.imgLg, 'Largura inteira')) +
+        grp('Posição', btn('img-al-esq', IC.flLeft, 'À esquerda, com texto ao lado') + btn('img-al-', IC.flCenter, 'No centro') + btn('img-al-dir', IC.flRight, 'À direita, com texto ao lado')) +
+        grp('Editar', btn('img-cap', IC.caption, 'Legenda') + btn('img-alt', IC.alt, 'Texto alternativo (acessibilidade)') + btn('img-swap', IC.swap, 'Trocar imagem') + btn('img-del', IC.trash, 'Remover imagem')) +
       '</div>' +
       '<div class="mdx-page"><div class="mdx-ed inicio-article-full-body" id="' + id + '" contenteditable="true" role="textbox" aria-multiline="true" aria-label="' + placeholder + '" data-ph="' + placeholder + '" spellcheck="true" lang="pt-BR"></div></div>' +
       '<div class="mdx-status"><span class="mdx-count">0 palavras · 0 caracteres</span><span class="mdx-msg"></span></div>' +
@@ -214,14 +232,78 @@
     insertHtml(ed, h + '</tbody></table><p><br></p>');
   }
 
+  // ── edição de imagem do texto (18/12/2026) ──
+  var SZ = ['mdx-sz-p', 'mdx-sz-m', 'mdx-sz-g'], AL = ['mdx-al-esq', 'mdx-al-dir'];
+  function figOf(img) {
+    var f = img.closest('figure');
+    if (f) return f;
+    if (img.closest('.inicio-rich-card')) return null; // imagem de carta: só troca/remove
+    f = document.createElement('figure'); f.className = 'inicio-rich-fig';
+    var a = img.parentElement && img.parentElement.tagName === 'A' && img.parentElement.childNodes.length === 1 ? img.parentElement : img;
+    a.parentNode.insertBefore(f, a); f.appendChild(a); return f;
+  }
+  function selImg(root) { return root.querySelector('.mdx-ed img.mdx-img-sel'); }
+  function showImgBar(root, img) {
+    root.querySelectorAll('.mdx-ed img.mdx-img-sel').forEach(function (i) { if (i !== img) { i.classList.remove('mdx-img-sel'); if (!i.className) i.removeAttribute('class'); } });
+    var bar = root.querySelector('.mdx-imgbar');
+    if (!img) { bar.hidden = true; return; }
+    img.classList.add('mdx-img-sel'); bar.hidden = false;
+    var f = img.closest('figure'), card = !!img.closest('.inicio-rich-card');
+    bar.querySelectorAll('[data-cmd^="img-sz-"],[data-cmd^="img-al-"],[data-cmd="img-cap"]').forEach(function (b) {
+      b.disabled = card;
+      var c = b.dataset.cmd, on = false;
+      if (!card && c.indexOf('img-sz-') === 0) { var v = c.slice(7); on = v ? !!(f && f.classList.contains('mdx-sz-' + v)) : !(f && SZ.some(function (k) { return f.classList.contains(k); })); }
+      if (!card && c.indexOf('img-al-') === 0) { var w = c.slice(7); on = w ? !!(f && f.classList.contains('mdx-al-' + w)) : !(f && AL.some(function (k) { return f.classList.contains(k); })); }
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on);
+    });
+  }
+  async function imgCmd(root, ed, c) {
+    var img = selImg(root); if (!img) return;
+    if (c === 'img-del') { var box = img.closest('figure') || img.closest('.inicio-rich-cards') || img; box.remove(); showImgBar(root, null); count(root); return; }
+    if (c === 'img-alt') { var t = prompt('Texto alternativo (descreve a imagem para quem usa leitor de tela):', img.getAttribute('alt') || ''); if (t !== null) img.setAttribute('alt', t.trim()); return; }
+    if (c === 'img-swap') {
+      var up = window.mdxUploadImage ? confirm('Trocar por uma imagem do seu computador?\n\nOK = escolher arquivo · Cancelar = colar o endereço de uma imagem') : false;
+      if (up) {
+        var fi = root.querySelector('.mdx-file');
+        fi.onchange = async function () {
+          var file = fi.files && fi.files[0]; fi.value = ''; if (!file) return;
+          msg(root, 'Enviando a imagem…');
+          try { var u = await window.mdxUploadImage(file); img.src = u; msg(root, 'Imagem trocada.'); } catch (e) { msg(root, 'Não deu para enviar a imagem: ' + (e && e.message ? e.message : e), true); }
+        };
+        fi.click(); return;
+      }
+      var url = prompt('Endereço da nova imagem (https://…):', img.getAttribute('src') || 'https://'); if (!url) return; url = url.trim();
+      if (!/^https:\/\//i.test(url)) { alert('A imagem precisa de um endereço https://'); return; }
+      img.src = url; msg(root, 'Imagem trocada.'); return;
+    }
+    var f = figOf(img); if (!f) return;
+    if (c === 'img-cap') {
+      var cap = f.querySelector('figcaption');
+      var txt = prompt('Legenda (deixe vazio para tirar):', cap ? cap.textContent : ''); if (txt === null) return; txt = txt.trim();
+      if (!txt) { if (cap) cap.remove(); }
+      else { if (!cap) { cap = document.createElement('figcaption'); f.appendChild(cap); } cap.textContent = txt; }
+    } else if (c.indexOf('img-sz-') === 0) { SZ.forEach(function (k) { f.classList.remove(k); }); if (c.slice(7)) f.classList.add('mdx-sz-' + c.slice(7)); }
+    else if (c.indexOf('img-al-') === 0) { AL.forEach(function (k) { f.classList.remove(k); }); if (c.slice(7)) f.classList.add('mdx-al-' + c.slice(7)); }
+    showImgBar(root, img); count(root);
+  }
+
   function mdxInit(id) {
     var root = document.getElementById(id + '-mdx'); if (!root || root.dataset.ready) return; root.dataset.ready = '1';
     var ed = root.querySelector('.mdx-ed');
     try { document.execCommand('defaultParagraphSeparator', false, 'p'); } catch (e) { }
     root.querySelector('.mdx-bar').addEventListener('mousedown', function (e) { if (e.target.closest('.mdx-b,.mdx-sw')) e.preventDefault(); }); // não tira a seleção do texto
+    root.querySelector('.mdx-imgbar').addEventListener('mousedown', function (e) { if (e.target.closest('.mdx-b')) e.preventDefault(); });
+    ed.addEventListener('click', function (e) { var im = e.target.closest('img'); showImgBar(root, im && ed.contains(im) ? im : null); });
+    ed.addEventListener('keydown', function (e) {
+      var im = selImg(root); if (!im) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); imgCmd(root, ed, 'img-del'); }
+      else if (e.key === 'Escape') showImgBar(root, null);
+      else showImgBar(root, null);
+    });
     root.addEventListener('click', function (e) {
       var b = e.target.closest('.mdx-b,.mdx-sw'); if (!b) return;
       var c = b.dataset.cmd;
+      if (c.indexOf('img-') === 0) { imgCmd(root, ed, c); return; }
       root.querySelectorAll('.mdx-pal').forEach(function (p) { if (!b.parentElement.contains(p) || b.classList.contains('mdx-sw')) p.hidden = true; });
       if (c === 'pal-color' || c === 'pal-mark') { var p = b.parentElement.querySelector('.mdx-pal'); p.hidden = !p.hidden; return; }
       ed.focus();
@@ -272,13 +354,18 @@
   }
   function mdxGetHtml(id) {
     var ed = document.getElementById(id); if (!ed) return '';
-    var h = mdSanitizeHtml(ed.innerHTML).replace(/(<p><br><\/p>\s*)+$/i, '').trim();
+    var h = mdSanitizeHtml(ed.innerHTML.replace(/\s?mdx-img-sel/g, '').replace(/ class=""/g, '')).replace(/(<p><br><\/p>\s*)+$/i, '').trim();
     return mdHtmlToText(h) || /<(img|table|hr)\b/i.test(h) ? h : '';
   }
   function mdxGetText(id) { return mdHtmlToText(mdxGetHtml(id)); }
   function mdxClear(id) { var ed = document.getElementById(id); if (ed) { ed.innerHTML = ''; var r = document.getElementById(id + '-mdx'); if (r) count(r); } }
+  function mdxSetHtml(id, html) {
+    var ed = document.getElementById(id); if (!ed) return;
+    ed.innerHTML = mdSanitizeHtml(html || '');
+    var r = document.getElementById(id + '-mdx'); if (r) { showImgBar(r, null); count(r); }
+  }
   function mdxCheck(id) { var r = document.getElementById(id + '-mdx'); return !r || mdxGetText(id).length <= +r.dataset.max; }
 
   window.mdxEditorHtml = mdxEditorHtml; window.mdxInit = mdxInit;
-  window.mdxGetHtml = mdxGetHtml; window.mdxGetText = mdxGetText; window.mdxClear = mdxClear; window.mdxCheck = mdxCheck;
+  window.mdxGetHtml = mdxGetHtml; window.mdxGetText = mdxGetText; window.mdxClear = mdxClear; window.mdxCheck = mdxCheck; window.mdxSetHtml = mdxSetHtml;
 })();
