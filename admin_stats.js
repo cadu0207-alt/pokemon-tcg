@@ -34,8 +34,6 @@ async function renderAdminStats() {
     { label: 'Cadastros (30 dias)', value: s.signups_30d ?? '-', icon: '03' },
     { label: 'Com fichário (≥1 carta)', value: s.active_users ?? '-', icon: '04' }, // era "Usuarios ativos": contava só quem tem carta no fichário (atividade real: Visão Geral)
     { label: 'Cartas coletadas (total)', value: s.total_cards_collected ?? '-', icon: '05' },
-    { label: 'Compras registradas', value: s.total_purchases ?? '-', icon: '06' },
-    { label: 'Produtos rastreados (ML)', value: s.tracked_products ?? '-', icon: '07' },
   ];
 
   const cardsHtml = items.map(function(i) {

@@ -65,9 +65,7 @@ function updateAdminTabVisibility() {
 
 const ADMIN_SECTION_PENDING_VAR = {
   overview: '__adminOverviewPending',
-  feedback: '__adminFeedbackUnread',
-  marketplace: '__adminMktPending',
-  positivo: '__adminPositivoPending'
+  feedback: '__adminFeedbackUnread'
 };
 
 function adminSectionStorageKey(key) { return 'admin_sec_open_' + key; }
@@ -117,7 +115,6 @@ function applyAdminSectionStates() {
     // a Visão Geral nasce aberta (é a tela inicial do painel); as demais só abrem sozinhas se houver pendência
     const open = stored !== null ? stored === '1' : (key === 'overview' ? true : pendingCount > 0);
     // Lojas Confiáveis e Cadastro Positivo saíram do menu (17/10/2026): a seção só aparece enquanto houver pendência
-    if (key === 'marketplace' || key === 'positivo') el.style.display = pendingCount > 0 ? '' : 'none';
     el.classList.toggle('admin-sec-open', open);
   });
 }
@@ -131,28 +128,12 @@ const ADMIN_SECTION_LOADERS = {
   stats: async function () {
     if (typeof renderAdminStats === 'function') renderAdminStats();
     if (typeof renderAdminTabStats === 'function') renderAdminTabStats();
-    if (typeof renderAdminProductRedirects === 'function') renderAdminProductRedirects();
     if (typeof renderAdminSetDistribution === 'function') renderAdminSetDistribution();
     if (typeof renderAdminUserList === 'function') renderAdminUserList();
   },
   feedback: async function () { if (typeof renderAdminFeedback === 'function') renderAdminFeedback(); },
   updates: async function () { if (typeof renderUpdatesAdminForm === 'function') renderUpdatesAdminForm(); },
-  inicio: async function () { if (typeof renderHomeContentAdmin === 'function') renderHomeContentAdmin(); },
-  marketplace: async function () {
-    if (typeof loadMarketplaceData === 'function' && typeof renderStoreLists === 'function') {
-      try { await loadMarketplaceData(); renderStoreLists(); } catch (e) { console.error('[admin] lojas confiáveis', e); }
-    }
-  },
-  positivo: async function () {
-    if (typeof loadPositiveCompanies === 'function' && typeof renderPositiveLists === 'function') {
-      try {
-        await loadPositiveCompanies();
-        if (typeof loadCompanyReviews === 'function') await loadCompanyReviews();
-        renderPositiveLists();
-      } catch (e) { console.error('[admin] cadastro positivo', e); }
-    }
-  },
-  produtos: async function () { if (typeof renderAdminPanel === 'function') renderAdminPanel(); }
+  inicio: async function () { if (typeof renderHomeContentAdmin === 'function') renderHomeContentAdmin(); }
 };
 
 async function adminLoadSection(key) {
@@ -201,4 +182,29 @@ async function renderAdminTab() {
     updateAdminTabVisibility();
   }
   tryHook();
+})();
+
+// 18/12/2026: a página de Admin não mostra emojis (pedido da Alice). Qualquer texto que chegue nela —
+// dos módulos ou do banco — passa por aqui; campos de digitação ficam intactos.
+(function adminSemEmojis() {
+  const RE = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]\s?/gu;
+  const SKIP = { INPUT: 1, TEXTAREA: 1, SCRIPT: 1, STYLE: 1 };
+  function limpa(root) {
+    if (!root) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentNode && SKIP[n.parentNode.nodeName]) || (n.parentNode && n.parentNode.isContentEditable) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    });
+    let t; while ((t = w.nextNode())) { if (RE.test(t.nodeValue)) { RE.lastIndex = 0; t.nodeValue = t.nodeValue.replace(RE, ''); } RE.lastIndex = 0; }
+    root.querySelectorAll && root.querySelectorAll('[placeholder],[title]').forEach(el => {
+      ['placeholder', 'title'].forEach(a => { const v = el.getAttribute(a); if (v && RE.test(v)) { RE.lastIndex = 0; el.setAttribute(a, v.replace(RE, '')); } RE.lastIndex = 0; });
+    });
+  }
+  function start() {
+    const pane = document.getElementById('admin'); if (!pane) return;
+    limpa(pane);
+    let agendado = false;
+    new MutationObserver(() => { if (agendado) return; agendado = true; requestAnimationFrame(() => { agendado = false; limpa(pane); }); })
+      .observe(pane, { childList: true, subtree: true, characterData: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

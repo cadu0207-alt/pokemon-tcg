@@ -23,13 +23,10 @@ window.__staffPerms = [];
 window.__isStaffMember = false;
 
 const STAFF_AREAS = [
-  { key: 'lojas', label: '🔎 Busca de Promoções ML', hint: 'cadastrar/editar produtos rastreados, cupons, coleção, destaque, atualizar preços (não mexe no link de afiliado)' },
-  { key: 'feedback', label: '💬 Feedback', hint: 'responder mensagens de usuários' },
-  { key: 'marketplace', label: '🏪 Lojas Confiáveis', hint: 'aprovar/rejeitar cadastro de lojas (não edita CNPJ/comissão)' },
-  { key: 'positivo', label: '✅ Cadastro Positivo', hint: 'aprovar/rejeitar indicações de lojas' },
-  { key: 'updates', label: '📢 Atualizações', hint: 'publicar no mural de novidades (apagar continua só do Eduardo)' },
-  { key: 'inicio', label: '🏠 Início', hint: 'publicar notícias, vídeos da comunidade, links úteis e artigos da Revista MyDeck na aba Início' },
-  { key: 'leilao', label: '🏆 Leilão (visualização geral)', hint: '29/08/2026 — ver TODAS as cartas, pedidos, valores e comissão de TODOS os leiloeiros (igual o Eduardo enxerga) — não libera editar/excluir carta ou pedido de outro leiloeiro, isso continua só de quem cadastrou' }
+  // 18/12/2026: só as áreas que existem hoje (Busca ML, Lojas Confiáveis, Cadastro Positivo e Leilão saíram do site)
+  { key: 'feedback', label: 'Mensagens de usuários', hint: 'responder as mensagens enviadas pela barra "Fale com o MyDeck"' },
+  { key: 'updates', label: 'Novidades do MyDeck', hint: 'publicar no mural de novidades da Início (apagar continua só com os admins)' },
+  { key: 'inicio', label: 'Conteúdo da Início', hint: 'publicar notícias, vídeos, links e artigos no feed da Início' }
 ];
 
 async function loadMyStaffAccess() {
