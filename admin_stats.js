@@ -19,35 +19,42 @@ async function renderAdminStats() {
   if (!holder) return;
   if (typeof isAdmin !== 'function' || !isAdmin()) { holder.innerHTML = ''; return; }
 
-  holder.innerHTML = '<div class="admin-stats-loading">Carregando estatisticas do site...</div>';
+  holder.innerHTML = '<div class="admin-stats-loading">Carregando estatísticas do site...</div>';
 
   const { data, error } = await sbClient.rpc('admin_dashboard_stats');
   if (error) {
-    holder.innerHTML = '<div class="admin-stats-loading">Erro ao carregar estatisticas: ' + error.message + '</div>';
+    holder.innerHTML = '<div class="admin-stats-loading">Erro ao carregar estatísticas: ' + esc(error.message) + '</div>';
     return;
   }
 
+  // 18/12/2026: números do que existe hoje no site (fichários, decks, sleeves, minigame, perfis)
   const s = data || {};
+  const f = function (v) { return v == null ? '-' : Number(v).toLocaleString('pt-BR'); };
+  const pessoas = function (v) { return v == null ? '' : f(v) + (Number(v) === 1 ? ' pessoa' : ' pessoas'); };
   const items = [
-    { label: 'Usuarios cadastrados', value: s.total_users ?? '-', icon: '01' },
-    { label: 'Cadastros (7 dias)', value: s.signups_7d ?? '-', icon: '02' },
-    { label: 'Cadastros (30 dias)', value: s.signups_30d ?? '-', icon: '03' },
-    { label: 'Com fichário (≥1 carta)', value: s.active_users ?? '-', icon: '04' }, // era "Usuarios ativos": contava só quem tem carta no fichário (atividade real: Visão Geral)
-    { label: 'Cartas coletadas (total)', value: s.total_cards_collected ?? '-', icon: '05' },
+    { label: 'Usuários cadastrados', value: f(s.total_users), sub: f(s.signups_7d) + ' em 7 dias · ' + f(s.signups_30d) + ' em 30 dias' },
+    { label: 'Cartas marcadas', value: f(s.total_cards_collected), sub: pessoas(s.active_users) + ' com fichário' },
+    { label: 'Fichários personalizados', value: f(s.custom_binders_total), sub: pessoas(s.binder_users) },
+    { label: 'Decks criados', value: f(s.decks_total), sub: pessoas(s.deck_users) },
+    { label: 'Sleeves na coleção', value: f(s.sleeves_owned), sub: pessoas(s.sleeve_users) },
+    { label: 'Fichários de sleeves', value: f(s.sleeve_binders_total), sub: 'sem contar Favoritos' },
+    { label: 'Capturas no minigame', value: f(s.wild_catches_total), sub: pessoas(s.wild_players) + ' jogando' },
+    { label: 'Perfis públicos', value: f(s.public_profiles), sub: f(s.banned_users) + (Number(s.banned_users) === 1 ? ' conta banida' : ' contas banidas') }
   ];
 
   const cardsHtml = items.map(function(i) {
     return '<div class="admin-stat-card">' +
       '<div class="admin-stat-value">' + i.value + '</div>' +
       '<div class="admin-stat-label">' + i.label + '</div>' +
+      (i.sub ? '<div class="admin-stat-sub">' + esc(i.sub) + '</div>' : '') +
     '</div>';
   }).join('');
 
   holder.innerHTML =
     '<div class="admin-stats-grid">' + cardsHtml + '</div>' +
     '<div class="admin-stats-lastrow">' +
-      '<span>Ultimo cadastro: <strong>' + fmtStatDate(s.last_signup_at) + '</strong></span>' +
-      '<span>Ultima carta coletada: <strong>' + fmtStatDate(s.last_card_at) + '</strong></span>' +
+      '<span>Último cadastro: <strong>' + fmtStatDate(s.last_signup_at) + '</strong></span>' +
+      '<span>Última carta marcada: <strong>' + fmtStatDate(s.last_card_at) + '</strong></span>' +
     '</div>' +
     '<div id="admin-usage-chart-wrap" style="margin-top:16px"></div>';
 
@@ -105,7 +112,7 @@ async function renderAdminUsageChart() {
   let totalSignups = 0; for (let i = 0; i < signups.length; i++) totalSignups += signups[i];
 
   holder.innerHTML =
-    '<div class="sec-title" style="margin-top:0">Uso do Site - Ultimos 30 dias</div>' +
+    '<div class="sec-title" style="margin-top:0">Uso do site nos últimos 30 dias</div>' +
     '<div class="panel">' +
       '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;overflow:visible">' +
         guides +
@@ -114,10 +121,10 @@ async function renderAdminUsageChart() {
         dateLbls +
       '</svg>' +
       '<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-family:Space Mono, monospace;font-size:11px;display:flex;gap:18px;flex-wrap:wrap">' +
-        '<span style="color:#2563eb">Acessos: <b>' + totalVisits + '</b> no periodo</span>' +
-        '<span style="color:var(--accent)">Cadastros: <b>' + totalSignups + '</b> no periodo</span>' +
+        '<span style="color:#2563eb">Acessos: <b>' + totalVisits + '</b> no período</span>' +
+        '<span style="color:var(--accent)">Cadastros: <b>' + totalSignups + '</b> no período</span>' +
       '</div>' +
-      '<div class="admin-stats-loading" style="margin-top:6px">Acessos contam so usuarios logados, 1x por dia por conta - o historico comeca a partir do deploy desta feature.</div>' +
+      '<div class="admin-stats-loading" style="margin-top:6px">Acessos contam só pessoas logadas, uma vez por dia por conta.</div>' +
     '</div>';
 }
 

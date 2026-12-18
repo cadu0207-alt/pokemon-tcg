@@ -10,22 +10,6 @@
 // (cria tab_visits, ml_product_redirects e as funções admin_* usadas aqui).
 // ================================================================
 
-// Nomes amigáveis pra cada aba — bate com os ids dos <div class="pane">
-// em index.html (o mesmo id passado pra go(id, el)).
-const TAB_LABELS = {
-  dash: '📊 Dashboard',
-  fichario: '📚 Fichário',
-  gastos: '💸 Gastos',
-  cartas: '📈 Compra/Venda',
-  preco: '💰 Preço Justo',
-  lojas: '🔎 Busca de Promoções ML',
-  mk: '🧸 Loja Toybox',
-  mercado: '🏪 Lojas Confiáveis',
-  positivo: '✅ Cadastro Positivo',
-  centralizacao: '🎯 Avaliação de Centralização',
-  admin: '🔐 Admin'
-};
-
 // ── REGISTRO DE VISITA POR ABA ─────────────────────────────────────
 async function logTabVisit(tabId) {
   if (!sbClient || typeof uid !== 'function') return;
@@ -74,13 +58,57 @@ function logProductRedirect(termId) {
 function logProductClick(termId) { logProductRedirect(termId); }
 
 // ── PAINEL ADMIN: ABAS MAIS ACESSADAS ───────────────────────────────
-function barRowHtml(label, value, maxValue, extra) {
-  const pct = maxValue > 0 ? Math.max(4, Math.round((value / maxValue) * 100)) : 0;
+// ── PAINEL ADMIN: GAVETAS RECOLHÍVEIS (18/12/2026) ─────────────────
+// Páginas mais acessadas, Coleções mais montadas e Usuários viraram gavetas no estilo das gavetas de
+// coleções do fichário: cabeçalho com o total, linhas compactas por dentro. Abrir/fechar fica salvo.
+// Só entram as páginas que existem hoje no site.
+const ADMIN_PAGES = {
+  inicio: 'Início', dash: 'Dashboard', fichario: 'Fichários', decks: 'Decks', sleeves: 'Sleeves',
+  centralizacao: 'Centralização', perfil: 'Perfil', admin: 'Admin'
+};
+const ADMIN_PAGE_ICO = { inicio: 'home', dash: 'chart', fichario: 'book', decks: 'layers', sleeves: 'sleeve', centralizacao: 'target', perfil: 'user', admin: 'lock' };
+
+function adminIco(name, size) {
+  try { if (typeof MD_ICO === 'function' && MD_ICO_NAMES.indexOf(name) !== -1) return MD_ICO(name, { size: size || 18 }); } catch (e) {}
+  return '<svg viewBox="0 0 24 24" width="' + (size || 18) + '" height="' + (size || 18) + '" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>';
+}
+function adminPageIco(tab) {
+  const nav = document.querySelector('.tdesk-link[data-tab="' + tab + '"] svg');
+  if (nav) { const c = nav.cloneNode(true); c.setAttribute('width', '18'); c.setAttribute('height', '18'); return c.outerHTML; }
+  if (tab === 'perfil') return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>';
+  return adminIco(ADMIN_PAGE_ICO[tab] || 'layers', 18);
+}
+function adminFmt(n) { return (Number(n) || 0).toLocaleString('pt-BR'); }
+
+function adminDrawerOpen(key) { try { return localStorage.getItem('admin_drawer_' + key) === '1'; } catch (e) { return false; } }
+function toggleAdminDrawer(key) {
+  const el = document.querySelector('.adm-blk[data-drawer="' + key + '"]');
+  if (!el) return;
+  const open = !el.classList.contains('is-open');
+  el.classList.toggle('is-open', open);
+  const h = el.querySelector('.adm-blk-h'); if (h) h.setAttribute('aria-expanded', String(open));
+  try { localStorage.setItem('admin_drawer_' + key, open ? '1' : '0'); } catch (e) {}
+}
+window.toggleAdminDrawer = toggleAdminDrawer;
+
+function adminDrawer(key, title, countHtml, bodyHtml) {
+  const open = adminDrawerOpen(key);
   return (
-    '<div class="admin-bar-row">' +
-      '<div class="admin-bar-lbl">' + label + '</div>' +
-      '<div class="admin-bar-track"><div class="admin-bar-fill" style="width:' + pct + '%"></div></div>' +
-      '<div class="admin-bar-val">' + value + (extra ? ' <span style="opacity:.6">' + extra + '</span>' : '') + '</div>' +
+    '<div class="adm-blk' + (open ? ' is-open' : '') + '" data-drawer="' + key + '">' +
+      '<button type="button" class="adm-blk-h" aria-expanded="' + open + '" onclick="toggleAdminDrawer(\'' + key + '\')">' +
+        '<span class="adm-ch" aria-hidden="true"></span><span class="adm-t">' + title + '</span><span class="adm-n">' + countHtml + '</span>' +
+      '</button>' +
+      '<div class="adm-blk-b">' + bodyHtml + '</div>' +
+    '</div>'
+  );
+}
+function adminRow(icoHtml, name, small, value, pct) {
+  return (
+    '<div class="adm-row">' +
+      '<span class="adm-ico">' + icoHtml + '</span>' +
+      '<span class="adm-tx"><b>' + name + '</b><small>' + small + '</small>' +
+        '<span class="adm-mini"><i style="width:' + Math.max(2, Math.min(100, pct)) + '%"></i></span></span>' +
+      '<span class="adm-val">' + value + '</span>' +
     '</div>'
   );
 }
@@ -89,130 +117,85 @@ async function renderAdminTabStats() {
   const holder = document.getElementById('admin-tab-analytics-wrap');
   if (!holder) return;
   if (typeof isAdmin !== 'function' || !isAdmin()) { holder.innerHTML = ''; return; }
-
-  holder.innerHTML = '<div class="admin-stats-loading">Carregando abas mais acessadas...</div>';
-
+  holder.innerHTML = '<div class="admin-stats-loading">Carregando páginas...</div>';
   const { data, error } = await sbClient.rpc('admin_tab_stats', { days: 30 });
-  if (error) {
-    holder.innerHTML =
-      '<div class="sec-title" style="margin-top:28px">📍 Abas Mais Acessadas</div>' +
-      '<div class="admin-stats-loading">Erro ao carregar — rodou o analytics_setup.sql no Supabase? (' + error.message + ')</div>';
-    return;
-  }
+  if (error) { holder.innerHTML = adminDrawer('paginas', 'Páginas mais acessadas', '', '<div class="adm-empty">Erro ao carregar (' + esc(error.message) + ')</div>'); return; }
 
-  const rows = (data || []).slice().sort(function(a, b) { return b.total - a.total; });
-  if (!rows.length) {
-    holder.innerHTML =
-      '<div class="sec-title" style="margin-top:28px">📍 Abas Mais Acessadas</div>' +
-      '<div class="admin-stats-loading">Ainda sem dados — vai se preenchendo conforme o pessoal navega pelas abas.</div>';
-    return;
-  }
-
-  const maxTotal = Math.max.apply(null, rows.map(function(r) { return r.total; }));
-  const barsHtml = rows.map(function(r) {
-    const label = TAB_LABELS[r.tab_id] || r.tab_id;
-    // tab_id/set_id vêm de linhas gravadas pelo próprio usuário: sempre esc() antes do innerHTML.
-    return barRowHtml(esc(label), r.total, maxTotal, r.recent + ' nos últ. 30d · ' + r.unique_users + ' usuário(s)');
-  }).join('');
-
-  holder.innerHTML =
-    '<div class="sec-title" style="margin-top:28px">📍 Abas Mais Acessadas</div>' +
-    '<div class="admin-stats-loading" style="margin-bottom:10px">Contagem por usuário logado, 1x por dia por aba — a partir de 11/08/2026.</div>' +
-    '<div class="admin-bars">' + barsHtml + '</div>';
+  const rows = (data || []).filter(function (r) { return Object.prototype.hasOwnProperty.call(ADMIN_PAGES, r.tab_id); })
+    .sort(function (a, b) { return b.total - a.total; });
+  const total = rows.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0);
+  const max = rows.length ? Math.max.apply(null, rows.map(function (r) { return Number(r.total) || 0; })) : 0;
+  const body = rows.length
+    ? rows.map(function (r) {
+        return adminRow(adminPageIco(r.tab_id), esc(ADMIN_PAGES[r.tab_id]),
+          adminFmt(r.recent) + ' nos últimos 30 dias · ' + adminFmt(r.unique_users) + (Number(r.unique_users) === 1 ? ' pessoa' : ' pessoas'),
+          adminFmt(r.total), max ? r.total / max * 100 : 0);
+      }).join('') + '<div class="adm-foot">Uma visita por pessoa logada, por dia, por página.</div>'
+    : '<div class="adm-empty">Ainda sem visitas registradas.</div>';
+  holder.innerHTML = adminDrawer('paginas', 'Páginas mais acessadas', '<b>' + adminFmt(total) + '</b> visitas', body);
 }
 
-// ── PAINEL ADMIN: PRODUTOS MAIS CLICADOS (Mercado Livre) ───────────
-// RENOMEADA 19/08/2026 (renderAdminProductClicks → renderAdminProductRedirects,
-// admin-product-clicks-wrap → admin-product-redirects-wrap,
-// admin_product_click_stats → admin_product_redirect_stats): mesma
-// causa do logProductRedirect acima — "click" na URL da RPC também
-// cai em filtro de bloqueador. Ver comentário em logProductRedirect.
-async function renderAdminProductRedirects() {
-  const holder = document.getElementById('admin-product-redirects-wrap');
-  if (!holder) return;
-  if (typeof isAdmin !== 'function' || !isAdmin()) { holder.innerHTML = ''; return; }
-
-  holder.innerHTML = '<div class="admin-stats-loading">Carregando cliques...</div>';
-
-  const { data, error } = await sbClient.rpc('admin_product_redirect_stats', { days: 30 });
-  if (error) {
-    holder.innerHTML =
-      '<div class="sec-title" style="margin-top:28px">🛒 Cliques rumo ao Mercado Livre</div>' +
-      '<div class="admin-stats-loading">Erro ao carregar — rodou o analytics_setup.sql no Supabase? (' + error.message + ')</div>';
-    return;
-  }
-
-  const s = data || {};
-  const items = (s.items || []).slice(0, 15);
-
-  const totalsHtml =
-    '<div class="admin-stats-grid" style="margin-bottom:14px">' +
-      '<div class="admin-stat-card"><div class="admin-stat-value">' + (s.total_clicks ?? 0) + '</div><div class="admin-stat-label">Cliques totais p/ ML</div></div>' +
-      '<div class="admin-stat-card"><div class="admin-stat-value">' + (s.total_clicks_recent ?? 0) + '</div><div class="admin-stat-label">Cliques (30 dias)</div></div>' +
-    '</div>';
-
-  if (!items.length) {
-    holder.innerHTML =
-      '<div class="sec-title" style="margin-top:28px">🛒 Cliques rumo ao Mercado Livre</div>' +
-      totalsHtml +
-      '<div class="admin-stats-loading">Nenhum clique registrado ainda.</div>';
-    return;
-  }
-
-  const maxClicks = Math.max.apply(null, items.map(function(i) { return i.clicks; }));
-  const barsHtml = items.map(function(i) {
-    const label = esc(i.label || 'produto removido') + (i.collection ? ' <span style="opacity:.55">· ' + esc(i.collection) + '</span>' : '');
-    return barRowHtml(label, i.clicks, maxClicks, i.clicks_recent + ' nos últ. 30d');
-  }).join('');
-
-  holder.innerHTML =
-    '<div class="sec-title" style="margin-top:28px">🛒 Cliques rumo ao Mercado Livre</div>' +
-    totalsHtml +
-    '<div class="admin-bars">' + barsHtml + '</div>';
+function adminSetInfo(id) {
+  let entry = null;
+  try { if (typeof SET_CATALOG !== 'undefined') entry = SET_CATALOG.find(function (s) { return s.id === id; }); } catch (e) {}
+  const label = entry ? String(entry.label || '') : '';
+  const parts = label.split(' — ');
+  const name = parts.length > 1 ? parts.slice(1).join(' — ') : (label || String(id).toUpperCase());
+  const head = parts[0] || '';
+  const m = head.match(/^([^(]+)\(([^)]+)\)/);
+  let sigla = '';
+  try { if (typeof LMT_CODES !== 'undefined' && LMT_CODES[id]) sigla = LMT_CODES[id]; } catch (e) {}
+  const code = m ? m[1].trim() : (head || String(id).toUpperCase());
+  if (!sigla && m) sigla = m[2].trim();
+  const siglaTxt = sigla && sigla !== code ? sigla + ' · ' + code : code;
+  let hasImg = false;
+  try { hasImg = id === 'cel30' || (typeof LMT_CODES !== 'undefined' && !!LMT_CODES[id]); } catch (e) {}
+  return { name: name, sigla: siglaTxt, img: hasImg ? 'site-imagens/colecoes/' + id + '.png' : '' };
 }
 
-// ── PAINEL ADMIN: DISTRIBUIÇÃO POR COLEÇÃO/SET ─────────────────────
 async function renderAdminSetDistribution() {
   const holder = document.getElementById('admin-set-distribution-wrap');
   if (!holder) return;
   if (typeof isAdmin !== 'function' || !isAdmin()) { holder.innerHTML = ''; return; }
-
   holder.innerHTML = '<div class="admin-stats-loading">Carregando coleções...</div>';
-
   const { data, error } = await sbClient.rpc('admin_set_distribution');
-  if (error) {
-    holder.innerHTML =
-      '<div class="sec-title" style="margin-top:28px">📚 Coleções Mais Montadas</div>' +
-      '<div class="admin-stats-loading">Erro ao carregar — rodou o analytics_setup.sql no Supabase? (' + error.message + ')</div>';
-    return;
-  }
+  if (error) { holder.innerHTML = adminDrawer('colecoes', 'Coleções mais montadas', '', '<div class="adm-empty">Erro ao carregar (' + esc(error.message) + ')</div>'); return; }
 
-  const rows = data || [];
-  if (!rows.length) {
-    holder.innerHTML =
-      '<div class="sec-title" style="margin-top:28px">📚 Coleções Mais Montadas</div>' +
-      '<div class="admin-stats-loading">Nenhuma carta marcada ainda.</div>';
-    return;
-  }
-
-  const maxCollectors = Math.max.apply(null, rows.map(function(r) { return r.collectors; }));
-  const barsHtml = rows.map(function(r) {
-    return barRowHtml(esc(r.set_id), r.collectors, maxCollectors, r.cards_marked + ' carta(s) marcada(s)');
-  }).join('');
-
-  holder.innerHTML =
-    '<div class="sec-title" style="margin-top:28px">📚 Coleções Mais Montadas <span style="opacity:.6;font-size:11px">(por nº de colecionadores)</span></div>' +
-    '<div class="admin-bars">' + barsHtml + '</div>';
+  const rows = (data || []).filter(function (r) { return r.set_id && /^[a-z0-9]{2,20}$/i.test(r.set_id); });
+  const max = rows.length ? Math.max.apply(null, rows.map(function (r) { return Number(r.collectors) || 0; })) : 0;
+  const body = rows.length
+    ? '<input class="adm-search" type="search" placeholder="Buscar coleção" oninput="filterAdminDrawer(this)">' +
+      rows.map(function (r) {
+        const s = adminSetInfo(r.set_id);
+        const ico = s.img ? '<img alt="" loading="lazy" decoding="async" src="' + esc(s.img) + '">' : adminIco('layers', 18);
+        return adminRow(ico, esc(s.name), esc(s.sigla) + ' · ' + adminFmt(r.cards_marked) + ' cartas marcadas',
+          adminFmt(r.collectors), max ? r.collectors / max * 100 : 0).replace('class="adm-row"', 'class="adm-row" data-find="' + esc((s.name + ' ' + s.sigla + ' ' + r.set_id).toLowerCase()) + '"');
+      }).join('') + '<div class="adm-foot">Número à direita: quantas pessoas marcaram cartas da coleção.</div>'
+    : '<div class="adm-empty">Nenhuma carta marcada ainda.</div>';
+  holder.innerHTML = adminDrawer('colecoes', 'Coleções mais montadas', '<b>' + rows.length + '</b> coleções', body);
 }
 
-// ── PAINEL ADMIN: USUÁRIOS ──────────────────────────────────────────
-// Lista de usuários (17/10/2026): ordena clicando no cabeçalho e mostra 25 por vez ("mostrar mais") — com 200+ contas a
-// tabela inteira virava uma rolagem enorme, sem como achar quem voltou recentemente ou quem tem mais cartas.
+function filterAdminDrawer(inp) {
+  const q = String(inp.value || '').trim().toLowerCase();
+  inp.parentNode.querySelectorAll('.adm-row').forEach(function (r) { r.hidden = !!q && (r.dataset.find || '').indexOf(q) === -1; });
+}
+window.filterAdminDrawer = filterAdminDrawer;
+
+// ── PAINEL ADMIN: USUÁRIOS (com banimento) ─────────────────────────
+// Banir: só admins e quem tem a permissão de Moderação. O botão é só atalho; quem decide é a função de borda
+// admin-ban-user + mod_ban_set no banco (não bane a si mesmo, admins nem equipe).
 let adminUsersRows = [], adminUsersSort = { key: 'last_seen', dir: -1 }, adminUsersLimit = 25, adminUsersQuery = '';
+
+function canBanUsers() {
+  return (typeof isAdminEditor === 'function' && isAdminEditor()) || (typeof hasPerm === 'function' && hasPerm('moderacao'));
+}
 
 function adminUsersFiltered() {
   const q = adminUsersQuery.trim().toLowerCase();
-  const rows = adminUsersRows.filter(function (u) { return !q || String(u.email || '').toLowerCase().indexOf(q) !== -1; });
+  const rows = adminUsersRows.filter(function (u) {
+    if (q === 'banidos') return !!u.banned;
+    return !q || String(u.email || '').toLowerCase().indexOf(q) !== -1;
+  });
   const k = adminUsersSort.key, d = adminUsersSort.dir;
   rows.sort(function (a, b) {
     let x = a[k], y = b[k];
@@ -229,18 +212,33 @@ function adminUsersRender() {
   if (!holder) return;
   const all = adminUsersFiltered();
   const rows = all.slice(0, adminUsersLimit);
-  const arrow = function (k) { return adminUsersSort.key === k ? (adminUsersSort.dir === 1 ? ' ▲' : ' ▼') : ''; };
-  const th = function (k, label) { return '<th style="cursor:pointer" onclick="adminUsersSortBy(\'' + k + '\')">' + label + arrow(k) + '</th>'; };
+  const mod = canBanUsers();
+  const arrow = function (k) { return adminUsersSort.key === k ? (adminUsersSort.dir === 1 ? ' ↑' : ' ↓') : ''; };
+  const th = function (k, label) { return '<th class="adm-th" onclick="adminUsersSortBy(\'' + k + '\')">' + label + arrow(k) + '</th>'; };
   const rowsHtml = rows.map(function (u) {
     const signup = u.signed_up_at ? new Date(u.signed_up_at).toLocaleDateString('pt-BR') : '-';
-    const lastSeen = u.last_seen ? new Date(u.last_seen).toLocaleDateString('pt-BR') : 'nunca voltou';
-    return '<tr><td>' + esc(u.email || '(sem e-mail)') + '</td><td>' + signup + '</td><td>' + lastSeen + '</td><td>' + (u.cards_collected ?? 0) + '</td><td>' + (u.purchases_count ?? 0) + '</td></tr>';
+    const lastSeen = u.last_seen ? new Date(u.last_seen + 'T12:00:00').toLocaleDateString('pt-BR') : 'nunca voltou';
+    const id = esc(u.user_id);
+    let act = '';
+    if (mod && !u.is_team && u.user_id !== uid()) {
+      act = u.banned
+        ? '<button class="adm-ban adm-unban" onclick="adminBanUser(\'' + id + '\', false)">Desbanir</button>'
+        : '<button class="adm-ban" onclick="adminBanUser(\'' + id + '\', true)">Banir</button>';
+    }
+    return '<tr' + (u.banned ? ' class="adm-banned"' : '') + '>' +
+      '<td class="adm-email">' + esc(u.email || '(sem e-mail)') +
+        (u.banned ? ' <span class="adm-tag" title="' + esc(u.ban_reason || 'Sem motivo informado') + '">Banido</span>' : '') +
+        (u.is_team ? ' <span class="adm-tag adm-tag-team">Equipe</span>' : '') + '</td>' +
+      '<td>' + signup + '</td><td>' + lastSeen + '</td><td>' + adminFmt(u.cards_collected) + '</td><td>' + adminFmt(u.decks_count) + '</td>' +
+      (mod ? '<td class="adm-act">' + act + '</td>' : '') + '</tr>';
   }).join('');
+  const cols = mod ? 6 : 5;
   holder.innerHTML =
-    '<div style="overflow-x:auto"><table class="admin-users-table" id="admin-users-table"><thead><tr>' +
-      th('email', 'E-mail') + th('signed_up_at', 'Cadastro') + th('last_seen', 'Última visita') + th('cards_collected', 'Cartas') + th('purchases_count', 'Compras') +
-    '</tr></thead><tbody>' + (rowsHtml || '<tr><td colspan="5">Nenhum usuário encontrado.</td></tr>') + '</tbody></table></div>' +
-    '<div class="admin-stats-loading" style="margin-top:8px">Mostrando ' + rows.length + ' de ' + all.length +
+    '<div class="adm-table-wrap"><table class="admin-users-table" id="admin-users-table"><thead><tr>' +
+      th('email', 'E-mail') + th('signed_up_at', 'Cadastro') + th('last_seen', 'Última visita') + th('cards_collected', 'Cartas') + th('decks_count', 'Decks') +
+      (mod ? '<th></th>' : '') +
+    '</tr></thead><tbody>' + (rowsHtml || '<tr><td colspan="' + cols + '">Nenhum usuário encontrado.</td></tr>') + '</tbody></table></div>' +
+    '<div class="adm-foot">Mostrando ' + rows.length + ' de ' + all.length +
       (all.length > rows.length ? ' · <a href="#" onclick="adminUsersMore();return false">mostrar mais 25</a>' : '') + '</div>';
 }
 function adminUsersSortBy(key) {
@@ -254,29 +252,20 @@ async function renderAdminUserList() {
   const holder = document.getElementById('admin-userlist-wrap');
   if (!holder) return;
   if (typeof isAdmin !== 'function' || !isAdmin()) { holder.innerHTML = ''; return; }
-
   holder.innerHTML = '<div class="admin-stats-loading">Carregando usuários...</div>';
-
   const { data, error } = await sbClient.rpc('admin_list_users');
-  if (error) {
-    holder.innerHTML =
-      '<div class="sec-title" style="margin-top:28px">👥 Usuários</div>' +
-      '<div class="admin-stats-loading">Erro ao carregar — rodou o analytics_setup.sql no Supabase? (' + esc(error.message) + ')</div>';
-    return;
-  }
+  if (error) { holder.innerHTML = adminDrawer('usuarios', 'Usuários', '', '<div class="adm-empty">Erro ao carregar (' + esc(error.message) + ')</div>'); return; }
 
   adminUsersRows = data || [];
   adminUsersLimit = 25; adminUsersQuery = '';
-  if (!adminUsersRows.length) {
-    holder.innerHTML = '<div class="sec-title" style="margin-top:28px">👥 Usuários</div><div class="admin-stats-loading">Nenhum usuário ainda.</div>';
-    return;
-  }
-
-  holder.innerHTML =
-    '<div class="sec-title" style="margin-top:28px">👥 Usuários <span style="opacity:.6;font-size:11px">(' + adminUsersRows.length + ')</span></div>' +
-    '<input id="admin-userlist-search" placeholder="🔎 Filtrar por e-mail..." oninput="filterAdminUserList(this.value)" style="width:100%;box-sizing:border-box;margin:8px 0 12px;padding:9px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:inherit">' +
-    '<div id="admin-userlist-body"></div>';
-  adminUsersRender();
+  const banned = adminUsersRows.filter(function (u) { return u.banned; }).length;
+  const body = adminUsersRows.length
+    ? '<input id="admin-userlist-search" class="adm-search" type="search" placeholder="Filtrar por e-mail (ou digite banidos)" oninput="filterAdminUserList(this.value)">' +
+      '<div id="admin-userlist-body"></div>'
+    : '<div class="adm-empty">Nenhum usuário ainda.</div>';
+  holder.innerHTML = adminDrawer('usuarios', 'Usuários',
+    '<b>' + adminFmt(adminUsersRows.length) + '</b>' + (banned ? ' · ' + banned + (banned === 1 ? ' banido' : ' banidos') : ''), body);
+  if (adminUsersRows.length) adminUsersRender();
 }
 
 function filterAdminUserList(query) {
@@ -284,6 +273,30 @@ function filterAdminUserList(query) {
   adminUsersLimit = 25;
   adminUsersRender();
 }
+
+async function adminBanUser(userId, ban) {
+  if (!canBanUsers()) return;
+  const u = adminUsersRows.find(function (x) { return x.user_id === userId; });
+  if (!u) return;
+  let reason = null;
+  if (ban) {
+    reason = prompt('Banir ' + (u.email || 'esta conta') + '?\n\nA pessoa não consegue mais entrar no site (quem estiver conectado sai em até 1 hora).\n\nMotivo (opcional, só a equipe vê):', '');
+    if (reason === null) return;
+  } else if (!confirm('Desbanir ' + (u.email || 'esta conta') + '? A pessoa volta a poder entrar no site.')) return;
+
+  try {
+    const { data, error } = await sbClient.functions.invoke('admin-ban-user', { body: { user_id: userId, ban: !!ban, reason: reason ? String(reason).slice(0, 300) : null } });
+    let msg = data && data.error;
+    if (error && !msg) {
+      try { const j = error.context && typeof error.context.json === 'function' ? await error.context.json() : null; msg = j && j.error; } catch (e) {}
+    }
+    if (error || !data || !data.ok) { alert(msg || 'Não foi possível concluir. Tente de novo.'); return; }
+  } catch (e) { alert('Não foi possível concluir. Tente de novo.'); return; }
+  if (typeof toast === 'function') toast(ban ? 'Conta banida.' : 'Conta desbanida.');
+  renderAdminUserList();
+  if (typeof renderAdminStats === 'function') renderAdminStats();
+}
+window.adminBanUser = adminBanUser;
 
 // ── HOOKS ────────────────────────────────────────────────────────
 (function hookAnalyticsIntoApp() {

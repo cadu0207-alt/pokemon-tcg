@@ -1,0 +1,9 @@
+-- 18/12/2026: estatísticas do Admin com o que existe hoje + banimento de contas.
+-- user_bans (registro; RLS ligada, sem acesso para anon/authenticated).
+-- can_moderate(uid): admin completo OU equipe com a permissão 'moderacao'.
+-- mod_ban_set(actor, uid, ban, motivo): só service_role executa (chamada pela função de borda admin-ban-user, que tira
+--   o actor do token). Recusa: quem não modera, a si mesmo, admins, membros da equipe, conta inexistente. Trava por conta.
+-- O bloqueio do login é feito pela função de borda com auth.admin.updateUserById(ban_duration) — a API oficial.
+-- admin_dashboard_stats: fichários personalizados, decks, sleeves, minigame, perfis públicos, banidos (saíram compras/ML).
+-- admin_list_users: decks_count, banned, ban_reason, is_team (saiu purchases_count).
+-- update_staff_member aceita 'moderacao'. Código completo: migração admin_estatisticas_banir_18dez2026 no Supabase.

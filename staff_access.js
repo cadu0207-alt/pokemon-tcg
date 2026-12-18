@@ -26,7 +26,8 @@ window.__isSiteAdmin = false;
 const STAFF_AREAS = [
   // 18/12/2026: só as áreas que existem hoje (Busca ML, Lojas Confiáveis, Cadastro Positivo e Leilão saíram do site)
   { key: 'updates', label: 'Novidades do MyDeck', hint: 'publicar no mural de novidades da Início (apagar continua só com os admins)' },
-  { key: 'inicio', label: 'Conteúdo da Início', hint: 'publicar notícias, vídeos, links e artigos no feed da Início' }
+  { key: 'inicio', label: 'Conteúdo da Início', hint: 'publicar notícias, vídeos, links e artigos no feed da Início' },
+  { key: 'moderacao', label: 'Moderação', hint: 'banir e desbanir contas na lista de Usuários (não vale para a equipe)' }
 ];
 
 async function loadMyStaffAccess() {
