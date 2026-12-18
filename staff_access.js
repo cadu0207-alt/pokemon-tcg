@@ -61,7 +61,13 @@ function hasPerm(area) {
 }
 window.hasPerm = hasPerm;
 
-// ── PAINEL DE GESTÃO (só o Eduardo vê e mexe) ──────────────────────
+// ── PAINEL DA EQUIPE (só admins) ─────────────────────────────────────
+// 18/12/2026: lista compacta. Cada pessoa abre um editor (Editar) com nome, função, observação,
+// permissões e o cargo de Admin. Adicionar fica atrás de um botão pequeno. Tudo validado no banco:
+// update_staff_member, site_admin_set, add_staff_member, remove_staff_member (só admin).
+let __staffRows = [];
+let __staffAdmins = {};
+
 async function renderStaffAccessPanel() {
   const holder = document.getElementById('staff-access-wrap');
   if (!holder) return;
@@ -71,71 +77,157 @@ async function renderStaffAccessPanel() {
 
   const { data, error } = await sbClient
     .from('staff_access')
-    .select('uid,email,display_name,permissions,created_at')
+    .select('uid,email,display_name,role_title,note,permissions,created_at')
     .order('created_at', { ascending: true });
+  if (error) { holder.innerHTML = '<div class="admin-stats-loading">Erro ao carregar a equipe (' + esc(error.message) + ')</div>'; return; }
 
-  if (error) {
-    holder.innerHTML =
-      '<div class="admin-stats-loading">Erro ao carregar — rodou o staff_access_setup.sql no Supabase? (' + error.message + ')</div>';
-    return;
-  }
-
-  const rows = data || [];
-  // 18/12/2026: quem da equipe já tem o cargo de Admin
-  const admins = {};
+  __staffRows = data || [];
+  __staffAdmins = {};
   try {
     const ar = await sbClient.rpc('site_admin_list');
-    (ar.data || []).forEach(function (a) { admins[a.user_id] = true; });
+    (ar.data || []).forEach(function (a) { __staffAdmins[a.user_id] = true; });
   } catch (e) {}
-  const me = uid();
 
-  const rowsHtml = rows.map(function (s) {
-    const isAdm = !!admins[s.uid];
-    const isMe = s.uid === me;
+  const me = uid();
+  const rowsHtml = __staffRows.map(function (s) {
+    const isAdm = !!__staffAdmins[s.uid];
     const id = esc(s.uid);
-    const checks = STAFF_AREAS.map(function (a) {
-      const checked = (s.permissions || []).indexOf(a.key) !== -1 ? ' checked' : '';
-      return (
-        '<label class="staff-perm-check" title="' + esc(a.hint) + '">' +
-          '<input type="checkbox" data-uid="' + id + '" data-area="' + a.key + '"' + checked + '> ' + esc(a.label) +
-        '</label>'
-      );
-    }).join('');
-    const roleBtn = isMe
-      ? ''
-      : '<button class="btn-mini' + (isAdm ? '' : ' btn-mini-accent') + '" onclick="toggleSiteAdmin(\'' + id + '\',' + (!isAdm) + ')">' + (isAdm ? 'Tirar cargo de Admin' : 'Tornar Admin') + '</button>';
-    const sub = esc(s.email) + (isAdm
-      ? ' · Admin: pode tudo na aba Admin, inclusive gerenciar a equipe'
-      : ' · vê tudo na aba Admin' + ((s.permissions || []).length ? '' : ' (só visualização — nenhuma permissão marcada)'));
+    const perms = (s.permissions || []).map(function (k) {
+      const a = STAFF_AREAS.find(function (x) { return x.key === k; });
+      return a ? a.label : null;
+    }).filter(Boolean);
+    const resumo = isAdm ? 'Acesso completo' : (perms.length ? perms.join(' · ') : 'Só visualização');
     return (
-      '<div class="ml-term-card" data-staff-row="' + id + '">' +
-        '<div class="ml-term-hdr">' +
-          '<span class="ml-term-name">' + esc(s.display_name || s.email) +
-            (isAdm ? ' <span class="staff-role-badge">Admin</span>' : '') + (isMe ? ' <span class="staff-me">(você)</span>' : '') + '</span>' +
-          '<span class="ml-term-actions">' +
-            roleBtn +
-            (isAdm ? '' : '<button class="btn-mini" onclick="saveStaffPermissions(\'' + id + '\')">Salvar permissões</button>') +
-            (isMe ? '' : '<button class="btn-mini btn-mini-danger" onclick="removeStaffMember(\'' + id + '\')">Remover</button>') +
-          '</span>' +
+      '<div class="st-row" data-staff-row="' + id + '">' +
+        '<div class="st-main">' +
+          '<div class="st-line1">' +
+            '<span class="st-name">' + esc(s.display_name || s.email) + '</span>' +
+            (isAdm ? '<span class="staff-role-badge">Admin</span>' : '') +
+            (s.role_title ? '<span class="st-role">' + esc(s.role_title) + '</span>' : '') +
+            (s.uid === me ? '<span class="staff-me">você</span>' : '') +
+          '</div>' +
+          '<div class="st-line2">' + esc(s.email) + ' · ' + esc(resumo) + '</div>' +
+          (s.note ? '<div class="st-note">' + esc(s.note) + '</div>' : '') +
         '</div>' +
-        '<div class="ml-term-sub">' + sub + '</div>' +
-        (isAdm ? '' : '<div class="staff-perm-grid">' + checks + '</div>') +
+        '<button class="st-edit" onclick="openStaffEditor(\'' + id + '\')" title="Editar">' +
+          '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>' +
+          '<span>Editar</span></button>' +
+        '<div class="st-editor" hidden></div>' +
       '</div>'
     );
   }).join('');
 
   holder.innerHTML =
-    '<div class="ml-add-hint">Adicione pelo e-mail que a pessoa usa pra logar no site (Google) — ela precisa ter feito login pelo menos uma vez antes. Por padrão ela só visualiza a aba Admin; marque as caixinhas pra liberar ações específicas, ou use Tornar Admin para dar acesso completo.</div>' +
-    '<div class="ml-add-term">' +
-      '<input id="staff-add-email" placeholder="email@exemplo.com">' +
-      '<input id="staff-add-name" placeholder="Nome (opcional)">' +
-      '<button class="btn-add" onclick="addStaffMemberClick()">Adicionar à equipe</button>' +
+    '<div class="st-top">' +
+      '<span class="st-count">' + __staffRows.length + (__staffRows.length === 1 ? ' pessoa' : ' pessoas') + ' na equipe</span>' +
+      '<button class="st-add-toggle" onclick="toggleStaffAdd()">' +
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>' +
+        '<span>Adicionar</span></button>' +
     '</div>' +
-    '<div id="staff-add-status" style="font-size:11px;color:var(--muted);margin-top:4px"></div>' +
-    '<div class="ml-terms-list" style="margin-top:12px">' +
-      (rows.length ? rowsHtml : '<div class="ml-loading">Ninguém adicionado ainda.</div>') +
-    '</div>';
+    '<div class="st-add" id="staff-add-box" hidden>' +
+      '<input id="staff-add-email" type="email" maxlength="120" placeholder="E-mail usado no login">' +
+      '<input id="staff-add-name" maxlength="40" placeholder="Nome (opcional)">' +
+      '<button class="st-btn st-btn-accent" onclick="addStaffMemberClick()">Adicionar</button>' +
+      '<div class="st-hint">A pessoa precisa ter entrado no site pelo menos uma vez. Ela começa só visualizando a aba Admin.</div>' +
+      '<div id="staff-add-status" class="st-status"></div>' +
+    '</div>' +
+    '<div class="st-list">' + (__staffRows.length ? rowsHtml : '<div class="st-empty">Ninguém na equipe ainda.</div>') + '</div>';
 }
+
+function toggleStaffAdd() {
+  const box = document.getElementById('staff-add-box');
+  if (!box) return;
+  box.hidden = !box.hidden;
+  if (!box.hidden) { const e = document.getElementById('staff-add-email'); if (e) e.focus(); }
+}
+window.toggleStaffAdd = toggleStaffAdd;
+
+function openStaffEditor(staffUid) {
+  const row = document.querySelector('[data-staff-row="' + staffUid + '"]');
+  const s = __staffRows.find(function (r) { return r.uid === staffUid; });
+  if (!row || !s) return;
+  const ed = row.querySelector('.st-editor');
+  if (!ed.hidden) { ed.hidden = true; ed.innerHTML = ''; row.classList.remove('st-open'); return; }
+  document.querySelectorAll('#staff-access-wrap .st-editor').forEach(function (x) { x.hidden = true; x.innerHTML = ''; });
+  document.querySelectorAll('#staff-access-wrap .st-row').forEach(function (x) { x.classList.remove('st-open'); });
+
+  const isMe = staffUid === uid();
+  const isAdm = !!__staffAdmins[staffUid];
+  const checks = STAFF_AREAS.map(function (a) {
+    const on = (s.permissions || []).indexOf(a.key) !== -1 ? ' checked' : '';
+    return '<label class="staff-perm-check" title="' + esc(a.hint) + '"><input type="checkbox" data-area="' + a.key + '"' + on + '> ' + esc(a.label) + '</label>';
+  }).join('');
+
+  ed.innerHTML =
+    '<div class="st-grid">' +
+      '<label class="st-field"><span>Nome</span><input class="st-in-name" maxlength="40" value="' + esc(s.display_name || '') + '" placeholder="' + esc(s.email) + '"></label>' +
+      '<label class="st-field"><span>Função</span><input class="st-in-role" maxlength="40" value="' + esc(s.role_title || '') + '" placeholder="Ex.: Moderação, Conteúdo"></label>' +
+      '<label class="st-field st-wide"><span>Observação</span><textarea class="st-in-note" maxlength="300" rows="2" placeholder="Anotações internas sobre essa pessoa">' + esc(s.note || '') + '</textarea></label>' +
+    '</div>' +
+    '<div class="st-field st-wide"><span>Cargo</span>' +
+      '<label class="st-switch' + (isMe ? ' st-disabled' : '') + '" title="' + (isMe ? 'Você não pode mudar o seu próprio cargo' : '') + '">' +
+        '<input type="checkbox" class="st-in-admin"' + (isAdm ? ' checked' : '') + (isMe ? ' disabled' : '') + '>' +
+        '<span class="st-switch-ui"></span><span>Admin (acesso completo, inclusive gerenciar a equipe)</span></label>' +
+    '</div>' +
+    '<div class="st-field st-wide st-perms"' + (isAdm ? ' hidden' : '') + '><span>Permissões</span><div class="staff-perm-grid">' + checks + '</div></div>' +
+    '<div class="st-actions">' +
+      (isMe ? '' : '<button class="st-btn st-btn-danger" onclick="removeStaffMember(\'' + esc(staffUid) + '\')">Remover da equipe</button>') +
+      '<span class="st-spacer"></span>' +
+      '<button class="st-btn" onclick="openStaffEditor(\'' + esc(staffUid) + '\')">Cancelar</button>' +
+      '<button class="st-btn st-btn-accent" onclick="saveStaffMember(\'' + esc(staffUid) + '\')">Salvar</button>' +
+    '</div>' +
+    '<div class="st-status"></div>';
+  ed.hidden = false;
+  row.classList.add('st-open');
+  const adm = ed.querySelector('.st-in-admin');
+  adm.addEventListener('change', function () { ed.querySelector('.st-perms').hidden = adm.checked; });
+}
+window.openStaffEditor = openStaffEditor;
+
+const STAFF_ERROS = {
+  not_staff: 'Essa pessoa precisa estar na equipe.',
+  owner_locked: 'O dono do site sempre continua Admin e na equipe.',
+  self_change: 'Você não pode mudar o seu próprio cargo nem se remover.',
+  name_too_long: 'O nome pode ter até 40 caracteres.',
+  role_too_long: 'A função pode ter até 40 caracteres.',
+  note_too_long: 'A observação pode ter até 300 caracteres.',
+  user_not_found: 'Essa pessoa ainda não entrou no site nenhuma vez. Peça para ela entrar em mydecktcg.com.br e tente de novo.',
+  'not authorized': 'Você não tem permissão para isso.'
+};
+function staffErro(e) { return STAFF_ERROS[e && e.message] || ('Erro: ' + (e && e.message)); }
+
+async function saveStaffMember(staffUid) {
+  if (typeof isAdminEditor !== 'function' || !isAdminEditor()) return;
+  const row = document.querySelector('[data-staff-row="' + staffUid + '"]');
+  if (!row) return;
+  const ed = row.querySelector('.st-editor');
+  const status = ed.querySelector('.st-status');
+  const name = ed.querySelector('.st-in-name').value;
+  const role = ed.querySelector('.st-in-role').value;
+  const note = ed.querySelector('.st-in-note').value;
+  const perms = Array.from(ed.querySelectorAll('.st-perms input:checked')).map(function (el) { return el.dataset.area; });
+  const admBox = ed.querySelector('.st-in-admin');
+  const wantAdmin = admBox.checked;
+  const wasAdmin = !!__staffAdmins[staffUid];
+
+  if (!admBox.disabled && wantAdmin !== wasAdmin) {
+    const quem = (name.trim() || (__staffRows.find(function (r) { return r.uid === staffUid; }) || {}).email || 'essa pessoa');
+    const msg = wantAdmin
+      ? 'Tornar ' + quem + ' Admin? Ela vai poder fazer tudo na aba Admin, inclusive adicionar, remover e dar o cargo de Admin para outras pessoas.'
+      : 'Tirar o cargo de Admin de ' + quem + '? Ela continua na equipe, com as permissões marcadas.';
+    if (!confirm(msg)) return;
+  }
+
+  status.textContent = 'Salvando...';
+  const r1 = await sbClient.rpc('update_staff_member', { p_uid: staffUid, p_display_name: name, p_role_title: role, p_note: note, p_permissions: perms });
+  if (r1.error) { status.textContent = staffErro(r1.error); return; }
+  if (!admBox.disabled && wantAdmin !== wasAdmin) {
+    const r2 = await sbClient.rpc('site_admin_set', { p_uid: staffUid, p_admin: wantAdmin });
+    if (r2.error) { status.textContent = 'Dados salvos, mas o cargo não mudou: ' + staffErro(r2.error); return; }
+  }
+  renderStaffAccessPanel();
+}
+window.saveStaffMember = saveStaffMember;
 
 async function addStaffMemberClick() {
   if (typeof isAdminEditor !== 'function' || !isAdminEditor()) return;
@@ -144,71 +236,21 @@ async function addStaffMemberClick() {
   const statusEl = document.getElementById('staff-add-status');
   const email = (emailEl && emailEl.value || '').trim();
   if (!email) { if (statusEl) statusEl.textContent = 'Digite um e-mail.'; return; }
-
   if (statusEl) statusEl.textContent = 'Adicionando...';
-  const { error } = await sbClient.rpc('add_staff_member', {
-    p_email: email,
-    p_display_name: (nameEl && nameEl.value || '').trim() || null
-  });
-
-  if (error) {
-    if (statusEl) {
-      statusEl.textContent = error.message === 'user_not_found'
-        ? 'Essa pessoa ainda não fez login no site nenhuma vez — peça pra ela entrar em mydecktcg.com.br pelo menos uma vez e tente de novo.'
-        : 'Erro: ' + error.message;
-    }
-    return;
-  }
-
-  if (emailEl) emailEl.value = '';
-  if (nameEl) nameEl.value = '';
-  if (statusEl) statusEl.textContent = 'Adicionado — visualização liberada, sem nenhuma permissão de edição ainda.';
+  const { error } = await sbClient.rpc('add_staff_member', { p_email: email, p_display_name: (nameEl && nameEl.value || '').trim().slice(0, 40) || null });
+  if (error) { if (statusEl) statusEl.textContent = staffErro(error); return; }
   renderStaffAccessPanel();
 }
 window.addStaffMemberClick = addStaffMemberClick;
 
-async function saveStaffPermissions(staffUid) {
-  if (typeof isAdminEditor !== 'function' || !isAdminEditor()) return;
-  const row = document.querySelector('[data-staff-row="' + staffUid + '"]');
-  if (!row) return;
-  const perms = Array.from(row.querySelectorAll('input[type=checkbox]:checked')).map(function (el) { return el.dataset.area; });
-
-  const { error } = await sbClient.rpc('set_staff_permissions', { p_uid: staffUid, p_permissions: perms });
-  if (error) { alert('Erro ao salvar permissões: ' + error.message); return; }
-  renderStaffAccessPanel();
-}
-window.saveStaffPermissions = saveStaffPermissions;
-
 async function removeStaffMember(staffUid) {
   if (typeof isAdminEditor !== 'function' || !isAdminEditor()) return;
-  if (!confirm('Remover essa pessoa da equipe? Ela perde acesso à aba Admin (visualização e edição).')) return;
+  if (!confirm('Remover essa pessoa da equipe? Ela perde o acesso à aba Admin e, se for Admin, perde o cargo também.')) return;
   const { error } = await sbClient.rpc('remove_staff_member', { p_uid: staffUid });
-  if (error) { alert('Erro ao remover: ' + error.message); return; }
+  if (error) { alert(staffErro(error)); return; }
   renderStaffAccessPanel();
 }
 window.removeStaffMember = removeStaffMember;
-
-// 18/12/2026: dar/tirar o cargo de Admin pelo painel. O banco (site_admin_set) confere tudo de novo:
-// só admin faz, só para quem está na equipe, o dono nunca perde e ninguém mexe no próprio cargo.
-const SITE_ADMIN_ERROS = {
-  not_staff: 'Essa pessoa precisa estar na equipe antes de virar Admin.',
-  owner_locked: 'O dono do site sempre continua Admin.',
-  self_change: 'Você não pode mudar o seu próprio cargo.',
-  'not authorized': 'Você não tem permissão para isso.'
-};
-async function toggleSiteAdmin(staffUid, makeAdmin) {
-  if (typeof isAdminEditor !== 'function' || !isAdminEditor()) return;
-  const row = document.querySelector('[data-staff-row="' + staffUid + '"]');
-  const nome = row ? (row.querySelector('.ml-term-name').firstChild.textContent || '').trim() : 'essa pessoa';
-  const msg = makeAdmin
-    ? 'Tornar ' + nome + ' Admin? Ela vai poder fazer tudo na aba Admin, inclusive adicionar, remover e dar o cargo de Admin para outras pessoas da equipe.'
-    : 'Tirar o cargo de Admin de ' + nome + '? Ela continua na equipe, só com as permissões marcadas.';
-  if (!confirm(msg)) return;
-  const { error } = await sbClient.rpc('site_admin_set', { p_uid: staffUid, p_admin: !!makeAdmin });
-  if (error) { alert(SITE_ADMIN_ERROS[error.message] || ('Erro: ' + error.message)); return; }
-  renderStaffAccessPanel();
-}
-window.toggleSiteAdmin = toggleSiteAdmin;
 
 // ── HOOKS ────────────────────────────────────────────────────────
 // Encadeia no _updateUserChip (app.js), igual admin_panel.js — mas

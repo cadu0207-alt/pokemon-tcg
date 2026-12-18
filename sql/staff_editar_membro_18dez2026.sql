@@ -1,0 +1,6 @@
+-- 18/12/2026: editar membro da equipe pelo painel.
+-- staff_access ganhou role_title (função, até 40) e note (observação, até 300); display_name até 40 (check).
+-- update_staff_member(uid, nome, função, observação, permissões): só admin (is_site_admin); remove
+-- caracteres de controle; aceita só as permissões que existem hoje ('updates','inicio'); erro not_staff se a
+-- pessoa não está na equipe. O cargo de Admin continua em site_admin_set. Código completo: migração
+-- staff_editar_membro_18dez2026 no Supabase.
