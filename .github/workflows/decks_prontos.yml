@@ -1,0 +1,40 @@
+name: Atualiza Decks Prontos (meta Limitless)
+
+on:
+  schedule:
+    # segunda-feira 10:17 UTC = 07:17 horario de Brasilia (depois dos torneios do fim de semana)
+    - cron: '17 10 * * 1'
+  workflow_dispatch:
+    # Permite rodar manualmente pela aba Actions do GitHub
+
+jobs:
+  decks-prontos:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout (branch Rotower)
+        uses: actions/checkout@v4
+        with:
+          ref: Rotower
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Gerar decks_prontos.js
+        run: node scripts/build_decks_prontos.js 14
+
+      - name: Conferir e publicar
+        run: |
+          # não publica se a coleta veio vazia ou incompleta
+          node -e "global.window={};require('./decks_prontos.js');const d=window.MD_DECKS_PRONTOS;if(!d.fisicos||d.fisicos.decks.length<10||d.online.decks.length<30){console.error('coleta incompleta');process.exit(1)}"
+          git config --global user.name  'Decks Bot'
+          git config --global user.email 'actions@github.com'
+          git add decks_prontos.js
+          if git diff --cached --quiet; then echo "Sem mudanças."; exit 0; fi
+          git commit -m "chore: atualiza decks prontos [$(date '+%Y-%m-%d')] | fonte: Limitless TCG"
+          git pull --rebase origin Rotower
+          git push origin HEAD:Rotower
