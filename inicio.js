@@ -66,6 +66,78 @@ function inicioSafeUrl(u) {
   const s = String(u == null ? '' : u).trim();
   return /^https?:\/\//i.test(s) ? s : '#';
 }
+// ── TEXTO RICO DA NOTÍCIA (18/12/2026, pedido do Eduardo) ──────────
+// O corpo continua texto puro no banco; algumas marcações viram cartas, imagens e links na tela da matéria:
+//   [carta URL_DA_IMAGEM | Nome | Legenda | LINK]  → carta clicável (linhas seguidas viram uma grade)
+//   [img URL_DA_IMAGEM | Legenda]                   → imagem larga com legenda
+//   [botao Texto | LINK]                            → botão de chamada
+//   [texto](LINK)                                   → link no meio da frase
+// Cada pedaço passa pelo inicioEsc e todo link/imagem pelo inicioSafeHref (só http(s) ou página do próprio site).
+// No feed (card e "Leia mais") as marcações somem: inicioPlainBody.
+function inicioSafeHref(u) {
+  const s = String(u == null ? '' : u).trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^(\.\/)?[\w-]+\.html(#[^\s"'<>]*)?$/i.test(s) || /^[?#][^\s"'<>]*$/.test(s)) return s;
+  return '';
+}
+const INICIO_RICH_LINE = /^\[(carta|img|botao)\s+([^\]]*)\]$/i;
+function inicioRichParts(s) { return String(s).split('|').map(x => x.trim()); }
+function inicioRichLinkAttrs(href) {
+  return 'href="' + inicioEsc(href) + '"' + (/^https?:\/\//i.test(href) && href.indexOf(location.origin) !== 0 ? ' target="_blank" rel="noopener"' : '');
+}
+function inicioRichInline(line) {
+  // escapa primeiro; o link é montado com as partes já escapadas
+  return inicioEsc(line).replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, txt, url) {
+    const raw = url.replace(/&amp;/g, '&');
+    const href = inicioSafeHref(raw);
+    return href ? '<a class="inicio-rich-link" ' + inicioRichLinkAttrs(href) + ' onclick="event.stopPropagation()">' + txt + '</a>' : txt;
+  });
+}
+function inicioRichCard(p) {
+  const img = inicioSafeHref(p[0]), href = inicioSafeHref(p[3] || '');
+  if (!/^https?:\/\//i.test(img)) return '';
+  const inner = '<img src="' + inicioEsc(img) + '" alt="' + inicioEsc(p[1] || '') + '" loading="lazy" decoding="async">' +
+    (p[1] ? '<b>' + inicioEsc(p[1]) + '</b>' : '') + (p[2] ? '<small>' + inicioEsc(p[2]) + '</small>' : '');
+  return href ? '<a class="inicio-rich-card has-link" ' + inicioRichLinkAttrs(href) + '>' + inner + '</a>' : '<div class="inicio-rich-card">' + inner + '</div>';
+}
+function inicioRichBody(body) {
+  const lines = String(body == null ? '' : body).split('\n');
+  let out = '', cards = [], afterBlock = false;
+  const flushCards = () => {
+    if (!cards.length) return;
+    out += '<div class="inicio-rich-cards' + (cards.length === 1 ? ' is-single' : '') + '">' + cards.join('') + '</div>';
+    cards = []; afterBlock = true;
+  };
+  lines.forEach((line) => {
+    const m = INICIO_RICH_LINE.exec(line.trim());
+    const kind = m ? m[1].toLowerCase() : '';
+    if (kind === 'carta') { const c = inicioRichCard(inicioRichParts(m[2])); if (c) { cards.push(c); return; } }
+    flushCards();
+    if (kind === 'img') {
+      const p = inicioRichParts(m[2]), src = inicioSafeHref(p[0]);
+      if (/^https?:\/\//i.test(src)) {
+        out += '<figure class="inicio-rich-fig"><img src="' + inicioEsc(src) + '" alt="' + inicioEsc(p[1] || '') + '" loading="lazy" decoding="async">' +
+          (p[1] ? '<figcaption>' + inicioEsc(p[1]) + '</figcaption>' : '') + '</figure>';
+        afterBlock = true; return;
+      }
+    }
+    if (kind === 'botao') {
+      const p = inicioRichParts(m[2]), href = inicioSafeHref(p[1] || '');
+      if (href && p[0]) { out += '<a class="inicio-rich-cta" ' + inicioRichLinkAttrs(href) + '>' + inicioEsc(p[0]) + '</a><br>'; afterBlock = true; return; }
+    }
+    // bloco (cartas/imagem/botão) já tem margem própria: a linha em branco logo depois não vira outro espaço
+    if (!line.trim() && afterBlock) return;
+    out += inicioRichInline(line) + '<br>'; afterBlock = false;
+  });
+  flushCards();
+  return out.replace(/(<br>)+$/, '');
+}
+function inicioPlainBody(body) {
+  return String(body == null ? '' : body).split('\n')
+    .filter(l => !INICIO_RICH_LINE.test(l.trim()))
+    .join('\n').replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 // Corta no espaço mais próximo (não no meio da palavra) — corrigido 24/08/2026,
 // o Eduardo reparou "prepa…"/"Reinad…" feio nos cards de notícia antiga (sem
 // título — cai no fallback que usa o começo do corpo).
@@ -507,7 +579,7 @@ function inicioFeedNewsCard(n) {
       '</div>'
     : '';
   const commentN = INICIO_FEED_COMMENT_COUNTS[n.id] || 0;
-  const title = n.title ? inicioEsc(inicioClean(n.title)) : inicioEsc(inicioTruncate(n.body, 70));
+  const title = n.title ? inicioEsc(inicioClean(n.title)) : inicioEsc(inicioTruncate(inicioPlainBody(n.body), 70));
 
   // 25/08/2026 (pedido do Eduardo — "deixar mais texto ... leia mais com
   // botão discreto"): antes cortava em 110 caracteres sem jeito de ler o
@@ -516,7 +588,7 @@ function inicioFeedNewsCard(n) {
   // próprio feed — sem precisar abrir o modal só pra terminar de ler.
   const SNIPPET_LEN = 220;
   const hasBody = !!(n.title && n.body);
-  const bodyStr = String(n.body || '');
+  const bodyStr = inicioPlainBody(n.body); // sem as marcações de carta/imagem/link (essas só aparecem na matéria aberta)
   const needsExpand = hasBody && bodyStr.length > SNIPPET_LEN;
   const snippetBlock = hasBody
     ? '<div class="inicio-news-snippet-wrap">' +
@@ -653,7 +725,7 @@ async function openInicioArticle(newsId) {
       '<h2 class="inicio-article-full-title">' + inicioEsc(inicioClean(n.title) || 'Notícia') + '</h2>' +
       (n.subtitle ? '<div class="inicio-article-full-sub">' + inicioEsc(n.subtitle) + '</div>' : '') +
       (mediaBlock ? '<div class="inicio-article-media-wrap">' + mediaBlock + '</div>' : '') +
-      '<div class="inicio-article-full-body">' + inicioEscML(n.body) + '</div>' +
+      '<div class="inicio-article-full-body">' + inicioRichBody(n.body) + '</div>' +
       '<div class="inicio-comments-section">' +
         '<div class="inicio-comments-heading">' + inicioIco('message', 16) + ' Comentários</div>' +
         '<div class="inicio-comments" id="inicio-comments-' + n.id + '"></div>' +

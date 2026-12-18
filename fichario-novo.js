@@ -3537,6 +3537,17 @@ async function runUndoBatchRemove() {
         '<button type="button" class="fn-ver' + (ex ? ' is-on' : '') + '" data-act="artbinder" data-artist="' + esc(a.name) + '">' + (ex ? 'Abrir' : '+ Fichário') + '</button></div>';
     }).join('') + (items.length > 80 ? '<div class="fn-empty">Mostrando 80 de ' + items.length + '. Use a busca.</div>' : '');
   }
+  // 18/12/2026 (pedido do Eduardo, notícias): link fichario-novo.html#artista:<nome> abre "Meus artistas" já filtrado
+  // nesse ilustrador — a pessoa toca em "+ Fichário" e monta o próprio. O st.set desse hash cai em 'home' no boot.
+  function openArtistFromLink() {
+    var m = /^#artista:(.+)$/.exec(location.hash || ''); if (!m) return;
+    var nm = ''; try { nm = decodeURIComponent(m[1]); } catch (e) { nm = m[1]; }
+    nm = nm.replace(/[<>"]/g, '').trim().slice(0, 80); if (!nm) return;
+    try { history.replaceState(history.state, '', location.pathname + location.search + '#home'); } catch (e) { }
+    openArtists();
+    var q = $('#fn-ar-q'); if (q) q.value = nm;
+    renderArtists(nm);
+  }
   async function artistBinder(name) {
     var ex = artBinders().filter(function (b) { return b.filter_config && b.filter_config.artist === name; })[0];
     if (ex) { closeSheet(); pickSet('cb:' + ex.id); return; }
@@ -7293,6 +7304,8 @@ function hasAnySlotQueueBusy() {
       if (Date.now() - lastManualSaveTs < 1500) return;
       banner();
       if (engineReady()) { cleanupAndEnsureNatDex(); resetDexIconCache(); progCache = {}; loadCur(); renderHero(); renderBody(); renderSide(); }
+      // "Meus artistas" aberto (ex.: pelo link #artista:) antes da coleção chegar: refaz a contagem "X de Y cartas"
+      if ($('#fn-ar') && artistList) { artistList = artistStats(); var arq = $('#fn-ar-q'); renderArtists(arq ? arq.value : ''); }
     }, 60);
   }
  // FAB para criação de fichários ───────────────────────────────
@@ -7522,6 +7535,7 @@ function hasAnySlotQueueBusy() {
     ensureFab();
     bind(); banner(); renderAll();
     coopBootC();
+    openArtistFromLink();
 
     // 2. Garante o carregamento dos fichários personalizados (via motor ou direto do Supabase)
     var bindersFetchedForUid = null;
