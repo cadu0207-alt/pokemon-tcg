@@ -74,6 +74,7 @@
   ]
 }
 </script>
+<link rel="preconnect" href="https://dvkiodmhtzlkvmyyzelx.supabase.co" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -1525,7 +1526,6 @@
 <!-- Supabase JS v2 — deve vir ANTES de app.js -->
 <script defer src="vendor/supabase-js-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <!-- QRCode.js — usado no botão Compartilhar do Fichário -->
-<script defer src="vendor/qrcode-1.4.4.min.js" integrity="sha384-0RsG1yo/crf/1Qc14sho26SXXOTngNCjgJw7fuvXBt9W/OChF/Ijx+aUuBDqQwEk" crossorigin="anonymous"></script>
 <script>
 window.loadJsPdf=function(){
   if(window.jspdf)return Promise.resolve();
@@ -1563,15 +1563,8 @@ window.loadJsPdf=function(){
 <script defer src="pokedex_nacional.js"></script>
 <script defer src="lojas.js"></script>
 <script defer src="staff_access.js"></script>
-<script defer src="marketplace.js"></script>
-<script defer src="price_history.js"></script>
-<script defer src="leilao.js"></script>
-<script defer src="leilao_participantes.js"></script>
 <script defer src="notificacoes.js"></script>
-<script defer src="loja.js"></script>
-<script defer src="positivo.js"></script>
 <script defer src="iniciantes.js"></script>
-<script defer src="centralizacao.js"></script>
 <script defer src="admin_stats.js"></script>
 <script defer src="admin_overview.js"></script>
 <script defer src="feedback.js"></script>
@@ -1581,13 +1574,54 @@ window.loadJsPdf=function(){
 <script defer src="analytics.js"></script>
 <script defer src="admin_panel.js"></script>
 <script defer src="xp_system.js"></script>
-<script defer src="wild_pokemon.js"></script>
-<script defer src="wild_solo_mapa.js"></script>
-<script defer src="wild_solo_mapa_detalhes.js"></script>
-<script defer src="wild_solo_mapa3d.js"></script>
-<script defer src="wild_solo.js"></script>
 <script defer src="inicio_ranking.js"></script>
 <script defer src="perfil.js"></script>
+<script>
+// 18/12/2026 (carregamento): scripts que não são usados na primeira tela (minigame, Centralização, áreas paradas
+// de leilão/loja/mercado e o gerador de QR code) carregam logo depois que a página aparece, na mesma ordem de antes.
+// Assim a Início e o resto do site ficam prontos antes. window.mdLazy(cb) roda cb quando todos estiverem carregados.
+(function () {
+  var LIST = [
+    ['vendor/qrcode-1.4.4.min.js','sha384-0RsG1yo/crf/1Qc14sho26SXXOTngNCjgJw7fuvXBt9W/OChF/Ijx+aUuBDqQwEk'],
+    ['price_history.js',''],
+    ['leilao.js',''],
+    ['leilao_participantes.js',''],
+    ['loja.js',''],
+    ['positivo.js',''],
+    ['marketplace.js',''],
+    ['centralizacao.js',''],
+    ['wild_pokemon.js',''],
+    ['wild_solo_mapa.js',''],
+    ['wild_solo_mapa_detalhes.js',''],
+    ['wild_solo_mapa3d.js',''],
+    ['wild_solo.js','']
+  ];
+  var started = false, done = false, waiting = [], left = LIST.length;
+  function finish() {
+    done = true;
+    var ac = document.querySelector('.pane.active');
+    if (ac && ac.id === 'centralizacao' && typeof renderCentralizacao === 'function') renderCentralizacao();
+    waiting.splice(0).forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
+  }
+  function start() {
+    if (started) return; started = true;
+    LIST.forEach(function (it) {
+      var e = document.createElement('script');
+      e.src = it[0]; e.async = false;
+      if (it[1]) { e.integrity = it[1]; e.crossOrigin = 'anonymous'; }
+      e.onload = e.onerror = function () { if (--left === 0) finish(); };
+      document.body.appendChild(e);
+    });
+  }
+  window.mdLazy = function (cb) { if (done) { if (cb) cb(); return; } if (cb) waiting.push(cb); start(); };
+  function soon() { (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(start, { timeout: 1500 }); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(soon, 0); });
+  else soon();
+  // quem abre direto na Centralização não espera o ócio
+  if (/^#centralizacao/.test(location.hash)) start();
+})();
+</script>
+
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 </script>

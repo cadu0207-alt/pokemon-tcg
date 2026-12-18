@@ -269,7 +269,9 @@ async function loadInicioUpdates() {
   const holder = document.getElementById('inicio-updates-wrap');
   if (!holder) return;
   const reqId = ++INICIO_UPDATES_REQ;
-  holder.innerHTML = '<div class="admin-stats-loading">Carregando...</div>';
+  const cachedUp = inicioCacheGet('updates');
+  if (cachedUp && cachedUp.length && !holder.querySelector('.inicio-shelf')) inicioDrawUpdates(holder, cachedUp);
+  else if (!holder.querySelector('.inicio-shelf')) holder.innerHTML = '<div class="admin-stats-loading">Carregando...</div>';
 
   const { data, error } = await sbClient
     .from('site_updates')
@@ -278,11 +280,14 @@ async function loadInicioUpdates() {
     .limit(6);
   if (reqId !== INICIO_UPDATES_REQ) return;
 
-  if (error) { holder.innerHTML = '<div class="admin-stats-loading">Erro ao carregar.</div>'; return; }
+  if (error) { if (!holder.querySelector('.inicio-shelf')) holder.innerHTML = '<div class="admin-stats-loading">Erro ao carregar.</div>'; return; }
 
   const rows = data || [];
   if (!rows.length) { holder.innerHTML = '<div class="admin-stats-loading">Nenhuma novidade publicada ainda.</div>'; return; }
-
+  inicioCacheSet('updates', rows.map(function (u) { return { title: u.title, message: u.message, created_at: u.created_at }; }));
+  inicioDrawUpdates(holder, rows);
+}
+function inicioDrawUpdates(holder, rows) {
   holder.innerHTML = '<div class="inicio-shelf">' + rows.map(function (u) {
     const dt = inicioDateLabel(u.created_at);
     return (
@@ -328,12 +333,39 @@ let INICIO_FEED_REQ = 0;
 
 // 18/11/2026: os feeds de Compra/Venda ("À venda agora"/"Procurando comprar") saíram da Início junto com a aba Venda de Produtos (escondida).
 
+// 18/12/2026 (carregamento): cópia local do último feed/novidades, só conteúdo público (o mesmo que qualquer visitante vê)
+function inicioCacheGet(k) {
+  try { const v = JSON.parse(localStorage.getItem('md_inicio_' + k) || 'null'); return v && Date.now() - v.t < 7 * 86400000 ? v.d : null; } catch (e) { return null; }
+}
+function inicioCacheSet(k, d) {
+  try { localStorage.setItem('md_inicio_' + k, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* cheio ou bloqueado: segue sem cache */ }
+}
+function inicioApplyFeed(items, counts) {
+  const holder = document.getElementById('inicio-feed-wrap');
+  if (!holder) return;
+  INICIO_FEED_ITEMS = items;
+  INICIO_FEED_RENDERED = 0;
+  INICIO_NEWS_CACHE = {};
+  INICIO_FEED_COMMENT_COUNTS = counts || {};
+  items.forEach(function (it) { if (it.kind === 'news') INICIO_NEWS_CACHE[it.row.id] = it.row; });
+  if (inicioFeedObserver) { inicioFeedObserver.disconnect(); inicioFeedObserver = null; }
+  holder.innerHTML = '<div class="inicio-feed"></div>';
+  inicioRenderFeedPage();
+  inicioSetupFeedObserver();
+}
+
 async function loadInicioFeed() {
   const holder = document.getElementById('inicio-feed-wrap');
   if (!holder) return;
   const reqId = ++INICIO_FEED_REQ;
   inicioPriorityImgUsed = false;
-  holder.innerHTML = '<div class="admin-stats-loading">Carregando...</div>';
+  // 18/12/2026 (carregamento): mostra na hora o último feed carregado neste aparelho e atualiza por baixo
+  const cached = inicioCacheGet('feed');
+  if (cached && Array.isArray(cached.items) && cached.items.length && !holder.querySelector('.inicio-feed')) {
+    inicioApplyFeed(cached.items, cached.counts || {});
+  } else if (!holder.querySelector('.inicio-feed')) {
+    holder.innerHTML = '<div class="admin-stats-loading">Carregando...</div>';
+  }
 
   try {
     const [newsRes, videoRes, linkRes, artRes] = await Promise.all([
@@ -351,28 +383,31 @@ async function loadInicioFeed() {
     (artRes.data || []).forEach(function (a) { items.push({ kind: 'article', date: a.published_at, row: a }); });
     items.sort(function (a, b) { return new Date(b.date || 0) - new Date(a.date || 0); });
 
-    INICIO_FEED_ITEMS = items;
-    INICIO_FEED_RENDERED = 0;
-    INICIO_NEWS_CACHE = {};
-    items.forEach(function (it) { if (it.kind === 'news') INICIO_NEWS_CACHE[it.row.id] = it.row; });
+    if (!items.length) { INICIO_FEED_ITEMS = []; holder.innerHTML = '<div class="admin-stats-loading">Nada publicado ainda.</div>'; return; }
 
-    if (!items.length) { holder.innerHTML = '<div class="admin-stats-loading">Nada publicado ainda.</div>'; return; }
+    // 18/12/2026: desenha o feed já; a contagem de comentários chega depois e só atualiza os números
+    const sameAsShown = JSON.stringify(items.map(function (it) { return it.kind + it.row.id; })) === JSON.stringify((INICIO_FEED_ITEMS || []).map(function (it) { return it.kind + it.row.id; }));
+    if (!sameAsShown || !holder.querySelector('.inicio-feed')) inicioApplyFeed(items, INICIO_FEED_COMMENT_COUNTS || {});
+    else { INICIO_FEED_ITEMS = items; items.forEach(function (it) { if (it.kind === 'news') INICIO_NEWS_CACHE[it.row.id] = it.row; }); if (!inicioFeedObserver) inicioSetupFeedObserver(); }
+    inicioOpenSharedNews();
+    INICIO_LAST.ok = true; // feed carregado de verdade: liberado pro cache de renderInicio()
 
     const newsIds = items.filter(function (it) { return it.kind === 'news'; }).map(function (it) { return it.row.id; });
-    INICIO_FEED_COMMENT_COUNTS = {};
+    const counts = {};
     if (newsIds.length) {
       try {
         const { data: cdata } = await sbClient.from('pokemon_news_comments').select('news_id').in('news_id', newsIds);
-        (cdata || []).forEach(function (c) { INICIO_FEED_COMMENT_COUNTS[c.news_id] = (INICIO_FEED_COMMENT_COUNTS[c.news_id] || 0) + 1; });
+        (cdata || []).forEach(function (c) { counts[c.news_id] = (counts[c.news_id] || 0) + 1; });
       } catch (e) { /* silencioso — comentário é só decoração aqui */ }
     }
-    if (reqId !== INICIO_FEED_REQ) return; // uma chamada mais nova já assumiu
-
-    holder.innerHTML = '<div class="inicio-feed"></div>';
-    inicioRenderFeedPage();
-    inicioSetupFeedObserver();
-    inicioOpenSharedNews();
-    INICIO_LAST.ok = true; // feed carregado de verdade: liberado pro cache de renderInicio()
+    if (reqId !== INICIO_FEED_REQ) return;
+    INICIO_FEED_COMMENT_COUNTS = counts;
+    newsIds.forEach(function (id) {
+      const el = document.querySelector('.inicio-news-card[data-news-id="' + id + '"] .inicio-news-comment-toggle');
+      const n = counts[id] || 0;
+      if (el) el.innerHTML = inicioIco('message', 14) + ' ' + n + ' comentário' + (n === 1 ? '' : 's');
+    });
+    inicioCacheSet('feed', { items: items.slice(0, INICIO_FEED_PAGE * 2), counts: counts });
   } catch (e) {
     if (reqId !== INICIO_FEED_REQ) return;
     console.error('[inicio] falha ao carregar o feed:', e);

@@ -573,7 +573,8 @@
           <div class="pf-sh-acts"><button type="button" class="pf-btn pf-btn-pri" data-sh="publish">${ico('link', 15)} Tornar público e gerar link</button><button type="button" class="pf-btn" data-sh="priv">Ver opções de privacidade</button></div>`}
       </div>`;
       const qr = m.querySelector('#pf-sh-qr');
-      if (qr) { if (window.QRCode && QRCode.toCanvas) QRCode.toCanvas(qr, url, { width: 200, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { }); else qr.remove(); }
+      const drawQr = () => { if (!qr.isConnected) return; if (window.QRCode && QRCode.toCanvas) QRCode.toCanvas(qr, url, { width: 200, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { }); else qr.remove(); };
+      if (qr) { if (window.QRCode || typeof window.mdLazy !== 'function') drawQr(); else window.mdLazy(drawQr); }
     };
     draw();
     document.body.appendChild(m);
