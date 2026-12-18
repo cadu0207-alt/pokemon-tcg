@@ -23,7 +23,10 @@
 // isso vazava os dois e-mails pra internet inteira. A checagem agora usa
 // só o UID do Supabase (que sozinho não dá acesso a nada — quem protege
 // de verdade são as policies de RLS no banco, checando auth.uid()).
-const ADMIN_UID = 'eb9da0ad-9877-4f17-ac5a-6f1da5eebc9b';
+const ADMIN_UID = 'eb9da0ad-9877-4f17-ac5a-6f1da5eebc9b'; // dono (leiloeiro principal)
+// 18/12/2026: admins completos do site. Quem vale de verdade é a tabela site_admins no banco (is_site_admin());
+// esta lista só decide o que a tela mostra. Para adicionar alguém, inclua nos dois lugares.
+const ADMIN_UIDS = [ADMIN_UID, 'e18bb960-3cd0-4bea-a250-b8aac7aaefb6'];
 // EQUIPE 21/08/2026: em vez de um único UID fixo de "ajudante", a lista de
 // quem enxerga a aba Admin (view-only por padrão) agora vive na tabela
 // staff_access (Supabase) — gerida na própria aba Admin (staff_access.js),
@@ -36,11 +39,11 @@ const ADMIN_UID = 'eb9da0ad-9877-4f17-ac5a-6f1da5eebc9b';
 // checam a permissão por dentro (staff_access_setup.sql), então mesmo que
 // algum botão escape da checagem no front, o banco recusa.
 function isAdmin() {
-  return uid() === ADMIN_UID || window.__isStaffMember === true;
+  return ADMIN_UIDS.indexOf(uid()) !== -1 || window.__isStaffMember === true;
 }
 // Admin "de verdade": pode salvar/editar/excluir QUALQUER coisa. Só o Eduardo.
 function isAdminEditor() {
-  return uid() === ADMIN_UID;
+  return ADMIN_UIDS.indexOf(uid()) !== -1;
 }
 // Admin só-leitura pura: vê tudo, não tem nenhuma permissão de edição.
 function isAdminViewer() {
