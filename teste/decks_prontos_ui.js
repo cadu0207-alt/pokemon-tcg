@@ -85,15 +85,19 @@
     [['P', 'Pokémon'], ['T', 'Treinador'], ['E', 'Energia']].forEach(function (g) {
       var l = d.list.filter(function (c) { return c[4] === g[0]; }); if (!l.length) return;
       h += '<h4 class="dk-pr-h4">' + g[1] + ' (' + l.reduce(function (s, c) { return s + c[0]; }, 0) + ')</h4><div class="dk-pr-cards">' + l.map(function (c) {
-        return '<div class="dk-pr-c"><img loading="lazy" src="' + esc(img(c)) + '" alt="' + esc(c[1]) + '" data-fallback="' + esc(c[1]) + '"><b>' + c[0] + '</b><small>' + esc(c[1]) + '</small></div>';
+        return '<div class="dk-pr-c" data-przoom="' + esc(img(c).replace('_SM.png', '_LG.png')) + '" data-prname="' + esc(c[0] + '× ' + c[1] + ' · ' + c[2] + ' ' + c[3]) + '"><img loading="lazy" src="' + esc(img(c)) + '" alt="' + esc(c[1]) + '" data-fallback="' + esc(c[1]) + '"><b>' + c[0] + '</b><small>' + esc(c[1]) + '</small></div>';
       }).join('') + '</div>';
     });
     h += '<div class="dk-row"><button type="button" class="fn-chip is-on" data-prload>Montar no editor</button><button type="button" class="fn-chip" data-prcopy>Copiar lista</button>' +
       (d.listUrl ? '<a class="fn-chip" target="_blank" rel="noopener" href="' + esc(d.listUrl) + '">Ver na Limitless ↗</a>' : '') + '</div>';
     window.MD_DECKS.sheet(d.name, h);
+    var sh = document.querySelector('#dk-overlay .fn-sheet'); if (sh) sh.classList.add('dk-pr-sheet');
   }
 
   document.addEventListener('click', function (e) {
+    var z = e.target.closest('[data-przoom]');
+    if (z) { var zv = document.createElement('div'); zv.className = 'dk-pr-zoom'; zv.innerHTML = '<img src="' + esc(z.dataset.przoom) + '" alt=""><span>' + esc(z.dataset.prname) + '</span><small>Toque para voltar</small>'; document.body.appendChild(zv); return; }
+    var zz = e.target.closest('.dk-pr-zoom'); if (zz) { zz.remove(); return; }
     if (e.target.closest('[data-prtog]')) { menuOpen = !(cur || menuOpen); if (!menuOpen && cur) { cur = null; render(); } else side(); try { localStorage.setItem(MKEY, menuOpen ? '1' : '0'); } catch (x) { } return; }
     var t = e.target.closest('[data-pr],[data-prd],[data-prload],[data-prcopy],[data-open],[data-act="new"]');
     if (!t) return;
@@ -118,6 +122,7 @@
     s.onload = function () { D = window.MD_DECKS_PRONTOS; build(); render(); };
     document.head.appendChild(s);
   }
+  document.addEventListener('keydown', function (e) { var z = document.querySelector('.dk-pr-zoom'); if (e.key === 'Escape' && z) { z.remove(); e.stopImmediatePropagation(); } }, true);
   window.MD_PR = { side: side };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
