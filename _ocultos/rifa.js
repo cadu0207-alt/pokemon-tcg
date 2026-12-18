@@ -138,7 +138,7 @@ function rifStopPolling(){
 }
 
 async function loadRaffles(){
-  const{data,error}=await sbClient.from('raffles').select('*').order('created_at',{ascending:false});
+  const{data,error}=await sbClient.from('raffles').select('id,created_by,title,set_id,card_n,version,image_url,photo_urls,description,ticket_count,ticket_price,status,winner_number,winner_user_id,drawn_at,created_at,updated_at,draw_scheduled_at,package_type').order('created_at',{ascending:false});
   if(error){console.error('[rifa] loadRaffles',error);rifRaffles=[];return;}
   rifRaffles=Array.isArray(data)?data:[];
 }
@@ -638,8 +638,8 @@ function renderRifParticipateContent(){
       <div id="rif-qty-total" style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:14px"></div>
       <div class="panel" style="padding:12px;margin-bottom:12px">
         <div style="font-size:11px;font-weight:700;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:6px">💸 CHAVE PIX PRA PAGAMENTO</div>
-        <div style="font-size:12px"><b>Chave:</b> ${esc(r.pix_key)}</div>
-        <div style="font-size:12px"><b>Titular:</b> ${esc(r.pix_titular)}</div>
+        <div style="font-size:12px"><b>Chave:</b> <span id="rif-pix-key-${r.id}">carregando…</span></div>
+        <div style="font-size:12px"><b>Titular:</b> <span id="rif-pix-holder-${r.id}"></span></div>
         <div style="font-size:9.5px;color:var(--muted);margin-top:6px">Pague o valor exato acima, direto por PIX (fora do site), e suba o comprovante abaixo.</div>
       </div>
       <div class="ff"><label>Comprovante do PIX (foto ou print)</label>
@@ -1360,3 +1360,15 @@ async function rifContactRifeiro(raffleId){
   const msg=`Olá! Sou o ganhador do número ${r.winner_number} na rifa "${r.title}" no MyDeck 🎉`;
   window.open(`https://wa.me/55${digits}?text=${encodeURIComponent(msg)}`,'_blank');
 }
+
+
+// 18/12/2026: a chave Pix não vem mais na lista pública de rifas (era legível sem login). Busca só para quem está
+// logado e vai participar, pela função raffle_pix_info. Chamada logo depois de abrir a tela de participação.
+async function rifLoadPix(raffleId){
+  const k=document.getElementById('rif-pix-key-'+raffleId), h=document.getElementById('rif-pix-holder-'+raffleId);
+  if(!k) return;
+  const {data,error}=await sbClient.rpc('raffle_pix_info',{p_raffle_id:raffleId});
+  if(error||!data){ k.textContent='indisponível'; return; }
+  k.textContent=data.pix_key||''; if(h) h.textContent=data.pix_titular||'';
+}
+new MutationObserver(()=>{ document.querySelectorAll('[id^="rif-pix-key-"]').forEach(el=>{ if(el.dataset.loaded) return; el.dataset.loaded='1'; rifLoadPix(+el.id.slice(12)); }); }).observe(document.documentElement,{childList:true,subtree:true});

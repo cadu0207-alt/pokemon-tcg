@@ -1,0 +1,8 @@
+-- 18/12/2026: revisão de vazamento de dados pessoais (migração privacidade_dados_pessoais_18dez2026).
+-- 1) raffles.pix_key / pix_titular (CPF, telefone ou e-mail do rifeiro) eram legíveis sem login pela API.
+--    Agora: colunas fora do SELECT de anon/authenticated; Pix só por raffle_pix_info(id), logado e com rifa aberta.
+-- 2) mk_sellers: sem login não se lê mais cep_origin, email, legal_name e cnpj (o servidor e os membros da loja seguem lendo).
+-- 3) auction_bidder_initials: não usa mais as 3 primeiras letras do e-mail; sem nome vira '???'. Só funções internas executam.
+-- Conferido: endereços (user_addresses), comprovantes de rifa, segredos de loja (mk_seller_secrets), tokens ML, push,
+-- e-mails de equipe/leiloeiros e pedidos só abrem para o dono, o vendedor envolvido ou admin. Nenhuma chave secreta no
+-- repositório nem no histórico do git (só a chave pública sb_publishable).
