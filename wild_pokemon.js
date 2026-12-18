@@ -838,7 +838,7 @@
       75% { transform: rotate(18deg); }
     }
     .wp-toast {
-      position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%) translateY(20px);
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
       background: var(--wp-s1);
       border: 1px solid color-mix(in srgb, var(--wp-gold) 33%, transparent);
       color: var(--wp-tx);
@@ -854,6 +854,9 @@
       max-width: 88vw;
     }
     .wp-toast.wp-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    /* 18/12/2026: aviso no rodapé (não cobre os botões da Início); no celular fica acima da barra de baixo */
+    @media (max-width: 900px) { .wp-toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 96px); } }
+    body:has(#auth-overlay[style*="block"]) :is(.wp-intro, .wp-spawn, .wp-ballpicker, .wp-launcher, .wp-toast, .wp-thrown-ball) { display: none !important; }
     .wp-toast img { width: 34px; height: 34px; object-fit: contain; }
     .wp-toast b { font-family: 'Fraunces', Georgia, serif; letter-spacing: .5px; }
     .wp-toast.wp-fail { border-color: color-mix(in srgb, var(--wp-acc) 40%, transparent); }
@@ -1257,8 +1260,11 @@
   // Visitante (sem login) continua com o sorteio local, que é só decoração (não grava nada).
   let wpActiveSpawnId = null;
   let wpSpawnPending = false;
+  // 18/12/2026: com a tela de login/criação de conta aberta, o jogo não aparece (nem Pokémon, nem apresentação)
+  function wpAuthOpen() { const ov = document.getElementById('auth-overlay'); return !!(ov && ov.style.display && ov.style.display !== 'none'); }
   async function wpSpawn(chance) {
     if (!wpEnabled) return; // minigame desligado pelo usuário
+    if (wpAuthOpen()) return; // tela de login aberta
     if (wpActiveEl || wpSpawnPending) return; // só 1 por vez na tela
     // 15/10/2026: aba em segundo plano (PC com o site aberto em outra aba)
     // — antes o Pokémon nascia e sumia em 8s sem ninguém ver. Guarda o
@@ -1770,7 +1776,7 @@
   // Cartão curto, uma única vez por aparelho, na primeira aparição de quem nunca capturou. Não bloqueia a tela.
   function wpMaybeShowIntro() {
     if (!wpIsNewcomer() || wpLoadJSON(WP_STORAGE_INTRO, false)) return;
-    if (document.querySelector('.wp-modal-backdrop')) return; // fica pra próxima aparição
+    if (document.querySelector('.wp-modal-backdrop') || wpAuthOpen()) return; // fica pra próxima aparição
     wpSaveJSON(WP_STORAGE_INTRO, true);
     wpIntroEl = document.createElement('div');
     wpIntroEl.className = 'wp-intro';
