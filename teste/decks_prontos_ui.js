@@ -5,10 +5,11 @@
 (function () {
   'use strict';
   var QS; try { QS = new URLSearchParams(location.search); } catch (e) { return; }
+  var MKEY = 'mydeck-prontos-aberto';
   // na pasta teste/ fica sempre ligado; na página principal só com ?prontos=1
   if (QS.get('prontos') !== '1' && !/\/teste\//.test(location.pathname)) return;
 
-  var D = null, cur = null, MIN = 30, VIEWS = [];
+  var D = null, cur = null, menuOpen = false, MIN = 30, VIEWS = [];
   function $(s) { return document.querySelector(s); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(v) { return 'R$ ' + v.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+,)/g, '.'); }
@@ -30,12 +31,14 @@
   }
   function view() { return VIEWS.filter(function (v) { return v.id === cur; })[0]; }
 
+  try { menuOpen = localStorage.getItem(MKEY) === '1'; } catch (e) { }
   function side() {
     var el = $('#dk-pr-side'), mine = $('#dk-pr-mine');
     if (mine) mine.innerHTML = '<button type="button" class="fn-chip' + (cur ? ' is-on' : '') + '" data-pr="' + (cur ? '' : 'fis') + '">Decks prontos</button>';
     if (!el) return;
     if (!D) { el.innerHTML = '<h3 class="dk-side-h">Decks prontos</h3><p class="dk-comp">Carregando…</p>'; return; }
-    var h = '<h3 class="dk-side-h">Decks prontos <span class="dk-pr-test">teste</span></h3><div class="dk-pr-menu">', g = '';
+    var openM = cur || menuOpen;
+    var h = '<button type="button" class="dk-pr-tog" data-prtog aria-expanded="' + openM + '"><span class="dk-side-h">Decks prontos <span class="dk-pr-test">teste</span></span><span class="dk-pr-ar">' + (openM ? '▾' : '▸') + '</span></button><div class="dk-pr-menu"' + (openM ? '' : ' hidden') + '>', g = '';
     VIEWS.forEach(function (v) {
       if (v.g && v.g !== g) { g = v.g; h += '<span class="dk-pr-g">' + esc(g) + '</span>'; }
       h += '<button type="button" data-pr="' + v.id + '" class="' + (v.id === cur ? 'is-on' : '') + '">' + esc(v.t) + '<small>' + v.list.length + '</small></button>';
@@ -91,6 +94,7 @@
   }
 
   document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-prtog]')) { menuOpen = !(cur || menuOpen); if (!menuOpen && cur) { cur = null; render(); } else side(); try { localStorage.setItem(MKEY, menuOpen ? '1' : '0'); } catch (x) { } return; }
     var t = e.target.closest('[data-pr],[data-prd],[data-prload],[data-prcopy],[data-open],[data-act="new"]');
     if (!t) return;
     var ds = t.dataset;

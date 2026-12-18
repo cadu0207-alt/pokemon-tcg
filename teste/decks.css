@@ -110,3 +110,6 @@ body.dk-pr-on .fn-hero,body.dk-pr-on .dk-tools,body.dk-pr-on .dk-tabs,body.dk-pr
 .dk-pr-c img{width:100%;aspect-ratio:63/88;border-radius:5px;display:block;background:var(--surface2)}
 .dk-pr-c b{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.78);color:#fff;border-radius:6px;padding:0 6px;font-size:13px}
 .dk-pr-c small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dk-pr-tog{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:none;padding:4px 2px;margin:4px 0 6px;cursor:pointer;color:var(--text);font:inherit}
+.dk-pr-tog .dk-side-h{margin:0}.dk-pr-ar{color:var(--muted);font-size:14px}
+.dk-pr-menu[hidden]{display:none}
