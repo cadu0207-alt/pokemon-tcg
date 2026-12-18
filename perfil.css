@@ -802,3 +802,11 @@
 #centralizacao .sec-title { font-family:var(--n-head) !important; }
 #centralizacao .cent-warn { color:var(--n-text2); }
 #centralizacao [style*="var(--gold)"] { color:var(--n-gold) !important; }
+/* Centralização centralizada na página (18/12/2026) */
+#centralizacao .cent-upload-screen { max-width:760px; margin:0 auto; display:flex; flex-direction:column; align-items:stretch; }
+#centralizacao .cent-upload-screen .sec-title { text-align:center; }
+#centralizacao .cent-upload-screen .panel, #centralizacao .cent-upload-screen .cent-upload-zone { max-width:none !important; width:100%; box-sizing:border-box; margin-left:0; margin-right:0; }
+#centralizacao .cent-camera-btn { align-self:center; margin-top:12px; cursor:pointer; min-height:40px; padding:0 18px; }
+#centralizacao .cent-calib-wrap { margin-left:auto; margin-right:auto; }
+#centralizacao .cent-layout { justify-content:center; }
+#centralizacao .cent-warn { max-width:none !important; }

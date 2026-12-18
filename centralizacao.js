@@ -208,7 +208,7 @@ function renderCentralizacao() {
 }
 
 function centUploadScreenHTML() {
-  return `
+  return `<div class="cent-upload-screen">
     <div class="sec-title" style="margin:0 0 6px">Avaliação de Centralização (pré-graduação)</div>
     <div class="mkt-note" style="margin-bottom:20px">
       Ferramenta pra estimar sua nota <b>antes de mandar a carta pra graduação</b> (PSA, BGS, CGC) — combina a
@@ -240,11 +240,11 @@ function centUploadScreenHTML() {
       <span style="margin-top:8px">Clique, arraste ou cole (Ctrl+V) a foto da carta</span>
       <span style="font-size:10px;color:var(--muted);margin-top:4px">JPG, PNG — só neste navegador, não é salva</span>
     </label>
-    <label class="fic-btn" style="display:inline-block;margin-top:10px;cursor:pointer">
+    <label class="fic-btn cent-camera-btn">
       <input type="file" accept="image/*" capture="environment" style="display:none" onchange="centHandleFile(this.files[0]); this.value=''">
       Tirar foto agora (celular)
     </label>
-  `;
+  </div>`;
 }
 
 const CENT_MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
