@@ -123,3 +123,5 @@ body.dk-pr-on .fn-hero,body.dk-pr-on .dk-tools,body.dk-pr-on .dk-tabs,body.dk-pr
 .dk-pr-zoom img{max-height:82vh;max-width:92vw;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .dk-pr-zoom small{color:#bbb}
 @media(max-width:600px){.dk-pr-sheet .dk-pr-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
+.dk-pr-top{flex-wrap:nowrap}.dk-pr-top>div{flex:1}.dk-pr-top>button{flex:none;white-space:nowrap}
+@media(max-width:600px){.dk-pr-top{flex-direction:column-reverse}}
