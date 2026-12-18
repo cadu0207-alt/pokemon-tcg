@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sleeves — MyDeck</title>
+<link rel="preconnect" href="https://dvkiodmhtzlkvmyyzelx.supabase.co" crossorigin>
 <meta name="description" content="Catálogo de sleeves de Pokémon TCG: marque as que você tem, acompanhe cada série e monte fichários de sleeves.">
 <meta name="theme-color" content="#f7f3e9">
 <link rel="icon" href="logo-mydeck.png">
@@ -97,7 +98,6 @@
 
 <!-- Motor do site (login e conexão com o banco). Mesma ordem do index.html. -->
 <script defer src="vendor/supabase-js-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-<script defer src="vendor/qrcode-1.4.4.min.js" integrity="sha384-0RsG1yo/crf/1Qc14sho26SXXOTngNCjgJw7fuvXBt9W/OChF/Ijx+aUuBDqQwEk" crossorigin="anonymous"></script>
 <script defer src="cards/cards_cel30.js"></script>
 <script defer src="cards/cards_cel30_jp.js"></script>
 <script defer src="cards/cards_cel30_cn.js"></script>
@@ -109,14 +109,27 @@
 <script defer src="cards/cards_me02.js"></script>
 <script defer src="cards/cards_meg.js"></script>
 <script defer src="cards/cards_mep.js"></script>
-<script defer src="price_updated_at.js"></script>
-<script defer src="prices_en.js"></script>
-<script defer src="prices_jp.js"></script>
 <script defer src="img_cel30.js"></script>
-<script defer src="produtos_catalogo.js"></script>
 <script defer src="app.js"></script>
 <script defer src="fichario_patch.js"></script>
 <script defer src="icones.js"></script>
 <script defer src="sleeves.js"></script>
+<script>
+// 18/12/2026 (carregamento): arquivos que não são usados na primeira tela carregam logo depois que a página aparece.
+(function () {
+  var LIST = [
+    ['vendor/qrcode-1.4.4.min.js','sha384-0RsG1yo/crf/1Qc14sho26SXXOTngNCjgJw7fuvXBt9W/OChF/Ijx+aUuBDqQwEk']
+  ];
+  var go = function () {
+    LIST.forEach(function (it) {
+      var e = document.createElement('script'); e.src = it[0]; e.async = false;
+      if (it[1]) { e.integrity = it[1]; e.crossOrigin = 'anonymous'; }
+      document.body.appendChild(e);
+    });
+  };
+  var soon = function () { (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(go, { timeout: 1500 }); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(soon, 0); }); else soon();
+})();
+</script>
 </body>
 </html>

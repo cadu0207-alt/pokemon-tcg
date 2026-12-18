@@ -22,7 +22,6 @@ const TAB_LABELS = {
   mk: '🧸 Loja Toybox',
   mercado: '🏪 Lojas Confiáveis',
   positivo: '✅ Cadastro Positivo',
-  iniciantes: '🔰 Iniciantes',
   centralizacao: '🎯 Avaliação de Centralização',
   admin: '🔐 Admin'
 };

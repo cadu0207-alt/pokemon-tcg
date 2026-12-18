@@ -1279,8 +1279,7 @@ function goPage(id){
 // Abas que qualquer visitante pode ver sem login — hoje só a Início
 // (conteúdo público: novidades/notícias/vídeos/links/revista + atalhos).
 // Todo o resto exige conta (Opção 1 — ver conversa de 29/08/2026).
-const PUBLIC_TABS = new Set(['inicio','iniciantes','perfil']); // perfil: sem login mostra o perfil público (#perfil/<token>) ou o botão Entrar (17/12/2026)
-// // iniciantes: guia para quem ainda não tem conta (14/12/2026)
+const PUBLIC_TABS = new Set(['inicio','perfil']); // perfil: sem login mostra o perfil público (#perfil/<token>) ou o botão Entrar (17/12/2026)
 function tabRequiresAuth(id){ return !PUBLIC_TABS.has(id); }
 function go(id,el){
   // GATE 29/08/2026 (Opção 1): abas pessoais exigem login — sem sair da
@@ -1318,7 +1317,6 @@ function go(id,el){
   if(id==='leilao'){if(typeof renderLeilaoTab==='function')renderLeilaoTab();}
   if(id==='rifas'){if(typeof renderRifasTab==='function')renderRifasTab();}
   if(id==='positivo'){if(typeof renderPositivo==='function')renderPositivo();}
-  if(id==='iniciantes'){if(typeof renderIniciantes==='function')renderIniciantes();}
   if(id==='centralizacao'){if(typeof renderCentralizacao==='function')renderCentralizacao();}
   if(id==='admin'){if(typeof renderAdminTab==='function')renderAdminTab();}
   if(!shareMode && !_routingFromHash){
@@ -1863,6 +1861,8 @@ function dashSetStats(cards,sid){
   return{base,sec,have,missing};
 }
 function updateDashProgress(){
+  // 18/12/2026: nas páginas sem Dashboard (Sleeves, Decks, Fichários) não há onde mostrar — pula a conta pesada (e o erro de innerHTML)
+  if(!document.getElementById('progress-sets')&&!document.getElementById('binder-stats'))return;
   let grand=0,grandC=0;
 
   // Monta lista de sets ativos: usa myCollections se disponível, senão todos
@@ -1998,7 +1998,8 @@ function updateDashProgress(){
     </div>`;
   }).filter(Boolean).join('');
 
-  document.getElementById('progress-sets').innerHTML=(html+pinnedHtml)||
+  const _ps=document.getElementById('progress-sets');
+  if(_ps)_ps.innerHTML=(html+pinnedHtml)||
     `<div style="color:var(--muted);font-size:12px;font-family:'Space Mono',monospace;padding:20px;text-align:center">
       Nenhuma coleção ativa — vá em Fichário → Minhas Coleções para selecionar sets.</div>`;
 

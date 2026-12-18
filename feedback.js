@@ -127,7 +127,7 @@ async function sendFeedbackReply(id) {
 
 // ── HOOKS ────────────────────────────────────────────────────────
 // Encadeia no _updateUserChip (app.js) pra mostrar a barra assim que
-// o usuário loga, e no go() (app.js/lojas.js/iniciantes.js já fazem
+// o usuário loga, e no go() (app.js/lojas.js já fazem
 // o mesmo pra suas próprias abas) pra recarregar o painel admin toda
 // vez que a aba Dashboard é aberta.
 (function hookFeedbackIntoApp() {
