@@ -1168,3 +1168,7 @@
   #inicio .iw2-ic { grid-row:span 2; width:40px; height:40px; margin:0; }
   #inicio .iw2-txt { max-width:none; }
 }
+
+/* Menu "Mais" do celular: sair da conta (18/12/2026) */
+.msheet-item.msheet-logout { color: var(--accent); }
+.msheet-item.msheet-logout .msheet-ic { color: var(--accent); }
