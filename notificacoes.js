@@ -729,7 +729,7 @@ async function notifDropsSet(on){
 // CONFIGURAÇÕES DE AVISOS NA EDIÇÃO DE PERFIL (18/12/2026)
 // As opções saíram do painel do sino e foram para Editar perfil → Notificações. Mesmo estado e mesmas
 // funções de salvar; qualquer lugar com [data-notif-settings] é redesenhado quando algo muda.
-// Leilões e rifas estão adormecidos, então as duas opções deles não aparecem.
+// Leilões: uma opção só ("Novos leilões"), que liga/desliga o aviso no sino/celular e o e-mail de novo leilão.
 // ================================================================
 function notifRefreshUi(){
   if(notifPanelOpen)notifRenderPanel();
@@ -747,6 +747,12 @@ function notifSettingsHtml(){
   if(notifNewsEnabled!==null)h+=notifSwitchRow('Novidades e notícias do MyDeck','Aparecem no sino e, se ativado abaixo, no celular.',notifNewsEnabled,'notifNewsSet');
   if(notifMinigameEnabled!==null)h+=notifSwitchRow('Eventos do minigame','Quando aparece um evento de Pokémon.',notifNewsEnabled!==false&&notifMinigameEnabled,'notifMinigameSet',notifNewsEnabled===false);
   h+=notifPushSettingsRow()+'</div>';
+  // 18/12/2026: uma opção só para leilões (aviso no sino/celular e o e-mail de novo leilão juntos)
+  if(notifDropsEnabled!==null){
+    h+='<div class="nset-group"><div class="nset-h">Leilões</div>';
+    h+=notifSwitchRow('Novos leilões','Avisa quando abre uma rodada de leilão: no sino, no celular e por e-mail.',notifDropsEnabled!==false&&notifLotsEnabled!==false,'notifAuctionSet');
+    h+='</div>';
+  }
   h+='<div class="nset-group"><div class="nset-h">Por e-mail</div>';
   h+=notifSwitchRow('Avisos por e-mail',mail?'Enviados para '+mail+'.':'',notifEmailEnabled,'notifEmailSet');
   h+='</div><p class="nset-note">As mudanças são salvas na hora.</p>';
@@ -759,6 +765,24 @@ function notifPushSettingsRow(){
   if(s==='blocked')return'<div class="nset-row is-info"><span class="nset-tx"><b>Avisos com o app fechado</b><small>Bloqueados neste navegador. Libere nas configurações do site para receber.</small></span></div>';
   if(s==='busy')return'<div class="nset-row is-info"><span class="nset-tx"><b>Avisos com o app fechado</b><small>Aguarde…</small></span></div>';
   return notifSwitchRow('Avisos com o app fechado','Neste aparelho, mesmo sem o site aberto.',s==='on','notifPushToggle');
+}
+let notifAuctionBusy=false;
+async function notifAuctionSet(on){
+  if(notifAuctionBusy||!sbClient||!notifUserId)return;
+  notifAuctionBusy=true;
+  const prevD=notifDropsEnabled,prevL=notifLotsEnabled;
+  notifDropsEnabled=on; if(notifLotsEnabled!==null)notifLotsEnabled=on;
+  notifRefreshUi();
+  const row={user_id:notifUserId,drops_enabled:on,updated_at:new Date().toISOString()};
+  if(prevL!==null)row.lots_email_enabled=on;
+  const{error}=await sbClient.from('notification_prefs').upsert(row,{onConflict:'user_id'});
+  notifAuctionBusy=false;
+  if(error){
+    console.error('[notif] salvar preferência de leilões',error);
+    notifDropsEnabled=prevD; notifLotsEnabled=prevL;
+    toast('Não consegui salvar agora. Tente de novo.','error');
+  }else toast(on?'Avisos de novos leilões ativados':'Avisos de novos leilões desativados');
+  notifRefreshUi();
 }
 function notifPushToggle(on){ if(on)notifPushEnable(); else notifPushDisable(); }
 // Botão "Configurar avisos" do sino e link dos e-mails: abre Editar perfil → Notificações

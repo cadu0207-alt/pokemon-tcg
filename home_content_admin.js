@@ -61,7 +61,7 @@ function renderHomeContentAdmin() {
           '<option value="video">Vídeo (URL — YouTube/TikTok tocam embutidos, outros só linkam)</option>' +
         '</select>' +
         '<input id="hc-news-media-url" placeholder="URL do vídeo" style="display:none" oninput="hcNewsUrlChanged()">' +
-        '<button class="btn-mini hc-primary" id="hc-news-publish-btn" onclick="hcPublishNews()">📨 Publicar notícia</button>' +
+        '<button class="btn-mini hc-primary" id="hc-news-publish-btn" onclick="hcPublishNews()">Publicar notícia</button>' +
       '</div>' +
       // Envio de imagem (09/10/2026): só aparece com "Imagem" escolhida
       '<div id="hc-news-img-box" class="hc-img-box" style="display:none">' +
@@ -85,7 +85,7 @@ function renderHomeContentAdmin() {
       '<div class="hc-row">' +
         '<input id="hc-video-title" placeholder="Título/legenda" maxlength="120">' +
         '<input id="hc-video-handle" placeholder="@handle ou canal (opcional)" maxlength="60">' +
-        '<button class="btn-mini hc-primary" onclick="hcPublishVideo()">📨 Adicionar vídeo</button>' +
+        '<button class="btn-mini hc-primary" onclick="hcPublishVideo()">Adicionar vídeo</button>' +
       '</div>' +
       '<div id="hc-video-list" class="hc-list"></div>' +
     '</div>' +
@@ -98,7 +98,7 @@ function renderHomeContentAdmin() {
         '<input id="hc-link-title" placeholder="Título" maxlength="80">' +
         '<input id="hc-link-url" placeholder="URL">' +
         '<input id="hc-link-category" placeholder="Categoria (ex: Comunidade)" maxlength="40">' +
-        '<button class="btn-mini hc-primary" onclick="hcPublishLink()">📨 Adicionar link</button>' +
+        '<button class="btn-mini hc-primary" onclick="hcPublishLink()">Adicionar link</button>' +
       '</div>' +
       '<div id="hc-link-list" class="hc-list"></div>' +
     '</div>' +
@@ -114,7 +114,7 @@ function renderHomeContentAdmin() {
       '<textarea id="hc-art-body" placeholder="Texto do artigo..." maxlength="8000"></textarea>' +
       '<div class="hc-row">' +
         '<label class="staff-perm-check"><input type="checkbox" id="hc-art-featured"> Marcar como capa da edição</label>' +
-        '<button class="btn-mini hc-primary" onclick="hcPublishArticle()">📨 Publicar artigo</button>' +
+        '<button class="btn-mini hc-primary" onclick="hcPublishArticle()">Publicar artigo</button>' +
       '</div>' +
       '<div id="hc-article-list" class="hc-list"></div>' +
     '</div>' +

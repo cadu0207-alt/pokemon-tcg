@@ -859,3 +859,32 @@
 #pf-ed-notif .nset-sw input:checked + i::after { transform:translateX(18px); }
 #pf-ed-notif .nset-sw input:focus-visible + i { outline:2px solid var(--accent); outline-offset:2px; }
 #pf-ed-notif .nset-note { font-size:12.5px; color:var(--muted); margin:0; }
+
+/* ══ 18/12/2026 — "Mensagens e Atualizações" (Dashboard) no visual do site, sem emojis ══ */
+#dash .updates-log-panel {
+  --up-s:#f1ecdf; --up-s2:#ebe5d6; --up-b:#dcd3c1; --up-t:#24211c; --up-t2:#4a453c; --up-m:#655f53; --up-a:#e63946;
+  font-family:'DM Sans',system-ui,sans-serif;
+}
+[data-theme="dark"] #dash .updates-log-panel { --up-s:#161616; --up-s2:#222; --up-b:#2e2e2e; --up-t:#efefef; --up-t2:#c6c6c6; --up-m:#9b9b9b; --up-a:#ff5a67; }
+#dash .updates-log-panel * { font-family:'DM Sans',system-ui,sans-serif; }
+#dash .updates-log-card { background:var(--up-s); border:1px solid var(--up-b); border-radius:16px; padding:14px 16px; box-shadow:0 2px 6px rgba(40,34,24,.08),0 14px 34px rgba(40,34,24,.14); }
+[data-theme="dark"] #dash .updates-log-card { box-shadow:0 2px 6px rgba(0,0,0,.4),0 14px 34px rgba(0,0,0,.45); }
+#dash .updates-log-hdr { margin-bottom:10px; }
+#dash .updates-log-title { display:flex; align-items:center; gap:8px; color:var(--up-t); font:700 16px 'Fraunces',Georgia,serif !important; }
+#dash .updates-log-title svg { color:var(--up-a); flex:none; }
+#dash .update-minimize-btn { width:28px; height:28px; border-radius:999px; background:var(--up-s2); border:1px solid var(--up-b); color:var(--up-m); }
+#dash .update-minimize-btn:hover { border-color:var(--up-a); color:var(--up-a); }
+#dash .updates-log-list { gap:0; }
+#dash .update-item { padding:10px 0; border-bottom:1px solid var(--up-b); }
+#dash .update-item:first-child { padding-top:0; }
+#dash .update-item:last-child { border-bottom:0; padding-bottom:0; }
+#dash .update-item-title { font-size:13.5px; font-weight:700; color:var(--up-t); line-height:1.3; }
+#dash .update-item-date { font-size:11.5px; color:var(--up-m); }
+#dash .update-item-text { font-size:13px; color:var(--up-t2); line-height:1.45; margin-top:3px; }
+#dash .update-item-del { width:24px; height:24px; border-radius:999px; display:grid; place-items:center; font-size:15px; color:var(--up-m); }
+#dash .update-item-del:hover { color:var(--up-a); background:var(--up-s2); }
+#dash .updates-log-collapsed-btn { align-items:center; gap:8px; background:var(--up-s); border:1px solid var(--up-b); color:var(--up-t); font:700 13px 'DM Sans',system-ui,sans-serif; letter-spacing:0; border-radius:999px; padding:10px 16px; }
+#dash .updates-log-collapsed-btn svg { color:var(--up-a); flex:none; }
+#dash .updates-log-collapsed-btn:hover { border-color:var(--up-a); }
+@media (min-width:1440px) { #dash .updates-log-panel.updates-log-collapsed .updates-log-collapsed-btn { box-shadow:0 4px 16px rgba(40,34,24,.16); } }
+@media (min-width:1440px) { #dash .updates-log-panel:not(.updates-log-collapsed) { width:340px; } }

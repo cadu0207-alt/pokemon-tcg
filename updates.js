@@ -6,6 +6,10 @@
 // e isAdmin() (lojas.js), então precisa carregar depois dos dois.
 // ================================================================
 
+// 18/12/2026: visual do site e sem emojis (ícone desenhado; emojis que vierem do banco são retirados do texto)
+function updIco(name, size) { try { if (typeof MD_ICO === 'function') return MD_ICO(name, { size: size || 16 }); } catch (e) {} return ''; }
+function updPlain(t) { return String(t || '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]\s?/gu, '').trim(); }
+
 async function renderUpdatesLog() {
   const holder = document.getElementById('updates-log-wrap');
   if (!holder || !sbClient || !currentUser) return;
@@ -13,13 +17,13 @@ async function renderUpdatesLog() {
   holder.innerHTML =
     '<div class="updates-log-card">' +
       '<div class="updates-log-hdr">' +
-        '<div class="sec-title" style="margin-top:0">📢 Atualizações</div>' +
+        '<div class="updates-log-title">' + updIco('megaphone', 17) + '<span>Mensagens e Atualizações</span></div>' +
         // CORRIGIDO 02/08/2026: botão do WhatsApp saiu daqui — agora vive no
         // grupo de ações fixas do topo (.top-fixed-actions, index.html),
         // maior e ao lado do botão de tema, não escondido dentro do card
         // de Atualizações.
         '<div class="updates-log-hdr-actions">' +
-          '<button class="update-minimize-btn" title="Minimizar" onclick="toggleUpdatesLogCollapse()">−</button>' +
+          '<button type="button" class="update-minimize-btn" title="Minimizar" aria-label="Minimizar" onclick="toggleUpdatesLogCollapse()"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>' +
         '</div>' +
       '</div>' +
       // ADMIN 11/08/2026: o formulário de publicar (só admin via) saiu daqui
@@ -28,7 +32,7 @@ async function renderUpdatesLog() {
       // público no Dashboard — é conteúdo que todo usuário vê mesmo.
       '<div class="updates-log-list" id="updates-log-list">Carregando...</div>' +
     '</div>' +
-    '<div class="updates-log-collapsed-btn" onclick="toggleUpdatesLogCollapse()" title="Ver atualizações">✉️ Mensagens e Atualizações</div>';
+    '<button type="button" class="updates-log-collapsed-btn" onclick="toggleUpdatesLogCollapse()" title="Ver atualizações">' + updIco('megaphone', 16) + '<span>Mensagens e Atualizações</span></button>';
 
   // Restaura o estado (aberto/minimizado) salvo da última visita — padrão é
   // minimizado (CORRIGIDO 12/08/2026: começar aberto cobria a tela toda de
@@ -54,7 +58,7 @@ function renderUpdatesAdminForm() {
     '<div class="update-admin-form">' +
       '<input id="update-title-input" placeholder="Título (ex: Nova feature)" maxlength="80">' +
       '<textarea id="update-msg-input" placeholder="O que mudou..." maxlength="400"></textarea>' +
-      '<button class="btn-mini" id="update-publish-btn" onclick="publishUpdate()">📨 Publicar</button>' +
+      '<button class="btn-mini" id="update-publish-btn" onclick="publishUpdate()">Publicar</button>' +
     '</div>';
 }
 
@@ -77,7 +81,7 @@ async function loadUpdatesList() {
     .limit(8);
 
   if (error) {
-    list.innerHTML = '<div class="admin-stats-loading">Erro ao carregar: ' + error.message + '</div>';
+    list.innerHTML = '<div class="admin-stats-loading">Erro ao carregar: ' + esc(error.message) + '</div>';
     return;
   }
 
@@ -94,12 +98,12 @@ async function loadUpdatesList() {
     return (
       '<div class="update-item">' +
         '<div class="update-item-hdr">' +
-          '<span class="update-item-title">🆕 ' + u.title + '</span>' +
+          '<span class="update-item-title">' + esc(updPlain(u.title)) + '</span>' +
           '<span class="update-item-date">' + dt +
-            (admin ? ' <button class="update-item-del" title="Apagar" onclick="deleteUpdate(' + u.id + ')">✕</button>' : '') +
+            (admin ? ' <button type="button" class="update-item-del" title="Apagar" onclick="deleteUpdate(' + Number(u.id) + ')">×</button>' : '') +
           '</span>' +
         '</div>' +
-        '<div class="update-item-text">' + u.message + '</div>' +
+        '<div class="update-item-text">' + esc(updPlain(u.message)) + '</div>' +
       '</div>'
     );
   }).join('');
@@ -136,5 +140,26 @@ async function deleteUpdate(id) {
 }
 
 // ── HOOKS ────────────────────────────────────────────────────────
-// 18/12/2026: o mural flutuante "Mensagens e Atualizações" saiu do site (as novidades continuam na Início).
+(function hookUpdatesIntoApp() {
+  const tryHook = () => {
+    if (typeof window._updateUserChip !== 'function' || typeof window.go !== 'function') {
+      setTimeout(tryHook, 50);
+      return;
+    }
+    const originalUpdateChip = window._updateUserChip;
+    window._updateUserChip = function (user) {
+      originalUpdateChip(user);
+      if (user) renderUpdatesLog(); else {
+        const holder = document.getElementById('updates-log-wrap');
+        if (holder) holder.innerHTML = '';
+      }
+    };
+    const originalGo = window.go;
+    window.go = function (id, el) {
+      originalGo(id, el);
+      if (id === 'dash' && typeof renderUpdatesLog === 'function') renderUpdatesLog();
+    };
+  };
+  tryHook();
+})();
 
