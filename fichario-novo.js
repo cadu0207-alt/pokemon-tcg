@@ -7691,6 +7691,25 @@ function hasAnySlotQueueBusy() {
     }, 400);
   }
 
+  // 18/12/2026: ?carta=<número> abre direto o detalhe da carta (vem da busca do topo do site)
+  var cardLinkDone = false;
+  function openCardFromLink() {
+    if (cardLinkDone) return;
+    var qs = new URLSearchParams(location.search), want = qs.get('carta');
+    if (!want) { cardLinkDone = true; return; }
+    var tries = 0;
+    (function attempt() {
+      var c = (cur.cards || []).filter(function (x) { return String(parseInt(x.n, 10)) === String(parseInt(want, 10)) || String(x.n) === want; })[0];
+      if (c) {
+        cardLinkDone = true;
+        qs.delete('carta');
+        try { history.replaceState(null, '', location.pathname + (qs.toString() ? '?' + qs.toString() : '') + location.hash); } catch (e) { }
+        openDetail(ck(c));
+        return;
+      }
+      if (++tries < 60) setTimeout(attempt, 150); else cardLinkDone = true;
+    })();
+  }
   function boot() {
     if (!engineReady()) { setTimeout(boot, 50); return; }
     if (!oldOff) { neutralizeOldRenderers(); oldOff = true; }
@@ -7716,6 +7735,7 @@ function hasAnySlotQueueBusy() {
     bind(); banner(); renderAll();
     coopBootC();
     openArtistFromLink();
+    openCardFromLink();
 
     // 2. Garante o carregamento dos fichários personalizados (via motor ou direto do Supabase)
     var bindersFetchedForUid = null;

@@ -1227,3 +1227,20 @@
 #dash .dsh-kpi-v { max-width:100%; font-size:clamp(15px, 13.5cqi, 24px) !important; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #dash .dsh-kpi-v .dsh-cur { font-size:.62em; font-weight:700; margin-right:3px; color:var(--n-text2); }
 #dash .dsh-kpi-l, #dash .dsh-kpi-s { max-width:100%; overflow-wrap:anywhere; }
+
+/* ── Busca do topo no estilo do site (18/12/2026) ── */
+#gsearch-dd { background:var(--surface); border:1px solid var(--border); padding:6px; }
+#gsearch-dd .gs-sec { background:var(--surface); color:var(--muted); letter-spacing:.06em; text-transform:uppercase; padding:10px 10px 6px; }
+#gsearch-dd .gs-item { gap:12px; padding:8px 10px; border:0; border-radius:12px; margin:0 0 2px; transition:background .12s; }
+#gsearch-dd .gs-item:hover, #gsearch-dd .gs-item:focus-visible { background:var(--surface2); outline:none; }
+#gsearch-dd .gs-item img:not(.gs-set-ico) { width:36px; height:50px; border-radius:5px; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+#gsearch-dd .gs-name { font-weight:700; color:var(--text); }
+#gsearch-dd .gs-set { display:flex; align-items:center; gap:6px; color:var(--muted); margin-top:2px; min-width:0; }
+#gsearch-dd .gs-set span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#gsearch-dd .gs-set .gs-set-ico { width:auto; height:15px; max-width:44px; object-fit:contain; border-radius:0; box-shadow:none; flex:none; }
+#gsearch-dd .gs-price { font-family:'DM Sans', system-ui, sans-serif; font-size:13px; font-weight:700; color:var(--teal); font-variant-numeric:tabular-nums; }
+#gsearch-dd .fm-gs-check { flex:none; margin-left:8px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; line-height:1.5; }
+#gsearch-dd .fm-gs-check.is-all { background:color-mix(in srgb, var(--teal) 16%, transparent); color:var(--teal); }
+#gsearch-dd .fm-gs-check.is-part { background:color-mix(in srgb, var(--gold) 18%, transparent); color:var(--gold); }
+#gsearch-dd .gs-empty { padding:18px 12px; }
+#gsearch-dd .gs-set .gs-set-sym { height:14px; max-width:20px; }

@@ -4703,15 +4703,15 @@ function initGlobalSearch(){
           return r;
         })();
     const cardsHtml=out.slice(0,sl.any?8:24).map(({set,c})=>`
-      <div class="gs-item" onclick="gsGo('${set.id}','${String(c.n)}')">
+      <a class="gs-item" href="${gsCardHref(set.id,c.n)}" data-gs-set="${esc(set.id)}" data-gs-n="${esc(String(c.n))}">
         <img loading="lazy" decoding="async" alt="${esc(c.name)} #${esc(c.n)}" src="${imgThumb(homeImg(set.id,c.n))}" onerror="this.style.visibility='hidden'">
         <div class="gs-txt"><div class="gs-name">${esc(c.name)}</div>
-        <div class="gs-set">${set.emoji} ${esc(set.label.split('—')[0].trim())} · #${esc(c.n)}</div></div>
+        <div class="gs-set">${gsSetIco(set.id)}<span>${esc(set.label.split('—')[0].trim())} · #${esc(c.n)}</span></div></div>
         <div class="gs-price">${c.price?_fmtBadge(c.price):''}</div>
-      </div>`).join('');
+      </a>`).join('');
     if(!out.length&&!sl.any&&!sl.loading){dd.innerHTML='<div class="gs-empty">Nada encontrado em cartas nem em sleeves</div>';dd.style.display='block';return;}
     // "Sleeves com <Pokémon>" vem primeiro: é o atalho para ver todas as sleeves daquele Pokémon
-    dd.innerHTML=(sl.pkHtml?'<div class="gs-sec">Pokémon nas sleeves</div>'+sl.pkHtml:'')+(out.length?'<div class="gs-sec">Cartas</div>'+cardsHtml:'')+sl.html;
+    dd.innerHTML=(out.length?'<div class="gs-sec">Cartas</div>'+cardsHtml:'')+sl.html;
     dd.style.display='block';
     if(sl.loading)gsLoadSleeves().then(()=>{if(inp.value.trim()===raw)run();});
   }
@@ -4732,6 +4732,14 @@ function gsLoadSleeves(){
   })();
   return GS_SLEEVES_P;
 }
+// 18/12/2026: ícone da coleção (mesma imagem do fichário) e link direto para o detalhe da carta
+function gsSetIco(id){
+  const k=String(id||'').toLowerCase(),ok=k==='cel30'||(typeof LMT_CODES!=='undefined'&&LMT_CODES[k]);
+  if(ok)return`<img class="gs-set-ico" src="site-imagens/colecoes/${esc(k)}.png" alt="" loading="lazy" decoding="async" onerror="this.remove()">`;
+  // coleções antigas: símbolo oficial da coleção (mesmo servidor das imagens dessas cartas)
+  return /^[a-z]+[0-9a-z]*$/.test(k)?`<img class="gs-set-ico gs-set-sym" src="https://images.pokemontcg.io/${esc(k)}/symbol.png" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:'';
+}
+function gsCardHref(setId,n){return 'fichario-novo.html?carta='+encodeURIComponent(String(n))+'#'+encodeURIComponent(setId);}
 function gsNorm(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
 function gsSleeveResults(raw){
   if(!GS_SLEEVES){gsLoadSleeves();return{any:false,loading:true,html:'<div class="gs-sec">Sleeves</div><div class="gs-empty">Carregando sleeves…</div>'};}
@@ -4745,7 +4753,7 @@ function gsSleeveResults(raw){
     .sort((a,b)=>(gsNorm(a.name).includes(q)?0:1)-(gsNorm(b.name).includes(q)?0:1)||(b.year||0)-(a.year||0)).slice(0,6);
   if(!pks.length&&!hits.length)return{any:false,loading:false,html:''};
   const pkHtml=pks.map(p=>`<a class="gs-item gs-pk" href="sleeves.html#p=${encodeURIComponent(p.name)}">
-      <span class="gs-pk-ico" aria-hidden="true">🎴</span>
+      <span class="gs-pk-ico" aria-hidden="true"></span>
       <div class="gs-txt"><div class="gs-name">Sleeves com ${esc(p.name)}</div><div class="gs-set">${p.n} sleeve${p.n===1?'':'s'} em que ${esc(p.name)} aparece</div></div>
       <span class="gs-pk-go" aria-hidden="true">›</span></a>`).join('');
   const slHtml=hits.map(s=>`<a class="gs-item" href="sleeves.html?sleeve=${encodeURIComponent(s.id)}">
@@ -4782,9 +4790,8 @@ function gsInjectChecks(dd){
   if(!dd||typeof getSlots!=='function'||typeof collected==='undefined'||typeof SET_CARDS_MAP==='undefined')return;
   dd.querySelectorAll('.gs-item').forEach(el=>{
     if(el.querySelector('.fm-gs-check'))return;
-    const m=(el.getAttribute('onclick')||'').match(/gsGo\('([^']+)','([^']+)'\)/);
-    if(!m)return;
-    const setId=m[1],n=m[2];
+    const setId=el.dataset.gsSet,n=el.dataset.gsN;
+    if(!setId||!n)return;
     const card=(SET_CARDS_MAP[setId]?.()||[]).find(c=>String(parseInt(c.n,10))===String(parseInt(n,10)));
     if(!card)return;
     const slots=getSlots(card,setId);
@@ -4794,9 +4801,9 @@ function gsInjectChecks(dd){
     const all=slots.every(has);
     const chk=document.createElement('div');
     chk.className='fm-gs-check';
-    chk.textContent=all?'✓':'½';
-    chk.title=all?'Você já tem essa carta':'Você tem parte das versões dessa carta';
-    chk.style.cssText=`flex-shrink:0;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:var(--bg);background:${all?'var(--teal)':'var(--gold)'};margin-left:6px`;
+    chk.classList.add(all?'is-all':'is-part');
+    chk.textContent=all?'Tenho':'Parte';
+    chk.title=all?'Você já tem todas as versões dessa carta':'Você tem parte das versões dessa carta';
     el.appendChild(chk);
   });
 }
