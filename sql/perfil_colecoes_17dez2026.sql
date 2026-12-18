@@ -39,6 +39,8 @@ begin
           'cor2', b.filter_config->>'cover_color_2',
           'tipo', coalesce(b.filter_config->>'type', 'manual'),
           'fav', coalesce((b.filter_config->>'favorites')::boolean, false),
+          'dex', case when coalesce(b.filter_config->>'custom_dex', b.filter_config->>'dex', '') ~ '^[0-9]{1,4}$'
+                      then coalesce(b.filter_config->>'custom_dex', b.filter_config->>'dex')::int end,
           'cartas', coalesce((select jsonb_agg(jsonb_build_object('set', e->>'set', 'n', e->>'n'))
                               from jsonb_array_elements(case when jsonb_typeof(b.card_ids) = 'array' then b.card_ids else '[]'::jsonb end) e
                               where e ? 'set' and e ? 'n'), '[]'::jsonb),
@@ -60,9 +62,9 @@ begin
   if p_sleeves then
     r := r || jsonb_build_object(
       'series', coalesce((
-        select jsonb_agg(jsonb_build_object('nome', s.series, 'total', s.total, 'tem', s.tem) order by (s.tem = s.total) desc, s.tem::numeric / greatest(s.total, 1) desc, s.series)
+        select jsonb_agg(jsonb_build_object('nome', s.series, 'total', s.total, 'tem', s.tem, 'cat', s.cat) order by (s.tem = s.total) desc, s.tem::numeric / greatest(s.total, 1) desc, s.series)
         from (
-          select sl.series, count(*) total,
+          select sl.series, count(*) total, mode() within group (order by sl.category) cat,
                  count(*) filter (where exists (select 1 from public.user_sleeves us where us.user_id = u and us.sleeve_id = sl.id and coalesce(us.qty, 1) > 0)) tem
           from public.sleeves sl where sl.status = 'approved' and sl.series is not null
           group by sl.series) s

@@ -70,16 +70,41 @@
   function prog(tot, col) { return { tot, col, pct: tot ? Math.floor(col / tot * 100) : null, done: !!tot && col >= tot }; }
   const byProg = (a, b) => (b.done - a.done) || ((b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct)) || String(a.nome).localeCompare(String(b.nome), 'pt-BR');
 
+  // ícones iguais aos das páginas: imagem da coleção, sprite do Pokémon do fichário, ícone da série
+  const ERAS = ['Mega Evolução', 'Escarlate e Violeta', 'Espada e Escudo', 'Sol e Lua', 'X e Y', 'Preto e Branco', 'HeartGold e SoulSilver', 'Platina', 'Diamante e Pérola', 'Ex', 'e-Card', 'Neo', 'Clássica'];
+  const plain = (s) => String(s || '').replace(/^[^\wÀ-ú(]+/, '').trim() || String(s || '').trim();
+  const sprImg = (d) => `<img class="pf-spr" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${d <= 151 ? 'assets/wild/' + d + '.webp' : 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/' + d + '.png'}">`;
+  function setIcoHtml(base) {
+    const ok = base === 'cel30' || (typeof LMT_CODES !== 'undefined' && LMT_CODES[base]);
+    return ok ? `<img class="pf-setimg" alt="" loading="lazy" decoding="async" src="site-imagens/colecoes/${E(base)}.png">` : ico('layers', 22);
+  }
+  function domDex(cartas) {
+    const cnt = {}; let pk = 0;
+    (cartas || []).forEach(x => { const c = cardIn(x.set, x.n); if (c && c.dex) { pk++; cnt[c.dex] = (cnt[c.dex] || 0) + 1; } });
+    let best = null, bc = 0; Object.keys(cnt).forEach(k => { if (cnt[k] > bc) { bc = cnt[k]; best = Number(k); } });
+    return pk > 0 && bc > pk / 2 ? best : null;
+  }
+  function cbIcoHtml(b) {
+    if (Number(b.dex) > 0) return sprImg(Number(b.dex));
+    if (b.fav) return ico('star', 22);
+    if (b.tipo === 'artist') return ico('palette', 22);
+    if (b.tipo === 'pokemon') return ico('pokeball', 22);
+    if (b.tipo === 'masterdex' || b.tipo === 'formasdex') return ico('pokedex', 22);
+    if (b.tipo === 'preset') return ico('crown', 22);
+    const d = domDex(b.cartas); return d ? sprImg(d) : ico('book', 22);
+  }
+  const seriesIco = (x) => ico(ERAS.indexOf(x.nome) >= 0 ? 'calendar' : x.cat === 'Torneio ou evento' ? 'trophy' : 'sparkles', 22);
+
   function listas(d) {
     const L = d.listas || {}, R = {};
     if (L.colecoes) R.colecoes = Object.keys(L.colecoes).map(id => {
       const inf = setInfo(id), has = new Set(L.colecoes[id] || []), cards = cardsOf(inf.base);
       let tot = 0, col = 0;
       cards.forEach(c => versOf(c, inf.base).forEach(v => { tot++; if (has.has(c.n + ':' + v)) col++; }));
-      return Object.assign({ kind: 'set', ref: id, nome: inf.label, emoji: inf.emoji, cor: inf.cor, marcadas: has.size }, prog(tot, col));
+      return Object.assign({ kind: 'set', ref: id, nome: plain(inf.label), ico: setIcoHtml(inf.base), marcadas: has.size }, prog(tot, col));
     }).sort(byProg);
     if (L.ficharios) R.ficharios = L.ficharios.map(b => {
-      const t = b.tipo || 'manual', base = { kind: 'cb', ref: b.id, nome: b.nome, emoji: b.emoji, cor: b.cor, cor2: b.cor2, fav: b.fav, tipo: t };
+      const t = b.tipo || 'manual', base = { kind: 'cb', ref: b.id, nome: plain(b.nome), ico: cbIcoHtml(Object.assign({}, b, { tipo: t })), cor: b.cor, cor2: b.cor2, fav: b.fav, tipo: t };
       if (t === 'masterdex' || t === 'formasdex') return Object.assign(base, { tag: 'Pokédex', marcadas: b.dex_tem }, prog((b.cartas || []).length, Math.min(b.dex_tem || 0, (b.cartas || []).length)));
       if (t === 'pokemon') return Object.assign(base, { tag: 'Pokémon', marcadas: (b.tem || []).length }, prog(0, 0));
       const has = new Set(b.tem || []), hasArr = b.tem || [];
@@ -91,9 +116,9 @@
       });
       return Object.assign(base, { marcadas: has.size }, prog(tot, col));
     }).sort((a, b) => (b.done - a.done) || (b.fav - a.fav) || byProg(a, b));
-    if (L.decks) R.decks = L.decks.map(x => ({ kind: 'deck', ref: x.id, nome: x.nome, formato: x.formato, total: x.total }));
-    if (L.series) R.series = L.series.map(x => Object.assign({ kind: 'series', ref: x.nome, nome: x.nome }, prog(x.total, x.tem))).sort(byProg);
-    if (L.ficharios_sleeves) R.fsleeves = L.ficharios_sleeves.map(x => Object.assign({ kind: 'sb', ref: x.id, nome: x.nome, cor: x.cor, cor2: x.cor2, fav: x.fav }, prog(x.total, x.tem))).sort((a, b) => (b.done - a.done) || (b.fav - a.fav) || byProg(a, b));
+    if (L.decks) R.decks = L.decks.map(x => ({ kind: 'deck', ref: x.id, nome: plain(x.nome), ico: ico('box', 22), formato: x.formato, total: x.total }));
+    if (L.series) R.series = L.series.map(x => Object.assign({ kind: 'series', ref: x.nome, nome: plain(x.nome), ico: seriesIco(x) }, prog(x.total, x.tem))).sort(byProg);
+    if (L.ficharios_sleeves) R.fsleeves = L.ficharios_sleeves.map(x => Object.assign({ kind: 'sb', ref: x.id, nome: plain(x.nome), ico: ico(x.fav ? 'star' : 'book', 22), cor: x.cor, cor2: x.cor2, fav: x.fav }, prog(x.total, x.tem))).sort((a, b) => (b.done - a.done) || (b.fav - a.fav) || byProg(a, b));
     return R;
   }
 
@@ -115,8 +140,6 @@
     if (R.fsleeves) doneTile('s-fsleeves', 'folder', R.fsleeves, ['completo', 'completos'], n => `de ${n0(n)} fichário${n === 1 ? '' : 's'} de sleeves`);
     if (d.cartas_unicas != null) t.push(`<div class="pf-tile"${own ? go('fich') : ''}><span class="pf-ti">${ico('layers')}</span><b>${n0(d.cartas_unicas)}</b><span>cartas diferentes</span><small>${n0(d.cartas_total)} no total</small></div>`);
     if (own && d.valor_colecao != null) t.push(`<div class="pf-tile"${go('dash')}><span class="pf-ti">${ico('coins')}</span><b>${Number(d.valor_colecao).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}</b><span>valor estimado</span><small>só você vê</small></div>`);
-    if (d.sleeves_unicos != null) t.push(`<div class="pf-tile"${own ? go('sleeves') : ''}><span class="pf-ti">${ico('folder')}</span><b>${n0(d.sleeves_unicos)}</b><span>sleeves diferentes</span><small>${n0(d.sleeves_total)} no total</small></div>`);
-    if (d.pkm_especies != null) t.push(`<div class="pf-tile"${own ? go('wild') : ''}><span class="pf-ti">${ico('pokeball')}</span><b>${n0(d.pkm_especies)}</b><span>espécies capturadas</span><small>${n0(d.pkm_capturas)} capturas no total</small></div>`);
     if (d.vitorias != null) {
       const tot = (d.vitorias || 0) + (d.derrotas || 0);
       t.push(`<div class="pf-tile"${own ? go('wild') : ''}><span class="pf-ti">${ico('bolt')}</span><b>${n0(d.vitorias)}<em> V</em> · ${n0(d.derrotas)}<em> D</em></b><span>batalhas</span><small>${tot ? Math.round(d.vitorias / tot * 100) + '% de vitórias' : 'nenhuma batalha ainda'}</small></div>`);
@@ -131,15 +154,18 @@
   const SHOW_MAX = 12;
   const openAll = {};
   function itemHtml(x) {
-    const stripe = x.cor ? ` style="--pf-c1:${/^#[0-9a-f]{6}$/i.test(x.cor) ? x.cor : 'transparent'};--pf-c2:${/^#[0-9a-f]{6}$/i.test(x.cor2 || '') ? x.cor2 : (/^#[0-9a-f]{6}$/i.test(x.cor) ? x.cor : 'transparent')}"` : '';
-    let sub, bar = '';
+    const hex = (c) => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '';
+    const c1 = hex(x.cor), c2 = hex(x.cor2) || c1;
+    const style = c1 || c2 ? ` style="${c1 ? '--pf-c1:' + c1 + ';' : ''}${c2 ? '--pf-c2:' + c2 : ''}"` : '';
+    let sub, bar = '', pc = '';
     if (x.kind === 'deck') sub = `${n0(x.total)} carta${x.total == 1 ? '' : 's'} · ${x.formato === 'expanded' ? 'Expanded' : 'Standard'}`;
-    else if (x.tot) { sub = `${n0(x.col)}/${n0(x.tot)} · ${x.pct}%`; bar = `<div class="pf-bar"><i style="width:${Math.min(100, x.pct)}%"></i></div>`; }
+    else if (x.tot) { sub = `${n0(x.col)}/${n0(x.tot)}`; pc = `<span class="pf-pc${x.pct ? '' : ' z'}">${x.pct}%</span>`; bar = `<div class="pf-bar"><i style="width:${Math.min(100, x.pct)}%"></i></div>`; }
     else sub = `${n0(x.marcadas || 0)} marcada${x.marcadas == 1 ? '' : 's'}`;
-    const badge = x.done ? `<span class="pf-done">${ico('check', 12)} ${x.kind === 'cb' || x.kind === 'sb' ? 'Completo' : 'Completa'}</span>` : (x.fav ? `<span class="pf-tag pf-tag-fav" title="Favoritos">${ico('star', 12)}</span>` : (x.tag ? `<span class="pf-tag">${E(x.tag)}</span>` : ''));
-    const inner = `<span class="pf-it-top">${x.emoji ? `<span class="pf-it-e">${E(x.emoji)}</span>` : ''}<b>${E(x.nome)}</b>${badge}</span>${bar}<small>${sub}</small>`;
-    if (x.noOpen) return `<div class="pf-it pf-it-off${x.done ? ' is-done' : ''}${x.cor ? ' has-c' : ''}" title="Esse tipo de fichário só pode ser visto pelo dono"${stripe}>${inner}</div>`;
-    return `<button type="button" class="pf-it${x.done ? ' is-done' : ''}${x.cor ? ' has-c' : ''}" data-open="${x.kind}" data-ref="${E(x.ref)}"${stripe}>${inner}</button>`;
+    const badge = x.done ? `<span class="pf-done">${ico('check', 12)} ${x.kind === 'cb' || x.kind === 'sb' ? 'Completo' : 'Completa'}</span>` : '';
+    const cls = `pf-it${x.done ? ' is-done' : ''}${c1 || c2 ? ' has-c' : ''}`;
+    const inner = `<span class="pf-it-ico">${x.ico || ''}</span><span class="pf-it-tx"><b>${E(x.nome)}</b><small>${sub}</small>${badge}</span>${pc}${bar}`;
+    if (x.noOpen) return `<div class="${cls} pf-it-off" title="Esse tipo de fichário só pode ser visto pelo dono"${style}>${inner}</div>`;
+    return `<button type="button" class="${cls}" data-open="${x.kind}" data-ref="${E(x.ref)}"${style}>${inner}</button>`;
   }
   function sectionHtml(id, ic, title, list, emptyMsg) {
     if (!list) return '';
@@ -159,7 +185,7 @@
 
   function conquistasHtml(d) {
     if (!Array.isArray(d.conq_recentes)) return '';
-    const it = d.conq_recentes.map(a => `<li><span class="pf-ach-i">${E(a.i || '🏅')}</span><div><b>${E(a.t)}</b><small>${E(a.d || '')}</small></div><time>${a.em ? new Date(a.em).toLocaleDateString('pt-BR') : ''}</time></li>`).join('');
+    const it = d.conq_recentes.map(a => `<li><span class="pf-ach-i">${ico('trophy', 18)}</span><div><b>${E(a.t)}</b><small>${E(a.d || '')}</small></div><time>${a.em ? new Date(a.em).toLocaleDateString('pt-BR') : ''}</time></li>`).join('');
     return `<section class="pf-card"><h3>${ico('trophy', 16)} Conquistas recentes</h3>${it ? `<ul class="pf-ach">${it}</ul>` : '<p class="pf-empty">Nenhuma conquista ainda.</p>'}</section>`;
   }
 
