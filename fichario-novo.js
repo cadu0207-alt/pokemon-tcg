@@ -1,4 +1,4 @@
-/* Fichário (beta) — interface nova do MyDeck.
+/* Fichário — interface do MyDeck.
 - Usa o MESMO motor do site (app.js): login, leitura da coleção, toggleSlot(), saveSlot() e catálogos.
 - Nenhuma marcação, qualidade, lote ou progresso é salvo no localStorage: tudo vai para o banco (Supabase).
 - Modo demonstração (?demo): coleção fictícia só na tela, não grava nada. */
