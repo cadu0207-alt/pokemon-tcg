@@ -40,6 +40,8 @@ function hcTruncate(s, max) {
   return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut) + '…';
 }
 
+function hcNewsDrawerOpen() { try { return localStorage.getItem('admin_drawer_materias') === '1'; } catch (e) { return false; } }
+
 function renderHomeContentAdmin() {
   const holder = document.getElementById('home-content-admin-wrap');
   if (!holder) return;
@@ -71,7 +73,6 @@ function renderHomeContentAdmin() {
         '<div id="hc-news-img-status" class="hc-img-status"></div>' +
         '<div id="hc-news-img-preview" class="hc-img-preview"></div>' +
       '</div>' +
-      '<div id="hc-news-list" class="hc-list"></div>' +
     '</div>' +
 
     '<div class="hc-block">' +
@@ -113,6 +114,14 @@ function renderHomeContentAdmin() {
         '<button class="btn-mini" onclick="hcPublishArticle()">📨 Publicar artigo</button>' +
       '</div>' +
       '<div id="hc-article-list" class="hc-list"></div>' +
+    '</div>' +
+
+    // 18/12/2026: matérias publicadas no fim, numa gaveta recolhível (abrir/fechar fica salvo)
+    '<div class="adm-blk hc-news-drawer' + (hcNewsDrawerOpen() ? ' is-open' : '') + '" data-drawer="materias">' +
+      '<button type="button" class="adm-blk-h" aria-expanded="' + hcNewsDrawerOpen() + '" onclick="toggleAdminDrawer(\'materias\')">' +
+        '<span class="adm-ch" aria-hidden="true"></span><span class="adm-t">Matérias publicadas</span><span class="adm-n" id="hc-news-count"></span>' +
+      '</button>' +
+      '<div class="adm-blk-b"><div id="hc-news-list" class="hc-list"></div></div>' +
     '</div>';
 
   hcNewsInitImageDrop();
@@ -340,6 +349,8 @@ async function hcLoadNewsList() {
 
   if (error) { holder.innerHTML = '<div class="admin-stats-loading">Erro: ' + hcEsc(error.message) + '</div>'; return; }
   const rows = data || [];
+  const cnt = document.getElementById('hc-news-count');
+  if (cnt) cnt.innerHTML = '<b>' + rows.length + '</b>' + (rows.length === 30 ? ' mais recentes' : (rows.length === 1 ? ' matéria' : ' matérias'));
   if (!rows.length) { holder.innerHTML = '<div class="admin-stats-loading">Nenhuma notícia publicada.</div>'; return; }
 
   let views = {};
