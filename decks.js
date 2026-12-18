@@ -141,6 +141,11 @@
 
   // ── estado ──
   function blank() { return { id: null, name: 'Novo deck', format: 'standard', cards: [] }; }
+  // 17/12/2026: ?pv=<perfil público>&d=<deck> abre o deck de outra pessoa só para ver; ?d=<deck> abre um deck seu salvo
+  var QS = (function () { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var VIEW = /^[A-Za-z0-9_-]{20,40}$/.test(QS.get('pv') || '') && UUID_RE.test(QS.get('d') || '') ? { tok: QS.get('pv'), id: QS.get('d'), dono: '' } : null;
+  var OPEN_ID = !VIEW && UUID_RE.test(QS.get('d') || '') ? QS.get('d') : null;
   var deck = blank(), saved = [], dirty = false, limit = PAGE, filters = { q: '', kind: '', type: '', set: '', legal: true }, saving = false;
   function cleanDeck(d) {
     var cards = Array.isArray(d && d.cards) ? d.cards : [];
@@ -149,10 +154,11 @@
       cards: cards.filter(function (x) { return Array.isArray(x) && BY_ID[x[0]] && x[1] > 0; }).map(function (x) { return [x[0], Math.min(60, Math.floor(x[1]))]; })
     };
   }
-  function keepDraft() { try { localStorage.setItem(DRAFT, JSON.stringify({ deck: deck, dirty: dirty })); } catch (e) { } }
+  function keepDraft() { if (VIEW) return; try { localStorage.setItem(DRAFT, JSON.stringify({ deck: deck, dirty: dirty })); } catch (e) { } }
   function loadDraft() { try { var d = JSON.parse(localStorage.getItem(DRAFT)); if (d && d.deck) { deck = cleanDeck(d.deck); dirty = !!d.dirty; } } catch (e) { } }
-  function changed() { dirty = true; keepDraft(); renderDeck(); renderResults(); }
+  function changed() { if (VIEW) { renderDeck(); return; } dirty = true; keepDraft(); renderDeck(); renderResults(); }
   function add(id, delta) {
+    if (VIEW) return;
     var c = BY_ID[id]; if (!c) return;
     if (delta > 0) { var w = whyNot(c); if (w) { toast(w); return; } }
     var i = deck.cards.findIndex(function (x) { return x[0] === id; });
@@ -171,7 +177,7 @@
       '<button type="button" class="dk-img" data-' + (inDeck ? 'zoom' : 'add') + '="' + esc(c.id) + '" aria-label="' + esc((inDeck ? 'Ampliar ' : 'Adicionar ') + nameOf(c) + ' ' + c.set.code + ' ' + c.n) + '">' + imgTag(c) + '</button>' +
       (q ? '<span class="dk-qty">' + q + '</span>' : '') + (miss ? '<span class="dk-miss">faltam ' + miss + '</span>' : '') +
       '<div class="dk-info"><span>' + esc(c.set.code + ' ' + c.n) + '</span><span>' + price + '</span></div>' +
-      (inDeck ? '<div class="dk-step"><button type="button" data-dec="' + esc(c.id) + '" aria-label="Tirar uma">−</button><button type="button" data-add="' + esc(c.id) + '" aria-label="Colocar mais uma">+</button></div>'
+      (VIEW ? '' : inDeck ? '<div class="dk-step"><button type="button" data-dec="' + esc(c.id) + '" aria-label="Tirar uma">−</button><button type="button" data-add="' + esc(c.id) + '" aria-label="Colocar mais uma">+</button></div>'
         : '<div class="dk-step"><button type="button" data-zoom="' + esc(c.id) + '">Ver</button>' + (q ? '<button type="button" data-dec="' + esc(c.id) + '" aria-label="Tirar uma">−</button>' : '') + '</div>') +
       '</div>';
   }
@@ -198,7 +204,14 @@
   function renderDeck() {
     var t = total(), n = needs(), probs = problems(), logged = loggedIn();
     var nameInput = $('#dk-name'), typing = nameInput && document.activeElement === nameInput;
-    if (!typing) {
+    if (!typing && VIEW) {
+      $('#dk-hero').innerHTML = '<div class="dk-view-tag">Deck de ' + esc(VIEW.dono || 'outro treinador') + ' · só para ver</div><h1 class="dk-name dk-name-ro">' + esc(deck.name) + '</h1>' +
+        '<div class="dk-stats"><span class="dk-total' + (t === 60 ? ' is-ok' : t > 60 ? ' is-over' : '') + '">' + t + '/60</span><span class="fn-chip is-on">' + (deck.format === 'standard' ? 'Standard' : 'Expanded') + '</span>' +
+        '<span class="dk-comp">Pokémon ' + sum(function (c) { return c.group === 'P'; }) + ' · Treinador ' + sum(function (c) { return c.group === 'T'; }) + ' · Energia ' + sum(function (c) { return c.group === 'E'; }) + '</span></div>' +
+        (t ? '<div class="dk-money">Preço estimado: <b>' + money(n.price) + '</b>' + (n.noPrice ? ' (sem preço: ' + n.noPrice + ' carta(s))' : '') +
+          (logged ? ' · ' + (n.miss ? 'Faltam <b>' + n.miss + '</b> carta(s) na <b>sua</b> coleção para montar este deck (' + money(n.missPrice) + ')' : 'Você tem todas as cartas deste deck') : '') + '</div>' : '') +
+        '<div class="dk-row"><button type="button" class="fn-chip" data-act="copyview">Copiar para os meus decks</button></div>';
+    } else if (!typing) {
       $('#dk-hero').innerHTML = '<input class="dk-name" id="dk-name" maxlength="60" aria-label="Nome do deck" value="' + esc(deck.name) + '">' +
         '<div class="dk-stats"><span class="dk-total' + (t === 60 ? ' is-ok' : t > 60 ? ' is-over' : '') + '">' + t + '/60</span>' +
         '<div class="fn-seg" role="group" aria-label="Formato"><button type="button" data-fmt="standard" class="' + (deck.format === 'standard' ? 'is-on' : '') + '">Standard</button><button type="button" data-fmt="expanded" class="' + (deck.format === 'expanded' ? 'is-on' : '') + '">Expanded</button></div>' +
@@ -214,7 +227,7 @@
       list.sort(function (a, b) { return a.c.kind.localeCompare(b.c.kind) || a.c.en.localeCompare(b.c.en); });
       return '<div class="dk-group"><h3>' + g[1] + ' (' + list.reduce(function (s, x) { return s + x.q; }, 0) + ')</h3><div class="dk-grid">' +
         list.map(function (x) { var m = Math.min(x.q, missLeft[x.c.key] || 0); if (m) missLeft[x.c.key] -= m; return cardTile(x.c, true, m); }).join('') + '</div></div>';
-    }).join('') || '<div class="dk-empty">Seu deck está vazio. Adicione cartas pela busca ou importe uma lista.</div>';
+    }).join('') || (VIEW ? '<div class="dk-empty">Este deck está vazio.</div>' : '<div class="dk-empty">Seu deck está vazio. Adicione cartas pela busca ou importe uma lista.</div>');
     $('#dk-tabn').textContent = '(' + t + ')';
   }
   function renderSaved() {
@@ -368,6 +381,12 @@
 
   // ── eventos ──
   function act(a, el) {
+    if (a === 'copyview' && VIEW) {
+      var copy = { id: null, name: (deck.name + ' (cópia)').slice(0, 60), format: deck.format, cards: deck.cards.map(function (x) { return [x[0], x[1]]; }) };
+      try { localStorage.setItem(DRAFT, JSON.stringify({ deck: copy, dirty: true })); } catch (e) { }
+      location.href = 'decks.html'; return;
+    }
+    if (VIEW && /^(save|new|clear|import|doimport)$/.test(a)) return;
     if (a === 'save') save();
     else if (a === 'new') replaceDeck(blank());
     else if (a === 'clear') { if (deck.cards.length && confirm('Tirar todas as cartas deste deck?')) { deck.cards = []; changed(); } }
@@ -434,10 +453,28 @@
     window.addEventListener('afterprint', function () { $('#dk-print').innerHTML = ''; });
   }
 
+  async function loadView() {
+    for (var i = 0; i < 60 && (typeof sbClient === 'undefined' || !sbClient); i++) await new Promise(function (r) { setTimeout(r, 150); });
+    var r = await sbClient.rpc('profile_public_deck', { p_token: VIEW.tok, p_deck: VIEW.id });
+    if (r.error || !r.data) { $('#dk-hero').innerHTML = '<h1 class="dk-name dk-name-ro">Deck não encontrado</h1><p class="dk-comp">O perfil pode ter deixado de ser público ou o deck foi apagado.</p>'; $('#dk-deck').innerHTML = ''; return; }
+    VIEW.dono = r.data.dono || '';
+    deck = cleanDeck({ id: null, name: r.data.nome, format: r.data.formato, cards: r.data.cartas });
+    document.title = deck.name + ' — Decks — MyDeck';
+    renderDeck();
+  }
+  function openWanted() {
+    if (!OPEN_ID) return;
+    var s = saved.filter(function (x) { return String(x.id) === OPEN_ID; })[0];
+    OPEN_ID = null;
+    try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) { }
+    if (s && String(deck.id) !== String(s.id)) replaceDeck(cleanDeck(s));
+  }
   function boot() {
-    buildCatalog(); linkSite(); loadDraft(); bind();
+    buildCatalog(); linkSite(); if (!VIEW) loadDraft(); bind();
+    if (VIEW) { document.body.classList.add('dk-view'); $('#dk-cols').dataset.tab = 'deck'; var bk = $('.fn-back'); if (bk) { bk.href = './#perfil/' + VIEW.tok; bk.title = 'Voltar ao perfil'; } }
     $('#dk-set').innerHTML = '<option value="">Todas</option>' + SETS.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.code + ' — ' + s.name) + '</option>'; }).join('');
     renderAll();
+    if (VIEW) loadView();
     // coleções antigas do MyDeck chegam depois
     document.addEventListener('lazy-sets-loaded', function () { linkSite(); renderAll(); }, { once: true });
     if (typeof loadLazySets === 'function') loadLazySets();
@@ -448,7 +485,7 @@
       if (now === sig) return;
       var newUser = sig.split('#')[0] !== u; sig = now;
       $('#dk-user').textContent = u ? ((currentUser.email || '').split('@')[0]) : '';
-      renderDeck(); if (newUser) loadSaved();
+      renderDeck(); if (newUser && !VIEW) loadSaved().then(openWanted);
     }
     sync(); setInterval(sync, 1000);
   }

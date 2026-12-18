@@ -71,3 +71,12 @@
   #dk-print div{width:63mm;height:88mm;break-inside:avoid;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center;border:.1mm solid #999;color:#000;font-weight:700}
   #dk-print img{width:100%;height:100%;object-fit:fill}
 }
+
+/* 17/12/2026 — deck de outra pessoa (aberto pelo perfil público): só para ver */
+body.dk-view .fn-side, body.dk-view .dk-mine, body.dk-view .dk-tabs, body.dk-view .dk-search,
+body.dk-view .dk-tools [data-act="save"], body.dk-view .dk-tools [data-act="import"], body.dk-view .dk-tools [data-act="clear"] { display: none !important; }
+body.dk-view .dk-cols, body.dk-view .dk-cols[data-tab] { grid-template-columns: minmax(0, 1fr) !important; }
+body.dk-view .dk-cols .dk-deck { display: block !important; }
+body.dk-view .fn-layout { grid-template-columns: minmax(0, 1fr) !important; }
+.dk-view-tag { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.dk-name-ro { font-family: var(--head, Georgia, serif); font-size: 26px; margin: 0 0 8px; line-height: 1.2; word-break: break-word; }

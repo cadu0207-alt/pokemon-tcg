@@ -12,9 +12,9 @@
   const SHOW_OPTS = [
     ['nivel', 'Nível, XP e posição no ranking'],
     ['conquistas', 'Conquistas'],
-    ['colecao', 'Coleção de cartas e fichários'],
-    ['sleeves', 'Sleeves'],
-    ['decks', 'Quantidade de decks'],
+    ['colecao', 'Coleções e fichários de cartas (dá para abrir e ver as cartas)'],
+    ['sleeves', 'Sleeves: séries e fichários (dá para abrir e ver)'],
+    ['decks', 'Decks (dá para abrir e ver as cartas)'],
     ['minigame', 'Pokémon capturados e batalhas'],
     ['membro', 'Data em que entrou no MyDeck'],
     ['estado', 'Estado (UF)'],
@@ -48,24 +48,113 @@
     return `<span class="${cls} pf-ini">${E(ch)}</span>`;
   }
 
-  // ── tiles do resumo ──
-  function tiles(d, own) {
+  // ── progresso das coleções (mesmos dados de cartas e a mesma regra de vagas do Dashboard) ──
+  const cardIdx = {};
+  function cardsOf(sid) {
+    try { return (typeof SET_CARDS_MAP !== 'undefined' && SET_CARDS_MAP[sid]) ? (SET_CARDS_MAP[sid]() || []) : []; } catch (e) { return []; }
+  }
+  function cardIn(sid, n) {
+    let m = cardIdx[sid];
+    if (!m || m._len !== cardsOf(sid).length) { m = {}; const cs = cardsOf(sid); cs.forEach(c => { m[String(c.n)] = c; }); m._len = cs.length; cardIdx[sid] = m; }
+    return m[String(n)] || null;
+  }
+  function versOf(c, sid) { try { return (getSlots(c, sid) || []).map(x => x.ver); } catch (e) { return []; } }
+  function setInfo(id) {
+    const lang = (id.match(/-([a-z]{2})$/) || [])[1] || '';
+    const base = lang ? id.slice(0, -3) : id;
+    const cat = (typeof SET_CATALOG !== 'undefined' && SET_CATALOG.find(x => x.id === base)) || (window.LEGACY_SETS || []).find(x => x.id === base) || null;
+    const meta = (typeof SET_META !== 'undefined' && SET_META[base]) || null;
+    const label = (cat && cat.label) || (meta && String(meta.label).replace(/^\S+\s/, '')) || base.toUpperCase();
+    return { base, lang, label: label + (lang ? ' · ' + lang.toUpperCase() : ''), emoji: (cat && cat.emoji) || '', cor: (cat && cat.color) || (meta && meta.color) || '' };
+  }
+  function prog(tot, col) { return { tot, col, pct: tot ? Math.floor(col / tot * 100) : null, done: !!tot && col >= tot }; }
+  const byProg = (a, b) => (b.done - a.done) || ((b.pct == null ? -1 : b.pct) - (a.pct == null ? -1 : a.pct)) || String(a.nome).localeCompare(String(b.nome), 'pt-BR');
+
+  function listas(d) {
+    const L = d.listas || {}, R = {};
+    if (L.colecoes) R.colecoes = Object.keys(L.colecoes).map(id => {
+      const inf = setInfo(id), has = new Set(L.colecoes[id] || []), cards = cardsOf(inf.base);
+      let tot = 0, col = 0;
+      cards.forEach(c => versOf(c, inf.base).forEach(v => { tot++; if (has.has(c.n + ':' + v)) col++; }));
+      return Object.assign({ kind: 'set', ref: id, nome: inf.label, emoji: inf.emoji, cor: inf.cor, marcadas: has.size }, prog(tot, col));
+    }).sort(byProg);
+    if (L.ficharios) R.ficharios = L.ficharios.map(b => {
+      const t = b.tipo || 'manual', base = { kind: 'cb', ref: b.id, nome: b.nome, emoji: b.emoji, cor: b.cor, cor2: b.cor2, fav: b.fav, tipo: t };
+      if (t === 'masterdex' || t === 'formasdex') return Object.assign(base, { tag: 'Pokédex', marcadas: b.dex_tem }, prog((b.cartas || []).length, Math.min(b.dex_tem || 0, (b.cartas || []).length)));
+      if (t === 'pokemon') return Object.assign(base, { tag: 'Pokémon', marcadas: (b.tem || []).length }, prog(0, 0));
+      const has = new Set(b.tem || []), hasArr = b.tem || [];
+      let tot = 0, col = 0;
+      (b.cartas || []).forEach(x => {
+        const c = cardIn(x.set, x.n), vs = c ? versOf(c, x.set) : [];
+        if (vs.length) vs.forEach(v => { tot++; if (has.has(x.set + ':' + x.n + ':' + v)) col++; });
+        else { tot++; const pre = x.set + ':' + x.n + ':'; if (hasArr.some(k => k.indexOf(pre) === 0)) col++; }
+      });
+      return Object.assign(base, { marcadas: has.size }, prog(tot, col));
+    }).sort((a, b) => (b.done - a.done) || (b.fav - a.fav) || byProg(a, b));
+    if (L.decks) R.decks = L.decks.map(x => ({ kind: 'deck', ref: x.id, nome: x.nome, formato: x.formato, total: x.total }));
+    if (L.series) R.series = L.series.map(x => Object.assign({ kind: 'series', ref: x.nome, nome: x.nome }, prog(x.total, x.tem))).sort(byProg);
+    if (L.ficharios_sleeves) R.fsleeves = L.ficharios_sleeves.map(x => Object.assign({ kind: 'sb', ref: x.id, nome: x.nome, cor: x.cor, cor2: x.cor2, fav: x.fav }, prog(x.total, x.tem))).sort((a, b) => (b.done - a.done) || (b.fav - a.fav) || byProg(a, b));
+    return R;
+  }
+
+  // ── quadros do resumo (ordem pedida: coleções, fichários, decks, séries, sleeves personalizados, cartas, valor, demais) ──
+  function tiles(d, own, R) {
     const t = [];
-    const go = (js) => own ? ` role="button" tabindex="0" data-go="${js}"` : '';
-    if (d.cartas_unicas != null) t.push(`<div class="pf-tile"${go('fich')}><span class="pf-ti">${ico('layers')}</span><b>${n0(d.cartas_unicas)}</b><span>cartas diferentes</span><small>${n0(d.cartas_total)} no total · ${n0(d.colecoes)} coleç${d.colecoes == 1 ? 'ão' : 'ões'}</small></div>`);
+    const go = (k) => ` role="button" tabindex="0" data-go="${k}"`;
+    const doneTile = (k, ic, list, lblDone, lblTot) => {
+      const done = list.filter(x => x.done).length;
+      t.push(`<div class="pf-tile pf-tile-done"${go(k)}><span class="pf-ti">${ico(ic)}</span><b>${n0(done)}<em> ${done === 1 ? lblDone[0] : lblDone[1]}</em></b><span>${lblTot(list.length)}</span>${list.length ? `<div class="pf-mini"><i style="width:${list.length ? Math.round(done / list.length * 100) : 0}%"></i></div>` : ''}</div>`);
+    };
+    if (R.colecoes) doneTile('s-colecoes', 'layers', R.colecoes, ['completa', 'completas'], n => `de ${n0(n)} coleç${n === 1 ? 'ão' : 'ões'}`);
+    if (R.ficharios) doneTile('s-ficharios', 'book', R.ficharios, ['completo', 'completos'], n => `de ${n0(n)} fichário${n === 1 ? '' : 's'} personalizado${n === 1 ? '' : 's'}`);
+    if (R.decks) {
+      const std = R.decks.filter(x => x.formato !== 'expanded').length;
+      t.push(`<div class="pf-tile"${go('s-decks')}><span class="pf-ti">${ico('box')}</span><b>${n0(R.decks.length)}</b><span>deck${R.decks.length === 1 ? '' : 's'}</span><small>${R.decks.length ? `${n0(std)} Standard · ${n0(R.decks.length - std)} Expanded` : 'nenhum deck ainda'}</small></div>`);
+    }
+    if (R.series) doneTile('s-series', 'folder', R.series, ['completa', 'completas'], n => `de ${n0(n)} série${n === 1 ? '' : 's'} de sleeves`);
+    if (R.fsleeves) doneTile('s-fsleeves', 'folder', R.fsleeves, ['completo', 'completos'], n => `de ${n0(n)} fichário${n === 1 ? '' : 's'} de sleeves`);
+    if (d.cartas_unicas != null) t.push(`<div class="pf-tile"${own ? go('fich') : ''}><span class="pf-ti">${ico('layers')}</span><b>${n0(d.cartas_unicas)}</b><span>cartas diferentes</span><small>${n0(d.cartas_total)} no total</small></div>`);
     if (own && d.valor_colecao != null) t.push(`<div class="pf-tile"${go('dash')}><span class="pf-ti">${ico('coins')}</span><b>${Number(d.valor_colecao).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}</b><span>valor estimado</span><small>só você vê</small></div>`);
-    if (d.ficharios != null) t.push(`<div class="pf-tile"${go('fich')}><span class="pf-ti">${ico('book')}</span><b>${n0(d.ficharios)}</b><span>fichários personalizados</span></div>`);
-    if (d.decks != null) t.push(`<div class="pf-tile"${go('decks')}><span class="pf-ti">${ico('box')}</span><b>${n0(d.decks)}</b><span>decks</span></div>`);
-    if (d.sleeves_unicos != null) t.push(`<div class="pf-tile"${go('sleeves')}><span class="pf-ti">${ico('folder')}</span><b>${n0(d.sleeves_unicos)}</b><span>sleeves diferentes</span><small>${n0(d.sleeves_total)} no total · ${n0(d.ficharios_sleeves)} fichário${d.ficharios_sleeves == 1 ? '' : 's'}</small></div>`);
-    if (d.pkm_especies != null) t.push(`<div class="pf-tile"${go('wild')}><span class="pf-ti">${ico('pokeball')}</span><b>${n0(d.pkm_especies)}</b><span>espécies capturadas</span><small>${n0(d.pkm_capturas)} capturas no total</small></div>`);
+    if (d.sleeves_unicos != null) t.push(`<div class="pf-tile"${own ? go('sleeves') : ''}><span class="pf-ti">${ico('folder')}</span><b>${n0(d.sleeves_unicos)}</b><span>sleeves diferentes</span><small>${n0(d.sleeves_total)} no total</small></div>`);
+    if (d.pkm_especies != null) t.push(`<div class="pf-tile"${own ? go('wild') : ''}><span class="pf-ti">${ico('pokeball')}</span><b>${n0(d.pkm_especies)}</b><span>espécies capturadas</span><small>${n0(d.pkm_capturas)} capturas no total</small></div>`);
     if (d.vitorias != null) {
       const tot = (d.vitorias || 0) + (d.derrotas || 0);
-      t.push(`<div class="pf-tile"${go('wild')}><span class="pf-ti">${ico('bolt')}</span><b>${n0(d.vitorias)}<em> V</em> · ${n0(d.derrotas)}<em> D</em></b><span>batalhas</span><small>${tot ? Math.round(d.vitorias / tot * 100) + '% de vitórias' : 'nenhuma batalha ainda'}</small></div>`);
+      t.push(`<div class="pf-tile"${own ? go('wild') : ''}><span class="pf-ti">${ico('bolt')}</span><b>${n0(d.vitorias)}<em> V</em> · ${n0(d.derrotas)}<em> D</em></b><span>batalhas</span><small>${tot ? Math.round(d.vitorias / tot * 100) + '% de vitórias' : 'nenhuma batalha ainda'}</small></div>`);
     }
-    if (d.ilhas_pontos != null) t.push(`<div class="pf-tile"${go('ilhas')}><span class="pf-ti">${ico('map')}</span><b>${n0(d.ilhas_pontos)}</b><span>pontos nas Ilhas</span></div>`);
-    if (d.conq_feitas != null) t.push(`<div class="pf-tile"${go('dash')}><span class="pf-ti">${ico('trophy')}</span><b>${n0(d.conq_feitas)}<em>/${n0(d.conq_total)}</em></b><span>conquistas</span><small>${n0(d.sets_completos)} set${d.sets_completos == 1 ? '' : 's'} completo${d.sets_completos == 1 ? '' : 's'}</small></div>`);
+    if (d.ilhas_pontos != null) t.push(`<div class="pf-tile"${own ? go('ilhas') : ''}><span class="pf-ti">${ico('map')}</span><b>${n0(d.ilhas_pontos)}</b><span>pontos nas Ilhas</span></div>`);
+    if (d.conq_feitas != null) t.push(`<div class="pf-tile"${own ? go('dash') : ''}><span class="pf-ti">${ico('trophy')}</span><b>${n0(d.conq_feitas)}<em>/${n0(d.conq_total)}</em></b><span>conquistas</span></div>`);
     if (own && d.dias_ativos != null) t.push(`<div class="pf-tile"><span class="pf-ti">${ico('calendar')}</span><b>${n0(d.dias_ativos)}</b><span>dias ativos</span><small>${n0(d.comentarios)} comentário${d.comentarios == 1 ? '' : 's'} no feed</small></div>`);
     return t.join('');
+  }
+
+  // ── seções com cada coleção, fichário, deck e série (clicáveis) ──
+  const SHOW_MAX = 12;
+  const openAll = {};
+  function itemHtml(x) {
+    const stripe = x.cor ? ` style="--pf-c1:${/^#[0-9a-f]{6}$/i.test(x.cor) ? x.cor : 'transparent'};--pf-c2:${/^#[0-9a-f]{6}$/i.test(x.cor2 || '') ? x.cor2 : (/^#[0-9a-f]{6}$/i.test(x.cor) ? x.cor : 'transparent')}"` : '';
+    let sub, bar = '';
+    if (x.kind === 'deck') sub = `${n0(x.total)} carta${x.total == 1 ? '' : 's'} · ${x.formato === 'expanded' ? 'Expanded' : 'Standard'}`;
+    else if (x.tot) { sub = `${n0(x.col)}/${n0(x.tot)} · ${x.pct}%`; bar = `<div class="pf-bar"><i style="width:${Math.min(100, x.pct)}%"></i></div>`; }
+    else sub = `${n0(x.marcadas || 0)} marcada${x.marcadas == 1 ? '' : 's'}`;
+    const badge = x.done ? `<span class="pf-done">${ico('check', 12)} ${x.kind === 'cb' || x.kind === 'sb' ? 'Completo' : 'Completa'}</span>` : (x.fav ? `<span class="pf-tag pf-tag-fav" title="Favoritos">${ico('star', 12)}</span>` : (x.tag ? `<span class="pf-tag">${E(x.tag)}</span>` : ''));
+    const inner = `<span class="pf-it-top">${x.emoji ? `<span class="pf-it-e">${E(x.emoji)}</span>` : ''}<b>${E(x.nome)}</b>${badge}</span>${bar}<small>${sub}</small>`;
+    if (x.noOpen) return `<div class="pf-it pf-it-off${x.done ? ' is-done' : ''}${x.cor ? ' has-c' : ''}" title="Esse tipo de fichário só pode ser visto pelo dono"${stripe}>${inner}</div>`;
+    return `<button type="button" class="pf-it${x.done ? ' is-done' : ''}${x.cor ? ' has-c' : ''}" data-open="${x.kind}" data-ref="${E(x.ref)}"${stripe}>${inner}</button>`;
+  }
+  function sectionHtml(id, ic, title, list, emptyMsg) {
+    if (!list) return '';
+    const all = openAll[id] || list.length <= SHOW_MAX;
+    const items = (all ? list : list.slice(0, SHOW_MAX)).map(itemHtml).join('');
+    return `<section class="pf-sect" id="pf-${id}"><h3 class="pf-sec">${ico(ic, 16)} ${title} <span class="pf-cnt">${n0(list.length)}</span></h3>
+      ${list.length ? `<div class="pf-items">${items}</div>${all ? '' : `<button type="button" class="pf-btn pf-more" data-more="${id}">Ver tod${id === 's-decks' || id === 's-ficharios' || id === 's-fsleeves' ? 'os' : 'as'} (${n0(list.length)})</button>`}` : `<p class="pf-empty">${emptyMsg}</p>`}
+    </section>`;
+  }
+  function sectionsHtml(R, own) {
+    return sectionHtml('s-colecoes', 'layers', 'Coleções', R.colecoes, own ? 'Você ainda não marcou cartas em nenhuma coleção.' : 'Nenhuma coleção ainda.')
+      + sectionHtml('s-ficharios', 'book', 'Fichários personalizados', R.ficharios, own ? 'Nenhum fichário personalizado ainda.' : 'Nenhum fichário ainda.')
+      + sectionHtml('s-decks', 'box', 'Decks', R.decks, own ? 'Nenhum deck salvo ainda.' : 'Nenhum deck ainda.')
+      + sectionHtml('s-series', 'folder', 'Séries de sleeves', R.series, own ? 'Você ainda não marcou sleeves em nenhuma série.' : 'Nenhuma série ainda.')
+      + sectionHtml('s-fsleeves', 'folder', 'Fichários de sleeves', R.fsleeves, own ? 'Nenhum fichário de sleeves ainda.' : 'Nenhum fichário de sleeves ainda.');
   }
 
   function conquistasHtml(d) {
@@ -150,12 +239,14 @@
     </section>`;
   }
 
+  let lastPublic = null;
   function renderOwn() {
-    const d = st;
+    const d = st, R = listas(d);
     root().innerHTML = `${heroHtml(d, true)}
       ${checklistHtml(d)}
       <h3 class="pf-sec">${ico('chart', 16)} Resumo</h3>
-      <div class="pf-tiles">${tiles(d, true)}</div>
+      <div class="pf-tiles">${tiles(d, true, R)}</div>
+      ${sectionsHtml(R, true)}
       <div class="pf-cols">
         <div>${conquistasHtml(d)}</div>
         <div>${privHtml(d)}${contaHtml()}</div>
@@ -163,12 +254,39 @@
   }
 
   function renderPublic(d) {
-    const logged = !!myUid();
+    lastPublic = d;
+    const logged = !!myUid(), R = listas(Object.assign({}, d, { listas: d.listas || {} }));
+    (R.ficharios || []).forEach(x => { if (['manual', 'preset', 'artist'].indexOf(x.tipo) < 0) x.noOpen = true; });
+    const tl = tiles(d, false, R);
     root().innerHTML = `<div class="pf-pub-tag">${ico('globe', 14)} Perfil de treinador no MyDeck</div>
       ${heroHtml(d, false)}
-      ${tiles(d, false) ? `<h3 class="pf-sec">${ico('chart', 16)} Resumo</h3><div class="pf-tiles">${tiles(d, false)}</div>` : ''}
+      ${tl ? `<h3 class="pf-sec">${ico('chart', 16)} Resumo</h3><div class="pf-tiles">${tl}</div>` : ''}
+      ${sectionsHtml(R, false)}
       ${conquistasHtml(d)}
       ${logged ? '' : `<section class="pf-card pf-cta"><b>Organize sua coleção também</b><p>Marque suas cartas, monte decks e fichários e capture Pokémon no MyDeck.</p><button type="button" class="pf-btn pf-btn-pri" data-act="signup">Criar conta grátis</button></section>`}`;
+  }
+  function rerender() { if (tokenFromHash()) { if (lastPublic) renderPublic(lastPublic); } else if (st && st.listas) renderOwn(); }
+  document.addEventListener('lazy-sets-loaded', () => { if (document.getElementById('perfil')?.classList.contains('active')) rerender(); });
+
+  // abrir um item: na sua conta vai direto para a página; no perfil público abre o link só leitura
+  async function openItem(kind, ref) {
+    const tok = tokenFromHash();
+    if (!tok) {
+      const it = (st && st.listas && (st.listas.ficharios || []).find(b => b.id === ref)) || null;
+      const pre = it ? ({ masterdex: 'dex:', formasdex: 'dex:', pokemon: 'pk:' }[it.tipo] || 'cb:') : '';
+      const url = { set: 'fichario-novo.html#' + String(ref).replace(/-[a-z]{2}$/, ''), cb: 'fichario-novo.html#' + pre + ref,
+        deck: 'decks.html?d=' + encodeURIComponent(ref), series: 'sleeves.html#s=' + encodeURIComponent(ref), sb: 'sleeves.html#b=' + encodeURIComponent(ref) }[kind];
+      if (url) location.href = url;
+      return;
+    }
+    if (busy) return; busy = true;
+    try {
+      const { data, error } = await sbClient.rpc('profile_open', { p_token: tok, p_kind: kind, p_ref: String(ref) });
+      if (error || !data || !/^(fichario-novo|sleeves|decks)\.html\?[A-Za-z0-9=&_-]+$/.test(data)) {
+        say(kind === 'cb' ? 'Esse tipo de fichário ainda não pode ser aberto pelo perfil.' : 'Não foi possível abrir agora.', 'error'); return;
+      }
+      location.href = data;
+    } finally { busy = false; }
   }
 
   function renderMsg(html) { root().innerHTML = `<section class="pf-card pf-msg">${html}</section>`; }
@@ -182,6 +300,7 @@
     const el = root(); if (!el) return;
     const tok = tokenFromHash();
     if (!(await waitClient())) { renderMsg('Não foi possível conectar agora. Tente recarregar a página.'); return; }
+    try { if (typeof loadLazySets === 'function') loadLazySets(); } catch (e) { }
     if (tok) {
       el.innerHTML = '<div class="pf-load">Carregando perfil…</div>';
       const { data, error } = await sbClient.rpc('profile_public', { p_token: tok });
@@ -305,6 +424,7 @@
 
   // ── navegação a partir dos tiles/checklist ──
   function goTo(k) {
+    if (/^s-/.test(k)) { const el = document.getElementById('pf-' + k); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (k === 'fich') { location.href = 'fichario-novo.html'; return; }
     if (k === 'decks') { location.href = 'decks.html'; return; }
     if (k === 'sleeves') { location.href = 'sleeves.html'; return; }
@@ -346,7 +466,9 @@
 
   document.addEventListener('click', (e) => {
     const r = root(); if (!r || !r.contains(e.target)) return;
-    const b = e.target.closest('[data-act],[data-go]'); if (!b) return;
+    const b = e.target.closest('[data-act],[data-go],[data-open],[data-more]'); if (!b) return;
+    if (b.dataset.open) { openItem(b.dataset.open, b.dataset.ref); return; }
+    if (b.dataset.more) { openAll[b.dataset.more] = true; rerender(); return; }
     if (b.dataset.act) onAct(b.dataset.act, b); else goTo(b.dataset.go);
   });
   document.addEventListener('keydown', (e) => {
