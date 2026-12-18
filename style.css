@@ -912,7 +912,6 @@ h1 {
   :root { --topbar-h: 104px; }
   #pg-app > header { margin-left: 0; }
   #pg-app > .stripe,
-  #pg-app > #feedback-bar-wrap,
   #pg-app .pane {
     margin-left: var(--tdesk-w, 224px);
   }
@@ -922,24 +921,9 @@ h1 {
 
   /* Cluster fixo (WhatsApp/Tema) vira coluna de 2 linhas — a 2ª linha
      (Simulador/Alpha Lorcana, .tfa-row-quick) só aparece a partir daqui.
-     CORRIGIDO 31/08/2026: a 1ª versão usava position:fixed com um top:
-     calculado (var(--topbar-h)+10px) pra "grudar" os botões embaixo desse
-     cluster — só que esse valor colidia com a barra de feedback ("Fale com
-     o MyDeck"), que é conteúdo normal da página (não fixo) e cuja altura
-     varia. Resultado: botões e barra de feedback se sobrepondo. Agora os
-     botões vivem DENTRO do próprio cluster fixo (ver index.html) — não tem
-     como colidir com mais nada da página, não depende de nenhum cálculo.
-     Além disso, com o header mais baixo (104px, era 131px), o top:64px
-     original (pensado pro header antigo) deixava esse cluster de 2 linhas
-     invadir a barra de feedback — por isso top:58px + gap menor aqui, e um
-     empurrão a mais na barra de feedback (margin-top) logo abaixo. */
+     (a barra "Fale com o MyDeck" saiu do site em 18/12/2026) */
   .top-fixed-actions { top: 58px; flex-direction: column; align-items: flex-end; gap: 6px; }
   .tfa-row-quick { display: flex; }
-  /* no .feedback-bar/.feedback-reply-bar (não no wrapper — ele fica vazio
-     quando não há nada pra mostrar, e margin no wrapper vazio ainda abriria
-     um vão em branco indevido nesse caso). */
-  #pg-app > #feedback-bar-wrap .feedback-bar,
-  #pg-app > #feedback-bar-wrap .feedback-reply-bar { margin-top: 34px; }
 
   /* A logo pequena + os botões que ficavam no topo da aba Início somem no
      desktop — viraram redundantes (logo grande no header, botões no
@@ -2225,45 +2209,7 @@ body.share-view .btn-add { display: none !important; }
    ficava quase invisível (Eduardo reportou "está apagado, precisa aparecer").
    Trocado por gradiente sólido com a cor de accent, borda mais forte e texto
    com leve glow — segue o mesmo princípio visual do .ad-top (banner iWorld). */
-.feedback-bar, .feedback-reply-bar {
-  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  background: linear-gradient(90deg, rgba(230,57,70,.28), rgba(230,57,70,.14));
-  border: 1px solid rgba(230,57,70,.55); border-radius: 10px;
-  padding: 10px 16px; margin: 10px 24px 0; font-size: 12px;
-  box-shadow: 0 2px 10px rgba(230,57,70,.15);
-}
-.feedback-bar-text { font-weight: 700; color: #fff; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
-.feedback-input {
-  flex: 1; min-width: 160px; font-size: 12px; padding: 7px 12px;
-  border: 1px solid rgba(255,255,255,.25); border-radius: 20px; background: rgba(0,0,0,.28);
-  color: var(--text); font-family: 'DM Sans', sans-serif;
-}
-.feedback-input::placeholder { color: rgba(255,255,255,.55); }
-.feedback-send-btn {
-  background: var(--accent); border: none; color: #fff; font-size: 14px;
-  width: 32px; height: 32px; border-radius: 50%; cursor: pointer; flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(230,57,70,.4);
-}
-.feedback-send-btn:hover { filter: brightness(1.15); }
-.feedback-bar-sent { color: #4ade80; font-weight: 700; }
-.feedback-reply-bar { background: linear-gradient(90deg, rgba(22,163,74,.28), rgba(22,163,74,.14)); border-color: rgba(22,163,74,.55); box-shadow: 0 2px 10px rgba(22,163,74,.15); }
-.feedback-reply-bar span { flex: 1; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
 
-.feedback-msg-list { display: flex; flex-direction: column; gap: 10px; }
-.feedback-msg-card {
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; padding: 14px 16px;
-}
-.feedback-msg-hdr { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
-.feedback-msg-user { font-weight: 700; font-size: 12px; color: var(--text); }
-.feedback-msg-date { font-size: 10px; color: var(--muted); font-family: 'IBM Plex Mono', monospace; }
-.feedback-msg-text { font-size: 13px; color: var(--text2); margin-bottom: 8px; }
-.feedback-msg-reply { font-size: 12px; color: #16a34a; background: rgba(22,163,74,.07); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
-.feedback-reply-row { display: flex; gap: 8px; }
-.feedback-reply-row input {
-  flex: 1; font-size: 12px; padding: 6px 10px; border: 1px solid var(--border);
-  border-radius: 8px; font-family: 'DM Sans', sans-serif;
-}
 
 .admin-stats-lastrow {
   display: flex;

@@ -440,7 +440,7 @@
     background: rgba(241,236,223,.94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   }
   [data-theme="dark"] #pg-app > .tdesk { background: rgba(22,22,22,.92); }
-  #pg-app > #feedback-bar-wrap, #pg-app .pane { margin-left: 0 !important; }
+  #pg-app .pane { margin-left: 0 !important; }
   #pg-app > .tdesk .tdesk-spacer { display: none; }
   #pg-app > .tdesk.tdesk-flat .tdesk-link {
     width: auto; margin: 0; padding: 5px; border-radius: 999px; border: 1px solid transparent;
@@ -535,12 +535,12 @@
   background: var(--n-surface2); color: var(--n-text); border: 1px solid var(--n-border2); padding: 7px 14px; font-size: 13px; cursor: pointer;
 }
 #admin .btn-mini:hover { border-color: var(--n-accent); color: var(--n-accent); }
-#admin .panel, #admin .hc-block, #admin .ml-term-card, #admin .feedback-msg-card, #admin .update-item, #admin .update-admin-form {
+#admin .panel, #admin .hc-block, #admin .ml-term-card, #admin .update-item, #admin .update-admin-form {
   background: var(--n-surface2); border: 1px solid var(--n-border); border-radius: 12px; box-shadow: none;
 }
 #admin .panel::after { display: none; }
 #admin .panel-t, #admin .hc-block-title, #admin .ml-term-name { font-family: var(--n-body); text-transform: none; letter-spacing: 0; color: var(--n-text); }
-#admin .ml-term-sub, #admin .hc-list-meta, #admin .feedback-msg-date { font-family: var(--n-body); color: var(--n-muted); letter-spacing: 0; }
+#admin .ml-term-sub, #admin .hc-list-meta { font-family: var(--n-body); color: var(--n-muted); letter-spacing: 0; }
 #admin * { font-family: var(--n-body); }
 #admin > .sec-title { font-family: var(--n-head); }
 #admin .admin-stat-value { font-family: var(--n-head); }

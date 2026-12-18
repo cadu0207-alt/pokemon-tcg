@@ -14,7 +14,6 @@
 //      espalhadas pelos outros arquivos, agora todas escritas dentro dos
 //      containers que moraram pra dentro da aba Admin (index.html):
 //        admin-stats-wrap    → admin_stats.js      (renderAdminStats)
-//        admin-feedback-wrap → feedback.js         (renderAdminFeedback)
 //        admin-updates-wrap  → updates.js           (renderUpdatesAdminForm)
 //        mkt-pending-wrap    → marketplace.js       (renderStoreLists)
 //        pc-pending-wrap     → positivo.js          (renderPositiveLists)
@@ -58,14 +57,13 @@ function updateAdminTabVisibility() {
 // Regra de abertura ao entrar na aba: se o Eduardo já decidiu manualmente
 // pra essa seção (tem valor salvo no localStorage), respeita a escolha
 // dele. Senão, abre sozinha só quem tiver pendência (badge > 0) — o
-// resto nasce fechado. Os módulos que carregam pendências (feedback.js,
-// marketplace.js, positivo.js) expõem a contagem em window.__adminXxx
+// resto nasce fechado. Os módulos que carregam pendências (admin_overview.js)
+// expõem a contagem em window.__adminXxx
 // antes de renderAdminTab() chegar em applyAdminSectionStates().
 // ================================================================
 
 const ADMIN_SECTION_PENDING_VAR = {
-  overview: '__adminOverviewPending',
-  feedback: '__adminFeedbackUnread'
+  overview: '__adminOverviewPending'
 };
 
 function adminSectionStorageKey(key) { return 'admin_sec_open_' + key; }
@@ -131,7 +129,6 @@ const ADMIN_SECTION_LOADERS = {
     if (typeof renderAdminSetDistribution === 'function') renderAdminSetDistribution();
     if (typeof renderAdminUserList === 'function') renderAdminUserList();
   },
-  feedback: async function () { if (typeof renderAdminFeedback === 'function') renderAdminFeedback(); },
   updates: async function () { if (typeof renderUpdatesAdminForm === 'function') renderUpdatesAdminForm(); },
   inicio: async function () { if (typeof renderHomeContentAdmin === 'function') renderHomeContentAdmin(); }
 };
@@ -150,7 +147,7 @@ async function renderAdminTab() {
     // Segurança extra: mesmo que alguém force go('admin', ...) via console,
     // os containers ficam vazios pra quem não é o Eduardo.
     ['admin-overview-wrap', 'admin-stats-wrap', 'admin-tab-analytics-wrap', 'admin-product-redirects-wrap',
-     'admin-set-distribution-wrap', 'admin-userlist-wrap', 'admin-feedback-wrap',
+     'admin-set-distribution-wrap', 'admin-userlist-wrap',
      'admin-updates-wrap', 'home-content-admin-wrap', 'lojas-admin', 'mkt-pending-list', 'pc-pending-list',
      'staff-access-wrap']
       .forEach(function (id) { const el = document.getElementById(id); if (el) el.innerHTML = ''; });

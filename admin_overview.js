@@ -37,11 +37,9 @@ async function renderAdminOverview() {
 
   // ── pendências (18/12/2026: só o que existe hoje no site — mensagens e sugestões de sleeves) ──
   const items = [
-    { n: n(p.feedback_unanswered), label: 'mensagens de usuários sem resposta', act: "openAdminSection('feedback')" },
     { n: n(slv && slv.count), label: 'sugestões de sleeves esperando aprovação', act: "location.href='sleeves.html'" },
   ].filter(function (i) { return i.n > 0; });
   window.__adminOverviewPending = items.reduce(function (t, i) { return t + i.n; }, 0);
-  window.__adminFeedbackUnread = n(p.feedback_unanswered);
   const pendHtml = items.length
     ? items.map(function (i) {
         return '<div class="admin-ov-row" role="button" tabindex="0" onclick="' + i.act + '" onkeydown="if(event.key===\'Enter\')this.click()">' +

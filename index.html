@@ -161,7 +161,6 @@
   #pg-app .pane { background-image: none; }
 }
 #pg-app > .stripe,
-#pg-app > #feedback-bar-wrap { position: relative; z-index: 1; }
 </style>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -221,7 +220,6 @@
 
     <div class="tdesk-spacer"></div>
   </nav>
-  <div id="feedback-bar-wrap"></div>
 
 
   <nav class="tabs" aria-label="Seções do site">
@@ -1152,13 +1150,6 @@
       </div>
     </div>
 
-    <div class="admin-section" id="asec-feedback">
-      <div class="admin-section-hdr" onclick="toggleAdminSection('feedback')">
-        <span class="admin-section-hdr-left"><span class="admin-section-caret"></span>Mensagens de usuários</span>
-        <span class="admin-section-badge" id="asec-badge-feedback"></span>
-      </div>
-      <div class="admin-section-body"><div id="admin-feedback-wrap"></div></div>
-    </div>
 
     <div class="admin-section" id="asec-updates">
       <div class="admin-section-hdr" onclick="toggleAdminSection('updates')">
@@ -1531,7 +1522,6 @@ window.loadJsPdf=function(){
 <script defer src="notificacoes.js"></script>
 <script defer src="admin_stats.js"></script>
 <script defer src="admin_overview.js"></script>
-<script defer src="feedback.js"></script>
 <script defer src="updates.js"></script>
 <script defer src="inicio.js"></script>
 <script defer src="home_content_admin.js"></script>

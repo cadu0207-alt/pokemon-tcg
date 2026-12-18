@@ -13,7 +13,7 @@
 // get_my_staff_access/add_staff_member/set_staff_permissions/
 // remove_staff_member + policies adicionais nas tabelas de cada área).
 //
-// Áreas com permissão granular hoje: lojas, feedback, marketplace,
+// (18/12/2026: hoje só updates e inicio; o resto abaixo é histórico) lojas, feedback, marketplace,
 // positivo, updates, inicio, leilao (visualização geral, adicionada
 // 29/08/2026 — dá pra ver tudo no Leilão/Loja do Leiloeiro, mas não
 // edita/exclui carta ou pedido de outro leiloeiro).
@@ -25,7 +25,6 @@ window.__isSiteAdmin = false;
 
 const STAFF_AREAS = [
   // 18/12/2026: só as áreas que existem hoje (Busca ML, Lojas Confiáveis, Cadastro Positivo e Leilão saíram do site)
-  { key: 'feedback', label: 'Mensagens de usuários', hint: 'responder as mensagens enviadas pela barra "Fale com o MyDeck"' },
   { key: 'updates', label: 'Novidades do MyDeck', hint: 'publicar no mural de novidades da Início (apagar continua só com os admins)' },
   { key: 'inicio', label: 'Conteúdo da Início', hint: 'publicar notícias, vídeos, links e artigos no feed da Início' }
 ];

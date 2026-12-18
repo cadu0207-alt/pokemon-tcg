@@ -2,7 +2,7 @@
    (pedido do Eduardo: "estilo visual igual, mantendo as informações"). Só aparência: nenhum dado,
    botão ou função mudou. Vale só dentro de #inicio e #dash; carregada depois do style.css. */
 
-#inicio, #dash, #inicio-article-modal, #feedback-bar-wrap {
+#inicio, #dash, #inicio-article-modal {
   --n-surface:#f1ecdf; --n-surface2:#ebe5d6; --n-border:#dcd3c1; --n-border2:#c9bea8;
   --n-text:#24211c; --n-text2:#4a453c; --n-muted:#655f53;
   --n-accent:#e63946; --n-accent-soft:rgba(230,57,70,.10); --n-teal:#06a37f; --n-gold:#b98508; --n-blue:#0e7898; --n-orange:#d9631e;
@@ -11,7 +11,7 @@
   --n-body:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
   --n-head:'Fraunces',Georgia,serif;
 }
-[data-theme="dark"] #inicio, [data-theme="dark"] #dash, [data-theme="dark"] #inicio-article-modal, [data-theme="dark"] #feedback-bar-wrap {
+[data-theme="dark"] #inicio, [data-theme="dark"] #dash, [data-theme="dark"] #inicio-article-modal {
   --n-surface:#161616; --n-surface2:#222222; --n-border:#2e2e2e; --n-border2:#3e3e3e;
   --n-text:#efefef; --n-text2:#c6c6c6; --n-muted:#9b9b9b;
   --n-accent:#ff5a67; --n-accent-soft:rgba(255,90,103,.14); --n-teal:#22c9a1; --n-gold:#ffc83d; --n-blue:#4cc3e6; --n-orange:#ff8a4c;
@@ -164,20 +164,6 @@
 
 /* ── barra "Fale com o MyDeck" (fica fora das abas; muda só com o Início ou o Dashboard abertos) ──
    Continua bem visível (pedido de 12/08/2026), agora no estilo das outras páginas. */
-body:has(#inicio.pane.active) .feedback-bar, body:has(#dash.pane.active) .feedback-bar,
-body:has(#inicio.pane.active) .feedback-reply-bar, body:has(#dash.pane.active) .feedback-reply-bar {
-  background: var(--n-accent-soft); border: 1px solid color-mix(in srgb, var(--n-accent) 45%, transparent);
-  border-radius: var(--n-r-lg); box-shadow: var(--n-shadow); padding: 10px 12px 10px 16px; font-family: var(--n-body); font-size: 13px;
-}
-body:has(#inicio.pane.active) .feedback-reply-bar, body:has(#dash.pane.active) .feedback-reply-bar {
-  background: color-mix(in srgb, var(--n-teal) 14%, transparent); border-color: color-mix(in srgb, var(--n-teal) 45%, transparent);
-}
-body:has(#inicio.pane.active) .feedback-bar-text, body:has(#dash.pane.active) .feedback-bar-text { color: var(--n-text); text-shadow: none; }
-body:has(#inicio.pane.active) .feedback-input, body:has(#dash.pane.active) .feedback-input {
-  background: var(--n-surface); border: 1px solid var(--n-border); border-radius: 999px; color: var(--n-text); font-size: 13px; padding: 8px 14px;
-}
-body:has(#inicio.pane.active) .feedback-input::placeholder, body:has(#dash.pane.active) .feedback-input::placeholder { color: var(--n-muted); }
-body:has(#inicio.pane.active) .feedback-send-btn, body:has(#dash.pane.active) .feedback-send-btn { box-shadow: none; width: 34px; height: 34px; }
 
 /* ══ 17/12/2026 — Início em formato de feed ══════════════════════════════════════════════
    Coluna de leitura no centro (até 720px) e, ao lado, uma coluna fixa com as Novidades do MyDeck
@@ -261,10 +247,6 @@ body:has(#inicio.pane.active) .feedback-send-btn, body:has(#dash.pane.active) .f
   .top-fixed-actions:has(~ #pg-app header.hdr-compact) { top: 6px; }
 
   /* barra "Fale com o MyDeck" */
-  body:has(#inicio.pane.active) .feedback-bar { margin: 8px 12px 0; padding: 8px 8px 8px 12px; gap: 6px 8px; }
-  body:has(#inicio.pane.active) .feedback-bar-text { font-size: 12.5px; white-space: normal; flex-basis: 100%; }
-  body:has(#inicio.pane.active) .feedback-input { font-size: 13px; padding: 7px 12px; min-width: 0; }
-  body:has(#inicio.pane.active) .feedback-send-btn { width: 34px; height: 34px; }
 
   /* conteúdo */
   #pg-app #inicio.pane { padding-left: 12px; padding-right: 12px; padding-top: 6px; }
