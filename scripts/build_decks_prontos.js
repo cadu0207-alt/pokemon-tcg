@@ -124,7 +124,7 @@ async function online() {
 (async () => {
   const [f, o] = [await fisicos(), await online()];
   const out = { geradoEm: new Date().toISOString(), fisicos: f, online: o };
-  fs.writeFileSync(path.join(ROOT, 'teste', 'decks_prontos.js'),
+  fs.writeFileSync(path.join(ROOT, 'decks_prontos.js'),
     '// Gerado por scripts/build_decks_prontos.js — não editar à mão. Fonte: Limitless TCG.\n' +
     '// list: [qtd, nome, set, número, grupo P/T/E]\nwindow.MD_DECKS_PRONTOS = ' + JSON.stringify(out) + ';\n');
   console.log('físicos:', f && f.decks.length, '| online arquétipos:', o.decks.length);

@@ -80,3 +80,33 @@ body.dk-view .dk-cols .dk-deck { display: block !important; }
 body.dk-view .fn-layout { grid-template-columns: minmax(0, 1fr) !important; }
 .dk-view-tag { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 .dk-name-ro { font-family: var(--head, Georgia, serif); font-size: 26px; margin: 0 0 8px; line-height: 1.2; word-break: break-word; }
+
+/* decks prontos (teste, ?prontos=1) */
+.dk-mine-h{margin-top:16px}
+.dk-pr-test{font:700 10px var(--f-body);background:var(--gold-soft);color:var(--gold);padding:2px 6px;border-radius:99px;vertical-align:middle}
+.dk-pr-menu{display:grid;gap:2px;margin-bottom:6px}
+.dk-pr-g{font-size:11px;color:var(--muted);margin:8px 4px 2px}
+.dk-pr-menu button{display:flex;justify-content:space-between;border:0;background:none;color:var(--text2);padding:7px 10px;border-radius:var(--r-sm);text-align:left;font:inherit;cursor:pointer}
+.dk-pr-menu button:hover{background:var(--surface2)}
+.dk-pr-menu button.is-on{background:var(--accent-soft);color:var(--accent);font-weight:700}
+.dk-pr-menu small{color:var(--muted);font-weight:400}
+body.dk-pr-on .fn-hero,body.dk-pr-on .dk-tools,body.dk-pr-on .dk-tabs,body.dk-pr-on .dk-cols{display:none}
+.dk-pr-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dk-pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.dk-pr-card{display:flex;flex-direction:column;gap:10px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:14px;box-shadow:var(--shadow);color:var(--text);font:inherit;cursor:pointer}
+.dk-pr-card:hover{border-color:var(--border2)}
+.dk-pr-hd{display:flex;align-items:center;gap:10px}
+.dk-pr-rank{font:800 20px var(--f-head);color:var(--muted);min-width:26px}
+.dk-pr-ic{display:flex}.dk-pr-ic img{width:42px;height:42px;object-fit:contain;image-rendering:pixelated}
+.dk-pr-bar{height:5px;background:var(--surface2);border-radius:9px;overflow:hidden}.dk-pr-bar i{display:block;height:100%;background:var(--accent)}
+.dk-pr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dk-pr-st{background:var(--surface2);border-radius:var(--r-sm);padding:6px 8px}
+.dk-pr-st span{display:block;font-size:11px;color:var(--muted)}
+.dk-pr-st .up{color:var(--teal)}.dk-pr-st .down{color:var(--accent)}
+.dk-pr-note{margin-top:18px}
+.dk-pr-h4{margin:14px 0 6px;font-size:14px}
+.dk-pr-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.dk-pr-c{position:relative;font-size:11px;color:var(--muted)}
+.dk-pr-c img{width:100%;aspect-ratio:63/88;border-radius:5px;display:block;background:var(--surface2)}
+.dk-pr-c b{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.78);color:#fff;border-radius:6px;padding:0 6px;font-size:13px}
+.dk-pr-c small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

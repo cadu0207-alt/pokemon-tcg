@@ -132,7 +132,8 @@
     var need = {}; entries().forEach(function (x) { need[x.c.key] = (need[x.c.key] || 0) + x.q; });
     var own = ownedByKey(), r = { price: 0, noPrice: 0, miss: 0, missPrice: 0, byKey: {} };
     Object.keys(need).forEach(function (k) {
-      var p = cheapest(k), m = Math.max(0, need[k] - (own[k] || 0));
+      // energia básica não entra no preço: a única impressão com preço no MyDeck costuma ser a dourada (Hiper Rara)
+      var c0 = (BY_KEY[k] || [])[0], p = c0 && c0.kind === 'EB' ? 0 : cheapest(k), m = Math.max(0, need[k] - (own[k] || 0));
       r.byKey[k] = m; r.miss += m;
       if (p == null) r.noPrice += need[k]; else { r.price += p * need[k]; r.missPrice += p * m; }
     });
@@ -236,11 +237,12 @@
       return '<div class="dk-item' + (d.id === deck.id ? ' is-cur' : '') + '"><button type="button" data-open="' + esc(d.id) + '">' + esc(d.name) + '<small>' + n + ' cartas · ' + (d.format === 'expanded' ? 'Expanded' : 'Standard') + '</small></button>' +
         '<button type="button" data-del="' + esc(d.id) + '" aria-label="Excluir ' + esc(d.name) + '">×</button></div>';
     }).join('');
-    $('#dk-side').innerHTML = '<h3 class="dk-side-h">Meus decks</h3><button type="button" class="fn-chip dk-new" data-act="new">+ Novo deck</button><div class="dk-list">' +
+    $('#dk-side').innerHTML = '<button type="button" class="fn-chip dk-new" data-act="new">+ Novo deck</button><div id="dk-pr-side"></div><h3 class="dk-side-h dk-mine-h">Meus decks</h3><div class="dk-list">' +
       (list || '<p class="dk-comp">' + (loggedIn() ? 'Nenhum deck salvo ainda.' : '<a href="./">Entre no MyDeck</a> para salvar seus decks.') + '</p>') + '</div>';
     $('#dk-mine').innerHTML = '<button type="button" class="fn-chip" data-act="new">+ Novo deck</button>' + saved.map(function (d) {
       return '<button type="button" class="fn-chip' + (d.id === deck.id ? ' is-on' : '') + '" data-open="' + esc(d.id) + '">' + esc(d.name) + '</button>';
-    }).join('') + (deck.id ? '<button type="button" class="fn-chip" data-del="' + esc(deck.id) + '">Excluir este</button>' : '');
+    }).join('') + (deck.id ? '<button type="button" class="fn-chip" data-del="' + esc(deck.id) + '">Excluir este</button>' : '') + '<span id="dk-pr-mine"></span>';
+    if (window.MD_PR) window.MD_PR.side();
   }
   function renderAll() { renderSaved(); renderDeck(); renderResults(); }
 
@@ -379,6 +381,15 @@
     deck = next; dirty = !!isDirty; keepDraft(); renderAll(); return true;
   }
 
+  // decks prontos (decks_prontos_ui.js) carregam uma lista no editor como deck novo, ainda não salvo
+  window.MD_DECKS = {
+    load: function (name, text) {
+      var r = parseList(text); if (!r.cards.length) return null;
+      if (!replaceDeck({ id: null, name: String(name).slice(0, 60), format: 'standard', cards: r.cards }, true)) return null;
+      return r.missed;
+    },
+    toast: function (m) { toast(m); }, sheet: sheet, closeSheet: closeSheet
+  };
   // ── eventos ──
   function act(a, el) {
     if (a === 'copyview' && VIEW) {
