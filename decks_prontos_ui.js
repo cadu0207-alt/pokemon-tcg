@@ -18,11 +18,11 @@
     var by = function (k, dir) { return function (a, b) { return dir * (a[k] - b[k]); }; };
     VIEWS = [
       { g: 'Torneios físicos', id: 'fis', t: '10 mais usados', f: 1, list: F.slice(0, 10), sub: 'Participação nos grandes torneios presenciais (Regionais, Internacionais, Mundial). A lista é um exemplo real do arquétipo.' },
-      { g: 'Torneios online', id: 'uso', t: '20 mais usados', list: O.slice(0, 20), sub: 'Os arquétipos mais jogados nos torneios online.' },
-      { id: 'win', t: 'Mais vencem', list: solid.slice().sort(by('winrate', -1)).slice(0, 20), sub: 'Maior taxa de vitória entre os 100 mais usados (mínimo de ' + MIN + ' jogadores).' },
-      { id: 'bar', t: 'Mais baratos', list: top100.filter(function (d) { return d.cost > 0; }).sort(by('cost', 1)).slice(0, 20), sub: 'Os 20 mais baratos de montar entre os 100 mais usados (menor preço de cada carta no MyDeck, sem energia básica).' },
-      { id: 'cb', t: 'Custo-benefício', list: solid.filter(function (d) { return d.winrate >= 47 && d.cost > 0; }).sort(by('cost', 1)).slice(0, 20), sub: 'Decks competitivos (47%+ de vitória) do mais barato para o mais caro.' },
-      { id: 'tit', t: 'Mais títulos', list: O.filter(function (d) { return d.titulos; }).sort(function (a, b) { return b.titulos - a.titulos || b.top8 - a.top8; }).slice(0, 20), sub: 'Os que mais ganharam torneios (1º lugar); top 8 desempata.' },
+      { g: 'Torneios online', id: 'uso', t: '50 mais usados', list: O.slice(0, 50), sub: 'Os arquétipos mais jogados nos torneios online.' },
+      { id: 'win', t: 'Mais vencem', list: solid.slice().sort(by('winrate', -1)).slice(0, 50), sub: 'Maior taxa de vitória entre os 100 mais usados (mínimo de ' + MIN + ' jogadores).' },
+      { id: 'bar', t: 'Mais baratos', list: top100.filter(function (d) { return d.cost > 0; }).sort(by('cost', 1)).slice(0, 50), sub: 'Os 50 mais baratos de montar entre os 100 mais usados (menor preço de cada carta no MyDeck, sem energia básica).' },
+      { id: 'cb', t: 'Custo-benefício', list: solid.filter(function (d) { return d.winrate >= 47 && d.cost > 0; }).sort(by('cost', 1)).slice(0, 50), sub: 'Decks competitivos (47%+ de vitória) do mais barato para o mais caro.' },
+      { id: 'tit', t: 'Mais títulos', list: O.filter(function (d) { return d.titulos; }).sort(function (a, b) { return b.titulos - a.titulos || b.top8 - a.top8; }).slice(0, 50), sub: 'Os que mais ganharam torneios (1º lugar); top 8 desempata.' },
       { id: 'alta', t: 'Em alta', list: solid.filter(function (d) { return d.tendencia != null; }).sort(by('tendencia', -1)).slice(0, 15), sub: 'Os que mais cresceram em uso na segunda metade do período.' },
       { id: 'r100', t: 'Até R$ 100', list: top100.filter(function (d) { return d.cost > 0 && d.cost <= 100; }).sort(by('winrate', -1)), sub: 'Todos os decks do meta que saem por até R$ 100, por taxa de vitória.' }
     ];
