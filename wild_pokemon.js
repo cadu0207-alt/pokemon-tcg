@@ -1143,6 +1143,41 @@
     .wp-ev-sub { color: var(--wp-tx2); }
     .wp-ev-count { color: var(--wp-tx); }
     .wp-ev-row .wp-ico { color: var(--wp-gold); }
+    /* 18/12/2026: Pokémon capturados/na mochila com mais contraste; o resto continua apagado. */
+    .wp-cell.wp-got img, .wp-bp-cell img { opacity: 1 !important; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)) !important; }
+    .wp-cell.wp-got, .wp-bp-cell { background: var(--wp-bg); border-color: var(--wp-bd2); box-shadow: var(--wp-shadow); }
+    .wp-cell.wp-got .wp-n, .wp-bp-cell .wp-bp-nick { color: var(--wp-tx); font-weight: 700; font-size: 11px; }
+    .wp-bp-cell.wp-bp-over { opacity: .6; filter: none; box-shadow: none; background: var(--wp-s1); border-color: var(--wp-bd); }
+    .wp-bp-cell.wp-bp-over img { filter: grayscale(.7) !important; }
+    .wp-bp-cell.wp-bp-over .wp-bp-nick { color: var(--wp-mu); font-weight: 600; }
+    /* Tudo centralizado nas abas do jogo */
+    .wp-modal { text-align: center; }
+    .wp-modal h3 { margin: 0 44px 6px; }
+    .wp-stats, .wp-stat { text-align: center; align-items: center; }
+    .wp-actions { justify-content: center; }
+    .wp-tabs { margin-left: auto; margin-right: auto; justify-content: center; }
+    .wp-cap-bar { justify-content: center; text-align: center; }
+    .wp-cap-note { flex-basis: 100%; }
+    .wp-bp-full-banner, .wp-ev-banner { justify-content: center; text-align: center; }
+    .wp-ev-banner { text-align: left; }
+    .wp-bp-empty { text-align: center; }
+    .wp-inv-row { max-width: 420px; margin-left: auto; margin-right: auto; }
+    .wp-inv-row .wp-inv-label { text-align: left; }
+    .wp-help { max-width: 520px; margin: 0 auto; }
+    .wp-help h4 { text-align: center; }
+    .wp-help ul { text-align: left; }
+    .wp-bp-detail-head { flex-direction: column; text-align: center; }
+    .wp-bp-detail-head > div { width: 100%; max-width: 320px; }
+    .wp-bp-nick-input { text-align: center; }
+    .wp-bp-avg-card { max-width: 320px; margin-left: auto; margin-right: auto; }
+    .wp-statbar-row { max-width: 420px; margin-left: auto; margin-right: auto; text-align: left; }
+    .wp-bp-tag-row, .wp-bp-actions { justify-content: center; max-width: 420px; margin-left: auto; margin-right: auto; }
+    .wp-ev-form, .wp-ev-actions { justify-content: center; text-align: left; }
+    .wp-battle-modal { text-align: center; }
+    .wp-cap-bar .wp-bp-btn { flex: 0 0 auto; }
+    .wp-modal .wp-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .wp-modal .wp-grid > .wp-cell { flex: 0 0 calc((100% - 50px) / 6); min-width: 84px; box-sizing: border-box; }
+    @media (max-width: 640px) { .wp-modal .wp-grid > .wp-cell { flex-basis: calc((100% - 20px) / 3); } }
     @media (max-width: 520px) {
       .wp-modal-backdrop { padding: 12px; }
       .wp-modal { padding: 18px 14px; max-height: 88vh; }
@@ -1890,7 +1925,7 @@
         ${wpEventIsAdmin() ? '<div class="wp-tab" data-tab="ev">Eventos</div>' : ''}
       </div>
       <div class="wp-panel-ev" style="display:${tab === 'ev' ? 'block' : 'none'}"></div>
-      <div class="wp-panel-dex wp-grid" style="display:${tab === 'dex' ? 'grid' : 'none'}">${dexHtml}</div>
+      <div class="wp-panel-dex wp-grid" style="display:${tab === 'dex' ? 'flex' : 'none'}">${dexHtml}</div>
       <div class="wp-panel-mochila" style="display:${tab === 'mochila' ? 'block' : 'none'}"></div>
       <div class="wp-panel-inv" style="display:${tab === 'inv' ? 'block' : 'none'}">${invHtml}<div class="wp-sub" style="margin-top:12px">Poké Ball: use o site (até 5 por dia) · Great Ball: primeiro acesso do dia · Great, Ultra e Master Ball também vêm de conquistas (coleção, master set e minigame).</div></div>
       <div class="wp-panel-help" style="display:${tab === 'help' ? 'block' : 'none'}">${wpHelpHtml()}</div>
@@ -1909,7 +1944,7 @@
       t.addEventListener('click', () => {
         backdrop.querySelectorAll('.wp-tab').forEach(x => x.classList.remove('wp-tab-active'));
         t.classList.add('wp-tab-active');
-        backdrop.querySelector('.wp-panel-dex').style.display = t.dataset.tab === 'dex' ? 'grid' : 'none';
+        backdrop.querySelector('.wp-panel-dex').style.display = t.dataset.tab === 'dex' ? 'flex' : 'none';
         backdrop.querySelector('.wp-panel-mochila').style.display = t.dataset.tab === 'mochila' ? 'block' : 'none';
         backdrop.querySelector('.wp-panel-inv').style.display = t.dataset.tab === 'inv' ? 'block' : 'none';
         backdrop.querySelector('.wp-panel-help').style.display = t.dataset.tab === 'help' ? 'block' : 'none';
