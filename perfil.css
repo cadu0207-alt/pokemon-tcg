@@ -657,3 +657,42 @@
   #admin .adm-row { padding:7px 4px; gap:8px; }
   #admin .admin-users-table th, #admin .admin-users-table td { padding:7px 6px; font-size:12px; }
 }
+/* Gráfico de uso (18/12/2026) — cores validadas (paleta categórica padrão, claro/escuro) */
+#admin { --uc1:#257de0; --uc2:#f47230; --uc3:#00b894; --uc4:#f2a600; }
+[data-theme="dark"] #admin { --uc1:#338ced; --uc2:#e76624; --uc3:#00a888; --uc4:#d28e05; }
+#admin .uc-wrap { margin-top:14px; padding:14px; border:1px solid var(--n-border); border-radius:12px; background:var(--n-surface2); }
+#admin .uc-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+#admin .uc-title { font-weight:700; font-size:14px; color:var(--n-text); }
+#admin .uc-period { display:inline-flex; gap:4px; padding:3px; border-radius:999px; background:var(--n-surface); border:1px solid var(--n-border); }
+#admin .uc-chip { height:26px; padding:0 11px; border:0; border-radius:999px !important; background:transparent; color:var(--n-muted); font:700 12px var(--n-body); cursor:pointer; }
+#admin .uc-chip.on { background:var(--n-text); color:var(--n-surface); }
+#admin .uc-legend { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 4px; }
+#admin .uc-leg { display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 12px; border-radius:999px !important; border:1px solid var(--n-border); background:var(--n-surface); color:var(--n-text); font:600 12.5px var(--n-body); cursor:pointer; }
+#admin .uc-leg b { font-weight:800; }
+#admin .uc-leg.off { opacity:.45; }
+#admin .uc-leg.off .uc-sw { background:transparent !important; box-shadow:inset 0 0 0 2px var(--n-muted); }
+#admin .uc-sw { width:10px; height:10px; border-radius:3px; display:inline-block; flex-shrink:0; }
+#admin .uc-sw.s1 { background:var(--uc1); } #admin .uc-sw.s2 { background:var(--uc2); } #admin .uc-sw.s3 { background:var(--uc3); } #admin .uc-sw.s4 { background:var(--uc4); }
+#admin .uc-plot { position:relative; }
+#admin .uc-svg { width:100%; height:auto; display:block; overflow:visible; touch-action:pan-y; }
+#admin .uc-grid { stroke:var(--n-border); stroke-width:1; }
+#admin .uc-ax { font:500 10.5px var(--n-body); fill:var(--n-muted); }
+#admin .uc-wk { fill:var(--n-text); opacity:.035; }
+#admin .uc-line { fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+#admin .uc-line.s1 { stroke:var(--uc1); } #admin .uc-line.s2 { stroke:var(--uc2); } #admin .uc-line.s3 { stroke:var(--uc3); } #admin .uc-line.s4 { stroke:var(--uc4); }
+#admin .uc-area { opacity:.12; } #admin .uc-area.s1 { fill:var(--uc1); } #admin .uc-area.s2 { fill:var(--uc2); } #admin .uc-area.s3 { fill:var(--uc3); } #admin .uc-area.s4 { fill:var(--uc4); }
+#admin .uc-end, #admin .uc-dot { stroke:var(--n-surface2); stroke-width:2; }
+#admin .uc-end.s1, #admin .uc-dot.s1 { fill:var(--uc1); } #admin .uc-end.s2, #admin .uc-dot.s2 { fill:var(--uc2); } #admin .uc-end.s3, #admin .uc-dot.s3 { fill:var(--uc3); } #admin .uc-end.s4, #admin .uc-dot.s4 { fill:var(--uc4); }
+#admin .uc-endlbl { font:700 11px var(--n-body); fill:var(--n-text2); }
+#admin .uc-cross { stroke:var(--n-text2); stroke-width:1; stroke-dasharray:3 3; }
+#admin .uc-hit { fill:transparent; cursor:crosshair; }
+#admin .uc-tip { position:absolute; top:6px; min-width:170px; padding:9px 11px; border-radius:10px; background:var(--n-surface); border:1px solid var(--n-border2); box-shadow:var(--n-shadow); pointer-events:none; z-index:2; }
+#admin .uc-tip-d { font-weight:700; font-size:12px; color:var(--n-text); margin-bottom:5px; }
+#admin .uc-tip-r { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--n-text2); padding:2px 0; }
+#admin .uc-tip-r span { flex:1; } #admin .uc-tip-r b { color:var(--n-text); }
+#admin .uc-table { margin-top:8px; } #admin .uc-table summary { font-size:12.5px; }
+#admin .uc-table summary { list-style:none; cursor:pointer; font-weight:700; color:var(--n-text2); display:inline-flex; align-items:center; gap:6px; }
+#admin .uc-table summary::-webkit-details-marker { display:none; }
+#admin .uc-table summary::before { content:''; width:6px; height:6px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); transition:transform .15s; }
+#admin .uc-table[open] summary::before { transform:rotate(45deg); }
+#admin .uc-table summary::after { content:none !important; }

@@ -3573,6 +3573,7 @@ async function runUndoBatchRemove() {
       if (sub) { ctx.fillStyle = '#118ab2'; ctx.font = "700 15px 'Space Mono', monospace"; ctx.fillText(sub.slice(0, 60), pad, by + 64); }
       ctx.fillStyle = '#565d74'; ctx.font = "14px 'Space Mono', monospace"; ctx.fillText('mydecktcg.com.br', pad, chh - pad - 14);
       var blob = await new Promise(function (r) { cv.toBlob(r, 'image/png'); }); if (!blob) throw new Error('png');
+      if (window.mdLogImage) window.mdLogImage('fichario');
       var name = 'mydeck-progresso-' + String(st.set).replace(/[^\w-]/g, '_') + '.png';
       try { var f = new File([blob], name, { type: 'image/png' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Meu progresso no MyDeck' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
       var url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
@@ -5477,6 +5478,7 @@ var shareCards = cbRefs();
         try { cv.toBlob(r, 'image/png'); } catch (e) { r(null); }
       });
       if (!blob) throw new Error('Falha ao exportar PNG (imagem bloqueada por CORS ou canvas grande demais)');
+      if (window.mdLogImage) window.mdLogImage('fichario');
 
       var fileName = 'mydeck-' + String(st.set).replace(/[^\w-]/g, '_') + '-' + mode + '.png';
 

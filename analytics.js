@@ -11,10 +11,25 @@
 // ================================================================
 
 // ── REGISTRO DE VISITA POR ABA ─────────────────────────────────────
+// 18/12/2026: quem não está logado também conta (log_anon_view, com um id aleatório só deste navegador).
+// O banco ignora a chamada se houver alguém logado, então não conta em dobro.
+function mdVisitorIdIdx() {
+  try {
+    let v = localStorage.getItem('md_vid');
+    if (!v || !/^[0-9a-f-]{36}$/i.test(v)) { v = crypto.randomUUID ? crypto.randomUUID() : null; if (v) localStorage.setItem('md_vid', v); }
+    return v;
+  } catch (e) { return null; }
+}
+function logAnonTabVisit(tabId) {
+  if (!sbClient || !tabId) return;
+  const v = mdVisitorIdIdx(); if (!v) return;
+  try { sbClient.rpc('log_anon_view', { p_visitor: v, p_tab: tabId }).then(function () {}, function () {}); } catch (e) {}
+}
 async function logTabVisit(tabId) {
   if (!sbClient || typeof uid !== 'function') return;
   const userId = uid();
-  if (!userId || !tabId) return;
+  if (!tabId) return;
+  if (!userId) { logAnonTabVisit(tabId); return; }
   const today = new Date().toISOString().slice(0, 10);
   try {
     await sbClient.from('tab_visits').upsert(
@@ -121,17 +136,24 @@ async function renderAdminTabStats() {
   const { data, error } = await sbClient.rpc('admin_tab_stats', { days: 30 });
   if (error) { holder.innerHTML = adminDrawer('paginas', 'Páginas mais acessadas', '', '<div class="adm-empty">Erro ao carregar (' + esc(error.message) + ')</div>'); return; }
 
-  const rows = (data || []).filter(function (r) { return Object.prototype.hasOwnProperty.call(ADMIN_PAGES, r.tab_id); })
-    .sort(function (a, b) { return b.total - a.total; });
-  const total = rows.reduce(function (s, r) { return s + (Number(r.total) || 0); }, 0);
-  const max = rows.length ? Math.max.apply(null, rows.map(function (r) { return Number(r.total) || 0; })) : 0;
-  const body = rows.length
-    ? rows.map(function (r) {
-        return adminRow(adminPageIco(r.tab_id), esc(ADMIN_PAGES[r.tab_id]),
-          adminFmt(r.recent) + ' nos últimos 30 dias · ' + adminFmt(r.unique_users) + (Number(r.unique_users) === 1 ? ' pessoa' : ' pessoas'),
-          adminFmt(r.total), max ? r.total / max * 100 : 0);
-      }).join('') + '<div class="adm-foot">Uma visita por pessoa logada, por dia, por página.</div>'
-    : '<div class="adm-empty">Ainda sem visitas registradas.</div>';
+  // todas as páginas do site aparecem, mesmo sem visitas ainda (Decks e Sleeves começaram a contar em 18/12/2026)
+  const byTab = {};
+  (data || []).forEach(function (r) { byTab[r.tab_id] = r; });
+  const rows = Object.keys(ADMIN_PAGES).map(function (k) {
+    const r = byTab[k] || {};
+    const logged = Number(r.total) || 0, anon = Number(r.anon_total) || 0;
+    return { tab_id: k, logged: logged, anon: anon, sum: logged + anon,
+      recent: (Number(r.recent) || 0) + (Number(r.anon_recent) || 0),
+      people: Number(r.unique_users) || 0, visitors: Number(r.anon_visitors) || 0 };
+  }).sort(function (a, b) { return b.sum - a.sum; });
+  const total = rows.reduce(function (t, r) { return t + r.sum; }, 0);
+  const max = Math.max.apply(null, [0].concat(rows.map(function (r) { return r.sum; })));
+  const body = rows.map(function (r) {
+      const parts = [adminFmt(r.logged) + ' logados', adminFmt(r.anon) + ' sem login', adminFmt(r.recent) + ' em 30 dias'];
+      if (!r.sum) parts.splice(0, 3, 'Ainda sem visitas registradas');
+      return adminRow(adminPageIco(r.tab_id), esc(ADMIN_PAGES[r.tab_id]), parts.join(' · '), adminFmt(r.sum), max ? r.sum / max * 100 : 0);
+    }).join('') +
+    '<div class="adm-foot">Uma visita por pessoa, por dia, por página. Quem não está logado é contado pelo navegador, sem dados pessoais. Visitas sem login, Decks e Sleeves começaram a contar em 18/12/2026.</div>';
   holder.innerHTML = adminDrawer('paginas', 'Páginas mais acessadas', '<b>' + adminFmt(total) + '</b> visitas', body);
 }
 
@@ -319,6 +341,11 @@ window.adminBanUser = adminBanUser;
         });
       }
     };
+    // a primeira aba aberta (antes deste gancho existir) também conta
+    setTimeout(function () {
+      const pane = document.querySelector('#pg-app .pane.active');
+      if (pane && pane.id) logTabVisit(pane.id);
+    }, 2500);
   }
   tryHook();
 })();

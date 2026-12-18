@@ -48,11 +48,17 @@ async function renderAdminOverview() {
     : '<div class="admin-ov-ok">Nada pendente agora.</div>';
 
   // ── atividade ──
-  const stat = function (v, l) { return '<div class="admin-stat-card"><div class="admin-stat-value">' + v + '</div><div class="admin-stat-label">' + l + '</div></div>'; };
+  const f = function (v) { return n(v).toLocaleString('pt-BR'); };
+  const stat = function (v, l, sub) { return '<div class="admin-stat-card"><div class="admin-stat-value">' + v + '</div><div class="admin-stat-label">' + l + '</div>' + (sub ? '<div class="admin-stat-sub">' + sub + '</div>' : '') + '</div>'; };
   const usageHtml = '<div class="admin-stats-grid">' +
-    stat(n(u.active_1d), 'Abriram o site hoje (24 h)') + stat(n(u.active_7d), 'Ativos em 7 dias') + stat(n(u.active_30d), 'Ativos em 30 dias') +
-    stat(n(u.signups_7d), 'Cadastros em 7 dias') + stat(n(u.signups_30d), 'Cadastros em 30 dias') + stat(n(u.total_users), 'Usuários cadastrados') + '</div>' +
-    '<div class="admin-stats-loading" style="margin-top:6px">Ativo = abriu alguma aba do site no período (usuário logado). ' + n(u.with_collection) + ' usuários já registraram pelo menos 1 carta no fichário.</div>';
+    stat(f(u.active_1d), 'Logados hoje', f(u.anon_1d) + ' visitantes sem login') +
+    stat(f(u.active_7d), 'Logados em 7 dias') +
+    stat(f(u.active_30d), 'Logados em 30 dias', f(u.anon_30d) + ' visitantes sem login') +
+    stat(f(u.signups_7d), 'Cadastros em 7 dias', f(u.signups_30d) + ' em 30 dias') +
+    stat(f(u.total_users), 'Usuários cadastrados') +
+    stat(f(u.images_total), 'Imagens geradas', f(u.images_30d) + ' em 30 dias') +
+    stat(f(u.links_total), 'Links compartilhados', f(u.links_30d) + ' em 30 dias') +
+    '</div>';
 
   // ── saúde ──
   const crons = (h.cron || []).filter(function (c) { return c.active; }); // jobs desligados (Mercado Livre) não contam mais

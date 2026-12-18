@@ -907,6 +907,7 @@
     var name = ('MyDeck Sleeves - ' + viewTitle()).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) + '.png';
     simgBusy = true; btns.forEach(function (b) { b.disabled = true; });
     info.textContent = 'Carregando as imagens… 0 de ' + list.length;
+    if (window.mdLogImage) window.mdLogImage('sleeves');
     var make = buildSleevesImage(list, status, $('#sl-simg-qty').checked, $('#sl-simg-names').checked, function (k) { if (k < list.length) info.textContent = 'Carregando as imagens… ' + k + ' de ' + list.length; else info.textContent = 'Montando a imagem…'; });
     try {
       if (how === 'copy') {

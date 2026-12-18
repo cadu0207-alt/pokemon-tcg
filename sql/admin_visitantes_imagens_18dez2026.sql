@@ -1,0 +1,8 @@
+-- 18/12/2026: visitas sem login, imagens geradas e links compartilhados no Admin.
+-- anon_page_views(visitor, tab_id, visit_date): id aleatório do navegador (localStorage md_vid), sem dados pessoais.
+--   log_anon_view(visitor, tab): anon/authenticated; ignora se houver alguém logado; só páginas da lista; teto de 20 mil/dia.
+-- image_exports: log_image_export(kind, visitor): só a contagem; tipos fixos; até 300 por pessoa/navegador por dia.
+-- Tabelas com RLS ligada e sem acesso direto; só as funções escrevem e só a equipe lê (admin_*).
+-- admin_tab_stats: logados + sem login por página. admin_usage_timeline: + anon_visits e images (7 a 90 dias).
+-- admin_overview.usage: images_total/30d, links_total/30d (binder_shares + sleeve_shares criados pelas pessoas,
+--   sem os automáticos do perfil), anon_1d/anon_30d. Código: migração admin_visitantes_imagens_18dez2026.
