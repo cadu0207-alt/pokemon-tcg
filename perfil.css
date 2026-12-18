@@ -1137,3 +1137,34 @@
 #admin .mdx-ed th, #admin .mdx-ed td { text-transform:none; letter-spacing:0; font-size:inherit; color:var(--n-text); }
 #admin .mdx-bar { top:var(--topbar-h, 106px); }
 #admin .mdx-bar { position:static !important; top:auto !important; }
+
+/* ── Início: boas-vindas do visitante (18/12/2026) ── */
+#inicio .inicio-welcome.iw2 { text-align:center; padding:34px 28px 28px; overflow:hidden; }
+#inicio .inicio-welcome.iw2::before { content:""; position:absolute; inset:0 0 auto 0; height:4px; background:var(--accent); }
+#inicio .iw2 .inicio-welcome-x { top:12px; right:12px; display:grid; place-items:center; color:var(--n-muted, var(--text2)); background:transparent; }
+#inicio .iw2 .inicio-welcome-x svg { width:18px; height:18px; }
+#inicio .iw2-head { max-width:820px; margin:0 auto 24px; }
+#inicio .iw2 .inicio-welcome-eyebrow { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin-bottom:10px; }
+#inicio .iw2 .inicio-welcome-title { font-size:clamp(22px, 3vw, 30px); line-height:1.15; margin:0 0 10px; }
+#inicio .iw2-sub { margin:0; font-size:15px; line-height:1.5; color:var(--n-muted, var(--text2)); }
+#inicio .iw2-grid { list-style:none; margin:0 auto 26px; padding:0; max-width:960px; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; }
+#inicio .iw2-item { display:flex; flex-direction:column; align-items:center; gap:6px; padding:18px 14px; border:1px solid var(--n-border, var(--border)); border-radius:var(--n-r-md, 12px); background:var(--n-bg, var(--surface2)); }
+#inicio .iw2-ic { width:44px; height:44px; border-radius:999px; display:grid; place-items:center; color:var(--accent); background:color-mix(in srgb, var(--accent) 12%, transparent); margin-bottom:4px; }
+#inicio .iw2-item b { font-family:var(--n-head); font-size:16px; color:var(--text); }
+#inicio .iw2-txt { font-size:13px; line-height:1.45; color:var(--n-muted, var(--text2)); max-width:260px; }
+#inicio .iw2 .inicio-welcome-actions { justify-content:center; }
+#inicio .iw2 .inicio-welcome-cta, #inicio .iw2 .inicio-welcome-sec { min-width:180px; }
+@media (max-width:860px) { #inicio .iw2-grid { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+@media (max-width:520px) {
+  #inicio .inicio-welcome.iw2 { padding:28px 14px 18px; }
+  #inicio .iw2-grid { gap:8px; }
+  #inicio .iw2-item { padding:14px 8px; }
+  #inicio .iw2-txt { font-size:12px; }
+  #inicio .iw2 .inicio-welcome-actions > button { flex:1 1 100%; }
+}
+@media (max-width:520px) {
+  #inicio .iw2-grid { grid-template-columns:1fr; gap:8px; }
+  #inicio .iw2-item { display:grid; grid-template-columns:40px 1fr; column-gap:12px; row-gap:2px; align-items:center; text-align:left; padding:12px; }
+  #inicio .iw2-ic { grid-row:span 2; width:40px; height:40px; margin:0; }
+  #inicio .iw2-txt { max-width:none; }
+}

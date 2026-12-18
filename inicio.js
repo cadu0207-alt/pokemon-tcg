@@ -275,15 +275,25 @@ function renderInicioWelcome(me) {
   const slot = document.getElementById('inicio-welcome-slot');
   if (!slot) return;
   if (me || inicioWelcomeDismissed()) { slot.innerHTML = ''; return; }
+  const ic = (d) => '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>';
+  const feats = [
+    [ic('<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>'), 'Fichários', 'Master sets e fichários do seu jeito. Marque cada carta e monte junto com amigos.'],
+    [ic('<path d="M3 3v18h18"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/>'), 'Dashboard', 'Progresso de cada coleção e o valor do seu patrimônio ao longo do tempo.'],
+    [ic('<rect x="8" y="6" width="12" height="15" rx="2"/><path d="M16 6V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/>'), 'Decks', 'Monte seus decks e veja os decks prontos do meta físico e online.'],
+    [ic('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 8h14"/>'), 'Sleeves', 'Organize sua coleção de sleeves e acompanhe o que falta.'],
+    [ic('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>'), 'Centralização', 'Meça a centralização da carta pela foto antes de mandar graduar.'],
+    [ic('<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/>'), 'Compartilhe', 'Mostre sua coleção por link ou imagem. Cartas em português, inglês e japonês.']
+  ];
   slot.innerHTML =
-    '<section class="inicio-welcome" aria-label="Boas-vindas ao MyDeck">' +
-      '<button type="button" class="inicio-welcome-x" aria-label="Dispensar" onclick="inicioWelcomeDismiss()">✕</button>' +
-      '<div class="inicio-welcome-eyebrow">Bem-vindo ao MyDeck</div>' +
-      '<h2 class="inicio-welcome-title">Sua coleção de Pokémon TCG organizada em um só lugar</h2>' +
-      '<ul class="inicio-welcome-list">' +
-        '<li><span>' + inicioIco('book', 18) + '</span><div><b>Fichário e master set</b> — marque cada carta e veja quanto falta para completar.</div></li>' +
-        '<li><span>' + inicioIco('chart', 18) + '</span><div><b>Três idiomas</b> — cartas em português, inglês e japonês.</div></li>' +
-        '<li><span>' + inicioIco('link', 18) + '</span><div><b>Compartilhe</b> — mostre sua coleção por um link, e acompanhe a Pokédex.</div></li>' +
+    '<section class="inicio-welcome iw2" aria-label="Boas-vindas ao MyDeck">' +
+      '<button type="button" class="inicio-welcome-x" aria-label="Dispensar" onclick="inicioWelcomeDismiss()">' + ic('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') + '</button>' +
+      '<div class="iw2-head">' +
+        '<div class="inicio-welcome-eyebrow">Bem-vindo ao MyDeck</div>' +
+        '<h2 class="inicio-welcome-title">Sua coleção de Pokémon TCG organizada em um só lugar</h2>' +
+        '<p class="iw2-sub">Fichários, decks, sleeves e o valor das suas cartas, juntos em um só site.</p>' +
+      '</div>' +
+      '<ul class="iw2-grid">' +
+        feats.map(f => '<li class="iw2-item"><span class="iw2-ic">' + f[0] + '</span><b>' + f[1] + '</b><span class="iw2-txt">' + f[2] + '</span></li>').join('') +
       '</ul>' +
       '<div class="inicio-welcome-actions">' +
         '<button type="button" class="inicio-welcome-cta" onclick="inicioWelcomeAuth(\'signup\')">Criar minha conta</button>' +
