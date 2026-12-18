@@ -1443,13 +1443,14 @@ const COND_FACTOR={M:1,NM:1,SP:.85,MP:.7,HP:.5,D:.3};
 window.MD_COND_FACTOR=COND_FACTOR;
 function condUnits(entry){
   if(!entry)return 1;
-  let base=Math.max(0,+entry.qty||0)||1,cond='',extra=0;
+  let base=Math.max(0,+entry.qty||0)||1,cond='',extra=0,graded=false; // graduada = preço cheio
   (entry.origins||[]).forEach(o=>{
     const s=String(o||'');
-    if(s.startsWith('cond:')){const c=s.slice(5);if(COND_FACTOR[c]!=null)cond=c;}
-    else if(s.startsWith('lot:')){try{const l=JSON.parse(s.slice(4));const q=+l.q||0;if(q>0)extra+=q*(COND_FACTOR[l.c]!=null?COND_FACTOR[l.c]:1);}catch(e){}}
+    if(s.startsWith('grade:'))graded=true;
+    else if(s.startsWith('cond:')){const c=s.slice(5);if(COND_FACTOR[c]!=null)cond=c;}
+    else if(s.startsWith('lot:')){try{const l=JSON.parse(s.slice(4));const q=+l.q||0;if(q>0)extra+=q*(l.g?1:(COND_FACTOR[l.c]!=null?COND_FACTOR[l.c]:1));}catch(e){}}
   });
-  return base*(cond?COND_FACTOR[cond]:1)+extra;
+  return base*(cond&&!graded?COND_FACTOR[cond]:1)+extra;
 }
 window.mdCondUnits=condUnits;
 function calcCollectedValue(){

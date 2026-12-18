@@ -1915,4 +1915,27 @@ body.fn-table-focus .fn-fab {
 /* 18/12/2026: subdivisão "Meus" / "Cooperando" dentro de Personalizados */
 .fn-tree-sub{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 10px 4px}
 .fn-tree-sub:first-child{padding-top:4px}
-.fn-cond-hint { display:block; margin-top:6px; font-size:11.5px; color:var(--muted); }
+
+/* ── Detalhe da carta: bloco de versão reorganizado + graduação (18/12/2026) ── */
+.fn-sheet-detail .fn-vb { display:flex; flex-direction:column; gap:10px; padding:12px; text-align:left; }
+.fn-sheet-detail .fn-vb-h { flex-wrap:wrap; }
+.fn-sheet-detail .fn-cond-box { margin-top:0; padding:10px; flex-direction:column; align-items:stretch; gap:8px; background:var(--surface); }
+.fn-cond-t { font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+.fn-sheet-detail .fn-cond-list { grid-template-columns:repeat(6, minmax(0, 1fr)); gap:6px; }
+.fn-sheet-detail .fn-cond-btn { min-width:0; height:34px; font-size:12px; }
+.fn-cond-hint { display:block; font-size:11.5px; line-height:1.35; color:var(--muted); }
+.fn-grade { display:flex; flex-direction:column; gap:8px; padding-top:8px; border-top:1px solid var(--border); }
+.fn-grade-tg { display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--text2); cursor:pointer; width:fit-content; }
+.fn-grade-tg input { width:16px; height:16px; accent-color:var(--accent); }
+.fn-grade-sel { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+.fn-grade-sel label { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.fn-grade-sel small { font-size:11px; color:var(--muted); }
+.fn-grade-sel select { width:100%; height:34px; padding:0 8px; border-radius:7px; border:1px solid var(--border2); background:var(--surface2); color:var(--text); font:inherit; font-size:12.5px; }
+.fn-grade.is-on .fn-grade-tg { color:var(--accent); }
+.fn-sheet-detail .fn-orig { margin-top:0; }
+.fn-sheet-detail .origem-control { margin-top:0; }
+.fn-sheet-detail .origem-menu { position:static; margin-top:4px; max-height:200px; }
+.fn-sheet-detail .fn-vb-sub { margin-top:2px; padding-top:12px; display:flex; flex-direction:column; gap:10px; }
+.fn-sheet-detail .fn-vb-sub .fn-vb-n b { margin-right:6px; }
+.fn-sheet-detail .fn-vb-addlot { width:100%; height:34px; justify-content:center; border-style:dashed; font-size:12.5px; margin-top:0; }
+.fn-cond.c-grade { background:#7c5a00; border-color:#f2c94c; color:#fff; }

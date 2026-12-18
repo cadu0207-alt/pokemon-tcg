@@ -233,13 +233,14 @@ async function fetchAllCollectionRows() {
 // 18/12/2026: desconto pela qualidade marcada (mesma tabela de app.js COND_FACTOR e fichario-novo.js).
 const COND_FACTOR = { M: 1, NM: 1, SP: 0.85, MP: 0.7, HP: 0.5, D: 0.3 };
 function condUnits(qty, origins) {
-  let cond = '', extra = 0;
+  let cond = '', extra = 0, graded = false; // graduada = preço cheio
   (origins || []).forEach(function (o) {
     const s = String(o || '');
-    if (s.indexOf('cond:') === 0) { const c = s.slice(5); if (COND_FACTOR[c] != null) cond = c; }
-    else if (s.indexOf('lot:') === 0) { try { const l = JSON.parse(s.slice(4)); const q = Number(l.q) || 0; if (q > 0) extra += q * (COND_FACTOR[l.c] != null ? COND_FACTOR[l.c] : 1); } catch (e) {} }
+    if (s.indexOf('grade:') === 0) graded = true;
+    else if (s.indexOf('cond:') === 0) { const c = s.slice(5); if (COND_FACTOR[c] != null) cond = c; }
+    else if (s.indexOf('lot:') === 0) { try { const l = JSON.parse(s.slice(4)); const q = Number(l.q) || 0; if (q > 0) extra += q * (l.g ? 1 : (COND_FACTOR[l.c] != null ? COND_FACTOR[l.c] : 1)); } catch (e) {} }
   });
-  return qty * (cond ? COND_FACTOR[cond] : 1) + extra;
+  return qty * (cond && !graded ? COND_FACTOR[cond] : 1) + extra;
 }
 
 // rows: [{slot_key, quantity}] -- mesma logica de calcCollectedValue() em

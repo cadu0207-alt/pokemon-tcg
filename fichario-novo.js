@@ -144,6 +144,25 @@
   // ── qualidade / estado da carta (100% via banco / origins) ──
   var COND_PREFIX = 'cond:';
   var LOT_PREFIX = 'lot:';
+  // 18/12/2026: carta graduada (slab) — empresa e nota, por cópia. Base: "grade:{"e":"PSA","n":"10"}"; lote: campo "g".
+  var GRADE_PREFIX = 'grade:';
+  var GRADERS = ['PSA', 'BGS', 'CGC', 'TAG', 'ACE', 'SGC', 'Outra'];
+  var GRADER_NAME = { PSA: 'PSA', BGS: 'Beckett (BGS)', CGC: 'CGC', TAG: 'TAG', ACE: 'ACE', SGC: 'SGC', Outra: 'Outra' };
+  function gradeNotes(e) {
+    var out = [];
+    if (e === 'BGS') out.push('10 Black Label');
+    if (e === 'CGC' || e === 'TAG') out.push('10 Pristine');
+    for (var v = 10; v >= 1; v -= 0.5) { if (e === 'PSA' && v % 1) continue; out.push(String(v).replace('.', ',')); }
+    return out;
+  }
+  function cleanGrade(g) {
+    if (!g || typeof g !== 'object') return null;
+    var e = GRADERS.indexOf(g.e) >= 0 ? g.e : '';
+    var n = String(g.n || '').slice(0, 20);
+    if (!e) return null;
+    return { e: e, n: gradeNotes(e).indexOf(n) >= 0 ? n : '' };
+  }
+  function gradeLabel(g) { return g ? (g.e === 'Outra' ? 'Graduada' : g.e) + (g.n ? ' ' + g.n : '') : ''; }
   var CARD_CONDITIONS = [
     { code: 'M', label: 'Nova' },
     { code: 'NM', label: 'Praticamente Nova' },
@@ -163,17 +182,20 @@
 
   function isMetaOrigin(o) {
     var s = String(o || '');
-    return s.indexOf(COND_PREFIX) === 0 || s.indexOf(LOT_PREFIX) === 0;
+    return s.indexOf(COND_PREFIX) === 0 || s.indexOf(LOT_PREFIX) === 0 || s.indexOf(GRADE_PREFIX) === 0;
   }
 
   function parseOriginsMeta(origins) {
     var plain = [];
     var cond = '';
     var lots = [];
+    var grade = null;
     (origins || []).forEach(function (o) {
       var s = String(o || '');
       if (!s) return;
-      if (s.indexOf(COND_PREFIX) === 0) {
+      if (s.indexOf(GRADE_PREFIX) === 0) {
+        try { grade = cleanGrade(JSON.parse(s.slice(GRADE_PREFIX.length))); } catch (e) { }
+      } else if (s.indexOf(COND_PREFIX) === 0) {
         var cd = s.slice(COND_PREFIX.length);
         if (isValidCond(cd)) cond = cd;
       } else if (s.indexOf(LOT_PREFIX) === 0) {
@@ -183,6 +205,7 @@
             lots.push({
               qty: Math.max(1, Number(obj.q) || 1),
               cond: isValidCond(obj.c) ? obj.c : '',
+              grade: cleanGrade(obj.g),
               origins: Array.isArray(obj.o) ? obj.o.filter(function (x) { return x && !isMetaOrigin(x); }) : []
             });
           }
@@ -191,17 +214,19 @@
         plain.push(s);
       }
     });
-    return { plain: plain, cond: cond, lots: lots };
+    return { plain: plain, cond: cond, lots: lots, grade: grade };
   }
 
-  function buildOriginsMeta(plainOrigins, cond, lots) {
+  function buildOriginsMeta(plainOrigins, cond, lots, grade) {
     var out = (plainOrigins || []).filter(function (o) { return o && !isMetaOrigin(o); });
     if (isValidCond(cond)) out.push(COND_PREFIX + cond);
+    var gB = cleanGrade(grade); if (gB) out.push(GRADE_PREFIX + JSON.stringify(gB));
     (lots || []).forEach(function (it) {
       var q = Number(it.qty) || 0;
       if (q <= 0) return;
       var payload = { q: q };
       if (isValidCond(it.cond)) payload.c = it.cond;
+      var gL = cleanGrade(it.grade); if (gL) payload.g = gL;
       var po = (it.origins || []).filter(function (x) { return x && !isMetaOrigin(x); });
       if (po.length) payload.o = po;
       out.push(LOT_PREFIX + JSON.stringify(payload));
@@ -221,7 +246,7 @@
     if (!e || e.qty <= 0) return;
     var meta = parseOriginsMeta(e.origins);
     var cleanLots = (list || []).filter(function (it) { return (Number(it.qty) || 0) > 0; });
-    var nextOrigins = buildOriginsMeta(meta.plain, meta.cond, cleanLots);
+    var nextOrigins = buildOriginsMeta(meta.plain, meta.cond, cleanLots, meta.grade);
     setEntryByKey(baseKey, e.qty, nextOrigins);
   }
 
@@ -252,8 +277,36 @@
 
     var meta = parseOriginsMeta(e.origins);
     var nextCode = (!code || meta.cond === code) ? '' : code;
-    var nextOrigins = buildOriginsMeta(meta.plain, nextCode, meta.lots);
+    var nextOrigins = buildOriginsMeta(meta.plain, nextCode, meta.lots, meta.grade);
     setEntry(n, ver, e.qty, nextOrigins);
+  }
+
+  function setGradeSync(n, ver, lotIdx, field, value) {
+    var c = findCard(n); if (!c || SHARE) return;
+    var key = keyOf(st.set, c, ver);
+    if (lotIdx != null && lotIdx !== '') {
+      var list = lotsOf(key), i = Number(lotIdx);
+      if (!list[i]) return;
+      list[i].grade = nextGrade(list[i].grade, field, value);
+      saveLots(key, list);
+      patchOne(ck(c));
+      return;
+    }
+    var e = entryOf(key); if (e.qty <= 0) return;
+    var meta = parseOriginsMeta(e.origins);
+    setEntry(n, ver, e.qty, buildOriginsMeta(meta.plain, meta.cond, meta.lots, nextGrade(meta.grade, field, value)));
+  }
+  function nextGrade(g, field, value) {
+    if (field === 'toggle') return g ? null : { e: 'PSA', n: '' };
+    var out = Object.assign({ e: 'PSA', n: '' }, g || {});
+    if (field === 'e') { out.e = value; if (gradeNotes(value).indexOf(out.n) < 0) out.n = ''; }
+    if (field === 'n') out.n = value;
+    return cleanGrade(out);
+  }
+  function gradeOf(key) {
+    var e = entryOf(key);
+    if (!e || e.qty <= 0) return null;
+    return parseOriginsMeta(e.origins).grade;
   }
 
   function cardCondBadge(id, c, ver) {
@@ -277,14 +330,22 @@
       }
     }
 
-    if (!codes.length) return '';
+    var grades = [];
+    for (var gi = 0; gi < sl.length; gi++) {
+      var gk = keyOf(id, c, sl[gi].ver), g0 = gradeOf(gk);
+      if (g0 && grades.indexOf(gradeLabel(g0)) < 0) grades.push(gradeLabel(g0));
+      lotsOf(gk).forEach(function (l) { if (l.grade && grades.indexOf(gradeLabel(l.grade)) < 0) grades.push(gradeLabel(l.grade)); });
+    }
+    if (!codes.length && !grades.length) return '';
 
     var rank = { M: 0, NM: 1, SP: 2, MP: 3, HP: 4, D: 5 };
     codes.sort(function (a, b) {
       return (rank[a] != null ? rank[a] : 99) - (rank[b] != null ? rank[b] : 99);
     });
 
-    return '<div class="fn-conds">' + codes.map(function (code) {
+    return '<div class="fn-conds">' + grades.map(function (gl) {
+      return '<span class="fn-cond c-grade" title="Carta graduada: ' + esc(gl) + '">' + esc(gl) + '</span>';
+    }).join('') + codes.map(function (code) {
       return '<span class="fn-cond c-' + esc(code) + '" title="' + esc(condLabel(code)) + '">' + esc(code) + '</span>';
     }).join('') + '</div>';
   }
@@ -4313,7 +4374,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       var rl = rareLabel(c.rare); rar[rl] = rar[rl] || { got: 0, tot: 0, rank: rareRank(c.rare) };
       slotsOf(id, c).forEach(function (sl) {
         var p = priceOf(id, c, sl), k = has(keyOf(id, c, sl.ver)); rar[rl].tot++;
-        if (k) { own += p * condFactor(condOf(keyOf(id, c, sl.ver))); ownN++; rar[rl].got++; ver[sl.ver] = (ver[sl.ver] || 0) + 1; if (!bestO || p > bestO.p) bestO = { c: c, v: sl.ver, p: p }; }
+        if (k) { var kk = keyOf(id, c, sl.ver); own += p * (gradeOf(kk) ? 1 : condFactor(condOf(kk))); ownN++; rar[rl].got++; ver[sl.ver] = (ver[sl.ver] || 0) + 1; if (!bestO || p > bestO.p) bestO = { c: c, v: sl.ver, p: p }; }
         else { miss += p; missN++; missing.push({ c: c, v: sl.ver, p: p }); if (!bestM || p > bestM.p) bestM = { c: c, v: sl.ver, p: p }; }
       });
     });
@@ -4717,13 +4778,27 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
       return '<div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>' + esc(VERSION_NAME[s.ver] || s.ver) + '</span><span class="fn-q"><output>' + (on ? ('✓ ' + (totQ > 1 ? totQ + ' cópias' : 'Tem')) : 'Falta') + '</output></span></div>' + detailsHtml + '</div>';
     }).join('') + '</div>';
   }
-  function renderCondBar(curCond, extraAttrs) {
-    return '<div class="fn-cond-box"><div class="fn-cond-list">' +
+  function renderGradeBar(grade, extraAttrs) {
+    var on = !!grade;
+    var opts = function (list, cur, names) {
+      return list.map(function (v) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(names ? names[v] : v) + '</option>'; }).join('');
+    };
+    return '<div class="fn-grade' + (on ? ' is-on' : '') + '">' +
+      '<label class="fn-grade-tg"><input type="checkbox" data-grade-field="toggle"' + extraAttrs + (on ? ' checked' : '') + '><span>Carta graduada</span></label>' +
+      (on ? '<div class="fn-grade-sel">' +
+        '<label><small>Empresa</small><select data-grade-field="e"' + extraAttrs + '>' + opts(GRADERS, grade.e, GRADER_NAME) + '</select></label>' +
+        '<label><small>Nota</small><select data-grade-field="n"' + extraAttrs + '><option value="">—</option>' + opts(gradeNotes(grade.e), grade.n) + '</select></label>' +
+      '</div>' : '') +
+    '</div>';
+  }
+  function renderCondBar(curCond, extraAttrs, grade) {
+    return '<div class="fn-cond-box"><div class="fn-cond-t">Qualidade</div><div class="fn-cond-list">' +
       CARD_CONDITIONS.map(function (q) {
         var isOn = curCond === q.code;
         return '<button type="button" class="fn-cond-btn' + (isOn ? ' is-on' : '') + '" data-act="setcond"' + extraAttrs + ' data-cond="' + esc(q.code) + '" title="' + esc(q.label + ' · ' + condDiscLabel(q.code)) + '">' + esc(q.code) + '</button>';
       }).join('') +
-      '</div><small class="fn-cond-hint">' + (curCond ? esc(condLabel(curCond)) + ' · ' + esc(condDiscLabel(curCond)) : 'Sem qualidade marcada: vale o menor preço NM') + '</small></div>';
+      '</div><small class="fn-cond-hint">' + (grade ? 'Graduada: vale o preço cheio (sem desconto de qualidade)' : curCond ? esc(condLabel(curCond)) + ' · ' + esc(condDiscLabel(curCond)) : 'Sem qualidade marcada: vale o menor preço NM') + '</small>' +
+      renderGradeBar(grade, extraAttrs) + '</div>';
   }
   function renderOriginBar(origins, extraAttrs) {
     var curOrig = '';
@@ -4784,7 +4859,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
       var on = e.qty > 0 || lots.length > 0;
       var at = ' data-n="' + esc(kId) + '" data-ver="' + esc(s.ver) + '"';
       var curCond = condOf(key);
-      var condBar = on ? renderCondBar(curCond, at) : '';
+      var condBar = on ? renderCondBar(curCond, at, parseOriginsMeta(e.origins).grade) : '';
       var origBar = on ? renderOriginBar(e.origins, at) : '';
 
       function qtyInputHtml(kind, val, extraAttrs, ariaLbl) {
@@ -4794,21 +4869,21 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
 
  var extraHtml = lots.map(function (lot, idx) {
  var lotAt = at + ' data-lot="' + idx + '"';
- return '<div class="fn-vb-sub" style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(255,255,255,.14)">' +
- '<div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b> (outra condição #' + (idx + 2) + ')</span>' +
+ return '<div class="fn-vb-sub">' +
+ '<div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>Cópia #' + (idx + 2) + '</span>' +
  '<span class="fn-q">' +
  '<button type="button" data-lotqty="-1"' + lotAt + ' aria-label="Menos uma cópia">−</button>' +
  qtyInputHtml('lot', lot.qty, lotAt, 'Quantidade da condição #' + (idx + 2) + ' de ' + s.ver) +
  '<button type="button" data-lotqty="1"' + lotAt + ' aria-label="Mais uma cópia">+</button>' +
  '<button type="button" data-dellot="1"' + lotAt + ' aria-label="Remover esta condição">×</button>' +
  '</span></div>' +
- renderCondBar(lot.cond, lotAt) +
+ renderCondBar(lot.cond, lotAt, lot.grade) +
  renderOriginBar(lot.origins, lotAt) +
  '</div>';
  }).join('');
 
  var addLotBtn = on
- ? '<button type="button" class="fn-btn is-alt" data-act="addlot"' + at + ' style="' + addCopyStyle + '">+1 cópia</button>'
+ ? '<button type="button" class="fn-btn is-alt fn-vb-addlot" data-act="addlot"' + at + ' title="Mais uma cópia desta versão com outra qualidade, graduação ou origem">+ Cópia com outra qualidade</button>'
  : '';
 
  return '<div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>' + esc(VERSION_NAME[s.ver] || s.ver) + '</span>' +
@@ -4861,10 +4936,10 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
 
  if (q === 0 && metaQ.lots.length > 0) {
  var promoted = metaQ.lots.shift();
- var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots);
+ var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots, promoted.grade);
  setEntry(dataset.n, dataset.ver, promoted.qty, nextOrig);
  } else {
- var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots) : [];
+ var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots, metaQ.grade) : [];
  setEntry(dataset.n, dataset.ver, q, nextOrigQ);
  }
  }
@@ -6043,7 +6118,7 @@ function buildCondOriginsForTarget(key, code) {
     if ((Number(l.qty) || 0) <= 0) return l;
     return Object.assign({}, l, { cond: code });
   });
-  return buildOriginsMeta(meta.plain, nextCond, nextLots);
+  return buildOriginsMeta(meta.plain, nextCond, nextLots, meta.grade);
 }
 
 function doBulkCond() {
@@ -6623,7 +6698,7 @@ function openBlocks() {
       var kBase = keyOf(st.set, cSel, dataset.ver);
       var eBase = entryOf(kBase);
       var meta = parseOriginsMeta(eBase.origins);
-      var nextOrigins = buildOriginsMeta(val ? [val] : [], meta.cond, meta.lots);
+      var nextOrigins = buildOriginsMeta(val ? [val] : [], meta.cond, meta.lots, meta.grade);
       setEntry(dataset.n, dataset.ver, Math.max(1, eBase.qty), nextOrigins);
     }
   }
@@ -6891,10 +6966,10 @@ function openBlocks() {
           var metaQ = parseOriginsMeta(ee.origins);
           if (q === 0 && metaQ.lots.length > 0) {
             var promoted = metaQ.lots.shift();
-            var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots);
+            var nextOrig = buildOriginsMeta(promoted.origins, promoted.cond, metaQ.lots, promoted.grade);
             setEntry(t.dataset.n, t.dataset.ver, promoted.qty, nextOrig);
           } else {
-            var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots) : [];
+            var nextOrigQ = q > 0 ? buildOriginsMeta(metaQ.plain, metaQ.cond, metaQ.lots, metaQ.grade) : [];
             setEntry(t.dataset.n, t.dataset.ver, q, nextOrigQ);
           }
         }
@@ -6933,7 +7008,7 @@ function openBlocks() {
             var eAdd = entryOf(kAdd);
             var metaAdd = parseOriginsMeta(eAdd.origins);
             metaAdd.lots.push({ qty: 1, cond: '', origins: [] });
-            var nextOrigAdd = buildOriginsMeta(metaAdd.plain, metaAdd.cond, metaAdd.lots);
+            var nextOrigAdd = buildOriginsMeta(metaAdd.plain, metaAdd.cond, metaAdd.lots, metaAdd.grade);
             setEntry(t.dataset.n, t.dataset.ver, Math.max(1, eAdd.qty), nextOrigAdd);
           }
         }
@@ -7077,6 +7152,11 @@ function openBlocks() {
  commitQtyInput(e.target);
  return;
  }
+      if (e.target && e.target.matches && e.target.matches('[data-grade-field]')) {
+        var gd = e.target.dataset;
+        setGradeSync(gd.n, gd.ver, gd.lot, gd.gradeField, gd.gradeField === 'toggle' ? '' : e.target.value);
+        return;
+      }
  if (e.target && e.target.id === 'fn-dp-sort' && picker) { picker.sort = e.target.value; renderDexPicker(($('#fn-dp-q') || {}).value || ''); }
  else if (e.target && e.target.id === 'fn-dp-own' && picker) { picker.own = e.target.checked; renderDexPicker(($('#fn-dp-q') || {}).value || ''); }
  });
