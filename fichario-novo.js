@@ -164,7 +164,7 @@
   }
   // 18/12/2026: outra variação da cópia (assinada, alterada, erro de impressão…), texto livre curto. Base: "var:texto"; lote: campo "v".
   var VAR_PREFIX = 'var:';
-  var VAR_SUGGEST = ['Assinada', 'Alterada', 'Erro de impressão', 'Carimbada'];
+  var VAR_SUGGEST = ['Assinada', 'Textless', 'Alterada', 'Pre release', 'Edition one', 'Shadowless', 'Oversize', 'Staff', 'Misprint'];
   function cleanVar(v) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); }
   function gradeLabel(g) { return g ? (g.e === 'Outra' ? 'Graduada' : g.e) + (g.n ? ' ' + g.n : '') : ''; }
   var CARD_CONDITIONS = [
@@ -4809,7 +4809,7 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
     var on = !!variant || !!varOpen[extraAttrs];
     return '<div class="fn-grade fn-var' + (on ? ' is-on' : '') + '">' +
       '<label class="fn-grade-tg"><input type="checkbox" data-var-toggle="1"' + extraAttrs + (on ? ' checked' : '') + '><span>Outra variação</span></label>' +
-      (on ? '<div class="fn-var-in"><input type="text" maxlength="60" placeholder="Qual? Ex.: assinada pelo ilustrador, alterada…" value="' + esc(variant || '') + '" data-grade-field="var"' + extraAttrs + ' aria-label="Qual é a variação desta cópia">' +
+      (on ? '<div class="fn-var-in"><input type="text" maxlength="60" placeholder="Qual? Ex.: assinada pelo ilustrador, textless…" value="' + esc(variant || '') + '" data-grade-field="var"' + extraAttrs + ' aria-label="Qual é a variação desta cópia">' +
         '<div class="fn-var-sug">' + VAR_SUGGEST.map(function (t) { return '<button type="button" class="' + (t === variant ? 'is-on' : '') + '" data-var-pick="' + esc(t) + '"' + extraAttrs + '>' + esc(t) + '</button>'; }).join('') + '</div></div>' : '') +
     '</div>';
   }
