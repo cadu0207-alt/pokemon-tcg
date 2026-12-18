@@ -242,3 +242,9 @@ end $$;
 
 revoke all on function public.profile_open(text, text, text), public.profile_public_deck(text, uuid) from public;
 grant execute on function public.profile_open(text, text, text), public.profile_public_deck(text, uuid) to anon, authenticated;
+
+-- 18/12/2026: "dias ativos" virou opção do perfil público (chave 'dias' em show).
+-- Aplicado no banco trocando, por replace(pg_get_functiondef(...)), a lista de chaves de
+-- profile_save (+ 'dias') e acrescentando em profile_public, antes das listas:
+--   if (sh->>'dias')::boolean then r := r || jsonb_build_object('dias_ativos', <site_visits do dono>,
+--     'comentarios', <pokemon_news_comments do dono>); end if;

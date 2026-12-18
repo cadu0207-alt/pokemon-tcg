@@ -19,8 +19,9 @@
     ['membro', 'Data em que entrou no MyDeck'],
     ['estado', 'Estado (UF)'],
     ['bio', 'Bio'],
+    ['dias', 'Dias ativos e comentários no feed'],
   ];
-  const DEFAULT_SHOW = { nivel: true, conquistas: true, colecao: true, sleeves: true, decks: true, minigame: true, membro: true, estado: false, bio: true };
+  const DEFAULT_SHOW = { nivel: true, conquistas: true, colecao: true, sleeves: true, decks: true, minigame: true, membro: true, estado: false, bio: true, dias: true };
   const TOKEN_RE = /^[A-Za-z0-9_-]{20,40}$/;
   const NAME_RE = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._#-]{3,30}$/;
 
@@ -146,7 +147,7 @@
     }
     if (d.ilhas_pontos != null) t.push(`<div class="pf-tile"${own ? go('ilhas') : ''}><span class="pf-ti">${ico('map')}</span><b>${n0(d.ilhas_pontos)}</b><span>pontos nas Ilhas</span></div>`);
     if (d.conq_feitas != null) t.push(`<div class="pf-tile"${own ? go('dash') : ''}><span class="pf-ti">${ico('trophy')}</span><b>${n0(d.conq_feitas)}<em>/${n0(d.conq_total)}</em></b><span>conquistas</span></div>`);
-    if (own && d.dias_ativos != null) t.push(`<div class="pf-tile"><span class="pf-ti">${ico('calendar')}</span><b>${n0(d.dias_ativos)}</b><span>dias ativos</span><small>${n0(d.comentarios)} comentário${d.comentarios == 1 ? '' : 's'} no feed</small></div>`);
+    if (d.dias_ativos != null) t.push(`<div class="pf-tile"><span class="pf-ti">${ico('calendar')}</span><b>${n0(d.dias_ativos)}</b><span>dias ativos</span><small>${n0(d.comentarios)} comentário${d.comentarios == 1 ? '' : 's'} no feed</small></div>`);
     return t.join('');
   }
 
@@ -203,7 +204,7 @@
     const bio = d.bio ? `<p class="pf-bio">${E(d.bio)}</p>` : (own ? `<p class="pf-bio pf-bio-empty">Conte um pouco sobre você: o que coleciona, seu Pokémon favorito…</p>` : '');
     const acts = own ? `<div class="pf-acts">
         <button type="button" class="pf-btn pf-btn-pri" data-act="edit">${ico('pencil', 15)} Editar perfil</button>
-        ${d.is_public && d.public_token ? `<button type="button" class="pf-btn" data-act="share">${ico('share', 15)} Compartilhar</button>` : ''}
+        <button type="button" class="pf-btn" data-act="share">${ico('share', 15)} Compartilhar</button>
       </div>` : '';
     return `<section class="pf-hero">
       ${own ? `<button type="button" class="pf-av-btn" data-act="avatar" title="Trocar avatar">${avatarHtml(d, 'pf-av')}<span class="pf-av-edit">${ico('pencil', 13)}</span></button>` : `<div class="pf-av-btn">${avatarHtml(d, 'pf-av')}</div>`}
@@ -340,11 +341,12 @@
     if (!st) el.innerHTML = '<div class="pf-load">Carregando seu perfil…</div>';
     const [{ data, error }, addr] = await Promise.all([
       sbClient.rpc('profile_me'),
-      sbClient.from('user_addresses').select('full_name,whatsapp').eq('user_id', myUid()).maybeSingle(),
+      sbClient.from('user_addresses').select('full_name,whatsapp,cep,logradouro,numero,bairro,cidade,uf').eq('user_id', myUid()).maybeSingle(),
     ]);
     if (error || !data) { renderMsg('Não foi possível carregar seu perfil agora. Tente de novo em instantes.'); return; }
     st = data;
-    st._enderecoOk = !!(addr && addr.data && addr.data.full_name && addr.data.whatsapp);
+    st._end = (addr && addr.data) || {};
+    st._enderecoOk = !!(st._end.full_name && st._end.whatsapp);
     renderOwn();
     syncChip();
   }
@@ -379,7 +381,32 @@
   // ── modal de edição ──
   function closeEd() { const m = document.getElementById('pf-ed'); if (m) m.remove(); document.removeEventListener('keydown', edKey); }
   function edKey(e) { if (e.key === 'Escape') closeEd(); }
-  function openEdit(focusAvatar) {
+  // endereço e WhatsApp (mesma tabela e as mesmas regras do "Meu Perfil" do leilão/rifa)
+  async function saveEnvio(m) {
+    const v = (id) => (m.querySelector(id).value || '').trim();
+    const row = { full_name: v('#pf-ed-fn'), cep: v('#pf-ed-cep'), logradouro: v('#pf-ed-rua'), numero: v('#pf-ed-num'), bairro: v('#pf-ed-bairro'), cidade: v('#pf-ed-cid'), uf: v('#pf-ed-euf') };
+    const waRaw = v('#pf-ed-wa'), wa = waRaw.replace(/\D/g, '');
+    const before = st._end || {};
+    const same = ['full_name', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'uf'].every(k => (row[k] || '') === (before[k] || '')) && wa === String(before.whatsapp || '').replace(/\D/g, '');
+    if (same) return true;
+    const any = wa || Object.keys(row).some(k => row[k]);
+    if (!any) return true;
+    if (!row.full_name) { say('Informe seu nome completo em "Envio e contato".', 'error'); return false; }
+    if (wa.length !== 10 && wa.length !== 11) { say('Informe um WhatsApp válido, com DDD — ex: (85) 98888-7777.', 'error'); return false; }
+    if (row.cep && !/^\d{5}-?\d{3}$/.test(row.cep)) { say('CEP inválido.', 'error'); return false; }
+    const whatsapp = typeof aucPhoneMask === 'function' ? aucPhoneMask(wa) : (wa.length === 11 ? `(${wa.slice(0, 2)}) ${wa.slice(2, 7)}-${wa.slice(7)}` : `(${wa.slice(0, 2)}) ${wa.slice(2, 6)}-${wa.slice(6)}`);
+    const up = { user_id: myUid(), full_name: row.full_name, cep: row.cep || null, logradouro: row.logradouro || null, numero: row.numero || null, bairro: row.bairro || null, cidade: row.cidade || null, uf: row.uf || null, whatsapp, updated_at: new Date().toISOString() };
+    const { data, error } = await sbClient.from('user_addresses').upsert(up, { onConflict: 'user_id' }).select();
+    if (error) { say('Não foi possível salvar o endereço agora.', 'error'); return false; }
+    st._end = (Array.isArray(data) && data[0]) || up;
+    st._enderecoOk = !!(st._end.full_name && st._end.whatsapp);
+    try { if (typeof userProfile !== 'undefined') userProfile = st._end; } catch (e) { }
+    try { if (typeof aucAddress !== 'undefined') aucAddress = st._end; } catch (e) { }
+    return true;
+  }
+
+  function openEdit(focusAvatar, focusEnvio) {
+    st._end = st._end || {};
     closeEd();
     const caps = Array.isArray(st.capturados) ? st.capturados : [];
     const m = document.createElement('div');
@@ -398,6 +425,19 @@
       <label class="pf-f"><span>Estado</span>
         <select id="pf-ed-uf"><option value="">Não informar</option>${UFS.map(u => `<option ${st.uf === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
       </label>
+      <fieldset class="pf-fs" id="pf-ed-envio"><legend>Envio e contato <small>só você e quem envia seus pedidos veem</small></legend>
+        <div class="pf-grid2">
+          <label class="pf-f pf-span2"><span>Nome completo</span><input id="pf-ed-fn" maxlength="120" autocomplete="name" value="${E(st._end.full_name || '')}"></label>
+          <label class="pf-f"><span>WhatsApp</span><input id="pf-ed-wa" inputmode="tel" autocomplete="tel" placeholder="(85) 98888-7777" value="${E(st._end.whatsapp || '')}"></label>
+          <label class="pf-f"><span>CEP</span><input id="pf-ed-cep" inputmode="numeric" autocomplete="postal-code" maxlength="9" placeholder="00000-000" value="${E(st._end.cep || '')}"></label>
+          <label class="pf-f pf-span2"><span>Rua</span><input id="pf-ed-rua" maxlength="160" autocomplete="address-line1" value="${E(st._end.logradouro || '')}"></label>
+          <label class="pf-f"><span>Número</span><input id="pf-ed-num" maxlength="20" value="${E(st._end.numero || '')}"></label>
+          <label class="pf-f"><span>Bairro</span><input id="pf-ed-bairro" maxlength="80" value="${E(st._end.bairro || '')}"></label>
+          <label class="pf-f"><span>Cidade</span><input id="pf-ed-cid" maxlength="80" autocomplete="address-level2" value="${E(st._end.cidade || '')}"></label>
+          <label class="pf-f"><span>UF</span><select id="pf-ed-euf"><option value="">—</option>${UFS.map(u => `<option ${st._end.uf === u ? 'selected' : ''}>${u}</option>`).join('')}</select></label>
+        </div>
+        <small class="pf-note">Usados em leilões, rifas e envios. Não aparecem no perfil público.</small>
+      </fieldset>
       <div class="pf-f" id="pf-ed-avwrap"><span>Avatar <small>(Pokémon que você já capturou)</small></span>
         ${caps.length ? `<input id="pf-ed-busca" type="search" placeholder="Buscar Pokémon…" autocomplete="off">
           <div class="pf-avs" id="pf-ed-avs">
@@ -433,6 +473,7 @@
           }
           const bio = m.querySelector('#pf-ed-bio').value.trim();
           if (/(https?:\/\/|www\.|\.com|\.br\b)/i.test(bio)) { say('Links não são permitidos na bio.', 'error'); return; }
+          if (!(await saveEnvio(m))) return;
           const ok = await save({ avatar_dex: dex, bio: bio || null, uf: m.querySelector('#pf-ed-uf').value || null });
           if (ok) { closeEd(); renderOwn(); syncChip(); }
         } finally { busy = false; b.disabled = false; }
@@ -444,8 +485,59 @@
       const q = busca.value.trim().toLowerCase();
       m.querySelectorAll('.pf-avo[data-n]').forEach(o => { o.style.display = !q || o.dataset.n.includes(q) ? '' : 'none'; });
     });
-    if (focusAvatar) { const w = m.querySelector('#pf-ed-avwrap'); if (w) setTimeout(() => w.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); }
+    const cepIn = m.querySelector('#pf-ed-cep');
+    cepIn.addEventListener('input', () => { const d = cepIn.value.replace(/\D/g, '').slice(0, 8); cepIn.value = d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; });
+    if (focusEnvio) { const w = m.querySelector('#pf-ed-envio'); setTimeout(() => { w.scrollIntoView({ block: 'start', behavior: 'smooth' }); m.querySelector('#pf-ed-fn').focus({ preventScroll: true }); }, 50); }
+    else if (focusAvatar) { const w = m.querySelector('#pf-ed-avwrap'); if (w) setTimeout(() => w.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); }
     else m.querySelector('#pf-ed-nome').focus();
+  }
+
+  // ── compartilhar: gera o link (o mesmo da área de Privacidade) com QR code ──
+  function closeSh() { const m = document.getElementById('pf-sh'); if (m) m.remove(); }
+  function openShare() {
+    closeSh();
+    const m = document.createElement('div');
+    m.id = 'pf-sh'; m.className = 'pf-ov';
+    const draw = () => {
+      const on = st.is_public && st.public_token, url = on ? publicUrl(st.public_token) : '';
+      m.innerHTML = `<div class="pf-modal pf-sh" role="dialog" aria-modal="true" aria-label="Compartilhar perfil">
+        <button type="button" class="pf-x" data-sh="close" aria-label="Fechar">${ico('x', 18)}</button>
+        <h3>Compartilhar perfil</h3>
+        ${on ? `<p class="pf-note">Quem abrir o link vê só o que está marcado em Privacidade. E-mail, endereço, WhatsApp e valores nunca aparecem.</p>
+          <div class="pf-link"><input type="text" readonly value="${E(url)}" aria-label="Link do perfil"><button type="button" class="pf-btn pf-btn-pri" data-sh="copy">${ico('clipboard', 15)} Copiar</button></div>
+          <canvas id="pf-sh-qr" width="200" height="200" aria-label="QR code do link"></canvas>
+          <div class="pf-sh-acts">
+            <button type="button" class="pf-btn" data-sh="wa">${ico('message', 15)} Enviar pelo WhatsApp</button>
+            ${navigator.share ? `<button type="button" class="pf-btn" data-sh="native">${ico('share', 15)} Mais opções</button>` : ''}
+            <button type="button" class="pf-btn" data-sh="view">${ico('globe', 15)} Ver como os outros veem</button>
+          </div>
+          <button type="button" class="pf-lnk" data-sh="priv">Escolher o que aparece</button>`
+        : `<p class="pf-note">Seu perfil está fechado: só você vê. Para compartilhar, ele precisa ficar público. Quem abrir o link vê só o que estiver marcado em Privacidade (dá para mudar depois). E-mail, endereço, WhatsApp e valores nunca aparecem.</p>
+          <div class="pf-sh-acts"><button type="button" class="pf-btn pf-btn-pri" data-sh="publish">${ico('link', 15)} Tornar público e gerar link</button><button type="button" class="pf-btn" data-sh="priv">Ver opções de privacidade</button></div>`}
+      </div>`;
+      const qr = m.querySelector('#pf-sh-qr');
+      if (qr) { if (window.QRCode && QRCode.toCanvas) QRCode.toCanvas(qr, url, { width: 200, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { }); else qr.remove(); }
+    };
+    draw();
+    document.body.appendChild(m);
+    m.addEventListener('click', async (e) => {
+      if (e.target === m) { closeSh(); return; }
+      const b = e.target.closest('[data-sh]'); if (!b) return;
+      const a = b.dataset.sh, url = st.public_token ? publicUrl(st.public_token) : '';
+      if (a === 'close') closeSh();
+      else if (a === 'copy') copy(url);
+      else if (a === 'wa') window.open('https://wa.me/?text=' + encodeURIComponent('Meu perfil no MyDeck: ' + url), '_blank', 'noopener');
+      else if (a === 'native') { try { await navigator.share({ title: 'Meu perfil no MyDeck', url }); } catch (err) { } }
+      else if (a === 'view') { closeSh(); location.hash = 'perfil/' + st.public_token; }
+      else if (a === 'priv') { closeSh(); const p = document.querySelector('#perfil-root .pf-priv'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      else if (a === 'publish') {
+        if (busy) return; busy = true; b.disabled = true;
+        try { if (await save({ is_public: true, show: Object.assign({}, DEFAULT_SHOW, st.show || {}) }, true)) { renderOwn(); draw(); say('Perfil público ativado.'); } }
+        finally { busy = false; b.disabled = false; }
+      }
+    });
+    const esc2 = (e) => { if (e.key === 'Escape') { closeSh(); document.removeEventListener('keydown', esc2); } };
+    document.addEventListener('keydown', esc2);
   }
 
   // ── navegação a partir dos tiles/checklist ──
@@ -457,7 +549,7 @@
     if (k === 'ilhas') { location.href = 'ilhas/'; return; }
     if (k === 'dash' && typeof goToTab === 'function') { goToTab('dash'); return; }
     if (k === 'wild') { const l = document.querySelector('.wp-launcher'); if (l) l.click(); else say('Abra o minigame pelo botão 🎮 no canto da tela.', 'info'); return; }
-    if (k === 'endereco' && typeof openProfileModal === 'function') openProfileModal(() => renderPerfil());
+    if (k === 'endereco') { openEdit(false, true); return; }
   }
 
   async function copy(text) {
@@ -470,11 +562,7 @@
     if (a === 'avatar') return openEdit(true);
     if (a === 'login' || a === 'signup') { if (typeof _showAuth === 'function') { _showAuth(true); if (a === 'signup' && typeof authSwitchTab === 'function') authSwitchTab('signup'); } return; }
     if (a === 'copy') return copy(publicUrl(st.public_token));
-    if (a === 'share') {
-      const url = publicUrl(st.public_token);
-      if (navigator.share) { try { await navigator.share({ title: 'Meu perfil no MyDeck', url }); } catch (e) { } return; }
-      return copy(url);
-    }
+    if (a === 'share') return openShare();
     if (a === 'preview') { location.hash = 'perfil/' + st.public_token; return; }
     if (a === 'newlink') {
       if (!confirm('Gerar um link novo? O link atual deixa de funcionar.')) return;
