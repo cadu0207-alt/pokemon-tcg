@@ -237,7 +237,7 @@
       return '<div class="dk-item' + (d.id === deck.id ? ' is-cur' : '') + '"><button type="button" data-open="' + esc(d.id) + '">' + esc(d.name) + '<small>' + n + ' cartas · ' + (d.format === 'expanded' ? 'Expanded' : 'Standard') + '</small></button>' +
         '<button type="button" data-del="' + esc(d.id) + '" aria-label="Excluir ' + esc(d.name) + '">×</button></div>';
     }).join('');
-    $('#dk-side').innerHTML = '<button type="button" class="fn-chip dk-new" data-act="new">+ Novo deck</button><div id="dk-pr-side"></div><h3 class="dk-side-h dk-mine-h">Meus decks</h3><div class="dk-list">' +
+    $('#dk-side').innerHTML = '<button type="button" class="fn-chip dk-new" data-act="new">+ Novo deck</button><div id="dk-pr-side"></div><button type="button" class="dk-pr-tog dk-mine-h" data-mytog><span class="dk-side-h">Meus decks</span><span class="dk-pr-ar"></span></button><div class="dk-list">' +
       (list || '<p class="dk-comp">' + (loggedIn() ? 'Nenhum deck salvo ainda.' : '<a href="./">Entre no MyDeck</a> para salvar seus decks.') + '</p>') + '</div>';
     $('#dk-mine').innerHTML = '<button type="button" class="fn-chip" data-act="new">+ Novo deck</button>' + saved.map(function (d) {
       return '<button type="button" class="fn-chip' + (d.id === deck.id ? ' is-on' : '') + '" data-open="' + esc(d.id) + '">' + esc(d.name) + '</button>';

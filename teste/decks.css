@@ -125,3 +125,6 @@ body.dk-pr-on .fn-hero,body.dk-pr-on .dk-tools,body.dk-pr-on .dk-tabs,body.dk-pr
 @media(max-width:600px){.dk-pr-sheet .dk-pr-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
 .dk-pr-top{flex-wrap:nowrap}.dk-pr-top>div{flex:1}.dk-pr-top>button{flex:none;white-space:nowrap}
 @media(max-width:600px){.dk-pr-top{flex-direction:column-reverse}}
+.dk-mine-h .dk-pr-ar::before{content:'▾'}
+#dk-side.dk-my-closed .dk-mine-h .dk-pr-ar::before{content:'▸'}
+#dk-side.dk-my-closed .dk-list{display:none}

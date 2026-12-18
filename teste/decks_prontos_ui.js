@@ -98,6 +98,7 @@
     var z = e.target.closest('[data-przoom]');
     if (z) { var zv = document.createElement('div'); zv.className = 'dk-pr-zoom'; zv.innerHTML = '<img src="' + esc(z.dataset.przoom) + '" alt=""><span>' + esc(z.dataset.prname) + '</span><small>Toque para voltar</small>'; document.body.appendChild(zv); return; }
     var zz = e.target.closest('.dk-pr-zoom'); if (zz) { zz.remove(); return; }
+    if (e.target.closest('[data-mytog]')) { var sd = document.getElementById('dk-side'); sd.classList.toggle('dk-my-closed'); try { localStorage.setItem('mydeck-meus-fechado', sd.classList.contains('dk-my-closed') ? '1' : '0'); } catch (x) { } return; }
     if (e.target.closest('[data-prtog]')) { menuOpen = !(cur || menuOpen); if (!menuOpen && cur) { cur = null; render(); } else side(); try { localStorage.setItem(MKEY, menuOpen ? '1' : '0'); } catch (x) { } return; }
     var t = e.target.closest('[data-pr],[data-prd],[data-prload],[data-prcopy],[data-open],[data-act="new"]');
     if (!t) return;
@@ -115,6 +116,7 @@
   });
 
   function start() {
+    try { if (localStorage.getItem('mydeck-meus-fechado') === '1') document.getElementById('dk-side').classList.add('dk-my-closed'); } catch (x) { }
     var main = $('.fn-main'), box = document.createElement('section');
     box.id = 'dk-pr'; box.className = 'dk-pr'; main.insertBefore(box, main.firstChild);
     side();
