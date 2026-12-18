@@ -1,0 +1,9 @@
+-- 18/12/2026 — 2ª revisão de segurança (migrações seguranca_revisao2, 2b, 2c, 2d_atomico no Supabase)
+-- • custom_binders: cor só #rrggbb, nome sem < >, tamanhos limitados (NOT VALID: só gravações novas).
+--   Fichários em grupo mostram dados de outra pessoa — evita código escondido na cor/nome.
+-- • trusted_stores: dono não aprova a própria loja (status só por admin/equipe) nem troca o dono.
+-- • is_site_admin(uid)/can_moderate(uid): só respondem sobre a própria conta (ou para admins e chamadas do servidor,
+--   via caller_is_server()); antes qualquer visitante podia perguntar sobre qualquer id.
+-- • log_image_export: teto diário de 3000 para quem não está logado.
+-- • tab_visits.tab_id: só [a-z0-9_-], até 40 (NOT VALID).
+-- • wild_claim_daily_bonus / wild_grant_passive_ball: checagem + gravação num UPDATE condicional (sem corrida).

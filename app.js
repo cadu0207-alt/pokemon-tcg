@@ -1504,6 +1504,7 @@ function dashSetInfo(id){
 }
 function dashSetIco(img){ return img?`<img alt="" loading="lazy" decoding="async" src="${img}" onerror="this.style.display='none'">`:dsvg('layers',20); }
 function dashBar(lbl,col,total,color,soft){
+  if(!/^(#[0-9a-f]{3,8}|var\(--[a-z0-9-]+\))$/i.test(String(color||'')))color='var(--accent)';
   const p=total>0?(col/total*100):0;
   return `<div class="dsh-bar"><div class="dsh-bar-l"><span>${lbl}</span><span>${col}/${total}</span></div><div class="dsh-bar-t"><i style="width:${p.toFixed(1)}%;background:${color}${soft?';opacity:.55':''}"></i></div></div>`;
 }
@@ -1932,7 +1933,7 @@ function updateDashProgress(){
     const cards=getBinderCards(b);
     const{total,col,have,missing}=slotsAndValue(cards,null);
     const pct=total>0?(col/total*100).toFixed(0):0;
-    const color=b.cover_color||'var(--accent)';
+    const color=/^#[0-9a-f]{6}$/i.test(b.cover_color||'')?b.cover_color:'var(--accent)'; // só cor válida entra no estilo
     return`<a class="dsh-set" href="fichario-novo.html#cb:${encodeURIComponent(pid)}">
       <div class="dsh-set-top"><span class="dsh-set-ico">${dsvg('folder',20)}</span>
         <span class="dsh-set-tx"><b>${esc(dashPlain(b.name))}</b><small>Fichário personalizado${total>0?' · '+total+' cartas':''}</small></span>
@@ -3195,13 +3196,13 @@ function showTextExportModal(text,title){
   ov.innerHTML=`
     <div style="background:var(--surface,#1e1e1e);border:1px solid var(--border,#2e2e2e);border-radius:10px;max-width:640px;width:100%;max-height:80vh;display:flex;flex-direction:column;padding:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px">${title}</div>
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:1px">${esc(title)}</div>
         <button onclick="document.getElementById('text-export-overlay').remove()" style="background:none;border:none;color:var(--muted,#888);font-size:20px;cursor:pointer">✕</button>
       </div>
       <div style="font-size:11px;color:var(--muted,#888);margin-bottom:8px;font-family:'Space Mono',monospace">
         Lista copiada para a área de transferência (se o navegador permitiu). Se não copiou, selecione tudo abaixo (Ctrl+A) e copie manualmente.
       </div>
-      <textarea readonly style="flex:1;min-height:280px;width:100%;background:var(--surface2,#262626);color:var(--text,#eee);border:1px solid var(--border,#2e2e2e);border-radius:6px;padding:10px;font-family:'Space Mono',monospace;font-size:11px;resize:vertical" onclick="this.select()">${text}</textarea>
+      <textarea readonly style="flex:1;min-height:280px;width:100%;background:var(--surface2,#262626);color:var(--text,#eee);border:1px solid var(--border,#2e2e2e);border-radius:6px;padding:10px;font-family:'Space Mono',monospace;font-size:11px;resize:vertical" onclick="this.select()">${esc(text)}</textarea>
       <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px">
         <button class="btn-add" onclick="navigator.clipboard.writeText(document.querySelector('#text-export-overlay textarea').value).then(()=>setStatus('Lista copiada!','ok'))">📋 Copiar de novo</button>
       </div>
