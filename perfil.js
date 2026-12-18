@@ -132,7 +132,7 @@
       t.push(`<div class="pf-tile pf-tile-done"${go(k)}><span class="pf-ti">${ico(ic)}</span><b>${n0(done)}<em> ${done === 1 ? lblDone[0] : lblDone[1]}</em></b><span>${lblTot(list.length)}</span>${list.length ? `<div class="pf-mini"><i style="width:${list.length ? Math.round(done / list.length * 100) : 0}%"></i></div>` : ''}</div>`);
     };
     if (R.colecoes) doneTile('s-colecoes', 'layers', R.colecoes, ['completa', 'completas'], n => `de ${n0(n)} coleç${n === 1 ? 'ão' : 'ões'}`);
-    if (R.ficharios) doneTile('s-ficharios', 'book', R.ficharios, ['completo', 'completos'], n => `de ${n0(n)} fichário${n === 1 ? '' : 's'} personalizado${n === 1 ? '' : 's'}`);
+    if (R.ficharios) doneTile('s-ficharios', 'book', R.ficharios, ['completo', 'completos'], n => `de ${n0(n)} personalizado${n === 1 ? '' : 's'}`);
     if (R.decks) {
       const std = R.decks.filter(x => x.formato !== 'expanded').length;
       t.push(`<div class="pf-tile"${go('s-decks')}><span class="pf-ti">${ico('box')}</span><b>${n0(R.decks.length)}</b><span>deck${R.decks.length === 1 ? '' : 's'}</span><small>${R.decks.length ? `${n0(std)} Standard · ${n0(R.decks.length - std)} Expanded` : 'nenhum deck ainda'}</small></div>`);

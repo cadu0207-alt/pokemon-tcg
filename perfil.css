@@ -411,3 +411,4 @@
   #pg-app header .hstatus { margin-right: 80px !important; gap: 6px; }
 }
 @media (max-width: 340px) { #pg-app header #user-avatar { display: none !important; } #pg-app header #user-chip { padding-left: 8px !important; } }
+#perfil .pf-tile-done .pf-mini { margin-top: auto; } #perfil .pf-tile-done > span:not(.pf-ti) { margin-bottom: 8px; }
