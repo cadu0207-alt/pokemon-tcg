@@ -261,15 +261,77 @@
     .ws-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .ws-moves .ws-btn { text-align: left; padding: 9px 10px; }
     .ws-moves small { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; font-weight: 400; font-size: 11px; color: var(--wp-mu); }
-    .ws-good { color: var(--wp-ok) !important; } .ws-bad { color: #ff8d8d !important; }
+    .ws-good { color: var(--wp-ok) !important; } .ws-bad { color: var(--wp-acc) !important; }
     .ws-result { text-align: center; padding: 20px 8px; }
     .ws-result h4 { font-size: 26px; margin: 0 0 8px; }
     .ws-badge { width: 90px; height: 90px; margin: 10px auto; display: block; }
+
+    /* ── Seu time e combate no estilo do site (18/12/2026) ── */
+    .ws-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; }
+    .ws-sec-head h4 { margin: 0; font: 700 17px 'Fraunces', Georgia, serif; color: var(--wp-tx); }
+    .ws-sec-head span { font-size: 12px; color: var(--wp-mu); }
+    .ws-tags { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+    .ws-team-layout { display: grid; gap: 18px; }
+    .ws-body > .ws-team-layout { max-width: none !important; }
+    @media (min-width: 761px) {
+      .ws-team-layout { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
+      .ws-team-side { position: sticky; top: 0; }
+    }
+    .ws-team-pick, .ws-team-side { background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 16px; padding: 14px; }
+    .ws-roster { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin: 0; }
+    .ws-card.ws-pick { background: var(--wp-bg); border: 1px solid var(--wp-bd); border-radius: 14px; padding: 12px 6px 10px; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: border-color .15s, transform .15s, box-shadow .15s; }
+    .ws-card.ws-pick:hover { border-color: var(--wp-acc); transform: translateY(-2px); }
+    .ws-card.ws-pick b { margin: 0; font-size: 13px; color: var(--wp-tx); }
+    .ws-pick img { width: 60px; height: 60px; }
+    .ws-pick.ws-on { border: 2px solid var(--wp-acc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--wp-acc) 14%, transparent); padding: 11px 5px 9px; }
+    .ws-order { background: var(--wp-acc) !important; color: #fff !important; width: 20px !important; height: 20px !important; }
+    .ws-pick .ws-order { top: 6px; left: 6px; }
+    .ws-avg { font-size: 11px; color: var(--wp-mu); }
+    .ws-rivals { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 14px; border-radius: 12px; background: var(--wp-bg); border: 1px solid var(--wp-bd); font-size: 12.5px; }
+    .ws-rivals-lbl { font-weight: 700; color: var(--wp-tx); }
+    .ws-rivals-n { margin-left: auto; color: var(--wp-mu); }
+    .ws-member { background: var(--wp-bg); border: 1px solid var(--wp-bd); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12.5px; }
+    .ws-member-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .ws-member-head .ws-order { position: static; flex: none; border-radius: 999px; display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+    .ws-member-head img { width: 34px; height: 34px; object-fit: contain; }
+    .ws-member-head b { font-size: 14px; color: var(--wp-tx); }
+    .ws-member-head .ws-tags { margin-left: auto; }
+    .ws-slotrow { padding: 5px 0; border-top: 1px solid var(--wp-bd); margin-top: 4px; }
+    .ws-slot-lbl { color: var(--wp-mu); font-weight: 600; white-space: nowrap; }
+    .ws-slot-move { color: var(--wp-tx); font-weight: 600; text-align: right; }
+    .ws-slotrow select { background: var(--wp-s1); color: var(--wp-tx); border: 1px solid var(--wp-bd); border-radius: 8px; padding: 5px 8px; max-width: 190px; }
+    .ws-team-side .ws-primary { margin-top: 4px; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: none; }
+    .ws-btn { border-color: var(--wp-bd); background: var(--wp-s1); color: var(--wp-tx); }
+    .ws-primary { background: var(--wp-acc); border-color: var(--wp-acc); color: #fff; }
+    .ws-primary:hover { filter: brightness(1.06); }
+    /* combate */
+    .ws-battle { display: grid; gap: 16px; }
+    .ws-body > .ws-battle { max-width: none !important; }
+    @media (min-width: 761px) { .ws-battle { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; } }
+    .ws-stage { height: clamp(280px, 58vh, 560px); border-radius: 16px; border: 1px solid var(--wp-bd); box-shadow: var(--wp-shadow); background: radial-gradient(ellipse 30% 9% at 28% 86%, rgba(0,0,0,.28), transparent 70%), radial-gradient(ellipse 26% 8% at 72% 44%, rgba(0,0,0,.22), transparent 70%), linear-gradient(#8fd0f2 0%, #cfeefc 46%, #a8d98a 46.5%, #6fb85a 100%); }
+    [data-theme="dark"] .ws-stage { background: radial-gradient(ellipse 30% 9% at 28% 86%, rgba(0,0,0,.35), transparent 70%), radial-gradient(ellipse 26% 8% at 72% 44%, rgba(0,0,0,.3), transparent 70%), linear-gradient(#1b2a4a 0%, #2c4a6e 46%, #2f5a35 46.5%, #1f3b24 100%); }
+    .ws-side { width: 46%; }
+    .ws-side.ws-p { left: 3%; bottom: 12px; }
+    .ws-side.ws-f { right: 3%; top: 12px; }
+    .ws-side img { width: clamp(110px, 20vh, 170px); height: clamp(110px, 20vh, 170px); }
+    .ws-stage .ws-info { background: color-mix(in srgb, var(--wp-bg) 92%, transparent); color: var(--wp-tx); border: 1px solid var(--wp-bd); border-radius: 12px; padding: 8px 10px; box-shadow: var(--wp-shadow); }
+    .ws-info b { font-size: 13px; }
+    .ws-hp { height: 8px; background: var(--wp-s2); }
+    .ws-hptext { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ws-energy { color: var(--wp-gold); }
+    .ws-float { color: var(--wp-acc); text-shadow: 0 2px 0 var(--wp-bg), 0 0 6px var(--wp-bg); }
+    .ws-log { min-height: 44px; display: block; text-align: center; padding: 10px 12px; margin: 10px 0 0; border-radius: 12px; background: var(--wp-s1); border: 1px solid var(--wp-bd); color: var(--wp-tx); }
+    .ws-battle-side { background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 16px; padding: 14px; }
+    .ws-battle-side .ws-moves { grid-template-columns: 1fr; }
+    @media (max-width: 760px) { .ws-battle-side .ws-moves { grid-template-columns: 1fr 1fr; } .ws-battle-side { padding: 10px; } }
+    .ws-moves .ws-btn { background: var(--wp-bg); border: 1px solid var(--wp-bd); border-left-width: 5px; border-radius: 12px; padding: 11px 12px; transition: transform .12s, box-shadow .12s; }
+    .ws-moves .ws-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--wp-shadow); }
+    .ws-moves .ws-btn[data-defend] { border-left-color: var(--wp-mu); display: block; }
+    .ws-moves small { color: var(--wp-mu); }
     @media (prefers-reduced-motion: reduce) { .ws-sheet, .ws-side img, .ws-float { animation: none; } }
   
     .ws-head button { display: inline-flex; align-items: center; gap: 6px; border-color: var(--wp-bd); }
     .ws-head button:hover { border-color: var(--wp-acc); color: var(--wp-acc); }
-    .ws-stage .ws-info { background: rgba(20,20,20,.78); color: #f2f2f2; }
     .ws-ico { vertical-align: -3px; }
 `;
   document.head.appendChild(style);
@@ -372,18 +434,28 @@
     const foeTypes = [...new Set(foes.flatMap(f => typesOf(f.dex)))];
     const sorted = all.slice().sort((a, b) => (a.id === 'starter' ? -1 : b.id === 'starter' ? 1 : avgOf(b.stats) - avgOf(a.stats)));
     const chosen = save.team.map(id => all.find(r => r.id === id));
-    screen('Seu time', `<p class="ws-note">Rivais: ${foeTypes.map(typeTag).join(' ')} · ${foes.length} Pokémon. Escolha até 3, na ordem em que entram.${owned.length ? '' : ' Capture Pokémon no minigame para ter mais opções (precisa de conta).'}</p>
-      <div class="ws-roster">${sorted.map(r => {
-        const pos = save.team.indexOf(r.id);
-        return `<button type="button" class="ws-card ws-pick ${pos >= 0 ? 'ws-on' : ''}" data-id="${esc(r.id)}" aria-pressed="${pos >= 0}">${pos >= 0 ? `<span class="ws-order">${pos + 1}</span>` : ''}<img src="${sprite(r.dex)}" alt=""><b>${esc(r.nick || species(r.dex).n)}</b>${typesOf(r.dex).map(typeTag).join(' ')}<div class="ws-avg">média ${avgOf(r.stats)}</div></button>`;
-      }).join('')}</div>
-      ${chosen.map(r => {
-        const slots = slotsFor(r), types = typesOf(r.dex);
-        return `<div class="ws-member"><b>${esc(r.nick || species(r.dex).n)}</b>${['Fraco', 'Médio', 'Forte'].map((label, s) => `<div class="ws-slotrow"><span>${label}${RULES.cost[s] ? ` · ${RULES.cost[s]} <svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>` : ''}</span>${types.length > 1
-          ? `<select data-member="${esc(r.id)}" data-slot="${s}" aria-label="Golpe ${label.toLowerCase()}">${types.map(t => `<option value="${t}" ${slots[s] === t ? 'selected' : ''}>${TYPES[t].moves[s]} (${TYPES[t].name})</option>`).join('')}</select>`
-          : `<span>${TYPES[types[0]].moves[s]} ${typeTag(types[0])}</span>`}</div>`).join('')}</div>`;
-      }).join('')}
-      <button type="button" class="ws-btn ws-primary ws-sticky" data-go="fight"><svg class="ws-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4M7 17l-3 3M3 19l2 2"/></svg> Lutar</button>`);
+    // 18/12/2026: duas colunas no computador (escolher | seu time), uma no celular
+    screen('Seu time', `<div class="ws-team-layout">
+      <section class="ws-team-pick">
+        <div class="ws-sec-head"><h4>Seus Pokémon</h4><span>${sorted.length} disponíveis · toque para colocar ou tirar</span></div>
+        ${owned.length ? '' : '<p class="ws-note">Capture Pokémon no minigame para ter mais opções (precisa de conta).</p>'}
+        <div class="ws-roster">${sorted.map(r => {
+          const pos = save.team.indexOf(r.id);
+          return `<button type="button" class="ws-card ws-pick ${pos >= 0 ? 'ws-on' : ''}" data-id="${esc(r.id)}" aria-pressed="${pos >= 0}">${pos >= 0 ? `<span class="ws-order">${pos + 1}</span>` : ''}<img src="${sprite(r.dex)}" alt=""><b>${esc(r.nick || species(r.dex).n)}</b><span class="ws-tags">${typesOf(r.dex).map(typeTag).join('')}</span><span class="ws-avg">média ${avgOf(r.stats)}</span></button>`;
+        }).join('')}</div>
+      </section>
+      <aside class="ws-team-side">
+        <div class="ws-rivals"><span class="ws-rivals-lbl">Rivais</span><span class="ws-tags">${foeTypes.map(typeTag).join('')}</span><span class="ws-rivals-n">${foes.length} Pokémon</span></div>
+        <div class="ws-sec-head"><h4>Seu time</h4><span>${chosen.length}/3 · na ordem em que entram</span></div>
+        ${chosen.map((r, i) => {
+          const slots = slotsFor(r), types = typesOf(r.dex);
+          return `<div class="ws-member"><div class="ws-member-head"><span class="ws-order">${i + 1}</span><img src="${sprite(r.dex)}" alt=""><b>${esc(r.nick || species(r.dex).n)}</b><span class="ws-tags">${types.map(typeTag).join('')}</span></div>${['Fraco', 'Médio', 'Forte'].map((label, s) => `<div class="ws-slotrow"><span class="ws-slot-lbl">${label}${RULES.cost[s] ? ` · ${RULES.cost[s]} <svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>` : ''}</span>${types.length > 1
+            ? `<select data-member="${esc(r.id)}" data-slot="${s}" aria-label="Golpe ${label.toLowerCase()}">${types.map(t => `<option value="${t}" ${slots[s] === t ? 'selected' : ''}>${TYPES[t].moves[s]} (${TYPES[t].name})</option>`).join('')}</select>`
+            : `<span class="ws-slot-move">${TYPES[types[0]].moves[s]} ${typeTag(types[0])}</span>`}</div>`).join('')}</div>`;
+        }).join('')}
+        <button type="button" class="ws-btn ws-primary ws-sticky" data-go="fight"><svg class="ws-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4M7 17l-3 3M3 19l2 2"/></svg> Lutar</button>
+      </aside>
+    </div>`);
     body.scrollTop = keep;
     body.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.id, pos = save.team.indexOf(id);
@@ -406,12 +478,16 @@
     const team = save.team.map(id => all.find(r => r.id === id)).map(r => makeFighter(r.dex, r.stats, { slots: slotsFor(r), nick: r.nick }));
     const battle = createBattle(team, rivalsOf(stageList()[index]), index >= CITY1.length ? 1 : index / 20);
     screen(index >= CITY1.length ? 'Ginásio de Pewter' : `Combate ${index + 1}`, `
-      <div class="ws-stage">
-        <div class="ws-side ws-f" data-side="f"></div>
-        <div class="ws-side ws-p" data-side="p"></div>
-      </div>
-      <div class="ws-log" role="status">Escolha um golpe.</div>
-      <div class="ws-moves"></div>`);
+      <div class="ws-battle">
+        <div class="ws-battle-main">
+          <div class="ws-stage">
+            <div class="ws-side ws-f" data-side="f"></div>
+            <div class="ws-side ws-p" data-side="p"></div>
+          </div>
+          <div class="ws-log" role="status">Escolha um golpe.</div>
+        </div>
+        <div class="ws-battle-side"><div class="ws-sec-head"><h4>Golpes</h4><span>energia: ● cheia · ○ vazia</span></div><div class="ws-moves"></div></div>
+      </div>`);
     const mine = token;
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const alive = () => mine === token && root;
