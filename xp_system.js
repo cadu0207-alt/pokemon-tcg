@@ -126,15 +126,22 @@ async function xpEnsureName(myUid) {
   if (!myUid) return;
   const { data } = await sbClient.from('profiles').select('display_name').eq('user_id', myUid).maybeSingle();
   if (data && data.display_name) { xpState.myProfile = data; return; }
-  const name = xpGenerateRandomName();
-  const { error } = await sbClient.from('profiles').upsert({ user_id: myUid, display_name: name }, { onConflict: 'user_id' });
-  if (!error) xpState.myProfile = { display_name: name };
+  // 17/12/2026: o banco recusa nome repetido — tenta outros sorteios
+  for (let i = 0; i < 4; i++) {
+    const name = xpGenerateRandomName();
+    const { error } = await sbClient.from('profiles').upsert({ user_id: myUid, display_name: name }, { onConflict: 'user_id' });
+    if (!error) { xpState.myProfile = { display_name: name }; return; }
+  }
 }
 async function xpRerollName() {
   const myUid = (typeof uid === 'function') ? uid() : null;
   if (!myUid) return;
-  const name = xpGenerateRandomName();
-  const { error } = await sbClient.from('profiles').upsert({ user_id: myUid, display_name: name }, { onConflict: 'user_id' });
+  let name, error;
+  for (let i = 0; i < 4; i++) {
+    name = xpGenerateRandomName();
+    ({ error } = await sbClient.from('profiles').upsert({ user_id: myUid, display_name: name }, { onConflict: 'user_id' }));
+    if (!error) break;
+  }
   if (error) { xpToast('Não foi possível trocar o nome agora.'); return; }
   xpState.myProfile = { display_name: name };
   xpRenderBadge(currentUser);

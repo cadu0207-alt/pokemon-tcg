@@ -285,7 +285,7 @@ function _updateUserChip(user){
   const _sd=document.getElementById('status-dot'),_st=document.getElementById('status-txt');
   if(_sd)_sd.style.display=user?'':'none';
   if(_st)_st.style.display=user?'':'none';
-  if(!user) return;
+  if(!user){if(typeof window.perfilOnAuth==='function')window.perfilOnAuth(null);return;}
   const m=user.user_metadata||{};
   const av=document.getElementById('user-avatar');
   const nm=document.getElementById('user-display-name');
@@ -294,6 +294,7 @@ function _updateUserChip(user){
   // full_name do Google — usam m.username (definido no cadastro) como nome
   // de exibição, com fallback pro email caso nem isso exista.
   if(nm) nm.textContent=(m.full_name||m.name||m.username||user.email||'').split(' ')[0];
+  if(typeof window.perfilOnAuth==='function')window.perfilOnAuth(user);
 }
 
 // Estado da última carga de dados do usuário logado (loadAll): null = nunca rodou / saiu da conta,
@@ -1278,7 +1279,8 @@ function goPage(id){
 // Abas que qualquer visitante pode ver sem login — hoje só a Início
 // (conteúdo público: novidades/notícias/vídeos/links/revista + atalhos).
 // Todo o resto exige conta (Opção 1 — ver conversa de 29/08/2026).
-const PUBLIC_TABS = new Set(['inicio','iniciantes']); // iniciantes: guia para quem ainda não tem conta (14/12/2026)
+const PUBLIC_TABS = new Set(['inicio','iniciantes','perfil']); // perfil: sem login mostra o perfil público (#perfil/<token>) ou o botão Entrar (17/12/2026)
+// // iniciantes: guia para quem ainda não tem conta (14/12/2026)
 function tabRequiresAuth(id){ return !PUBLIC_TABS.has(id); }
 function go(id,el){
   // GATE 29/08/2026 (Opção 1): abas pessoais exigem login — sem sair da
@@ -1307,6 +1309,7 @@ function go(id,el){
     else renderBinder();
   }
   if(id==='inicio'){if(typeof renderInicio==='function')renderInicio();}
+  if(id==='perfil'){if(typeof renderPerfil==='function')renderPerfil();}
   if(id==='dash'){renderDash();updateDashProgress();}
   if(id==='cartas'){renderCartas();}
   if(id==='gastos'){renderGastos();}
