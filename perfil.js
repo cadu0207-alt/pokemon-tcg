@@ -184,11 +184,40 @@
       + sectionHtml('s-fsleeves', 'folder', 'Fichários de sleeves', R.fsleeves, own ? 'Nenhum fichário de sleeves ainda.' : 'Nenhum fichário de sleeves ainda.');
   }
 
-  function conquistasHtml(d) {
-    if (!Array.isArray(d.conq_recentes)) return '';
-    const it = d.conq_recentes.map(a => `<li><span class="pf-ach-i">${ico('trophy', 18)}</span><div><b>${E(a.t)}</b><small>${E(a.d || '')}</small></div><time>${a.em ? new Date(a.em).toLocaleDateString('pt-BR') : ''}</time></li>`).join('');
-    return `<section class="pf-card"><h3>${ico('trophy', 16)} Conquistas recentes</h3>${it ? `<ul class="pf-ach">${it}</ul>` : '<p class="pf-empty">Nenhuma conquista ainda.</p>'}</section>`;
+  // conquistas agrupadas pelo que existe hoje no site (leilão e loja estão parados: só aparecem se já desbloqueadas)
+  const ACH_GROUPS = [
+    { id: 'colecao', t: 'Coleção', ic: 'layers', cats: ['geral'] },
+    { id: 'marcos', t: 'Marcos de sets', ic: 'crown', cats: ['marco'] },
+    { id: 'set_complete', t: 'Sets completos', ic: 'check', cats: ['set_complete'] },
+    { id: 'master_set', t: 'Master Sets', ic: 'star', cats: ['master_set'] },
+    { id: 'capturas', t: 'Minigame: capturas', ic: 'pokeball', cats: ['wild_catch'] },
+    { id: 'batalhas', t: 'Minigame: batalhas', ic: 'bolt', cats: ['wild_battle'] },
+    { id: 'arquivo', t: 'Leilão e loja', ic: 'box', cats: ['leilao', 'loja'], arquivo: true },
+  ];
+  function setOrder(code) {
+    try { const i = (typeof SET_CATALOG !== 'undefined' ? SET_CATALOG : []).findIndex(x => x.id === code); return i < 0 ? 999 : i; } catch (e) { return 999; }
   }
+  function conquistasHtml(d) {
+    if (!Array.isArray(d.conquistas)) {
+      if (!Array.isArray(d.conq_recentes)) return '';
+      d = Object.assign({}, d, { conquistas: d.conq_recentes.map(a => ({ t: a.t, d: a.d, em: a.em, cat: 'geral', xp: 0 })) });
+    }
+    const tot = d.conq_totais || {};
+    const groups = ACH_GROUPS.map(g => {
+      const items = d.conquistas.filter(a => g.cats.indexOf(a.cat) >= 0 || (g.id === 'colecao' && !ACH_GROUPS.some(x => x.cats.indexOf(a.cat) >= 0)));
+      items.sort((a, b) => (a.set || b.set) ? setOrder(a.set) - setOrder(b.set) : ((a.xp || 0) - (b.xp || 0)));
+      return Object.assign({}, g, { items, total: g.cats.reduce((n, c) => n + (tot[c] || 0), 0) });
+    }).filter(g => g.items.length);
+    const fmt = (iso) => iso ? new Date(iso).toLocaleDateString('pt-BR') : '';
+    const body = groups.map(g => `<div class="pf-achg">
+        <h4>${ico(g.ic, 15)} ${E(g.t)}${g.arquivo ? ' <em>(encerrados)</em>' : ''}<span>${n0(g.items.length)}${g.total && !g.arquivo ? '/' + n0(g.total) : ''}</span></h4>
+        <ul class="pf-ach">${g.items.map(a => `<li><span class="pf-ach-i">${ico('trophy', 17)}</span><div><b>${E(a.t || 'Conquista')}</b><small>${E(a.d || '')}</small></div><time>${fmt(a.em)}</time></li>`).join('')}</ul>
+      </div>`).join('');
+    const feitas = d.conquistas.length;
+    return `<section class="pf-card pf-achs"><h3>${ico('trophy', 16)} Conquistas <span class="pf-cnt">${n0(feitas)}${d.conq_total ? '/' + n0(d.conq_total) : ''}</span></h3>
+      ${body || '<p class="pf-empty">Nenhuma conquista ainda.</p>'}</section>`;
+  }
+
 
   function heroHtml(d, own) {
     const lvl = d.level;

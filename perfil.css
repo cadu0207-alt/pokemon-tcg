@@ -412,3 +412,14 @@
 }
 @media (max-width: 340px) { #pg-app header #user-avatar { display: none !important; } #pg-app header #user-chip { padding-left: 8px !important; } }
 #perfil .pf-tile-done .pf-mini { margin-top: auto; } #perfil .pf-tile-done > span:not(.pf-ti) { margin-bottom: 8px; }
+
+/* ══ 18/12/2026 — conquistas agrupadas ══ */
+#perfil .pf-achs h3 .pf-cnt { margin-left: 2px; }
+#perfil .pf-achg + .pf-achg { margin-top: 18px; }
+#perfil .pf-achg h4 { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font: 700 13px var(--n-body); color: var(--n-text2); text-transform: uppercase; letter-spacing: .04em; }
+#perfil .pf-achg h4 em { font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--n-muted); }
+#perfil .pf-achg h4 span { margin-left: auto; font-weight: 700; color: var(--n-muted); letter-spacing: 0; }
+#perfil .pf-achg h4 .ico { color: var(--n-muted); }
+#perfil .pf-achg .pf-ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); column-gap: 24px; }
+#perfil .pf-achg .pf-ach li { border-top: 1px solid var(--n-border); }
+@media (max-width: 640px) { #perfil .pf-achg .pf-ach { grid-template-columns: 1fr; } }

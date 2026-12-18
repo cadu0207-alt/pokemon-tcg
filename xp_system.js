@@ -62,9 +62,9 @@ function xpDisplayName(userId, rawName) {
   return 'Treinador #' + String(userId || '').slice(-4).toUpperCase();
 }
 const XP_ACHV_CATEGORY_LABEL = {
-  wild_catch: '🐾 Pokémon Selvagens', leilao: '🔨 Leilão', loja: '🛍️ Loja do Leiloeiro',
+  wild_catch: '🐾 Minigame: capturas', wild_battle: '⚔️ Minigame: batalhas', leilao: '🔨 Leilão (encerrado)', loja: '🛍️ Loja (encerrada)',
   set_complete: '📦 Sets Completos', master_set: '👑 Master Sets',
-  volume: '🗂️ Marcos de Volume', master_volume: '🏆 Marcos de Master Set', geral: '⭐ Gerais',
+  volume: '🗂️ Coleção', master_volume: '🏆 Marcos de sets', geral: '⭐ Gerais',
 };
 // MIGRAÇÃO 23/08/2026: categorias novas ligadas às ações reais do
 // site (captura no minigame, leilão, loja) em vez de marcar carta no
@@ -72,6 +72,8 @@ const XP_ACHV_CATEGORY_LABEL = {
 // direto da coluna `achievements.category` pra essas.
 function xpAchievementCategory(code, meta) {
   if (meta && meta.category === 'wild_catch') return 'wild_catch';
+  if (meta && meta.category === 'wild_battle') return 'wild_battle';
+  if (meta && meta.category === 'marco') return 'master_volume';
   if (meta && meta.category === 'leilao') return 'leilao';
   if (meta && meta.category === 'loja') return 'loja';
   if (meta && meta.category === 'set_complete') return 'set_complete';
@@ -339,10 +341,15 @@ function xpRenderDashPanel() {
     const cat = xpAchievementCategory(a.code, a);
     (groups[cat] = groups[cat] || []).push(a);
   });
-  const catOrder = ['wild_catch', 'leilao', 'loja', 'set_complete', 'master_set', 'volume', 'master_volume', 'geral'];
+  // 18/12/2026: ordem do que existe hoje no site; leilão e loja estão parados, então só mostram o que já foi desbloqueado
+  const catOrder = ['volume', 'geral', 'master_volume', 'set_complete', 'master_set', 'wild_catch', 'wild_battle', 'leilao', 'loja'];
+  const _setIdx = (c) => { const i = (typeof SET_CATALOG !== 'undefined' ? SET_CATALOG : []).findIndex(x => x.id === c); return i < 0 ? 999 : i; };
   let gallery = '';
   catOrder.forEach(cat => {
-    const items = groups[cat]; if (!items || !items.length) return;
+    let items = groups[cat]; if (!items || !items.length) return;
+    if (cat === 'leilao' || cat === 'loja') items = items.filter(a => unlockedCodes.has(a.code));
+    if (!items.length) return;
+    items = items.slice().sort((a, b) => (a.set_code || b.set_code) ? _setIdx(a.set_code) - _setIdx(b.set_code) : (a.xp_bonus || 0) - (b.xp_bonus || 0));
     const chips = items.map(a => {
       const isUnlocked = unlockedCodes.has(a.code);
       const ua = unlockedByCode[a.code];
