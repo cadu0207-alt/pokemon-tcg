@@ -178,7 +178,8 @@ async function doSignUpEmail(){
 
   if(!email||!username||!password||!password2){_authMsg('Preencha todos os campos.','error');return;}
   if(username.length<3){_authMsg('Nome de usuário precisa ter pelo menos 3 caracteres.','error');return;}
-  if(password.length<6){_authMsg('A senha precisa ter pelo menos 6 caracteres.','error');return;}
+  // 18/12/2026: mesma regra configurada no Supabase (8+ caracteres, com letra e número)
+  if(password.length<8||!/[A-Za-z]/.test(password)||!/[0-9]/.test(password)){_authMsg('A senha precisa ter pelo menos 8 caracteres, com letras e números.','error');return;}
   if(password!==password2){_authMsg('As senhas não coincidem.','error');return;}
   if(!age){_authMsg('É necessário declarar que você é maior de 18 anos.','error');return;}
   if(!terms){_authMsg('É necessário aceitar os Termos de Uso e a Política de Privacidade.','error');return;}
@@ -249,8 +250,8 @@ function showNewPasswordModal(){
   d.innerHTML='<form style="width:100%;max-width:360px;background:#0b0d17;border:1px solid #2c3150;border-radius:20px;padding:28px 24px;color:#fff;font-family:\'DM Sans\',sans-serif">'+
     '<h2 style="margin:0 0 6px;font-size:20px">Criar nova senha</h2>'+
     '<p style="margin:0 0 16px;font-size:13px;color:#9aa0b8">Digite a senha que você vai usar para entrar.</p>'+
-    '<input type="password" name="a" autocomplete="new-password" minlength="6" required placeholder="Nova senha (mín. 6 caracteres)" aria-label="Nova senha" style="'+campo+'">'+
-    '<input type="password" name="b" autocomplete="new-password" minlength="6" required placeholder="Repita a nova senha" aria-label="Repita a nova senha" style="'+campo+'">'+
+    '<input type="password" name="a" autocomplete="new-password" minlength="8" required placeholder="Nova senha (mín. 8, com letras e números)" aria-label="Nova senha" style="'+campo+'">'+
+    '<input type="password" name="b" autocomplete="new-password" minlength="8" required placeholder="Repita a nova senha" aria-label="Repita a nova senha" style="'+campo+'">'+
     '<p data-msg role="status" style="margin:0 0 10px;font-size:12.5px;min-height:16px"></p>'+
     '<button type="submit" class="auth-submit" style="width:100%;min-height:44px;border:0;border-radius:12px;background:#e63946;color:#fff;font-weight:700;cursor:pointer">Salvar senha</button>'+
     '<button type="button" data-skip style="width:100%;min-height:40px;margin-top:8px;border:0;background:transparent;color:#9aa0b8;cursor:pointer">Agora não</button>'+
@@ -261,7 +262,7 @@ function showNewPasswordModal(){
   d.querySelector('[data-skip]').onclick=()=>d.remove();
   f.onsubmit=async e=>{
     e.preventDefault();
-    if(f.a.value.length<6)return say('A senha precisa ter pelo menos 6 caracteres.');
+    if(f.a.value.length<8||!/[A-Za-z]/.test(f.a.value)||!/[0-9]/.test(f.a.value))return say('A senha precisa ter pelo menos 8 caracteres, com letras e números.');
     if(f.a.value!==f.b.value)return say('As senhas não coincidem.');
     btn.disabled=true;say('Salvando…',true);
     const{error}=await sbClient.auth.updateUser({password:f.a.value});
