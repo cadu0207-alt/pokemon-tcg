@@ -57,7 +57,7 @@ async function fisicos() {
   const tbl = h.slice(h.indexOf('<table'), h.indexOf('</table>'));
   const rows = [...tbl.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(m => m[1]).filter(r => r.includes('/decks/'));
   const info = (h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '';
-  const decks = rows.slice(0, 10).map(r => {
+  const decks = rows.slice(0, 20).map(r => {
     const id = r.match(/href="\/decks\/(\d+)"/)[1];
     const name = r.match(/href="\/decks\/\d+">([^<]*)/)[1].trim() + ' ' + ((r.match(/class="annotation">([^<]*)/) || [])[1] || '').trim();
     const icons = [...r.matchAll(/src="([^"]+\.png)"/g)].map(m => m[1]);

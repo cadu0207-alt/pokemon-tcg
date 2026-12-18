@@ -17,7 +17,7 @@
     var solid = top100.filter(function (d) { return d.uso >= MIN; });
     var by = function (k, dir) { return function (a, b) { return dir * (a[k] - b[k]); }; };
     VIEWS = [
-      { g: 'Torneios físicos', id: 'fis', t: '10 mais usados', f: 1, list: F.slice(0, 10), sub: 'Participação nos grandes torneios presenciais (Regionais, Internacionais, Mundial). A lista é um exemplo real do arquétipo.' },
+      { g: 'Torneios físicos', id: 'fis', t: '20 mais usados', f: 1, list: F.slice(0, 20), sub: 'Participação nos grandes torneios presenciais (Regionais, Internacionais, Mundial). A lista é um exemplo real do arquétipo.' },
       { g: 'Torneios online', id: 'uso', t: '50 mais usados', list: O.slice(0, 50), sub: 'Os arquétipos mais jogados nos torneios online.' },
       { id: 'win', t: 'Mais vencem', list: solid.slice().sort(by('winrate', -1)).slice(0, 50), sub: 'Maior taxa de vitória entre os 100 mais usados (mínimo de ' + MIN + ' jogadores).' },
       { id: 'bar', t: 'Mais baratos', list: top100.filter(function (d) { return d.cost > 0; }).sort(by('cost', 1)).slice(0, 50), sub: 'Os 50 mais baratos de montar entre os 100 mais usados (menor preço de cada carta no MyDeck, sem energia básica).' },
