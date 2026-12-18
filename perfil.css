@@ -553,3 +553,9 @@
 #admin a { color: var(--n-accent); font-weight: 700; text-decoration: none; }
 #admin a:hover { text-decoration: underline; }
 @media (max-width: 640px) { #pg-app #admin > .sec-title { font-size: 22px !important; } }
+#admin .staff-role-badge { display:inline-block; margin-left:6px; padding:2px 8px; border-radius:999px; background:var(--n-accent); color:#fff; font:700 11px var(--n-body); vertical-align:middle; }
+#admin .staff-me { color:var(--n-muted); font-weight:500; font-size:12px; }
+#admin .btn-mini.btn-mini-accent { background:var(--n-accent); border-color:var(--n-accent); color:#fff; }
+#admin .btn-mini.btn-mini-accent:hover { filter:brightness(1.08); color:#fff; }
+#admin .ml-term-actions { flex-wrap:wrap; justify-content:flex-end; }
+@media (max-width:640px){ #admin .ml-term-hdr{ flex-direction:column; align-items:flex-start; gap:8px; } #admin .ml-term-actions{ justify-content:flex-start; } }

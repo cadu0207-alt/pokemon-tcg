@@ -1,0 +1,7 @@
+-- 18/12/2026: admins podem dar/tirar o cargo de Admin pelo painel (aba Admin > Equipe).
+-- am_i_site_admin(): a tela descobre se quem está logado é admin. site_admin_list(): admins (só admin lê).
+-- site_admin_set(uid, bool): só admin; só para quem está em staff_access; dono (eb9da0ad-…) nunca perde;
+-- ninguém muda o próprio cargo; trava pg_advisory_xact_lock contra dois admins ao mesmo tempo.
+-- remove_staff_member agora também tira o cargo de Admin (e recusa o dono e a si mesmo).
+-- site_admins segue fechada para anon/authenticated (só as funções escrevem). Código completo: migração
+-- site_admin_cargo_painel_18dez2026 no Supabase.
