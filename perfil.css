@@ -428,3 +428,37 @@
 #pg-app > .stripe { display: none; }
 #pg-app > header { border-bottom: 2px solid var(--accent); }
 @media (min-width: 901px) { :root { --topbar-h: 106px; } }
+
+/* ══ 18/12/2026 — menu do computador: sai da coluna lateral e vira uma barra fina embaixo do topo,
+   só com ícones; o nome aparece no item atual e ao passar o mouse. O conteúdo ganha a largura toda. ══ */
+@media (min-width: 901px) {
+  #pg-app > .tdesk {
+    position: sticky; top: var(--topbar-h, 106px); left: auto; bottom: auto; width: auto;
+    flex-direction: row; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px;
+    padding: 6px 16px; min-height: 50px; box-sizing: border-box;
+    border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; z-index: 190;
+    background: rgba(241,236,223,.94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  [data-theme="dark"] #pg-app > .tdesk { background: rgba(22,22,22,.92); }
+  #pg-app > #feedback-bar-wrap, #pg-app .pane { margin-left: 0 !important; }
+  #pg-app > .tdesk .tdesk-spacer { display: none; }
+  #pg-app > .tdesk.tdesk-flat .tdesk-link {
+    width: auto; margin: 0; padding: 5px; border-radius: 999px; border: 1px solid transparent;
+    font-family: 'DM Sans', system-ui, sans-serif; font-size: 13.5px; font-weight: 600;
+  }
+  #pg-app > .tdesk .tdesk-icon { margin-right: 0; width: 30px; height: 30px; border-radius: 50%; }
+  #pg-app > .tdesk .tdesk-txt {
+    display: inline-block; max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; margin: 0;
+    transition: max-width .25s ease, opacity .2s ease, margin .25s ease;
+  }
+  #pg-app > .tdesk .tdesk-link:hover .tdesk-txt,
+  #pg-app > .tdesk .tdesk-link:focus-visible .tdesk-txt,
+  #pg-app > .tdesk .tdesk-link.active .tdesk-txt { max-width: 160px; opacity: 1; margin: 0 10px 0 8px; }
+  #pg-app > .tdesk .tdesk-link:hover { background: var(--surface2); }
+  #pg-app > .tdesk .tdesk-link.active { background: rgba(230,57,70,.10); border-color: rgba(230,57,70,.25); }
+}
+@media (prefers-reduced-motion: reduce) { #pg-app > .tdesk .tdesk-txt { transition: none; } }
+@media (min-width: 901px) {
+  /* a coluna da direita da Início para logo abaixo do topo + menu */
+  #inicio .inicio-feed-layout .inicio-side-col { top: calc(var(--topbar-h, 106px) + 66px); max-height: calc(100vh - var(--topbar-h, 106px) - 78px); }
+}
