@@ -42,7 +42,7 @@
   function toast(m) { var t = $('#sl-toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
 
   // ── estado ──
-  var all = [], owned = {}, mineOwned = {}, mineMeta = {}, shareOwned = {}, goals = {}, binders = [], orders = {}, admin = false, loaded = false, mineLoaded = false, user = '';
+  var all = [], owned = {}, mineOwned = {}, mineMeta = {}, shareMeta = {}, shareOwned = {}, goals = {}, binders = [], orders = {}, admin = false, loaded = false, mineLoaded = false, user = '';
   var mode0 = LS.get('mode', 'grid');
   var st = {
     view: 'home', q: '', status: 'all', region: '', cat: '', year: '', sort: 'new', bpage: 0, limit: STEP,
@@ -145,7 +145,7 @@
   function metaOf(id) { return mineMeta[id] || (mineMeta[id] = { c: '', o: '', cap: false, lots: [] }); }
   function lotsSum(m) { return (m && m.lots || []).reduce(function (a, l) { return a + l.q; }, 0); }
   function condsOf(id) { // qualidades marcadas nesta moeda, para as etiquetas da grade
-    var m = mineMeta[id]; if (!m || SHARE_TOK || !owned[id] || !mineOwned[id]) return [];
+    var m = (SHARE_TOK ? shareMeta : mineMeta)[id]; if (!m || !owned[id] || (!SHARE_TOK && !mineOwned[id])) return [];
     var out = []; [m.c].concat(m.lots.map(function (l) { return l.c; })).forEach(function (c) { if (c && out.indexOf(c) < 0) out.push(c); });
     return out;
   }
@@ -727,7 +727,7 @@
   var detailId = null;
   function openDetail(id) {
     var s = byId[id]; if (!s) return;
-    if (SHARE_TOK) { bigImage(id); return; }
+    if (SHARE_TOK) { openShareDetail(id); return; }
     detailId = id;
     owned = ctxMap();
     var on = !!owned[id], qty = owned[id] || 0, cb = curBinder(), inCur = !!(cb && (cb.coin_ids || []).indexOf(id) >= 0), inB = viewKind() === 'binder' && inCur;
@@ -750,6 +750,29 @@
     }
     var ov = $('#sl-overlay');
     if (!ov.hidden && $('.fn-sheet-detail', ov)) { $('.fn-sheet-b', ov).innerHTML = html; $('.fn-sheet-h h3', ov).textContent = s.name; detailId = id; return; }
+    sheet(s.name, html, 'fn-sheet-detail sl-dsheet'); detailId = id;
+  }
+  // 19/12/2026: detalhe só para ver, no link compartilhado (sem a origem, que é pessoal)
+  function openShareDetail(id) {
+    var s = byId[id]; if (!s) return;
+    detailId = id;
+    var qty = shareOwned[id] || 0, on = qty > 0, m = shareMeta[id], lines = [];
+    if (on) {
+      var ls = m ? m.lots.reduce(function (a, l) { return a + l.q; }, 0) : 0;
+      lines.push({ c: m ? m.c : '', cap: m ? m.cap : false, q: Math.max(1, qty - ls) });
+      if (m) m.lots.forEach(function (l) { lines.push(l); });
+    }
+    var rows = on ? '<ul class="fn-ro-list">' + lines.map(function (l) {
+      var tag = l.c ? '<span class="fn-cond sl-c-' + esc(l.c) + '">' + esc(l.c) + '</span>' : '<span class="fn-cond c-none">—</span>';
+      return '<li>' + tag + '<span class="fn-ro-txt">' + esc(l.c ? condLbl(l.c) : 'Sem qualidade marcada') + (l.cap ? '<small>Em cápsula ou protetor</small>' : '') + '</span><b class="fn-ro-q">×' + l.q + '</b></li>';
+    }).join('') + '</ul>' : '<p class="fn-ro-miss">Ainda não está na coleção.</p>';
+    var html = '<div class="fn-detail">' +
+      '<div class="fn-detail-top"><button type="button" class="fn-detail-img sl-detail-img" data-bigimg="' + esc(id) + '" aria-label="Ampliar a imagem">' + img(s, s.name) + '</button>' +
+      '<div class="fn-detail-info"><h4>' + esc(s.name) + '</h4><p>' + esc(s.category || '') + (s.region ? ' · ' + esc(s.region) : '') + (s.year ? ' · ' + s.year : '') +
+      (s.series ? '<br>Série: <b>' + esc(s.series) + '</b>' : '') +
+      (pokesOf(s).length ? '<br>Pokémon: ' + pokesOf(s).map(function (pn) { return '<span class="sl-pk">' + esc(pn) + '</span>'; }).join(' ') : '') + '</p></div></div>' +
+      '<div class="fn-vblocks fn-ro"><div class="fn-vb fn-ro-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n">' + (on ? 'Na coleção' : 'Na coleção') + '</span>' +
+      '<span class="fn-ro-pill' + (on ? ' is-on' : '') + '">' + (on ? '✓ ' + qty + (qty > 1 ? ' unidades' : ' unidade') : 'Falta') + '</span></div>' + rows + '</div></div></div>';
     sheet(s.name, html, 'fn-sheet-detail sl-dsheet'); detailId = id;
   }
   function openMember(id) {
@@ -1854,6 +1877,7 @@
     if (d && Array.isArray(d.items)) {
       all = d.items.map(function (x) { x.status = 'approved'; return x; }); buildIndex();
       owned = shareOwned = {}; Object.keys(d.owned || {}).forEach(function (k) { shareOwned[k] = Math.max(1, +d.owned[k] || 1); });
+      shareMeta = {}; Object.keys(d.meta || {}).forEach(function (k) { var mt = cleanMeta(d.meta[k]); if (mt) shareMeta[k] = mt; });
       SHARE = { title: d.title, kind: d.kind, color: hex(d.color), color2: hex(d.color2), list: all.slice() };
       st.status = ['all', 'have', 'miss'].indexOf(d.filter) >= 0 ? d.filter : 'all';
       st.mode = ['grid', 'binder', 'table'].indexOf(d.view_mode) >= 0 ? d.view_mode : 'grid';

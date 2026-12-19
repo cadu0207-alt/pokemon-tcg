@@ -1,0 +1,2 @@
+-- 19/12/2026 · sleeve_share_get e coin_share_get passam a devolver 'meta' (qualidade, cápsula/pacote incompleto e cópias),
+-- limpo por public._share_meta_clean (sem a origem, que é pessoal). Aplicada no Supabase (migração share_get_qualidade_sleeves_moedas_19dez2026).
