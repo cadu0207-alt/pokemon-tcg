@@ -41,7 +41,7 @@
   function toast(m) { var t = $('#sl-toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 3200); }
 
   // ── estado ──
-  var all = [], owned = {}, mineOwned = {}, shareOwned = {}, goals = {}, binders = [], orders = {}, admin = false, loaded = false, mineLoaded = false, user = '';
+  var all = [], owned = {}, mineOwned = {}, mineMeta = {}, shareOwned = {}, goals = {}, binders = [], orders = {}, admin = false, loaded = false, mineLoaded = false, user = '';
   var mode0 = LS.get('mode', 'grid');
   var st = {
     view: 'home', q: '', status: 'all', region: '', cat: '', year: '', sort: 'new', bpage: 0, limit: STEP,
@@ -67,17 +67,17 @@
     all = rows; loaded = true; buildIndex();
   }
   async function loadMine() {
-    owned = mineOwned = {}; goals = {}; binders = []; orders = {}; admin = false; FAV_PH = null;
+    owned = mineOwned = {}; mineMeta = {}; goals = {}; binders = []; orders = {}; admin = false; FAV_PH = null;
     if (!loggedIn()) { mineLoaded = true; return; }
     var res = await Promise.all([
-      sbClient.from('user_sleeves').select('sleeve_id,qty').eq('user_id', uid()),
+      sbClient.from('user_sleeves').select('sleeve_id,qty,meta').eq('user_id', uid()),
       sbClient.from('sleeve_goals').select('series').eq('user_id', uid()),
       sbClient.from('sleeve_binders').select('*').order('created_at', { ascending: true }),
       sbClient.rpc('mk_is_admin'),
       sbClient.from('sleeve_orders').select('series,sleeve_ids').eq('user_id', uid())
     ]);
     (res[4].data || []).forEach(function (x) { if (x.sleeve_ids && x.sleeve_ids.length) orders[x.series] = x.sleeve_ids; });
-    (res[0].data || []).forEach(function (x) { mineOwned[x.sleeve_id] = Math.max(1, x.qty || 1); });
+    (res[0].data || []).forEach(function (x) { mineOwned[x.sleeve_id] = Math.max(1, x.qty || 1); var mt = cleanMeta(x.meta); if (mt) mineMeta[x.sleeve_id] = mt; });
     (res[1].data || []).forEach(function (x) { goals[x.series] = 1; });
     if (res[2].error) console.error('[sleeves] fichários', res[2].error);
     binders = res[2].data || []; binders.forEach(bOwned);
@@ -118,6 +118,83 @@
     return { have: have, units: units, total: list.length, pct: list.length ? Math.round(have * 100 / list.length) : 0 };
   }
   function qtyBadge(id) { return owned[id] > 1 ? '<span class="sl-qty">×' + owned[id] + '</span>' : ''; }
+  // ── qualidade e origem dos sleeves (19/12/2026) ──
+  // user_sleeves.meta = { c: qualidade, o: origem, cap: pacote incompleto, lots: [{ q, c, o, cap }] }; qty continua sendo o total
+  var COIN_COND = [
+    { code: 'LAC', label: 'Lacrado', tip: 'Pacote ainda fechado' },
+    { code: 'NOV', label: 'Novo', tip: 'Aberto, mas nunca usado' },
+    { code: 'BOM', label: 'Usado em bom estado', tip: 'Usado, sem marcas visíveis' },
+    { code: 'GAS', label: 'Gasto', tip: 'Riscos, bordas abertas ou cor desbotada' },
+    { code: 'DAN', label: 'Danificado', tip: 'Rasgado, furado ou deformado' }
+  ];
+  var COIN_ORIG = ['Veio no produto', 'Avulso (loja)', 'Troca', 'Presente', 'Evento ou torneio'];
+  function condOk(c) { return COIN_COND.some(function (q) { return q.code === c; }) ? c : ''; }
+  function condLbl(c) { var q = COIN_COND.filter(function (x) { return x.code === c; })[0]; return q ? q.label : ''; }
+  function cleanOrig(v) { return String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); }
+  function cleanMeta(m) {
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
+    var out = { c: condOk(m.c), o: cleanOrig(m.o), cap: !!m.cap, lots: [] };
+    (Array.isArray(m.lots) ? m.lots : []).slice(0, 20).forEach(function (l) {
+      var q = Math.max(0, Math.min(999, parseInt(l && l.q, 10) || 0)); if (!q) return;
+      out.lots.push({ q: q, c: condOk(l.c), o: cleanOrig(l.o), cap: !!l.cap });
+    });
+    return out.c || out.o || out.cap || out.lots.length ? out : null;
+  }
+  function metaOf(id) { return mineMeta[id] || (mineMeta[id] = { c: '', o: '', cap: false, lots: [] }); }
+  function lotsSum(m) { return (m && m.lots || []).reduce(function (a, l) { return a + l.q; }, 0); }
+  function condsOf(id) { // qualidades marcadas nesta moeda, para as etiquetas da grade
+    var m = mineMeta[id]; if (!m || SHARE_TOK || !owned[id] || !mineOwned[id]) return [];
+    var out = []; [m.c].concat(m.lots.map(function (l) { return l.c; })).forEach(function (c) { if (c && out.indexOf(c) < 0) out.push(c); });
+    return out;
+  }
+  function condBadges(id) {
+    var cs = condsOf(id); if (!cs.length) return '';
+    return '<span class="fn-conds sl-conds">' + cs.slice(0, 3).map(function (c) { return '<span class="fn-cond sl-c-' + c + '" title="' + esc(condLbl(c)) + '">' + c + '</span>'; }).join('') + '</span>';
+  }
+  var metaT = {};
+  function saveCoin(id) { // grava quantidade e qualidade juntas, esperando os toques seguidos
+    clearTimeout(metaT[id]);
+    metaT[id] = setTimeout(async function () {
+      if (!mineOwned[id]) return;
+      var m = cleanMeta(mineMeta[id]) || {};
+      var r = await sbClient.from('user_sleeves').update({ qty: mineOwned[id], meta: m }).eq('user_id', uid()).eq('sleeve_id', id).select('sleeve_id');
+      if (r.error || !r.data || !r.data.length) { console.error('[sleeves]', r.error); toast('Não foi possível salvar. Tente de novo.'); }
+    }, 450);
+  }
+  function editMeta(id, fn) {
+    if (SHARE_TOK || !mineOwned[id]) return;
+    var m = metaOf(id), before = lotsSum(m); fn(m);
+    m.lots = m.lots.filter(function (l) { return l.q > 0; });
+    mineOwned[id] = Math.max(1, Math.min(999, mineOwned[id] + lotsSum(m) - before)); // cópias extras somam ao total
+    renderAll(); openDetail(id); saveCoin(id);
+  }
+  function condBox(m, at) {
+    var cur = m.c;
+    return '<div class="fn-cond-box"><div class="fn-cond-t">Qualidade</div><div class="fn-cond-list">' +
+      COIN_COND.map(function (q) { return '<button type="button" class="fn-cond-btn' + (cur === q.code ? ' is-on' : '') + '" data-ccond="' + q.code + '"' + at + ' title="' + esc(q.label + ' · ' + q.tip) + '">' + q.code + '</button>'; }).join('') +
+      '</div><small class="fn-cond-hint">' + (cur ? esc(condLbl(cur) + ' · ' + COIN_COND.filter(function (q) { return q.code === cur; })[0].tip) : 'Sem qualidade marcada') + '</small>' +
+      '<div class="fn-grade' + (m.cap ? ' is-on' : '') + '"><label class="fn-grade-tg"><input type="checkbox" data-ccap="1"' + at + (m.cap ? ' checked' : '') + '><span>Pacote incompleto (faltam unidades)</span></label></div></div>';
+  }
+  function origBox(m, at) {
+    var opts = [''].concat(COIN_ORIG); if (m.o && opts.indexOf(m.o) < 0) opts.push(m.o);
+    return '<div class="fn-orig" style="margin-top:8px"><div class="origem-control">' +
+      '<input type="text" class="origem-field sl-ofield" maxlength="60" autocomplete="off" role="combobox" aria-expanded="false" aria-label="Origem deste sleeve" placeholder="Origem (escolha ou digite)" value="' + esc(m.o) + '" data-orig="' + esc(m.o) + '"' + at + '>' +
+      '<span class="origem-chevron" aria-hidden="true">⌄</span><ul class="origem-menu" role="listbox" hidden>' +
+      opts.map(function (o) { return '<li class="origem-opcao' + (o === m.o ? ' is-selected' : '') + '" role="option" data-cval="' + esc(o) + '">' + esc(o || 'Sem origem') + '</li>'; }).join('') +
+      '</ul></div></div>';
+  }
+  function copyBlocks(id) {
+    var m = metaOf(id), total = mineOwned[id] || 0, base = Math.max(1, total - lotsSum(m));
+    var html = '<div class="fn-vb-sub sl-copy"><div class="fn-vb-h"><span class="fn-vb-n"><b>#1</b>' + (m.lots.length ? 'Cópia #1' + (base > 1 ? ' · ' + base + ' unidades' : '') : (total > 1 ? 'Todas as ' + total + ' unidades' : 'Seu sleeve')) + '</span></div>' +
+      condBox(m, ' data-clot="-1"') + origBox(m, ' data-clot="-1"') + '</div>';
+    m.lots.forEach(function (l, i) {
+      var at = ' data-clot="' + i + '"';
+      html += '<div class="fn-vb-sub sl-copy"><div class="fn-vb-h"><span class="fn-vb-n"><b>#' + (i + 2) + '</b>Cópia #' + (i + 2) + '</span>' +
+        '<span class="fn-q"><button type="button" data-clq="-1"' + at + ' aria-label="Menos uma unidade">−</button><output>' + l.q + '</output><button type="button" data-clq="1"' + at + ' aria-label="Mais uma unidade">+</button>' +
+        '<button type="button" data-cldel="1"' + at + ' aria-label="Remover esta cópia">×</button></span></div>' + condBox(l, at) + origBox(l, at) + '</div>';
+    });
+    return html + '<button type="button" class="fn-btn is-alt fn-vb-addlot" data-caddlot="1" title="Mais uma unidade deste sleeve com outra qualidade ou origem">+ Cópia com outra qualidade</button>';
+  }
   function yearsTxt(m) { return m.y0 == null ? '' : m.y0 === m.y1 ? String(m.y0) : m.y0 + '–' + m.y1; }
   function groupOf(id) { return GROUPS.filter(function (g) { return g.id === id; })[0]; }
   function seriesOf(group) {
@@ -448,13 +525,15 @@
   function ownBtn(s) {
     var on = !!owned[s.id];
     if (SHARE_TOK) return '<div class="fn-vers"><span class="fn-ver sl-ver-ro' + (on ? ' is-on' : '') + '">' + (on ? '✓ Tem' + (owned[s.id] > 1 ? ' <span class="fn-x2">×' + owned[s.id] + '</span>' : '') : 'Falta') + '</span></div>';
+    if (on && viewKind() !== 'binder') return '<div class="fn-vers"><span class="fn-vgrp"><button type="button" class="fn-ver is-on" data-own="' + esc(s.id) + '" aria-pressed="true" aria-label="' + esc(s.name + ' (coletada' + (owned[s.id] > 1 ? ', ' + owned[s.id] + ' unidades' : '') + ')') + '">Tenho' + (owned[s.id] > 1 ? ' <span class="fn-x2">×' + owned[s.id] + '</span>' : '') + '</button>' +
+      '<button type="button" class="fn-ver-add" data-addone="' + esc(s.id) + '" title="Mais uma unidade" aria-label="' + esc('Mais uma unidade de ' + s.name) + '">+</button></span></div>';
     return '<div class="fn-vers"><button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-own="' + esc(s.id) + '" aria-pressed="' + on + '" aria-label="' + esc(s.name + (on ? ' (coletada' + (owned[s.id] > 1 ? ', ' + owned[s.id] + ' unidades' : '') + ')' : ' (faltando)')) + '">' +
       (on ? '✓ Tenho' + (owned[s.id] > 1 ? ' <span class="fn-x2">×' + owned[s.id] + '</span>' : '') : 'Marcar') + '</button></div>';
   }
   function cardHtml(s) {
     var on = !!owned[s.id];
     return '<article class="fn-card sl-card is-' + (on ? 'have' : 'miss') + '"><button type="button" class="fn-img" data-open="' + esc(s.id) + '" aria-label="Ver ' + esc(s.name) + '">' + img(s, s.name) +
-      '<span class="fn-tick" aria-hidden="true">✓</span>' + qtyBadge(s.id) + '</button>' +
+      '<span class="fn-tick" aria-hidden="true">✓</span>' + condBadges(s.id) + qtyBadge(s.id) + '</button>' +
       '<div class="fn-meta"><span class="fn-name" title="' + esc(s.name) + '">' + esc(s.name) + '</span><span class="sl-year">' + (s.year || '') + '</span></div>' +
       '<div class="fn-sub"><span>' + esc(viewKind() === 'series' ? s.region : s.series) + '</span><span>' + esc(s.category) + '</span></div>' + ownBtn(s) + '</article>';
   }
@@ -657,7 +736,8 @@
       (pokesOf(s).length ? '<br>Pokémon: ' + pokesOf(s).map(function (pn) { return '<a href="#" class="sl-pk" data-go="p:' + esc(pn) + '">' + esc(pn) + '</a>'; }).join(' ') : '') +
       (inCur ? '<br>Fichário: <b>' + esc(cb.name) + '</b>' : '') + '</p></div></div>' +
       '<div class="fn-vblocks"><div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + (on ? '✓' : '—') + '</b>' + (inB ? (on ? 'Marcada neste fichário' : 'Não marcada neste fichário') : (on ? 'Na sua coleção' : 'Você ainda não tem')) + '</span>' +
-      '<span class="fn-q"><button type="button" data-qty="-1" aria-label="Menos uma unidade"' + (on ? '' : ' disabled') + '>−</button><output aria-live="polite">' + qty + '</output><button type="button" data-qty="1" aria-label="Mais uma unidade">+</button></span></div></div></div>';
+      '<span class="fn-q"><button type="button" data-qty="-1" aria-label="Menos uma unidade"' + (on ? '' : ' disabled') + '>−</button><output aria-live="polite">' + qty + '</output><button type="button" data-qty="1" aria-label="Mais uma unidade">+</button></span></div>' +
+      (mineOwned[id] && !SHARE_TOK && (on || viewKind() !== 'binder') ? (viewKind() === 'binder' ? '<p class="fn-note sl-cnote">Qualidade e origem são da sua coleção e valem em todos os fichários.</p>' : '') + copyBlocks(id) : '') + '</div></div>';
     if (loggedIn()) {
       html += '<div class="fn-dexact">' +
         '<button type="button" class="fn-btn is-alt sl-favbtn' + (isFv ? ' is-on' : '') + '" data-act="fav" aria-pressed="' + isFv + '">' + I('star', 14) + ' ' + (isFv ? 'Nos Favoritos' : 'Favoritar') + '</button>' +
@@ -1546,13 +1626,50 @@
       renderAll(); if (open) openDetail(id); markOwned(b, id, had ? 0 : 1); return;
     }
     var had = owned[id] || 0, wasOpen = detailOpen(id);
-    if (had) delete owned[id]; else owned[id] = 1;
+    if (had) { delete owned[id]; delete mineMeta[id]; } else owned[id] = 1;
     renderAll(); if (wasOpen) openDetail(id);
     var r = had ? await sbClient.from('user_sleeves').delete().eq('user_id', uid()).eq('sleeve_id', id)
       : await sbClient.from('user_sleeves').insert({ user_id: uid(), sleeve_id: id, qty: 1 });
     if (r.error) { if (had) owned[id] = had; else delete owned[id]; renderAll(); if (detailOpen(id)) openDetail(id); toast('Não foi possível salvar. Tente de novo.'); }
   }
   var qtyT = {};
+  // "+" da grade: soma uma unidade sem abrir o detalhe
+  function setQtyQuiet(id, n) {
+    if (!id || SHARE_TOK || viewKind() === 'binder' || !mineOwned[id]) return;
+    mineOwned[id] = Math.min(999, n); renderAll(); if (detailOpen(id)) openDetail(id); saveCoin(id);
+  }
+  function commitOrig(inp) {
+    var v = cleanOrig(inp.value); if (v === inp.dataset.orig) { inp.value = v; return; }
+    inp.dataset.orig = v; var lc = +inp.dataset.clot;
+    editMeta(detailId, function (m) { var o = lc < 0 ? m : m.lots[lc]; if (o) o.o = v; });
+  }
+  function closeOrigMenus() { $$('.sl-ofield').forEach(function (f) { f.setAttribute('aria-expanded', 'false'); var mn = f.parentNode.querySelector('.origem-menu'); if (mn) mn.hidden = true; }); }
+  function filterOrig(inp, open) {
+    var mn = inp.parentNode.querySelector('.origem-menu'); if (!mn) return;
+    if (open) { closeOrigMenus(); mn.hidden = false; inp.setAttribute('aria-expanded', 'true'); }
+    var q = inp.value.trim().toLowerCase(), typed = q && q !== (inp.dataset.orig || '').toLowerCase(), any = false;
+    $$('.origem-opcao', mn).forEach(function (li) { li.hidden = typed ? (!li.dataset.cval || li.textContent.toLowerCase().indexOf(q) < 0) : false; if (!li.hidden) any = true; });
+    mn.classList.toggle('is-empty', !any);
+  }
+  function bindOrig() {
+    document.addEventListener('focusin', function (e) { if (e.target.matches && e.target.matches('.sl-ofield')) filterOrig(e.target, true); });
+    document.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('.sl-ofield')) filterOrig(e.target, e.target.parentNode.querySelector('.origem-menu').hidden); });
+    document.addEventListener('keydown', function (e) {
+      if (!e.target.matches || !e.target.matches('.sl-ofield')) return;
+      if (e.key === 'Enter') { e.preventDefault(); closeOrigMenus(); commitOrig(e.target); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); e.target.value = e.target.dataset.orig || ''; closeOrigMenus(); e.target.blur(); }
+    }, true);
+    document.addEventListener('focusout', function (e) {
+      if (!e.target.matches || !e.target.matches('.sl-ofield')) return;
+      var inp = e.target; setTimeout(function () { if (document.activeElement === inp) return; closeOrigMenus(); if (inp.isConnected) commitOrig(inp); }, 0);
+    });
+    document.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('.sl-ofield + .origem-chevron + .origem-menu')) e.preventDefault(); });
+    document.addEventListener('change', function (e) {
+      if (!e.target.matches || !e.target.matches('[data-ccap]')) return;
+      var lc = +e.target.dataset.clot, on = e.target.checked;
+      editMeta(detailId, function (m) { var o = lc < 0 ? m : m.lots[lc]; if (o) o.cap = on; });
+    });
+  }
   function setQty(id, n) {
     if (!id || SHARE_TOK) return;
     if (viewKind() === 'binder') {
@@ -1561,12 +1678,13 @@
       renderAll(); openDetail(id); markOwned(b, id, n < 1 ? 0 : m[id]); return;
     }
     if (!owned[id]) { if (n > 0) toggleOwn(id); return; }
-    if (n < 1) { toggleOwn(id); return; }
+    var lsum = lotsSum(mineMeta[id]);
+    if (n < 1 || (lsum && n <= lsum)) { if (lsum) { toast('Tire primeiro as cópias extras (×) ou mude a quantidade delas.'); return; } toggleOwn(id); return; }
     n = Math.min(999, n); owned[id] = n;
     renderAll(); openDetail(id);
     clearTimeout(qtyT[id]); // espera os toques seguidos antes de gravar
     qtyT[id] = setTimeout(async function () {
-      var r = await sbClient.from('user_sleeves').update({ qty: owned[id] }).eq('user_id', uid()).eq('sleeve_id', id).select('sleeve_id');
+      var r = await sbClient.from('user_sleeves').update({ qty: mineOwned[id], meta: cleanMeta(mineMeta[id]) || {} }).eq('user_id', uid()).eq('sleeve_id', id).select('sleeve_id');
       if (r.error || !r.data || !r.data.length) { console.error('[sleeves]', r.error); toast('Não foi possível salvar a quantidade.'); }
     }, 500);
   }
@@ -1591,11 +1709,12 @@
 
   // ── eventos ──
   function bind() {
+    bindOrig();
     document.addEventListener('click', function (e) {
       // "‹ MyDeck" do topo: um passo por vez; só na tela inicial segue para o MyDeck
       var back = e.target.closest('.fn-back');
       if (back) { if (voltarUm()) e.preventDefault(); return; }
-      var t = e.target.closest('[data-go],[data-act],[data-open],[data-own],[data-zoom],[data-close],[data-blk],[data-sec],[data-status],[data-mode],[data-pocket],[data-bnav],[data-bput],[data-psel],[data-approve],[data-reject],[data-qty],[data-bigimg],[data-btser],[data-btmode],[data-ok],[data-oend]');
+      var t = e.target.closest('[data-go],[data-act],[data-open],[data-own],[data-zoom],[data-close],[data-blk],[data-sec],[data-status],[data-mode],[data-pocket],[data-bnav],[data-bput],[data-psel],[data-approve],[data-reject],[data-qty],[data-bigimg],[data-btser],[data-btmode],[data-ok],[data-oend],[data-addone],[data-ccond],[data-clq],[data-cldel],[data-caddlot],[data-cval]');
       if (!t) { if (e.target.id === 'sl-overlay') closeSheet(); return; }
       var d = t.dataset;
       if (t.tagName === 'A') e.preventDefault();
@@ -1613,6 +1732,12 @@
       else if (d.bnav) { st.bpage = Math.max(0, st.bpage + (+d.bnav) * (innerWidth >= 700 ? 2 : 1)); renderBody(); }
       else if (d.bput) toggleInBinder(d.bput, detailId);
       else if (d.qty) setQty(detailId, (owned[detailId] || 0) + (+d.qty));
+      else if (d.addone) { if (owned[d.addone]) setQtyQuiet(d.addone, owned[d.addone] + 1); }
+      else if (d.ccond) { var lc = +d.clot; editMeta(detailId, function (m) { var o = lc < 0 ? m : m.lots[lc]; if (o) o.c = o.c === d.ccond ? '' : d.ccond; }); }
+      else if (d.clq) { var lq = +d.clot; editMeta(detailId, function (m) { var o = m.lots[lq]; if (o) o.q = Math.min(999, o.q + (+d.clq)); }); }
+      else if (d.cldel) { var ld = +d.clot; editMeta(detailId, function (m) { if (m.lots[ld]) m.lots[ld].q = 0; }); }
+      else if (d.caddlot) editMeta(detailId, function (m) { if (m.lots.length < 20) m.lots.push({ q: 1, c: '', o: '', cap: false }); });
+      else if (d.cval != null) { var inpO = t.closest('.origem-control').querySelector('.sl-ofield'); if (inpO) { inpO.value = d.cval; inpO.dataset.orig = '\u0000'; commitOrig(inpO); } }
       else if (d.bigimg) bigImage(d.bigimg);
       else if (d.btser != null && batch) { batch.series = batch.series === d.btser ? '' : d.btser; renderBatchList(); }
       else if (d.btmode && batch) {

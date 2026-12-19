@@ -145,7 +145,7 @@
   function metaOf(id) { return mineMeta[id] || (mineMeta[id] = { c: '', o: '', cap: false, lots: [] }); }
   function lotsSum(m) { return (m && m.lots || []).reduce(function (a, l) { return a + l.q; }, 0); }
   function condsOf(id) { // qualidades marcadas nesta moeda, para as etiquetas da grade
-    var m = mineMeta[id]; if (!m || viewKind() === 'binder' || SHARE_TOK || !owned[id]) return [];
+    var m = mineMeta[id]; if (!m || SHARE_TOK || !owned[id] || !mineOwned[id]) return [];
     var out = []; [m.c].concat(m.lots.map(function (l) { return l.c; })).forEach(function (c) { if (c && out.indexOf(c) < 0) out.push(c); });
     return out;
   }
@@ -164,7 +164,7 @@
     }, 450);
   }
   function editMeta(id, fn) {
-    if (SHARE_TOK || viewKind() === 'binder' || !mineOwned[id]) return;
+    if (SHARE_TOK || !mineOwned[id]) return;
     var m = metaOf(id), before = lotsSum(m); fn(m);
     m.lots = m.lots.filter(function (l) { return l.q > 0; });
     mineOwned[id] = Math.max(1, Math.min(999, mineOwned[id] + lotsSum(m) - before)); // cópias extras somam ao total
@@ -740,7 +740,7 @@
       (inCur ? '<br>Fichário: <b>' + esc(cb.name) + '</b>' : '') + '</p></div></div>' +
       '<div class="fn-vblocks"><div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + (on ? '✓' : '—') + '</b>' + (inB ? (on ? 'Marcada neste fichário' : 'Não marcada neste fichário') : (on ? 'Na sua coleção' : 'Você ainda não tem')) + '</span>' +
       '<span class="fn-q"><button type="button" data-qty="-1" aria-label="Menos uma unidade"' + (on ? '' : ' disabled') + '>−</button><output aria-live="polite">' + qty + '</output><button type="button" data-qty="1" aria-label="Mais uma unidade">+</button></span></div>' +
-      (on && !inB && viewKind() !== 'binder' ? copyBlocks(id) : '') + '</div></div>';
+      (mineOwned[id] && !SHARE_TOK && (on || viewKind() !== 'binder') ? (viewKind() === 'binder' ? '<p class="fn-note sl-cnote">Qualidade e origem são da sua coleção e valem em todos os fichários.</p>' : '') + copyBlocks(id) : '') + '</div></div>';
     if (loggedIn()) {
       html += '<div class="fn-dexact">' +
         '<button type="button" class="fn-btn is-alt sl-favbtn' + (isFv ? ' is-on' : '') + '" data-act="fav" aria-pressed="' + isFv + '">' + I('star', 14) + ' ' + (isFv ? 'Nos Favoritos' : 'Favoritar') + '</button>' +
