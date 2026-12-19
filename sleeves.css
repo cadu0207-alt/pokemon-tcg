@@ -128,3 +128,13 @@ html[data-theme="dark"] .sl .sl-favbtn.is-on{color:#f5c84a}
 .sl .sl-coop-n small{color:var(--muted);font-size:12px}
 .sl #sl-coop-qr{justify-self:center;border-radius:8px;background:#fff}
 .sl #sl-coop-url{width:100%}
+/* Moedas: qualidade, origem e cópias no detalhe (19/12/2026) */
+.sl-dsheet .sl-copy{margin-top:10px}
+.sl-dsheet .sl-copy .fn-vb-n b{min-width:26px}
+.sl-dsheet .fn-cond-list{grid-template-columns:repeat(5,1fr)}
+.fn-cond.sl-c-LAC{background:#7c3aed}
+.fn-cond.sl-c-M{background:#0d9488}
+.fn-cond.sl-c-NM{background:#16a34a}
+.fn-cond.sl-c-MAR{background:#d97706}
+.fn-cond.sl-c-DAN{background:#dc2626}
+.sl-card .fn-img .sl-conds{top:32px}
