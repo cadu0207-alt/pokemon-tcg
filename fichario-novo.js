@@ -6699,10 +6699,17 @@ function openBlocks() {
     return false;
   }
   // O voltar do aparelho só chega à página se houver uma entrada a mais no histórico.
+  function folhaAberta() { var ov = $('#fn-overlay'); return !!$('#fn-zoom') || !!(ov && !ov.hidden); }
   function armarVoltar() {
     rotuloVoltar();
-    if (!temOndeVoltar() || (history.state && history.state.fnVoltar)) return;
-    try { history.replaceState({ fnBase: 1 }, '', location.href); history.pushState({ fnVoltar: 1 }, '', location.href); } catch (e) { }
+    if (!temOndeVoltar()) return;
+    var hs = history.state || {};
+    try {
+      if (!hs.fnVoltar && !hs.fnDet) { history.replaceState({ fnBase: 1 }, '', location.href); history.pushState({ fnVoltar: 1 }, '', location.href); hs = history.state; }
+      // 18/12/2026: detalhe (ou outra janela) aberto ganha a sua própria entrada, criada no toque do usuário.
+      // O Chrome pula no "voltar" entradas criadas sem toque, por isso não dependemos da que é recriada no popstate.
+      if (folhaAberta() && !hs.fnDet) history.pushState({ fnVoltar: 1, fnDet: 1 }, '', location.href);
+    } catch (e) { }
   }
   function rotuloVoltar() {
     var a = $('.fn-back'); if (!a) return;
@@ -6712,7 +6719,16 @@ function openBlocks() {
     a.title = dica; a.setAttribute('aria-label', dica);
   }
   window.addEventListener('popstate', function (e) {
-    if (!(e.state && e.state.fnBase)) return; // só quando o aparelho voltou da entrada extra
+    var es = e.state || {};
+    if (es.fnDet) return; // avançou de volta para a entrada do detalhe: nada a fazer
+    if (es.fnVoltar) { // voltou da entrada do detalhe
+      if ($('#fn-zoom')) { closeZoom(true); if (folhaAberta()) { try { history.pushState({ fnVoltar: 1, fnDet: 1 }, '', location.href); } catch (err) { } } }
+      else if (folhaAberta()) closeSheet();
+      else history.back(); // a janela já tinha sido fechada no ×: segue um passo
+      rotuloVoltar();
+      return;
+    }
+    if (!es.fnBase) return; // só quando o aparelho voltou da entrada extra
     if (voltarUm()) {
       armarVoltar();
       try { history.replaceState(history.state, '', '#' + st.set); } catch (err) { }
