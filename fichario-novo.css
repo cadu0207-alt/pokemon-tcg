@@ -1949,9 +1949,20 @@ body.fn-table-focus .fn-fab {
 .fn-var.is-on .fn-grade-tg { color:var(--accent); }
 /* Origem: texto "Origem" quando vazia e campo para escrever (18/12/2026) */
 .origem-valor.is-empty { color:var(--muted); }
-.origem-escrever { border-top:1px solid var(--border); color:var(--accent) !important; font-weight:700; }
-.origem-write { display:flex; gap:6px; }
-.origem-write[hidden] { display:none; }
-.origem-write input { flex:1; min-width:0; height:34px; padding:0 10px; border-radius:7px; border:1px solid var(--accent); background:var(--surface); color:var(--text); font:inherit; font-size:12.5px; }
-.origem-write input:focus { outline:none; box-shadow:0 0 0 3px var(--accent-soft); }
-.origem-write button { height:34px; padding:0 12px; border-radius:7px; border:0; background:var(--accent); color:#fff; font-weight:700; font-size:12.5px; cursor:pointer; }
+
+/* 18/12/2026: campo de origem digitável (combobox) */
+.origem-field { width:100%; box-sizing:border-box; height:34px; padding:0 30px 0 11px; border-radius:7px; border:1px solid var(--border2); background:var(--surface); color:var(--text); font:inherit; font-size:12.5px; cursor:text; }
+.origem-field::placeholder { color:var(--muted); }
+.origem-field:hover { border-color:var(--accent); }
+.origem-field:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
+.origem-control > .origem-chevron { position:absolute; right:11px; top:17px; transform:translateY(-50%); color:var(--muted); pointer-events:none; font-size:12px; }
+.origem-opcao[hidden] { display:none; }
+.origem-menu.is-empty { display:none; }
+/* 18/12/2026: botão "+" ao lado da versão marcada soma mais uma cópia */
+.fn-ver-add{flex:0 0 32px;height:32px;border-radius:var(--r-sm);border:1.5px solid var(--teal);background:var(--surface);color:var(--teal);font-weight:800;font-size:16px;line-height:1;cursor:pointer;margin-left:-3px}
+.fn-ver-add:hover{background:var(--teal-soft)}
+.fn-ver-add:active{transform:scale(.94)}
+@media (max-width:899px){.fn-ver-add{height:34px;flex-basis:34px}}
+.fn-ver{white-space:nowrap}
+.fn-vers:has(.fn-ver-add) .fn-ver{padding-left:2px;padding-right:2px}
+.fn-ver-add{flex-basis:26px;min-width:26px;font-size:15px}
