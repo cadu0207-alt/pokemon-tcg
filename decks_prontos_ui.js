@@ -92,7 +92,7 @@
   function ficha(d) {
     var n = function (g) { return d.list.filter(function (c) { return c[4] === g; }).reduce(function (s, c) { return s + c[0]; }, 0); };
     var P = d.list.filter(function (c) { return c[4] === 'P'; });
-    var top = P.slice().sort(function (a, b) { return b[0] - a[0]; }).filter(function (c, i, a) { return c[0] >= 3 || i < 2; }).map(function (c) { return c[0] + '× ' + c[1]; });
+    var top = P.slice().sort(function (a, b) { return b[0] - a[0]; }).filter(function (c, i, a) { return c[0] >= 3 || /^Mega /.test(c[1]) || i < 2; }).map(function (c) { return c[0] + '× ' + c[1]; });
     var ex = P.filter(function (c) { return /\bex$/.test(c[1]); }).length;
     var en = {}; d.list.filter(function (c) { return c[4] === 'E'; }).forEach(function (c) { en[c[1].replace(/^Basic /, '').replace(/ Energy$/, '')] = (en[c[1].replace(/^Basic /, '').replace(/ Energy$/, '')] || 0) + c[0]; });
     var key = d.list.filter(function (c) { return c[4] === 'T' && c[0] >= 4; }).map(function (c) { return c[1]; });
