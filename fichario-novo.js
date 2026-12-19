@@ -6500,7 +6500,7 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
     var canRemoveFromBinder = !SHARE && (isCustomManualBinder || isDexBinder);
 
     var favBtnHtml = '<button type="button" class="fn-btn is-alt" data-act="favtoggle" data-n="' + esc(kId) + '">' +
-      (isFav(c) ? I('star', 14, { fill: true }) + ' Favorita — toque para tirar' : I('star') + ' Favoritar') +
+      (isFav(c) ? I('star', 14, { fill: true }) + ' Favorita' : I('star') + ' Favoritar') +
     '</button>';
 
     var dexFormAttr = (isDexBinder && c._formId) ? ' data-dexform="' + esc(c._formId) + '"' : '';
