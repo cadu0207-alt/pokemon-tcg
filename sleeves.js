@@ -737,7 +737,7 @@
       (inCur ? '<br>Fichário: <b>' + esc(cb.name) + '</b>' : '') + '</p></div></div>' +
       '<div class="fn-vblocks"><div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + (on ? '✓' : '—') + '</b>' + (inB ? (on ? 'Marcada neste fichário' : 'Não marcada neste fichário') : (on ? 'Na sua coleção' : 'Você ainda não tem')) + '</span>' +
       '<span class="fn-q"><button type="button" data-qty="-1" aria-label="Menos uma unidade"' + (on ? '' : ' disabled') + '>−</button><output aria-live="polite">' + qty + '</output><button type="button" data-qty="1" aria-label="Mais uma unidade">+</button></span></div>' +
-      (mineOwned[id] && !SHARE_TOK && (on || viewKind() !== 'binder') ? (viewKind() === 'binder' ? '<p class="fn-note sl-cnote">Qualidade e origem são da sua coleção e valem em todos os fichários.</p>' : '') + copyBlocks(id) : '') + '</div></div>';
+      (mineOwned[id] && !SHARE_TOK && (on || viewKind() !== 'binder') ? copyBlocks(id) : '') + '</div></div>';
     if (loggedIn()) {
       html += '<div class="fn-dexact">' +
         '<button type="button" class="fn-btn is-alt sl-favbtn' + (isFv ? ' is-on' : '') + '" data-act="fav" aria-pressed="' + isFv + '">' + I('star', 14) + ' ' + (isFv ? 'Nos Favoritos' : 'Favoritar') + '</button>' +
