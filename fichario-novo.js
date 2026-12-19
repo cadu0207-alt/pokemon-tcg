@@ -4768,31 +4768,21 @@ function setEntryByKey(key, qty, origins, kIdOpt) {
     setEntryByKey(key, qty, origins, kId);
   }
 
+  // 19/12/2026: detalhe só para ver (link compartilhado), no visual do site
   function verRO(id, c) {
-    return '<div class="fn-vblocks">' + slotsOf(id, c).map(function (s) {
-      var key = keyOf(id, c, s.ver);
-      var e = entryOf(key);
-      var lots = lotsOf(key);
-      var totQ = totalQtyOf(key);
-      var on = totQ > 0;
-
+    return '<div class="fn-vblocks fn-ro">' + slotsOf(id, c).map(function (s) {
+      var key = keyOf(id, c, s.ver), e = entryOf(key), totQ = totalQtyOf(key), on = totQ > 0;
       var lines = [];
-      if (e.qty > 0) {
-        var cd0 = condOf(key);
-        lines.push({ cond: cd0, qty: e.qty });
-      }
-      lots.forEach(function (l) {
-        if ((Number(l.qty) || 0) > 0) lines.push({ cond: l.cond || '', qty: Number(l.qty) });
-      });
-
-      var detailsHtml = lines.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + lines.map(function (it) {
-        var bdg = it.cond
-          ? '<span class="fn-cond c-' + esc(it.cond) + '" title="' + esc(condLabel(it.cond)) + '">' + esc(it.cond) + '</span>'
-          : '<span class="fn-cond c-none">Sem qualidade</span>';
-        return '<span style="display:inline-flex;align-items:center;gap:4px">' + bdg + '<small>×' + it.qty + '</small></span>';
-      }).join('') + '</div>' : '';
-
-      return '<div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>' + esc(VERSION_NAME[s.ver] || s.ver) + '</span><span class="fn-q"><output>' + (on ? ('✓ ' + (totQ > 1 ? totQ + ' cópias' : 'Tem')) : 'Falta') + '</output></span></div>' + detailsHtml + '</div>';
+      if (e.qty > 0) { var m0 = parseOriginsMeta(e.origins); lines.push({ cond: condOf(key), qty: e.qty, grade: m0.grade, variant: m0.variant }); }
+      lotsOf(key).forEach(function (l) { if ((Number(l.qty) || 0) > 0) lines.push({ cond: l.cond || '', qty: Number(l.qty), grade: l.grade, variant: l.variant }); });
+      var rows = on ? '<ul class="fn-ro-list">' + lines.map(function (it) {
+        var tag = it.grade ? '<span class="fn-cond c-grade">' + esc(gradeLabel(it.grade)) + '</span>'
+          : it.cond ? '<span class="fn-cond c-' + esc(it.cond) + '">' + esc(it.cond) + '</span>' : '<span class="fn-cond c-none">—</span>';
+        var txt = it.grade ? 'Graduada' : it.cond ? condLabel(it.cond) : 'Sem qualidade marcada';
+        return '<li>' + tag + '<span class="fn-ro-txt">' + esc(txt) + (it.variant ? '<small>' + esc(it.variant) + '</small>' : '') + '</span><b class="fn-ro-q">×' + it.qty + '</b></li>';
+      }).join('') + '</ul>' : '<p class="fn-ro-miss">Ainda não está na coleção.</p>';
+      return '<div class="fn-vb fn-ro-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + esc(s.ver) + '</b>' + esc(VERSION_NAME[s.ver] || s.ver) + '</span>' +
+        '<span class="fn-ro-pill' + (on ? ' is-on' : '') + '">' + (on ? '✓ ' + (totQ > 1 ? totQ + ' cópias' : '1 cópia') : 'Falta') + '</span></div>' + rows + '</div>';
     }).join('') + '</div>';
   }
   function renderGradeBar(grade, extraAttrs) {

@@ -1984,3 +1984,17 @@ body.fn-table-focus .fn-fab {
 /* 18/12/2026: qualidade em lote com filtros */
 .fn-form label.fn-chk{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text)}
 .fn-form label.fn-chk input{width:17px;height:17px;accent-color:var(--teal);margin:0}
+/* 19/12/2026: detalhe da carta no link compartilhado (só leitura) */
+.fn-ro{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-content:start}
+.fn-ro .fn-ro-vb{padding:14px;border-radius:var(--r-lg,14px);border:1px solid var(--border2);background:var(--surface)}
+.fn-ro .fn-ro-vb.is-on{border-color:var(--teal);background:linear-gradient(180deg,var(--teal-soft),transparent 70%),var(--surface)}
+.fn-ro .fn-vb-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fn-ro-pill{flex:0 0 auto;padding:5px 11px;border-radius:99px;font-size:12px;font-weight:800;background:var(--surface2);color:var(--muted);border:1px solid var(--border2)}
+.fn-ro-pill.is-on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.fn-ro-list{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px dashed var(--border2);display:grid;gap:8px}
+.fn-ro-list li{display:flex;align-items:center;gap:10px;font-size:13px}
+.fn-ro-list .fn-cond{min-width:34px}
+.fn-ro-txt{flex:1;min-width:0;display:flex;flex-direction:column;color:var(--text)}
+.fn-ro-txt small{color:var(--muted);font-size:11.5px}
+.fn-ro-q{font-weight:800;color:var(--text)}
+.fn-ro-miss{text-align:left;margin:10px 0 0;font-size:12.5px;color:var(--muted)}
