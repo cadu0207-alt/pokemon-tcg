@@ -196,8 +196,9 @@
   #inicio .inicio-side-updates { order: 0; }
   /* sem isto, a faixa de Novidades (cartões lado a lado) esticava a coluna e a página inteira no celular */
   #inicio .inicio-side-updates, #inicio .inicio-side-ranking, #inicio .inicio-feed-layout .inicio-main-col { min-width: 0; max-width: 100%; }
-  #inicio .inicio-feed-layout .inicio-main-col { order: 1; }
-  #inicio .inicio-side-ranking { order: 2; margin-top: 10px; }
+  #inicio #inicio-pacotes-slot { order: 1; } /* 19/12/2026: cartão dos Pacotes do dia logo depois das Novidades */
+  #inicio .inicio-feed-layout .inicio-main-col { order: 2; }
+  #inicio .inicio-side-ranking { order: 3; margin-top: 10px; }
   #inicio .inicio-side-col .inicio-shelf { flex-direction: row; overflow-x: auto; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
   #inicio .inicio-side-col .inicio-update-card { flex: 0 0 250px; scroll-snap-align: start; }
   #inicio .inicio-feed-layout .inicio-main-col .sec-title:first-child { margin-top: 18px; }
