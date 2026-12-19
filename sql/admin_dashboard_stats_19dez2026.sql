@@ -1,0 +1,3 @@
+-- 19/12/2026 · admin_dashboard_stats ampliada (aplicada no Supabase): cópias, qualidade/graduação/origem das cartas,
+-- fichários cooperativos, decks completos/Expanded, sleeves e moedas (coleção, qualidade, fichários, catálogo e pendentes),
+-- links por tipo, imagens geradas e últimas atividades de sleeves, moedas e decks. Continua só para equipe (is_staff_member).

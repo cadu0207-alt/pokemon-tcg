@@ -1253,3 +1253,6 @@
 #perfil .pf-quickpub b { font-size:13px; font-weight:600; }
 #perfil .pf-quickpub .pf-sw-ui { margin-top:0; }
 #perfil .pf-quickpub:has(input:disabled) { opacity:.6; cursor:progress; }
+/* 19/12/2026: estatísticas do admin separadas por área */
+#admin .admin-stats-h { margin:18px 0 8px; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--n-muted, var(--muted)); }
+#admin .admin-stats-h:first-child { margin-top:0; }

@@ -27,34 +27,70 @@ async function renderAdminStats() {
     return;
   }
 
-  // 18/12/2026: números do que existe hoje no site (fichários, decks, sleeves, minigame, perfis)
+  // 19/12/2026: números por área do site (cartas, decks, sleeves, moedas, compartilhamento, perfis e minigame)
   const s = data || {};
   const f = function (v) { return v == null ? '-' : Number(v).toLocaleString('pt-BR'); };
   const pessoas = function (v) { return v == null ? '' : f(v) + (Number(v) === 1 ? ' pessoa' : ' pessoas'); };
-  const items = [
-    { label: 'Usuários cadastrados', value: f(s.total_users), sub: f(s.signups_7d) + ' em 7 dias · ' + f(s.signups_30d) + ' em 30 dias' },
-    { label: 'Cartas marcadas', value: f(s.total_cards_collected), sub: pessoas(s.active_users) + ' com fichário' },
-    { label: 'Fichários personalizados', value: f(s.custom_binders_total), sub: pessoas(s.binder_users) },
-    { label: 'Decks criados', value: f(s.decks_total), sub: pessoas(s.deck_users) },
-    { label: 'Sleeves na coleção', value: f(s.sleeves_owned), sub: pessoas(s.sleeve_users) },
-    { label: 'Fichários de sleeves', value: f(s.sleeve_binders_total), sub: 'sem contar Favoritos' },
-    { label: 'Capturas no minigame', value: f(s.wild_catches_total), sub: pessoas(s.wild_players) + ' jogando' },
-    { label: 'Perfis públicos', value: f(s.public_profiles), sub: f(s.banned_users) + (Number(s.banned_users) === 1 ? ' conta banida' : ' contas banidas') }
+  const pct = function (a, b) { return (+b ? Math.round(+a * 100 / +b) : 0) + '%'; };
+  const L = s.links || {};
+  const groups = [
+    { t: 'Usuários e perfis', items: [
+      { label: 'Usuários cadastrados', value: f(s.total_users), sub: f(s.signups_7d) + ' em 7 dias · ' + f(s.signups_30d) + ' em 30 dias' },
+      { label: 'Perfis públicos', value: f(s.public_profiles), sub: f(s.banned_users) + (Number(s.banned_users) === 1 ? ' conta banida' : ' contas banidas') },
+      { label: 'Capturas no minigame', value: f(s.wild_catches_total), sub: pessoas(s.wild_players) + ' jogando' }
+    ] },
+    { t: 'Cartas e fichários', items: [
+      { label: 'Cartas marcadas', value: f(s.total_cards_collected), sub: f(s.cards_copies) + ' cópias · ' + pessoas(s.active_users) },
+      { label: 'Com qualidade marcada', value: f(s.cards_with_cond), sub: pct(s.cards_with_cond, s.total_cards_collected) + ' das cartas marcadas' },
+      { label: 'Cartas graduadas', value: f(s.cards_graded), sub: 'PSA, CGC, BGS…' },
+      { label: 'Com origem anotada', value: f(s.cards_with_origin), sub: pct(s.cards_with_origin, s.total_cards_collected) + ' das cartas marcadas' },
+      { label: 'Fichários personalizados', value: f(s.custom_binders_total), sub: pessoas(s.binder_users) },
+      { label: 'Fichários cooperativos', value: f(s.coop_binders), sub: pessoas(s.coop_people) + ' participando' }
+    ] },
+    { t: 'Decks', items: [
+      { label: 'Decks criados', value: f(s.decks_total), sub: pessoas(s.deck_users) },
+      { label: 'Decks com 60 cartas', value: f(s.decks_complete), sub: pct(s.decks_complete, s.decks_total) + ' dos decks' },
+      { label: 'Formato Expanded', value: f(s.decks_expanded), sub: f((+s.decks_total || 0) - (+s.decks_expanded || 0)) + ' Standard' }
+    ] },
+    { t: 'Sleeves', items: [
+      { label: 'Sleeves na coleção', value: f(s.sleeves_owned), sub: f(s.sleeves_unique) + ' diferentes · ' + pessoas(s.sleeve_users) },
+      { label: 'Com qualidade ou origem', value: f(s.sleeves_with_cond), sub: pct(s.sleeves_with_cond, s.sleeves_unique) + ' dos sleeves marcados' },
+      { label: 'Fichários de sleeves', value: f(s.sleeve_binders_total), sub: 'sem contar Favoritos' },
+      { label: 'Catálogo de sleeves', value: f(s.sleeves_catalog), sub: f(s.sleeves_pending) + ' sugest' + (Number(s.sleeves_pending) === 1 ? 'ão pendente' : 'ões pendentes') }
+    ] },
+    { t: 'Moedas', items: [
+      { label: 'Moedas na coleção', value: f(s.coins_owned), sub: f(s.coins_unique) + ' diferentes · ' + pessoas(s.coin_users) },
+      { label: 'Com qualidade ou origem', value: f(s.coins_with_cond), sub: pct(s.coins_with_cond, s.coins_unique) + ' das moedas marcadas' },
+      { label: 'Fichários de moedas', value: f(s.coin_binders_total), sub: 'sem contar Favoritos' },
+      { label: 'Catálogo de moedas', value: f(s.coins_catalog), sub: f(s.coins_pending) + ' sugest' + (Number(s.coins_pending) === 1 ? 'ão pendente' : 'ões pendentes') }
+    ] },
+    { t: 'Compartilhamento', items: [
+      { label: 'Links de fichários', value: f(L.ficharios) },
+      { label: 'Links de sleeves', value: f(L.sleeves) },
+      { label: 'Links de moedas', value: f(L.moedas) },
+      { label: 'Links de decks', value: f(L.decks) },
+      { label: 'Imagens geradas', value: f(s.images_total) }
+    ] }
   ];
 
-  const cardsHtml = items.map(function(i) {
+  const card = function (i) {
     return '<div class="admin-stat-card">' +
       '<div class="admin-stat-value">' + i.value + '</div>' +
       '<div class="admin-stat-label">' + i.label + '</div>' +
       (i.sub ? '<div class="admin-stat-sub">' + esc(i.sub) + '</div>' : '') +
     '</div>';
+  };
+  const groupsHtml = groups.map(function (g) {
+    return '<h4 class="admin-stats-h">' + g.t + '</h4><div class="admin-stats-grid">' + g.items.map(card).join('') + '</div>';
   }).join('');
 
-  holder.innerHTML =
-    '<div class="admin-stats-grid">' + cardsHtml + '</div>' +
+  holder.innerHTML = groupsHtml +
     '<div class="admin-stats-lastrow">' +
       '<span>Último cadastro: <strong>' + fmtStatDate(s.last_signup_at) + '</strong></span>' +
       '<span>Última carta marcada: <strong>' + fmtStatDate(s.last_card_at) + '</strong></span>' +
+      '<span>Último sleeve marcado: <strong>' + fmtStatDate(s.last_sleeve_at) + '</strong></span>' +
+      '<span>Última moeda marcada: <strong>' + fmtStatDate(s.last_coin_at) + '</strong></span>' +
+      '<span>Último deck salvo: <strong>' + fmtStatDate(s.last_deck_at) + '</strong></span>' +
     '</div>' +
     '<div id="admin-usage-chart-wrap" class="uc-wrap"></div>';
 
