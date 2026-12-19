@@ -1,0 +1,3 @@
+-- 19/12/2026 · Perfil: quadro de moedas no lugar do valor estimado (aplicada no Supabase, migração perfil_moedas_19dez2026)
+-- perfil_moedas(uuid): moedas_unicas, moedas_total, moedas_series (completas), moedas_series_ini (com ao menos 1). Execute só interno.
+-- profile_me inclui perfil_moedas(me); profile_public inclui se show.moedas (padrão ligado); profile_save aceita a chave 'moedas'.

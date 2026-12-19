@@ -14,6 +14,7 @@
     ['conquistas', 'Conquistas'],
     ['colecao', 'Coleções e fichários de cartas (dá para abrir e ver as cartas)'],
     ['sleeves', 'Sleeves: séries e fichários (dá para abrir e ver)'],
+    ['moedas', 'Moedas: quantas tem e séries completas'],
     ['decks', 'Decks (dá para abrir e ver as cartas)'],
     ['minigame', 'Pokémon capturados e batalhas'],
     ['membro', 'Data em que entrou no MyDeck'],
@@ -21,7 +22,7 @@
     ['bio', 'Bio'],
     ['dias', 'Dias ativos e comentários no feed'],
   ];
-  const DEFAULT_SHOW = { nivel: true, conquistas: true, colecao: true, sleeves: true, decks: true, minigame: true, membro: true, estado: false, bio: true, dias: true };
+  const DEFAULT_SHOW = { nivel: true, conquistas: true, colecao: true, sleeves: true, moedas: true, decks: true, minigame: true, membro: true, estado: false, bio: true, dias: true };
   const TOKEN_RE = /^[A-Za-z0-9_-]{20,40}$/;
   const NAME_RE = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._#-]{3,30}$/;
 
@@ -140,7 +141,8 @@
     if (R.series) doneTile('s-series', 'folder', R.series, ['completa', 'completas'], n => `de ${n0(n)} série${n === 1 ? '' : 's'} de sleeves`);
     if (R.fsleeves) doneTile('s-fsleeves', 'folder', R.fsleeves, ['completo', 'completos'], n => `de ${n0(n)} fichário${n === 1 ? '' : 's'} de sleeves`);
     if (d.cartas_unicas != null) t.push(`<div class="pf-tile"${own ? go('fich') : ''}><span class="pf-ti">${ico('layers')}</span><b>${n0(d.cartas_unicas)}</b><span>cartas diferentes</span><small>${n0(d.cartas_total)} no total</small></div>`);
-    if (own && d.valor_colecao != null) t.push(`<div class="pf-tile"${go('dash')}><span class="pf-ti">${ico('coins')}</span><b>${Number(d.valor_colecao).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}</b><span>valor estimado</span><small>só você vê</small></div>`);
+    // 19/12/2026: moedas no lugar do valor estimado
+    if (d.moedas_unicas != null) t.push(`<div class="pf-tile"${own ? go('moedas') : ''}><span class="pf-ti">${ico('moeda')}</span><b>${n0(d.moedas_unicas)}</b><span>moeda${d.moedas_unicas == 1 ? '' : 's'} diferente${d.moedas_unicas == 1 ? '' : 's'}</span><small>${d.moedas_unicas ? `${n0(d.moedas_total)} no total · ${n0(d.moedas_series)} série${d.moedas_series == 1 ? '' : 's'} completa${d.moedas_series == 1 ? '' : 's'}` : 'nenhuma moeda ainda'}</small></div>`);
     if (d.vitorias != null) {
       const tot = (d.vitorias || 0) + (d.derrotas || 0);
       t.push(`<div class="pf-tile"${own ? go('wild') : ''}><span class="pf-ti">${ico('bolt')}</span><b>${n0(d.vitorias)}<em> V</em> · ${n0(d.derrotas)}<em> D</em></b><span>batalhas</span><small>${tot ? Math.round(d.vitorias / tot * 100) + '% de vitórias' : 'nenhuma batalha ainda'}</small></div>`);
@@ -609,6 +611,7 @@
     if (k === 'fich') { location.href = 'fichario-novo.html'; return; }
     if (k === 'decks') { location.href = 'decks.html'; return; }
     if (k === 'sleeves') { location.href = 'sleeves.html'; return; }
+    if (k === 'moedas') { location.href = 'moedas.html'; return; }
     if (k === 'ilhas') { location.href = 'ilhas/'; return; }
     if (k === 'dash' && typeof goToTab === 'function') { goToTab('dash'); return; }
     if (k === 'wild') { const l = document.querySelector('.wp-launcher'); if (l) l.click(); else say('Abra o minigame pelo botão 🎮 no canto da tela.', 'info'); return; }
