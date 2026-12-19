@@ -1,0 +1,2 @@
+-- 19/12/2026 · admin_overview: "Links compartilhados" passa a contar também moedas (coin_shares) e decks (deck_shares),
+-- e devolve links_tipos {ficharios, sleeves, moedas, decks, perfis públicos}. Aplicada no Supabase.

@@ -57,7 +57,8 @@ async function renderAdminOverview() {
     stat(f(u.signups_7d), 'Cadastros em 7 dias', f(u.signups_30d) + ' em 30 dias') +
     stat(f(u.total_users), 'Usuários cadastrados') +
     stat(f(u.images_total), 'Imagens geradas', f(u.images_30d) + ' em 30 dias') +
-    stat(f(u.links_total), 'Links compartilhados', f(u.links_30d) + ' em 30 dias') +
+    stat(f(u.links_total), 'Links compartilhados', f(u.links_30d) + ' em 30 dias' + (u.links_tipos ? '<br>' + f(u.links_tipos.ficharios) + ' fichários · ' + f(u.links_tipos.sleeves) + ' sleeves · ' + f(u.links_tipos.moedas) + ' moedas · ' + f(u.links_tipos.decks) + ' decks' : '')) +
+    (u.links_tipos ? stat(f(u.links_tipos.perfis), 'Perfis públicos') : '') +
     '</div>';
 
   // ── saúde ──
