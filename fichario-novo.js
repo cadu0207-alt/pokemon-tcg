@@ -6531,7 +6531,7 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
       '</div>' +
       comQuadroMyp(id, c, SHARE ? verRO(id, c) : verBlocks(id, c)) +
       detailActionsHtml +
-(!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact"><p class="fn-note">Slot #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '"' + dexFormAttr + '>' + I('repeat', 14) + ' Trocar a carta deste slot</button></div>' : '') +    '</div>';
+(!SHARE && isDex(id) && c._dex ? '<div class="fn-dexact fn-dexslot"><p class="fn-note">Slot #' + c._dex + ' da Pokédex · ' + esc(setLabelOf(c._set).split('—')[0].trim()) + '</p><button type="button" class="fn-btn is-alt" data-dexpick="' + c._dex + '"' + dexFormAttr + '>' + I('repeat', 14) + ' Trocar a carta deste slot</button></div>' : '') +    '</div>';
 
     if (keep) {
       var b = $('#fn-overlay .fn-sheet-b');

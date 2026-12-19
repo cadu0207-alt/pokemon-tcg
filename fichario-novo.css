@@ -1998,3 +1998,15 @@ body.fn-table-focus .fn-fab {
 .fn-ro-txt small{color:var(--muted);font-size:11.5px}
 .fn-ro-q{font-weight:800;color:var(--text)}
 .fn-ro-miss{text-align:left;margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+/* 19/12/2026: no detalhe (computador), a coluna da direita ocupa todas as linhas e os botões ficam na coluna da esquerda,
+   empilhados embaixo da carta: o "Slot #… da Pokédex" não fica mais por cima de "+ Cópia com outra qualidade" */
+@media (min-width: 820px) {
+  .fn-sheet.fn-sheet-detail .fn-detail > .fn-detail-top { grid-column: 1; grid-row: 1; }
+  .fn-sheet.fn-sheet-detail .fn-detail > .fn-detail-top + * { grid-column: 2; grid-row: 1 / span 3; }
+  .fn-sheet.fn-sheet-detail .fn-detail > .fn-dexact { grid-column: 1; }
+  .fn-sheet.fn-sheet-detail .fn-detail > .fn-dexslot { grid-template-columns: 1fr !important; margin-top: 4px; }
+  .fn-sheet.fn-sheet-detail .fn-detail > .fn-dexslot .fn-note { margin: 0; }
+}
+@media (min-width: 820px) {
+  .fn-sheet.fn-sheet-detail .fn-detail:has(> .fn-dexslot) .fn-detail-top .fn-detail-img { max-width: max(150px, min(340px, calc((88vh - 380px) * 63 / 88))); }
+}
