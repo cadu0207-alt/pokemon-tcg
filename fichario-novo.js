@@ -4024,10 +4024,11 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
     return '<div class="fn-vers">' + sl.map(function (s) {
       var key = keyOf(id, c, s.ver), totQ = totalQtyOf(key), on = totQ > 0;
       var nm = VERSION_NAME[s.ver] || s.ver;
-      return '<button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-mark="' + esc(kId) + '" data-ver="' + esc(s.ver) + '" aria-pressed="' + on + '" aria-label="' + esc(nm0 + ' — ' + nm + (on ? ' (coletada' + (totQ > 1 ? ', ' + totQ + ' cópias' : '') + ')' : ' (faltando)')) + '">' +
-        (on ? '✓ ' : '') + s.ver + (totQ > 1 ? ' <span class="fn-x2">×' + totQ + '</span>' : '') + '</button>' +
+      var addBtn = on && !SHARE;
+      return (addBtn ? '<span class="fn-vgrp">' : '') + '<button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-mark="' + esc(kId) + '" data-ver="' + esc(s.ver) + '" aria-pressed="' + on + '" aria-label="' + esc(nm0 + ' — ' + nm + (on ? ' (coletada' + (totQ > 1 ? ', ' + totQ + ' cópias' : '') + ')' : ' (faltando)')) + '">' +
+        (on && !addBtn ? '✓ ' : '') + s.ver + (totQ > 1 ? ' <span class="fn-x2">×' + totQ + '</span>' : '') + '</button>' +
         // 18/12/2026: atalho para somar mais uma cópia sem abrir a carta
-        (on && !SHARE ? '<button type="button" class="fn-ver-add" data-qty="1" data-n="' + esc(kId) + '" data-ver="' + esc(s.ver) + '" title="Mais uma cópia" aria-label="' + esc('Mais uma cópia de ' + nm0 + ' — ' + nm) + '">+</button>' : '');
+        (addBtn ? '<button type="button" class="fn-ver-add" data-qty="1" data-n="' + esc(kId) + '" data-ver="' + esc(s.ver) + '" title="Mais uma cópia" aria-label="' + esc('Mais uma cópia de ' + nm0 + ' — ' + nm) + '">+</button></span>' : '');
     }).join('') + '</div>';
   }
   function cardHtml(c) {
@@ -5017,7 +5018,7 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
   function openActions() {
     var n = cur.view.length;
     var shareImgBtn = '<button type="button" class="fn-act" data-act="shareimg"><span class="em">' + I('image', 20) + '</span><span><b>Gerar imagem do fichário</b><small>Cria uma imagem única com as cartas (coletadas, faltantes ou todas) para baixar ou enviar</small></span></button>';
-    var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><span class="em">' + I('tag', 20) + '</span><span><b>Qualidade em lote</b><small>Define M, NM, SP, MP, HP ou D nas cópias visíveis que você já tem (dá para desfazer)</small></span></button>';
+    var bulkCondBtn = '<button type="button" class="fn-act" data-act="bulkcond"><span class="em">' + I('tag', 20) + '</span><span><b>Qualidade em lote</b><small>Define M, NM, SP, MP, HP ou D nas cópias visíveis: só as sem qualidade, todas ou trocando uma por outra (dá para desfazer)</small></span></button>';
     var unbulkToolBtn = '<button type="button" class="fn-act" data-act="unbulk"><span class="em">' + I('x', 20) + '</span><span><b>Desmarcar várias de uma vez</b><small>Base set, secretas, tudo ou uma raridade: desmarca as cartas visíveis coletadas (dá para desfazer)</small></span></button>';
 
     if (isDex(st.set)) {
@@ -6129,7 +6130,7 @@ if (DEMO) {
 
 function bulkCondTargets() {
   var id = st.set, targets = [], seen = {};
-  function pushTarget(key, kId) {
+  function pushTarget(key, kId, ver) {
     if (!key || seen[key]) return;
     var e = entryOf(key);
     var lots = lotsOf(key);
@@ -6138,7 +6139,7 @@ function bulkCondTargets() {
     if (!hasBase && !activeLots.length) return;
     seen[key] = true;
     var totalCopies = (hasBase ? e.qty : 0) + activeLots.reduce(function (acc, l) { return acc + (Number(l.qty) || 0); }, 0);
-    targets.push({ key: key, kId: kId || '', copies: totalCopies });
+    targets.push({ key: key, kId: kId || '', copies: totalCopies, ver: ver || '' });
   }
 
   if (isDex(id)) {
@@ -6149,25 +6150,46 @@ function bulkCondTargets() {
       var sid = c._set || sidOf(id, c);
       slotsOf(id, c).forEach(function (s) {
         var rk = resolveDexKey(bid, sid, c.n, s.ver, c._formId) || keyOf(id, c, s.ver);
-        pushTarget(rk, ck(c));
+        pushTarget(rk, ck(c), s.ver);
       });
     });
   } else {
     (cur.view || []).forEach(function (c) {
       slotsOf(id, c).forEach(function (s) {
-        pushTarget(keyOf(id, c, s.ver), ck(c));
+        pushTarget(keyOf(id, c, s.ver), ck(c), s.ver);
       });
     });
   }
   return targets;
 }
 
-function buildCondOriginsForTarget(key, code) {
+// 18/12/2026: filtro de quais cópias recebem a qualidade em lote
+function bulkCondFilter() {
+  var f = $('#fn-bulkcond-f'), v = $('#fn-bulkcond-v'), g = $('#fn-bulkcond-g');
+  return { which: f ? f.value : 'all', ver: v ? v.value : '', skipGraded: g ? g.checked : true };
+}
+function bulkCopyMatches(cond, grade, flt, code) {
+  if (flt.skipGraded && grade) return false;
+  if ((cond || '') === code) return false; // já está com essa qualidade
+  if (flt.which === 'all') return true;
+  if (flt.which === 'none') return !cond;
+  return cond === flt.which;
+}
+// quantas cópias deste slot mudariam (0 = slot fica de fora)
+function bulkCondHits(t, code, flt) {
+  if (flt.ver && t.ver !== flt.ver) return 0;
+  var e = entryOf(t.key), meta = parseOriginsMeta(e.origins), n = 0;
+  if (e.qty > 0 && bulkCopyMatches(meta.cond, meta.grade, flt, code)) n += e.qty;
+  meta.lots.forEach(function (l) { var q = Number(l.qty) || 0; if (q > 0 && bulkCopyMatches(l.cond, l.grade, flt, code)) n += q; });
+  return n;
+}
+function buildCondOriginsForTarget(key, code, flt) {
   var e = entryOf(key);
   var meta = parseOriginsMeta(e.origins);
-  var nextCond = e.qty > 0 ? code : meta.cond;
+  flt = flt || { which: 'all', ver: '', skipGraded: false };
+  var nextCond = e.qty > 0 && bulkCopyMatches(meta.cond, meta.grade, flt, code) ? code : meta.cond;
   var nextLots = meta.lots.map(function (l) {
-    if ((Number(l.qty) || 0) <= 0) return l;
+    if ((Number(l.qty) || 0) <= 0 || !bulkCopyMatches(l.cond, l.grade, flt, code)) return l;
     return Object.assign({}, l, { cond: code });
   });
   return buildOriginsMeta(meta.plain, nextCond, nextLots, meta);
@@ -6177,24 +6199,43 @@ function doBulkCond() {
   if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
   var targets = bulkCondTargets();
   if (!targets.length) { toast('Nenhuma carta/cópia coletada visível para atualizar qualidade.'); return; }
-  var totCopies = targets.reduce(function (acc, t) { return acc + t.copies; }, 0);
   var opts = CARD_CONDITIONS.map(function (q) {
-    return '<option value="' + esc(q.code) + '">' + esc(q.code + ' · ' + q.label) + '</option>';
+    return '<option value="' + esc(q.code) + '"' + (q.code === 'NM' ? ' selected' : '') + '>' + esc(q.code + ' · ' + q.label) + '</option>';
   }).join('');
+  var whichOpts = '<option value="none" selected>Só as sem qualidade marcada</option>' +
+    '<option value="all">Todas as cópias</option>' +
+    CARD_CONDITIONS.map(function (q) { return '<option value="' + esc(q.code) + '">Só as que estão como ' + esc(q.code + ' · ' + q.label) + '</option>'; }).join('');
+  var vers = [];
+  targets.forEach(function (t) { if (t.ver && vers.indexOf(t.ver) < 0) vers.push(t.ver); });
+  var verSel = vers.length > 1 ? '<label>Versão<select id="fn-bulkcond-v"><option value="">Todas as versões</option>' +
+    vers.map(function (v) { return '<option value="' + esc(v) + '">' + esc(v + ' · ' + (VERSION_NAME[v] || v)) + '</option>'; }).join('') + '</select></label>' : '';
   var body = '<div class="fn-form"><label>Nova qualidade<select id="fn-bulkcond-r">' + opts + '</select></label>' +
-    '<div class="fn-warn">Vai aplicar em <b>' + targets.length + '</b> slot' + (targets.length === 1 ? '' : 's') +
-    ' (<b>' + totCopies + '</b> cópia' + (totCopies === 1 ? '' : 's') + ' no total) visíveis agora, mantendo quantidades e origens.</div>' +
+    '<label>Aplicar em<select id="fn-bulkcond-f">' + whichOpts + '</select></label>' + verSel +
+    '<label class="fn-chk"><input type="checkbox" id="fn-bulkcond-g" checked> Não mexer nas cartas graduadas</label>' +
+    '<div class="fn-warn" id="fn-bulkcond-info"></div>' +
     '<button type="button" class="fn-btn" id="fn-bulkcond-go" data-act="bulkcondrun">Aplicar qualidade</button>' +
     '<button type="button" class="fn-btn is-alt" data-close>Cancelar</button></div>';
-  openSheet(body, 'Qualidade em lote');
+  openSheet(body, 'Qualidade em lote', function (ov) {
+    function upd() {
+      var code = $('#fn-bulkcond-r').value, flt = bulkCondFilter(), slots = 0, cps = 0;
+      targets.forEach(function (t) { var h = bulkCondHits(t, code, flt); if (h) { slots++; cps += h; } });
+      var info = $('#fn-bulkcond-info'), go = $('#fn-bulkcond-go');
+      info.innerHTML = cps ? 'Vai marcar <b>' + cps + '</b> cópia' + (cps === 1 ? '' : 's') + ' como <b>' + esc(code) + '</b> em <b>' + slots + '</b> ' + (slots === 1 ? 'slot visível' : 'slots visíveis') + ' agora. Quantidades e origens continuam iguais.'
+        : 'Nenhuma cópia visível se encaixa nesse filtro.';
+      go.disabled = !cps;
+    }
+    ['#fn-bulkcond-r', '#fn-bulkcond-f', '#fn-bulkcond-v', '#fn-bulkcond-g'].forEach(function (sel) { var el = $(sel); if (el) el.addEventListener('change', upd); });
+    upd();
+  });
 }
 
 async function runBulkCond() {
   var sel = $('#fn-bulkcond-r'); if (!sel) return;
   var code = sel.value;
   if (!isValidCond(code)) { toast('Escolha uma qualidade válida.'); return; }
-  var targets = bulkCondTargets();
-  if (!targets.length) { closeSheet(); return; }
+  var flt = bulkCondFilter();
+  var targets = bulkCondTargets().filter(function (t) { return bulkCondHits(t, code, flt) > 0; });
+  if (!targets.length) { toast('Nenhuma cópia visível se encaixa nesse filtro.'); return; }
 
   var go = $('#fn-bulkcond-go'); if (go) { go.disabled = true; go.textContent = 'Salvando…'; }
 
@@ -6205,7 +6246,7 @@ async function runBulkCond() {
       kId: t.kId,
       qty: Math.max(1, e.qty || 0),
       origins: (e.origins || []).slice(),
-      nextOrigins: buildCondOriginsForTarget(t.key, code)
+      nextOrigins: buildCondOriginsForTarget(t.key, code, flt)
     };
   });
 
@@ -6699,10 +6740,17 @@ function openBlocks() {
     return false;
   }
   // O voltar do aparelho só chega à página se houver uma entrada a mais no histórico.
+  function folhaAberta() { var ov = $('#fn-overlay'); return !!$('#fn-zoom') || !!(ov && !ov.hidden); }
   function armarVoltar() {
     rotuloVoltar();
-    if (!temOndeVoltar() || (history.state && history.state.fnVoltar)) return;
-    try { history.replaceState({ fnBase: 1 }, '', location.href); history.pushState({ fnVoltar: 1 }, '', location.href); } catch (e) { }
+    if (!temOndeVoltar()) return;
+    var hs = history.state || {};
+    try {
+      if (!hs.fnVoltar && !hs.fnDet) { history.replaceState({ fnBase: 1 }, '', location.href); history.pushState({ fnVoltar: 1 }, '', location.href); hs = history.state; }
+      // 18/12/2026: detalhe (ou outra janela) aberto ganha a sua própria entrada, criada no toque do usuário.
+      // O Chrome pula no "voltar" entradas criadas sem toque, por isso não dependemos da que é recriada no popstate.
+      if (folhaAberta() && !hs.fnDet) history.pushState({ fnVoltar: 1, fnDet: 1 }, '', location.href);
+    } catch (e) { }
   }
   function rotuloVoltar() {
     var a = $('.fn-back'); if (!a) return;
@@ -6712,7 +6760,16 @@ function openBlocks() {
     a.title = dica; a.setAttribute('aria-label', dica);
   }
   window.addEventListener('popstate', function (e) {
-    if (!(e.state && e.state.fnBase)) return; // só quando o aparelho voltou da entrada extra
+    var es = e.state || {};
+    if (es.fnDet) return; // avançou de volta para a entrada do detalhe: nada a fazer
+    if (es.fnVoltar) { // voltou da entrada do detalhe
+      if ($('#fn-zoom')) { closeZoom(true); if (folhaAberta()) { try { history.pushState({ fnVoltar: 1, fnDet: 1 }, '', location.href); } catch (err) { } } }
+      else if (folhaAberta()) closeSheet();
+      else history.back(); // a janela já tinha sido fechada no ×: segue um passo
+      rotuloVoltar();
+      return;
+    }
+    if (!es.fnBase) return; // só quando o aparelho voltou da entrada extra
     if (voltarUm()) {
       armarVoltar();
       try { history.replaceState(history.state, '', '#' + st.set); } catch (err) { }

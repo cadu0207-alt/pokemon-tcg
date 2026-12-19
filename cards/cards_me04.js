@@ -105,7 +105,7 @@ const CARDS = [
   {n:'086',name:"Energia Fire Nitro (F)",nameEn:"Nitro Fire Energy (F)",nameJp:"ニトロ炎エネルギー",img:"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M4/M4_81_R_JP_LG.png",type:'Energia',color:'#FF5722',rare:'Rara',price:0.20,base:true},
   // SECRETAS
   {n:'087',dex:650,artist:"Atsushi Furusawa",name:"Chespin (IR)",nameJp:"ハリマロン",img:"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M4/M4_84_R_JP_LG.png",type:'Grama',color:'#4CAF50',rare:'Ilustr. Rara',price:10.90,base:false},
-  {n:'088',dex:656,artist:"Susumu Maeya",name:"Froakie (IR)",nameJp:"ケロマツ",img:"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M4/M4_86_R_JP_LG.png",type:'Aquático',color:'#2196F3',rare:'Ilustr. Rara',price:23.74,base:false},
+  {n:'088',dex:656,artist:"Susumu Maeya",name:"Froakie (IR)",nameJp:"ケロマツ",img:"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M4/M4_86_R_JP_LG.png",type:'Aquático',color:'#2196F3',rare:'Ilustr. Rara',price:21.38,base:false},
   {n:'089',dex:657,artist:"Susumu Maeya",name:"Frogadier (IR)",nameJp:"ゲコガシラ",img:"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M4/M4_87_R_JP_LG.png",type:'Aquático',color:'#2196F3',rare:'Ilustr. Rara',price:17.90,base:false},
   {n:'090',dex:181,artist:"saino misaki",name:"Ampharos (IR)",nameJp:"デンリュウ",img:"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M4/M4_88_R_JP_LG.png",type:'Raio',color:'#FFEB3B',rare:'Ilustr. Rara',price:17.45,base:false},
   {n:'091',dex:716,artist:"YASHIRO Nanaco",name:"Xerneas (IR)",nameJp:"ゼルネアス",img:"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpc/M4/M4_89_R_JP_LG.png",type:'Psíquico',color:'#9C27B0',rare:'Ilustr. Rara',price:14.90,base:false},
