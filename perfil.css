@@ -1248,3 +1248,8 @@
 #gsearch-dd .gs-sec { position:static !important; }
 #gsearch-dd .gs-item img:not(.gs-set-ico) { width:48px; height:67px; border-radius:6px; }
 #gsearch-dd .gs-item { padding:8px 10px; }
+/* Atalho "Perfil público" abaixo dos botões do topo do perfil (18/12/2026) */
+#perfil .pf-quickpub { align-items:center; gap:10px; padding:6px 4px 0; font-size:13px; justify-content:center; }
+#perfil .pf-quickpub b { font-size:13px; font-weight:600; }
+#perfil .pf-quickpub .pf-sw-ui { margin-top:0; }
+#perfil .pf-quickpub:has(input:disabled) { opacity:.6; cursor:progress; }

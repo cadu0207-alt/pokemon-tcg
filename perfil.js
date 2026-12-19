@@ -234,6 +234,7 @@
     const acts = own ? `<div class="pf-acts">
         <button type="button" class="pf-btn pf-btn-pri" data-act="edit">${ico('pencil', 15)} Editar perfil</button>
         <button type="button" class="pf-btn" data-act="share">${ico('share', 15)} Compartilhar</button>
+        <label class="pf-sw pf-quickpub" title="Quem tiver o link vê só o que você escolher em Privacidade"><input type="checkbox" id="pf-quickpub" ${d.is_public ? 'checked' : ''}><span class="pf-sw-ui"></span><span><b>Perfil público</b></span></label>
       </div>` : '';
     return `<section class="pf-hero">
       ${own ? `<button type="button" class="pf-av-btn" data-act="avatar" title="Trocar avatar">${avatarHtml(d, 'pf-av')}<span class="pf-av-edit">${ico('pencil', 13)}</span></button>` : `<div class="pf-av-btn">${avatarHtml(d, 'pf-av')}</div>`}
@@ -650,8 +651,17 @@
     const b = e.target.closest && e.target.closest('#perfil-root .pf-tile[data-go]'); if (!b) return;
     e.preventDefault(); goTo(b.dataset.go);
   });
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'pf-quickpub') onPrivChange(e); });
   function onPrivChange(e) {
     if (!st) return;
+    if (e.target.id === 'pf-quickpub') {
+      const on = e.target.checked; e.target.disabled = true;
+      save({ is_public: on, show: Object.assign({}, DEFAULT_SHOW, st.show || {}) }, true).then(ok => {
+        e.target.disabled = false;
+        if (ok) { refreshEdPanes(); renderOwn(); say(on ? 'Perfil público ativado.' : 'Perfil agora é só seu.'); } else e.target.checked = !on;
+      });
+      return;
+    }
     if (e.target.id === 'pf-public') {
       const on = e.target.checked;
       save({ is_public: on, show: currentShow() }, true).then(ok => { if (ok) { refreshEdPanes(); renderOwn(); say(on ? 'Perfil público ativado.' : 'Perfil agora é só seu.'); } else e.target.checked = !on; });
