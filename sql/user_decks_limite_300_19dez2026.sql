@@ -1,0 +1,2 @@
+-- 19/12/2026 · Limite de 300 decks por conta (aplicada no Supabase, migração user_decks_limite_300_19dez2026)
+-- Trigger BEFORE INSERT user_decks_limit_t com trava por usuário (pg_advisory_xact_lock) para criações simultâneas não passarem do limite.

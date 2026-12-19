@@ -24,9 +24,10 @@ async function renderAdminOverview() {
   if (typeof isAdmin !== 'function' || !isAdmin()) { holder.innerHTML = ''; return; }
   holder.innerHTML = '<div class="admin-stats-loading">Carregando visão geral…</div>';
 
-  const [{ data, error }, slv] = await Promise.all([
+  const [{ data, error }, slv, coin] = await Promise.all([
     sbClient.rpc('admin_overview'),
     sbClient.from('sleeves').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    sbClient.from('coins').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
   ]);
   if (error || !data) {
     holder.innerHTML = '<div class="admin-stats-loading">Não foi possível carregar a visão geral' + (error ? ': ' + esc(error.message) : '') + '</div>';
@@ -35,9 +36,10 @@ async function renderAdminOverview() {
   const p = data.pending || {}, u = data.usage || {}, h = data.health || {}, m = data.minigame || {};
   const n = function (v) { return +v || 0; };
 
-  // ── pendências (18/12/2026: só o que existe hoje no site — mensagens e sugestões de sleeves) ──
+  // ── pendências (18/12/2026: só o que existe hoje no site — sugestões de sleeves e de moedas (19/12/2026)) ──
   const items = [
     { n: n(slv && slv.count), label: 'sugestões de sleeves esperando aprovação', act: "location.href='sleeves.html'" },
+    { n: n(coin && coin.count), label: 'sugestões de moedas esperando aprovação', act: "location.href='moedas.html'" },
   ].filter(function (i) { return i.n > 0; });
   window.__adminOverviewPending = items.reduce(function (t, i) { return t + i.n; }, 0);
   const pendHtml = items.length

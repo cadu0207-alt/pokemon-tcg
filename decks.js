@@ -349,6 +349,7 @@
   // ── salvar (tabela user_decks — ver sql/user_decks_14dez2026.sql) ──
   function dbError(e) {
     console.error('[decks]', e);
+    if (/Limite de \d+ decks/.test((e && e.message) || '')) return e.message;
     return /user_decks|schema cache|does not exist/i.test((e && e.message) || '') ? 'O banco ainda não tem a tabela de decks (rode o SQL user_decks).' : 'Não foi possível salvar. Tente de novo.';
   }
   async function loadSaved() {
