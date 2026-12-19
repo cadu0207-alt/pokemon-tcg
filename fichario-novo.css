@@ -1981,3 +1981,6 @@ body.fn-table-focus .fn-fab {
 .fn-vgrp .fn-ver{padding:0 2px;justify-content:center;text-align:center}
 .fn-vgrp .fn-ver .fn-x2{margin-left:1px}
 .fn-vgrp .fn-ver-add{flex-basis:24px;min-width:24px}
+/* 18/12/2026: qualidade em lote com filtros */
+.fn-form label.fn-chk{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text)}
+.fn-form label.fn-chk input{width:17px;height:17px;accent-color:var(--teal);margin:0}
