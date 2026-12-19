@@ -22,7 +22,7 @@
 //      ver nota no topo do arquivo). Marcado como null de propósito.
 // ============================================================
 var PRICE_UPDATED_AT = {
-  me04: '2026-12-18',
+  me04: '2026-12-19',
   me03: '2026-12-18',
   me02: '2026-12-18',
   meg:  '2026-12-18',
