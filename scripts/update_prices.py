@@ -255,6 +255,9 @@ def fetch_liga_prices(url: str, debug_key: str = "") -> dict:
 _LIGA_LINKS = {}
 NM_LIMITE = 20.0
 NM_MAX_POR_SET = 250
+# Pausas para não sobrecarregar a Liga (pedido do Eduardo, 19/12/2026):
+PAUSA_CARTA_S = 12     # entre uma página de carta e outra (--pausa-carta)
+PAUSA_COLECAO_S = 25   # entre uma coleção e outra (--pausa-colecao)
 
 _NM_EXTRACT_JS = r"""
 () => {
@@ -289,6 +292,9 @@ _NM_EXTRACT_JS = r"""
     }
     if (!row || rows.has(row)) return;
     const txt = row.innerText || '';
+    // só linhas de anúncio de loja (têm o botão "Comprar"); o cabeçalho da carta tem o botão
+    // de qualidade "NM" e as tabelas de preço médio/vendas, e não é um anúncio (erro de 19/12)
+    if (!/Comprar/i.test(txt)) return;
     const ps = priceIn(txt).filter(v => v > 0); if (!ps.length) return;
     const langAttr = Array.from(row.querySelectorAll('[title],[alt]')).map(x => (x.getAttribute('title') || '') + ' ' + (x.getAttribute('alt') || '')).join(' ');
     const lang = /portugu/i.test(langAttr + ' ' + txt) || /\bPT\b/.test(txt + ' ' + langAttr) ? 'pt' : (/ingl|english|japon|japan|espanh|span|alem|german|franc|french|ital|chin|corea|korean/i.test(langAttr + ' ' + txt) ? 'outro' : '');
@@ -299,7 +305,7 @@ _NM_EXTRACT_JS = r"""
 """
 
 
-def fetch_liga_nm_price(card_url: str, debug_path: str = "") -> tuple:
+def fetch_liga_nm_price(card_url: str, debug_path: str = "", ver_s: float = 0.0) -> tuple:
     """Abre a página de uma carta na Liga e devolve (preco, origem) — origem 'nm_pt', 'nm' ou ''."""
     ctx = _liga_context()
     page = ctx.new_page()
@@ -327,6 +333,17 @@ def fetch_liga_nm_price(card_url: str, debug_path: str = "") -> tuple:
             with open(debug_path, "w", encoding="utf-8") as f:
                 f.write(page.content())
         offers = page.evaluate(_NM_EXTRACT_JS) or []
+        # A página fica aberta e vai rolando devagar durante a pausa, para dar tempo de
+        # conferir os anúncios na tela (pedido do Eduardo, 19/12/2026). Só rola; não clica.
+        if ver_s > 0:
+            try:
+                page.mouse.move(400, 400)
+                fim = time.time() + ver_s
+                while time.time() < fim:
+                    page.mouse.wheel(0, 350)
+                    page.wait_for_timeout(1200)
+            except Exception:
+                pass
     finally:
         try:
             page.close()
@@ -357,7 +374,7 @@ def apply_nm_prices(set_key: str, prices: dict, dry: bool) -> dict:
         dbg = "" if debug_feito else os.path.join("debug_screenshots", f"nm_{set_key}_{n}.html")
         debug_feito = True
         try:
-            val, origem, n_ofertas = fetch_liga_nm_price(links[n], dbg)
+            val, origem, n_ofertas = fetch_liga_nm_price(links[n], dbg, float(_arg_value("--pausa-carta", str(PAUSA_CARTA_S))))
         except Exception as e:
             val, origem, n_ofertas = 0.0, "", 0
             print(f"       ⚠️  #{n}: {type(e).__name__}: {e}")
@@ -371,7 +388,7 @@ def apply_nm_prices(set_key: str, prices: dict, dry: bool) -> dict:
             falhou += 1
             if dry:
                 print(f"       #{n}: sem NM ({n_ofertas} ofertas lidas) — fica R${prices[n]:.2f}")
-        time.sleep(1.5)
+        time.sleep(1)  # a pausa entre cartas já foi gasta rolando a página (ver_s)
     print(f"     🔎 NM: {achou} com preço NM ({pt} em português), {falhou} ficaram com o preço da busca")
     if achou == 0 and caras:
         print("     ⚠️  Nenhum NM encontrado — o formato da página da carta pode ser outro. "
@@ -967,7 +984,7 @@ def _run_liga(repo_root: str, dry: bool) -> tuple:
             print(f"     ❌ Erro em {s['key']}: {type(e).__name__}: {e}")
             all_ok = False
 
-        time.sleep(2)
+        time.sleep(float(_arg_value("--pausa-colecao", str(PAUSA_COLECAO_S))))
 
     close_liga_browser()
     return total, all_ok
