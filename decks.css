@@ -132,3 +132,6 @@ body.dk-pr-on .fn-hero,body.dk-pr-on .dk-tools,body.dk-pr-on .dk-tabs,body.dk-pr
 .dk-pr-guia p{margin:6px 0}.dk-pr-pf{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 18px}
 .dk-pr-guia .up{color:var(--teal)}.dk-pr-guia .down{color:var(--accent)}
 .dk-pr-ficha ul{margin:6px 0;padding-left:18px}.dk-pr-ficha li{margin:3px 0}
+/* 19/12/2026: compartilhar deck por link */
+body.dk-view .dk-tools [data-act="sharelink"] { display: none !important; }
+.dk-link { width: 100%; box-sizing: border-box; margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; }

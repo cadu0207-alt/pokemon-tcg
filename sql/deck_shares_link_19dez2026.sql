@@ -1,0 +1,4 @@
+-- 19/12/2026 · Decks compartilhados por link (aplicada no Supabase, migração deck_shares_link_19dez2026)
+-- Tabela deck_shares(token, user_id, deck_id, created_at), um link por deck (unique user_id+deck_id).
+-- RLS: cada um só vê, cria (só para deck próprio) e apaga os próprios links; anon sem acesso à tabela.
+-- deck_share_get(token) SECURITY DEFINER devolve nome, formato, cartas e o nome de exibição do dono; execute para anon/authenticated.

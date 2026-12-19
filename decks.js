@@ -145,7 +145,9 @@
   // 17/12/2026: ?pv=<perfil público>&d=<deck> abre o deck de outra pessoa só para ver; ?d=<deck> abre um deck seu salvo
   var QS = (function () { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } })();
   var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  var VIEW = /^[A-Za-z0-9_-]{20,40}$/.test(QS.get('pv') || '') && UUID_RE.test(QS.get('d') || '') ? { tok: QS.get('pv'), id: QS.get('d'), dono: '' } : null;
+  // 19/12/2026: ?ds=<token> abre um deck compartilhado por link (só para ver, sempre na versão salva mais recente)
+  var DS_TOK = /^[0-9a-f]{32}$/.test(QS.get('ds') || '') ? QS.get('ds') : null;
+  var VIEW = DS_TOK ? { share: DS_TOK, dono: '' } : /^[A-Za-z0-9_-]{20,40}$/.test(QS.get('pv') || '') && UUID_RE.test(QS.get('d') || '') ? { tok: QS.get('pv'), id: QS.get('d'), dono: '' } : null;
   var OPEN_ID = !VIEW && UUID_RE.test(QS.get('d') || '') ? QS.get('d') : null;
   var deck = blank(), saved = [], dirty = false, limit = PAGE, filters = { q: '', kind: '', type: '', set: '', legal: true }, saving = false;
   function cleanDeck(d) {
@@ -414,6 +416,12 @@
       if (r.missed.length) sheet('Linhas não reconhecidas', '<div class="dk-comp">O restante foi importado. Confira:</div><textarea readonly>' + esc(r.missed.join('\n')) + '</textarea>');
       else { closeSheet(); toast('Lista importada.'); }
     }
+    else if (a === 'sharelink') shareLink(false);
+    else if (a === 'unsharelink') shareLink(true);
+    else if (a === 'copylink') {
+      var li = $('#dk-link'); li.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(li.value) : Promise.reject()).then(function () { toast('Link copiado.'); }, function () { document.execCommand('copy'); toast('Link copiado.'); });
+    }
     else if (a === 'export') {
       if (!total()) { toast('O deck está vazio.'); return; }
       sheet('Exportar lista', '<textarea id="dk-text" readonly aria-label="Lista do deck">' + esc(exportText()) + '</textarea><div class="dk-row"><button type="button" class="fn-chip is-on" data-act="copy">Copiar</button></div>');
@@ -469,10 +477,32 @@
     window.addEventListener('afterprint', function () { $('#dk-print').innerHTML = ''; });
   }
 
+  // 19/12/2026: link para compartilhar o deck (quem abre só vê; o link mostra sempre a versão salva)
+  async function shareLink(stop) {
+    if (!loggedIn()) { toast('Entre no MyDeck para compartilhar seus decks.'); return; }
+    if (!deck.id) { toast('Salve o deck antes de compartilhar.'); return; }
+    if (stop) {
+      if (!confirm('Desativar o link deste deck? Quem tiver o link não vai mais conseguir abrir.')) return;
+      var d = await sbClient.from('deck_shares').delete().eq('deck_id', deck.id).select('token');
+      if (d.error) { toast('Não foi possível desativar. Tente de novo.'); return; }
+      closeSheet(); toast('Link desativado.'); return;
+    }
+    var r = await sbClient.from('deck_shares').select('token').eq('deck_id', deck.id).limit(1);
+    var tok = r.data && r.data[0] && r.data[0].token;
+    if (!tok) {
+      var ins = await sbClient.from('deck_shares').insert({ deck_id: deck.id }).select('token').single();
+      if (ins.error || !ins.data) { console.error('[decks] share', ins.error); toast('Não foi possível criar o link. Tente de novo.'); return; }
+      tok = ins.data.token;
+    }
+    var url = location.origin + location.pathname + '?ds=' + encodeURIComponent(tok);
+    sheet('Compartilhar deck', '<div class="dk-comp">Quem abrir o link vê a lista, as imagens e o preço estimado, sem poder mudar nada. O link mostra sempre a versão salva mais recente do deck.' + (dirty ? ' <b>Você tem mudanças não salvas:</b> salve para elas aparecerem no link.' : '') + '</div>' +
+      '<input id="dk-link" class="dk-link" readonly aria-label="Link do deck" value="' + esc(url) + '">' +
+      '<div class="dk-row"><button type="button" class="fn-chip is-on" data-act="copylink">Copiar link</button><button type="button" class="fn-chip" data-act="unsharelink">Desativar link</button></div>');
+  }
   async function loadView() {
     for (var i = 0; i < 60 && (typeof sbClient === 'undefined' || !sbClient); i++) await new Promise(function (r) { setTimeout(r, 150); });
-    var r = await sbClient.rpc('profile_public_deck', { p_token: VIEW.tok, p_deck: VIEW.id });
-    if (r.error || !r.data) { $('#dk-hero').innerHTML = '<h1 class="dk-name dk-name-ro">Deck não encontrado</h1><p class="dk-comp">O perfil pode ter deixado de ser público ou o deck foi apagado.</p>'; $('#dk-deck').innerHTML = ''; return; }
+    var r = VIEW.share ? await sbClient.rpc('deck_share_get', { p_token: VIEW.share }) : await sbClient.rpc('profile_public_deck', { p_token: VIEW.tok, p_deck: VIEW.id });
+    if (r.error || !r.data) { $('#dk-hero').innerHTML = '<h1 class="dk-name dk-name-ro">Deck não encontrado</h1><p class="dk-comp">' + (VIEW.share ? 'O link pode ter sido desativado ou o deck foi apagado.' : 'O perfil pode ter deixado de ser público ou o deck foi apagado.') + '</p>'; $('#dk-deck').innerHTML = ''; return; }
     VIEW.dono = r.data.dono || '';
     deck = cleanDeck({ id: null, name: r.data.nome, format: r.data.formato, cards: r.data.cartas });
     document.title = deck.name + ' — Decks — MyDeck';
@@ -498,7 +528,7 @@
   function boot() {
     buildCatalog(); linkSite(); if (!VIEW) loadDraft(); bind();
     if (!VIEW) ensureFab();
-    if (VIEW) { document.body.classList.add('dk-view'); $('#dk-cols').dataset.tab = 'deck'; var bk = $('.fn-back'); if (bk) { bk.href = './#perfil/' + VIEW.tok; bk.title = 'Voltar ao perfil'; } }
+    if (VIEW) { document.body.classList.add('dk-view'); $('#dk-cols').dataset.tab = 'deck'; var bk = $('.fn-back'); if (bk) { bk.href = VIEW.share ? './' : './#perfil/' + VIEW.tok; bk.title = VIEW.share ? 'Ir para o MyDeck' : 'Voltar ao perfil'; } }
     $('#dk-set').innerHTML = '<option value="">Todas</option>' + SETS.slice().reverse().map(function (s) { return '<option value="' + esc(s.id) + '">' + esc(s.code + ' — ' + s.name) + '</option>'; }).join('');
     renderAll();
     if (VIEW) loadView();
