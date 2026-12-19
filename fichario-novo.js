@@ -4025,7 +4025,9 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       var key = keyOf(id, c, s.ver), totQ = totalQtyOf(key), on = totQ > 0;
       var nm = VERSION_NAME[s.ver] || s.ver;
       return '<button type="button" class="fn-ver' + (on ? ' is-on' : '') + '" data-mark="' + esc(kId) + '" data-ver="' + esc(s.ver) + '" aria-pressed="' + on + '" aria-label="' + esc(nm0 + ' — ' + nm + (on ? ' (coletada' + (totQ > 1 ? ', ' + totQ + ' cópias' : '') + ')' : ' (faltando)')) + '">' +
-        (on ? '✓ ' : '') + s.ver + (totQ > 1 ? ' <span class="fn-x2">×' + totQ + '</span>' : '') + '</button>';
+        (on ? '✓ ' : '') + s.ver + (totQ > 1 ? ' <span class="fn-x2">×' + totQ + '</span>' : '') + '</button>' +
+        // 18/12/2026: atalho para somar mais uma cópia sem abrir a carta
+        (on && !SHARE ? '<button type="button" class="fn-ver-add" data-qty="1" data-n="' + esc(kId) + '" data-ver="' + esc(s.ver) + '" title="Mais uma cópia" aria-label="' + esc('Mais uma cópia de ' + nm0 + ' — ' + nm) + '">+</button>' : '');
     }).join('') + '</div>';
   }
   function cardHtml(c) {

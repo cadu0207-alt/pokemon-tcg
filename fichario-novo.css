@@ -1958,3 +1958,11 @@ body.fn-table-focus .fn-fab {
 .origem-control > .origem-chevron { position:absolute; right:11px; top:17px; transform:translateY(-50%); color:var(--muted); pointer-events:none; font-size:12px; }
 .origem-opcao[hidden] { display:none; }
 .origem-menu.is-empty { display:none; }
+/* 18/12/2026: botão "+" ao lado da versão marcada soma mais uma cópia */
+.fn-ver-add{flex:0 0 32px;height:32px;border-radius:var(--r-sm);border:1.5px solid var(--teal);background:var(--surface);color:var(--teal);font-weight:800;font-size:16px;line-height:1;cursor:pointer;margin-left:-3px}
+.fn-ver-add:hover{background:var(--teal-soft)}
+.fn-ver-add:active{transform:scale(.94)}
+@media (max-width:899px){.fn-ver-add{height:34px;flex-basis:34px}}
+.fn-ver{white-space:nowrap}
+.fn-vers:has(.fn-ver-add) .fn-ver{padding-left:2px;padding-right:2px}
+.fn-ver-add{flex-basis:26px;min-width:26px;font-size:15px}
