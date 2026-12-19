@@ -128,3 +128,7 @@ body.dk-pr-on .fn-hero,body.dk-pr-on .dk-tools,body.dk-pr-on .dk-tabs,body.dk-pr
 .dk-mine-h .dk-pr-ar::before{content:'▾'}
 #dk-side.dk-my-closed .dk-mine-h .dk-pr-ar::before{content:'▸'}
 #dk-side.dk-my-closed .dk-list{display:none}
+.dk-pr-guia,.dk-pr-ficha{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:4px 16px 10px;margin:12px 0;line-height:1.55}
+.dk-pr-guia p{margin:6px 0}.dk-pr-pf{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 18px}
+.dk-pr-guia .up{color:var(--teal)}.dk-pr-guia .down{color:var(--accent)}
+.dk-pr-ficha ul{margin:6px 0;padding-left:18px}.dk-pr-ficha li{margin:3px 0}

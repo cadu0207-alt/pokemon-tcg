@@ -76,10 +76,40 @@
     });
     return out.join('\n');
   }
+  function nk(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+ex\b/g, '').replace(/\s+/g, ' ').trim(); }
+  // explicação escrita (decks_prontos_guias.js): o nome mais longo que bate com o começo do nome do deck
+  function guiaDe(name) {
+    var n = nk(name), best = null, len = 0;
+    (window.MD_DECK_GUIAS || []).forEach(function (g) { g.k.forEach(function (k) { k = nk(k); if ((n === k || n.indexOf(k + ' ') === 0) && k.length > len) { best = g; len = k.length; } }); });
+    return best;
+  }
+  function guia(d) {
+    var g = guiaDe(d.name); if (!g) return '';
+    return '<div class="dk-pr-guia"><h4 class="dk-pr-h4">Como o deck funciona' + (g.rev ? '' : ' <span class="dk-pr-test">não revisado</span>') + '</h4><p>' + esc(g.como) + '</p>' +
+      '<div class="dk-pr-pf"><p><b class="up">Ponto forte:</b> ' + esc(g.forca) + '</p><p><b class="down">Ponto fraco:</b> ' + esc(g.fraqueza) + '</p></div></div>';
+  }
+  // ficha gerada da própria lista
+  function ficha(d) {
+    var n = function (g) { return d.list.filter(function (c) { return c[4] === g; }).reduce(function (s, c) { return s + c[0]; }, 0); };
+    var P = d.list.filter(function (c) { return c[4] === 'P'; });
+    var top = P.slice().sort(function (a, b) { return b[0] - a[0]; }).filter(function (c, i, a) { return c[0] >= 3 || i < 2; }).map(function (c) { return c[0] + '× ' + c[1]; });
+    var ex = P.filter(function (c) { return /\bex$/.test(c[1]); }).length;
+    var en = {}; d.list.filter(function (c) { return c[4] === 'E'; }).forEach(function (c) { en[c[1].replace(/^Basic /, '').replace(/ Energy$/, '')] = (en[c[1].replace(/^Basic /, '').replace(/ Energy$/, '')] || 0) + c[0]; });
+    var key = d.list.filter(function (c) { return c[4] === 'T' && c[0] >= 4; }).map(function (c) { return c[1]; });
+    var perfil = d.list.some(function (c) { return c[1] === 'Rare Candy'; }) ? 'usa evolução de Estágio 2 (Rare Candy)' : (P.length && ex >= P.length * 0.6 ? 'baseado em Pokémon ex' : '');
+    var li = function (l, v) { return v ? '<li><b>' + l + ':</b> ' + esc(v) + '</li>' : ''; };
+    return '<div class="dk-pr-ficha"><h4 class="dk-pr-h4">Ficha da lista</h4><ul>' +
+      li('Estrutura', n('P') + ' Pokémon · ' + n('T') + ' Treinadores · ' + n('E') + ' Energias' + (perfil ? ' · ' + perfil : '')) +
+      li('Pokémon principais', top.join(', ')) +
+      li('Pokémon ex', ex ? ex + ' tipo(s) de Pokémon ex (cada nocaute neles vale 2 prêmios ou mais)' : 'nenhum: cada nocaute entrega só 1 prêmio') +
+      li('Energias', Object.keys(en).map(function (k) { return en[k] + ' ' + k; }).join(', ')) +
+      li('Cartas-chave (4 cópias)', key.join(', ')) + '</ul></div>';
+  }
   var open = null;
   function show(d) {
     open = d;
     var h = '<div class="dk-comp">' + esc(d.origem || '') + (d.cost ? ' · custo estimado <b>' + money(d.cost) + '</b>' : '') + (d.semPreco ? ' · ' + d.semPreco + ' carta(s) sem preço no MyDeck' : '') + '</div>';
+    h += guia(d) + ficha(d);
     [['P', 'Pokémon'], ['T', 'Treinador'], ['E', 'Energia']].forEach(function (g) {
       var l = d.list.filter(function (c) { return c[4] === g[0]; }); if (!l.length) return;
       h += '<h4 class="dk-pr-h4">' + g[1] + ' (' + l.reduce(function (s, c) { return s + c[0]; }, 0) + ')</h4><div class="dk-pr-cards">' + l.map(function (c) {
@@ -118,6 +148,7 @@
     var main = $('.fn-main'), box = document.createElement('section');
     box.id = 'dk-pr'; box.className = 'dk-pr'; main.insertBefore(box, main.firstChild);
     side();
+    var gs = document.createElement('script'); gs.src = 'decks_prontos_guias.js'; document.head.appendChild(gs);
     var s = document.createElement('script'); s.src = 'decks_prontos.js';
     s.onload = function () { D = window.MD_DECKS_PRONTOS; build(); render(); };
     document.head.appendChild(s);
