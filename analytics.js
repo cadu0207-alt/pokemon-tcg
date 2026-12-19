@@ -78,10 +78,10 @@ function logProductClick(termId) { logProductRedirect(termId); }
 // coleções do fichário: cabeçalho com o total, linhas compactas por dentro. Abrir/fechar fica salvo.
 // Só entram as páginas que existem hoje no site.
 const ADMIN_PAGES = {
-  inicio: 'Início', dash: 'Dashboard', fichario: 'Fichários', decks: 'Decks', sleeves: 'Sleeves',
-  centralizacao: 'Centralização', perfil: 'Perfil', admin: 'Admin'
+  inicio: 'Início', dash: 'Dashboard', fichario: 'Fichários', decks: 'Decks', sleeves: 'Sleeves', moedas: 'Moedas',
+  links: 'Links compartilhados abertos', centralizacao: 'Centralização', perfil: 'Perfil', admin: 'Admin'
 };
-const ADMIN_PAGE_ICO = { inicio: 'home', dash: 'chart', fichario: 'book', decks: 'layers', sleeves: 'sleeve', centralizacao: 'target', perfil: 'user', admin: 'lock' };
+const ADMIN_PAGE_ICO = { inicio: 'home', dash: 'chart', fichario: 'book', decks: 'layers', sleeves: 'sleeve', moedas: 'moeda', links: 'share', centralizacao: 'target', perfil: 'user', admin: 'lock' };
 
 function adminIco(name, size) {
   try { if (typeof MD_ICO === 'function' && MD_ICO_NAMES.indexOf(name) !== -1) return MD_ICO(name, { size: size || 18 }); } catch (e) {}
@@ -153,7 +153,7 @@ async function renderAdminTabStats() {
       if (!r.sum) parts.splice(0, 3, 'Ainda sem visitas registradas');
       return adminRow(adminPageIco(r.tab_id), esc(ADMIN_PAGES[r.tab_id]), parts.join(' · '), adminFmt(r.sum), max ? r.sum / max * 100 : 0);
     }).join('') +
-    '<div class="adm-foot">Uma visita por pessoa, por dia, por página. Quem não está logado é contado pelo navegador, sem dados pessoais. Visitas sem login, Decks e Sleeves começaram a contar em 18/12/2026.</div>';
+    '<div class="adm-foot">Uma visita por pessoa, por dia, por página. Quem não está logado é contado pelo navegador, sem dados pessoais. Visitas sem login, Decks e Sleeves começaram a contar em 18/12/2026; Moedas e links compartilhados abertos (por quem recebeu o link), em 19/12/2026.</div>';
   holder.innerHTML = adminDrawer('paginas', 'Páginas mais acessadas', '<b>' + adminFmt(total) + '</b> visitas', body);
 }
 

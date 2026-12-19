@@ -5,6 +5,11 @@
 (function () {
   var me = document.currentScript;
   var TAB = me && me.dataset ? me.dataset.tab : '';
+  // 19/12/2026: quem abre um link compartilhado (fichário, sleeves, moedas ou deck) conta em "links", não na página do dono
+  try {
+    var q = new URLSearchParams(location.search);
+    if (/^[0-9a-f]{32}$/.test(q.get('s') || '') || /^[0-9a-f]{32}$/.test(q.get('ds') || '') || (TAB === 'decks' && q.get('pv'))) TAB = 'links';
+  } catch (e) {}
   function visitorId() {
     try {
       var v = localStorage.getItem('md_vid');
@@ -18,7 +23,7 @@
   window.mdLogImage = function (kind) {
     try { if (typeof sbClient !== 'undefined' && sbClient) sbClient.rpc('log_image_export', { p_kind: kind, p_visitor: hasUser ? null : visitorId() }).then(function () {}, function () {}); } catch (e) {}
   };
-  if (!/^(fichario|decks|sleeves)$/.test(TAB || '')) return;
+  if (!/^(fichario|decks|sleeves|moedas|links)$/.test(TAB || '')) return;
   var done = false;
   function log(session) {
     if (done) return;

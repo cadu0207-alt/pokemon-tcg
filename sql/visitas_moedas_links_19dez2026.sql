@@ -1,0 +1,1 @@
+-- 19/12/2026 · Visitas: páginas 'moedas' e 'links' (links compartilhados abertos) aceitas em anon_page_views/log_anon_view. Aplicada no Supabase.
