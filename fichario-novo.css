@@ -2010,3 +2010,12 @@ body.fn-table-focus .fn-fab {
 @media (min-width: 820px) {
   .fn-sheet.fn-sheet-detail .fn-detail:has(> .fn-dexslot) .fn-detail-top .fn-detail-img { max-width: max(150px, min(340px, calc((88vh - 380px) * 63 / 88))); }
 }
+/* 20/12/2026: no computador, a coluna da esquerda cabe na janela: a parte de cima (imagem e informações) encolhe/rola
+   e os botões (Favoritar, Remover, Guardar…) ficam sempre visíveis embaixo; vale para cartas, sleeves e moedas */
+@media (min-width: 820px) {
+  .fn-sheet.fn-sheet-detail .fn-detail { grid-template-rows: minmax(0, 1fr) auto auto; }
+  .fn-sheet.fn-sheet-detail .fn-detail > .fn-detail-top { align-self: stretch; min-height: 0; overflow-y: auto; position: static; scrollbar-width: thin; }
+  .fn-sheet.fn-sheet-detail .fn-detail > .fn-detail-top + * { align-self: stretch; min-height: 0; max-height: none; overflow-y: auto; }
+  .fn-sheet.fn-sheet-detail .fn-detail > .fn-dexact { align-self: end; }
+  .fn-sheet.fn-sheet-detail.sl-dsheet .fn-detail-top .fn-detail-img { max-width: max(150px, min(320px, calc(88vh - 470px))); }
+}
