@@ -230,7 +230,7 @@ async function xpFetchAllOnce() {
       sbClient.from('user_progress').select('total_xp,level').eq('user_id', myUid).maybeSingle(),
       sbClient.from('user_achievements').select('achievement_code,unlocked_at,is_pioneer').eq('user_id', myUid),
       sbClient.from('achievements').select('code,title,description,icon,category,set_code,xp_bonus'),
-      sbClient.from('user_progress').select('user_id,total_xp,level').order('total_xp', { ascending: false }).limit(10),
+      sbClient.rpc('xp_leaderboard'), // 20/12/2026: ranking pelo servidor (a tabela inteira não é mais pública)
       sbClient.rpc('fn_xp_achievement_progress', { p_user_id: myUid }),
       sbClient.rpc('fn_xp_recent_activity', { p_limit: 12 }),
     ]);
@@ -242,25 +242,13 @@ async function xpFetchAllOnce() {
     xpState.allAchievements = allAchv || [];
     xpState.progressByCode = Object.fromEntries(((progRes && progRes.data) || []).map(r => [r.achievement_code, r]));
     xpState.recentActivity = (actRes && actRes.data) || [];
-    xpState.leaderboard = board || [];
+    const lb = board || {};
+    xpState.leaderboard = (lb.board || []).map(r => Object.assign({}, r, { user_id: r.eu ? myUid : null }));
     xpState.loaded = true;
 
-    const ids = xpState.leaderboard.map(r => r.user_id);
-    if (ids.length) {
-      const { data: names } = await sbClient.from('profiles').select('user_id,display_name').in('user_id', ids);
-      xpState.namesByUid = Object.fromEntries((names || []).map(n => [n.user_id, n.display_name]));
-    } else {
-      xpState.namesByUid = {};
-    }
-
-    // posição no ranking geral, mesmo se estiver fora do top 10
-    // (conta quantos usuários têm mais XP que eu — não precisa
-    // baixar a tabela inteira, só a contagem)
-    const { count: aheadCount } = await sbClient
-      .from('user_progress')
-      .select('user_id', { count: 'exact', head: true })
-      .gt('total_xp', xpState.progress.total_xp);
-    xpState.myRank = (aheadCount || 0) + 1;
+    xpState.namesByUid = {};
+    xpState.leaderboard.forEach(r => { if (r.user_id) xpState.namesByUid[r.user_id] = r.nome; });
+    xpState.myRank = lb.my_rank || null;
     return true;
   } catch (e) {
     console.error('xp_system: falha ao buscar dados de XP', e);
@@ -379,7 +367,7 @@ function xpRenderDashPanel() {
   const myUid = (typeof uid === 'function') ? uid() : null;
   const boardRows = (xpState.leaderboard || []).map((r, i) => {
     const isMe = r.user_id === myUid;
-    const nm = xpEscapeHtml(xpDisplayName(r.user_id, xpState.namesByUid ? xpState.namesByUid[r.user_id] : null));
+    const nm = xpEscapeHtml(xpDisplayName(r.user_id, r.nome || (xpState.namesByUid ? xpState.namesByUid[r.user_id] : null)));
     return `<div class="xp-board-row ${isMe ? 'xp-board-me' : ''}">
       <span class="xp-board-pos">${i + 1}º</span>
       <span class="xp-board-name">${nm}</span>
@@ -389,7 +377,7 @@ function xpRenderDashPanel() {
     </div>`;
   }).join('');
 
-  const amIInTop10 = (xpState.leaderboard || []).some(r => r.user_id === myUid);
+  const amIInTop10 = (xpState.leaderboard || []).some(r => r.eu || (myUid && r.user_id === myUid));
   let myRankBlock = '';
   if (!amIInTop10 && xpState.myRank) {
     myRankBlock = `

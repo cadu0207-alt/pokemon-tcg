@@ -73,11 +73,11 @@ async function aucPartLoad(){
       p.hasFlag=true;p.blocked=!!f.blocked;p.reason=f.reason||'';p.flagAt=f.updated_at;
     });
 
-    // nomes de exibição (profiles é público)
+    // nomes de exibição (20/12/2026: pela função só da equipe do leilão; profiles não é mais público)
     const ids=[...people.keys()];
     const names={};
     for(let i=0;i<ids.length;i+=150){
-      const{data}=await sbClient.from('profiles').select('user_id,display_name').in('user_id',ids.slice(i,i+150));
+      const{data}=await sbClient.rpc('auction_participant_names',{p_ids:ids.slice(i,i+150)});
       (data||[]).forEach(r=>{names[r.user_id]=r.display_name;});
     }
     aucPartRows=ids.map(id=>{

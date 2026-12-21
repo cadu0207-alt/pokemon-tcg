@@ -18,6 +18,8 @@
     })(window, document, "clarity", "script", "yd1hny3b42");
 </script>
 <meta charset="UTF-8">
+<!-- 20/12/2026: política de segurança de conteúdo (scripts só do próprio site e do Google Analytics; sem plugins; sem trocar a base) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https: wss://dvkiodmhtzlkvmyyzelx.supabase.co; frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://mypcards.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="google-site-verification" content="BCnkuzgOq8Up6R74GAR7AoqM3WhsrL52KgB2ds4P1sc" />
 <title>MyDeck — Pokémon TCG Tracker</title>
@@ -1548,7 +1550,7 @@ window.loadJsPdf=function(){
   if(!window._jspdfP){
     window._jspdfP=new Promise(function(res,rej){
       var s=document.createElement('script');
-      s.src='vendor/jspdf-2.5.1.umd.min.js';s.integrity='sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk';s.crossOrigin='anonymous';
+      s.src='vendor/jspdf-4.2.1.umd.min.js';s.integrity='sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3';s.crossOrigin='anonymous';
       s.onload=function(){res();};
       s.onerror=function(){window._jspdfP=null;rej(new Error('jspdf'));};
       document.head.appendChild(s);

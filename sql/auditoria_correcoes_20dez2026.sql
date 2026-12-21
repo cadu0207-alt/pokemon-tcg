@@ -1,0 +1,9 @@
+-- 20/12/2026 · Correções da auditoria de segurança (aplicada no Supabase, migração auditoria_correcoes_20dez2026)
+-- 1) ancord_allowed exige e-mail confirmado (auth.users.email_confirmed_at) e conta não banida;
+--    ml_coupons / ml_search_terms deixam de aceitar o e-mail fixo do dono (fica is_site_admin / is_staff_for('lojas')).
+-- 2) profiles, user_progress e user_achievements: leitura só da própria linha (anon sem acesso).
+--    Ranking pela função xp_leaderboard() (top 10; quem desligou "Nível" aparece como "Treinador"; user_id só do próprio);
+--    fn_xp_recent_activity não devolve mais user_id e esconde quem desligou "Conquistas";
+--    auction_participant_names(uuid[]) só para a equipe do leilão.
+-- 4) trusted_stores: visitantes e usuários só leem as colunas mostradas na tela (sem e-mail, telefone, razão social, CEP, bairro, número, observações, termo).
+-- 8) pokemon_news_comments: no máximo 10 comentários a cada 10 minutos por pessoa (gatilho com trava por usuário).

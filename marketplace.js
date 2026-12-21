@@ -20,7 +20,7 @@ async function loadMarketplaceData(){
   if(!uid())return;
   const[{data:addr},{data:stores}]=await Promise.all([
     sbClient.from('user_addresses').select('*').eq('user_id',uid()).maybeSingle(),
-    sbClient.from('trusted_stores').select('*').order('created_at',{ascending:false})
+    sbClient.from('trusted_stores').select('id,nome_fantasia,cidade,uf,cnpj,logradouro,comissao_pct,whatsapp,status,created_at,updated_at,owner_user_id').order('created_at',{ascending:false})
   ]);
   myAddress=addr||null;
   trustedStores=Array.isArray(stores)?stores:[];
