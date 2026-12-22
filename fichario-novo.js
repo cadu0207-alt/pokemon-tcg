@@ -364,6 +364,15 @@
     }).join('') + '</div>';
   }
 
+  // 22/12/2026: filtro por qualidade (toque numa etiqueta do cabeçalho)
+  function cardHasCond(id, c, code) {
+    if (!c || !code) return false;
+    return slotsOf(id, c).some(function (s) {
+      var k = keyOf(id, c, s.ver), e = entryOf(k);
+      if (e && e.qty > 0 && condOf(k) === code) return true;
+      return lotsOf(k).some(function (l) { return (Number(l.qty) || 0) > 0 && l.cond === code; });
+    });
+  }
   function condCountsHtml(scope) {
     var counts = {};
     CARD_CONDITIONS.forEach(function (q) { counts[q.code] = 0; });
@@ -417,7 +426,9 @@ else {
     CARD_CONDITIONS.forEach(function (q) {
       var n = counts[q.code] || 0;
       if (n > 0) {
-        parts.push('<span><b class="fn-cond c-' + esc(q.code) + '" style="padding:1px 5px;border-radius:4px">' + esc(q.code) + '</b> ' + n + '</span>');
+        if (scope && scope.kind === 'pk') { parts.push('<span><b class="fn-cond c-' + esc(q.code) + '">' + esc(q.code) + '</b> ' + n + '</span>'); return; }
+        var on = st.cond === q.code;
+        parts.push('<button type="button" class="fn-cstat' + (on ? ' is-on' : '') + '" data-condf="' + esc(q.code) + '" aria-pressed="' + on + '" title="' + esc((on ? 'Mostrar todas as cartas' : 'Mostrar só as cartas ' + q.code + ' · ' + q.label)) + '"><b class="fn-cond c-' + esc(q.code) + '">' + esc(q.code) + '</b> ' + n + (on ? ' <i aria-hidden="true">×</i>' : '') + '</button>');
       }
     });
 
@@ -428,7 +439,7 @@ else {
   var defCols = innerWidth < 480 ? 3 : innerWidth < 800 ? 4 : innerWidth < 1200 ? 6 : 7;
   var st = {
   set: (location.hash || '').replace('#', '') || 'home',
-  q: '', status: 'all', sort: 'num',
+  q: '', status: 'all', cond: '', sort: 'num',
   homeSort: LS.get('homeSort', 'created-desc'),
   view: LS.get('view', 'grid'),
   cols: LS.get('cols', defCols),
@@ -1420,6 +1431,7 @@ var DEX_GEN_FALLBACK = [
       }
       if (st.status === 'miss' && col) return;
       if (st.status === 'have' && !col) return;
+      if (st.cond && !cardHasCond(st.set, c, st.cond)) return;
       out.push({ sp: sp, c: c });
     });
     return out;
@@ -2181,7 +2193,7 @@ function hasRef(b, sid, n, lang) {
     orderPicked = null; endOrderDrag();
     if (st.organize) {
       // organizar sempre com o fichário inteiro, sem filtros
-      st.q = ''; st.status = 'all'; st.artist = ''; $('#fn-q').value = '';
+      st.q = ''; st.status = 'all'; st.cond = ''; st.artist = ''; $('#fn-q').value = '';
       if (savedOrder()) st.sort = 'custom';
       toast('Arraste uma carta até outra para trocar de lugar, ou toque nas duas.');
     }
@@ -3964,6 +3976,7 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
         if (st.status === 'miss' && isCol) return false;
         if (st.status === 'have' && !isCol) return false;
       }
+      if (st.cond && !cardHasCond(id, c, st.cond)) return false;
       return true;
     });
     var by = {
@@ -6700,7 +6713,7 @@ function openBlocks() {
   function pickSet(id) {
     if (!isPk(id) || String(id) !== String(st.set)) pkEdit = false;
     pkSpecies = false;
-    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.sort = isCb(id) ? 'dex' : 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
+    dexLimit = 300; st.set = id; st.q = ''; st.status = 'all'; st.cond = ''; st.sort = isCb(id) ? 'dex' : 'num'; st.bpage = 0; st.artist = ''; st.collapsedSecs = {};
     st.organize = false; st.autoOrder = ''; orderPicked = null; endOrderDrag();
     try { history.replaceState(history.state, '', '#' + id); } catch (e) { }
     $('#fn-q').value = '';
@@ -6813,6 +6826,11 @@ function openBlocks() {
     bindOrder();
     $('#fn-q').addEventListener('input', function (e) { clearTimeout(qT); var v = e.target.value; qT = setTimeout(function () { st.q = v; st.bpage = 0; renderBody(); }, 120); });
     $$('.fn-chip[data-status]').forEach(function (b) { b.addEventListener('click', function () { st.status = b.dataset.status; st.bpage = 0; renderControls(); renderBody(); }); });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-condf]'); if (!b) return;
+      st.cond = st.cond === b.dataset.condf ? '' : b.dataset.condf; st.bpage = 0;
+      renderBody(); renderHero();
+    });
     $$('#fn-lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
     $('#fn-sort').addEventListener('change', function (e) { st.sort = e.target.value; renderBody(); });
     $$('#fn-view button').forEach(function (b) { b.addEventListener('click', function () { st.view = b.dataset.view; LS.set('view', st.view); renderControls(); renderBody(); }); });

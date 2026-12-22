@@ -45,7 +45,7 @@
   var all = [], owned = {}, mineOwned = {}, mineMeta = {}, shareMeta = {}, shareOwned = {}, goals = {}, binders = [], orders = {}, admin = false, loaded = false, mineLoaded = false, user = '';
   var mode0 = LS.get('mode', 'grid');
   var st = {
-    view: 'home', q: '', status: 'all', region: '', cat: '', year: '', sort: 'new', bpage: 0, limit: STEP,
+    view: 'home', q: '', status: 'all', cond: '', region: '', cat: '', year: '', sort: 'new', bpage: 0, limit: STEP,
     mode: ['grid', 'binder', 'table', 'dash'].indexOf(mode0) >= 0 ? mode0 : 'grid', cols: LS.get('cols', innerWidth < 700 ? 3 : 6), pocket: LS.get('pocket', '9'),
     quick: LS.get('quick', false), focus: LS.get('focus', false), open: LS.get('open', ['__b', 'eras']), sideCollapsed: LS.get('sideCollapsed', false),
     homeSort: LS.get('homeSort', 'new'), collapsed: LS.get('collapsed', {}), organize: false, picked: null
@@ -148,6 +148,22 @@
     var m = (SHARE_TOK ? shareMeta : mineMeta)[id]; if (!m || !owned[id] || (!SHARE_TOK && !mineOwned[id])) return [];
     var out = []; [m.c].concat(m.lots.map(function (l) { return l.c; })).forEach(function (c) { if (c && out.indexOf(c) < 0) out.push(c); });
     return out;
+  }
+  // 22/12/2026: contagem por qualidade no cabeçalho; tocar numa etiqueta filtra a lista
+  function condUnits(id) {
+    var out = {}, m = (SHARE_TOK ? shareMeta : mineMeta)[id]; if (!m || !condsOf(id).length) return out;
+    var tot = (SHARE_TOK ? shareOwned : mineOwned)[id] || 0, base = Math.max(1, tot - lotsSum(m));
+    if (m.c) out[m.c] = (out[m.c] || 0) + base;
+    m.lots.forEach(function (l) { if (l.c) out[l.c] = (out[l.c] || 0) + l.q; });
+    return out;
+  }
+  function condChips() {
+    var tot = {};
+    baseList().forEach(function (s) { var u = condUnits(s.id); Object.keys(u).forEach(function (c) { tot[c] = (tot[c] || 0) + u[c]; }); });
+    return COIN_COND.filter(function (q) { return tot[q.code] || st.cond === q.code; }).map(function (q) {
+      var on = st.cond === q.code;
+      return '<button type="button" class="fn-cstat' + (on ? ' is-on' : '') + '" data-condf="' + q.code + '" aria-pressed="' + on + '" title="' + esc(on ? 'Mostrar todos' : 'Mostrar só ' + q.code + ' · ' + q.label) + '"><b class="fn-cond sl-c-' + q.code + '">' + q.code + '</b> ' + (tot[q.code] || 0) + (on ? ' <i aria-hidden="true">×</i>' : '') + '</button>';
+    }).join('');
   }
   function condBadges(id) {
     var cs = condsOf(id); if (!cs.length) return '';
@@ -262,12 +278,13 @@
     return list.slice().sort(function (a, b) { var ra = a.id in rank ? rank[a.id] : 1e9, rb = b.id in rank ? rank[b.id] : 1e9; return ra - rb || byYear(a, b); });
   }
   function hasCustom() { var k = viewKind(), m = curSeries(); return k === 'binder' || k === 'share' || !!(m && orders[m.name]); }
-  function filtered() { return !!(st.q || st.status !== 'all' || st.region || st.cat || st.year); }
+  function filtered() { return !!(st.q || st.status !== 'all' || st.cond || st.region || st.cat || st.year); }
   function viewList() {
     var words = norm(st.q).split(/\s+/).filter(Boolean);
     var list = baseList().filter(function (s) {
       if (st.status === 'have' && !owned[s.id]) return false;
       if (st.status === 'miss' && owned[s.id]) return false;
+      if (st.cond && condsOf(s.id).indexOf(st.cond) < 0) return false;
       if (st.region && s.region !== st.region) return false;
       if (st.cat && s.category !== st.cat) return false;
       if (st.year && String(s.year) !== st.year) return false;
@@ -282,7 +299,7 @@
   // ── navegação ──
   function hashOf(view) { return view === 'home' ? '' : '#' + (view === 'all' ? 'todas' : view.slice(0, 1) + '=' + encodeURIComponent(view.slice(2))); }
   function go(view) {
-    st.view = view; st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = ''; st.bpage = 0; st.limit = STEP;
+    st.view = view; st.q = ''; st.status = 'all'; st.cond = ''; st.region = ''; st.cat = ''; st.year = ''; st.bpage = 0; st.limit = STEP;
     st.organize = false; st.picked = null; endOrderDrag();
     st.sort = hasCustom() ? 'custom' : 'new';
     $('#sl-q').value = '';
@@ -427,7 +444,7 @@
       (show ? '<div class="fn-progress" role="progressbar" aria-valuenow="' + p.pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + p.pct + '%"></i></div>' +
         '<div class="fn-stats">' + (p.total ? '<span class="is-active-metric"><b>' + p.have + '</b>/' + p.total + ' moedas</span>' +
           (p.have >= p.total ? '<span><b style="color:var(--teal)">' + (viewKind() === 'binder' || viewKind() === 'share' ? 'Fichário completo' : 'Série completa') + '</b></span>' : '<span><b>' + (p.total - p.have) + '</b> ' + (p.total - p.have === 1 ? 'moeda restante' : 'moedas restantes') + '</span>') +
-          (p.units > p.have ? '<span><b>' + p.units + '</b> unidades no total</span>' : '') : extra || '') + '</div>' : '') +
+          (p.units > p.have ? '<span><b>' + p.units + '</b> unidades no total</span>' : '') + condChips() : extra || '') + '</div>' : '') +
       (links ? '<div class="fn-hero-links">' + links + '</div>' : '');
   }
   function renderHero() {
@@ -860,7 +877,7 @@
   // a lista inteira da tela (sem busca nem filtros), na ordem escolhida
   function sortedBase() {
     var keep = { q: st.q, status: st.status, region: st.region, cat: st.cat, year: st.year };
-    st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = '';
+    st.q = ''; st.status = 'all'; st.cond = ''; st.region = ''; st.cat = ''; st.year = '';
     try { return viewList(); } finally { st.q = keep.q; st.status = keep.status; st.region = keep.region; st.cat = keep.cat; st.year = keep.year; }
   }
   function listWithStatus(status) { var keep = st.status; st.status = status; try { return viewList(); } finally { st.status = keep; } }
@@ -1737,6 +1754,10 @@
   function bind() {
     bindOrig();
     document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-condf]'); if (!b) return;
+      st.cond = st.cond === b.dataset.condf ? '' : b.dataset.condf; st.bpage = 0; st.limit = STEP; renderAll();
+    });
+    document.addEventListener('click', function (e) {
       // "‹ MyDeck" do topo: um passo por vez; só na tela inicial segue para o MyDeck
       var back = e.target.closest('.fn-back');
       if (back) { if (voltarUm()) e.preventDefault(); return; }
@@ -1869,7 +1890,7 @@
 
   async function bootShare() {
     document.body.classList.add('fn-share', 'sl-shared');
-    st.view = 'share'; st.q = ''; st.status = 'all'; st.quick = false; st.focus = false; st.organize = false;
+    st.view = 'share'; st.q = ''; st.status = 'all'; st.cond = ''; st.quick = false; st.focus = false; st.organize = false;
     renderAll();
     var r = await sbClient.rpc('coin_share_get', { p_token: SHARE_TOK });
     loaded = true; mineLoaded = true;
