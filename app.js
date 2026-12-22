@@ -1494,6 +1494,32 @@ function mdCollectionValueMap(){
   return out;
 }
 window.mdKeyPrice=mdKeyPrice; window.mdCollectionValueMap=mdCollectionValueMap;
+function mdCardByKey(key){
+  const p=String(key).split(':'); if(p.length!==3)return null;
+  let sid=p[0]; if(!SET_CARDS_MAP[sid]){const b=sid.replace(/-[a-z]{2}$/,''); if(!SET_CARDS_MAP[b])return null; sid=b;}
+  if(!_mdPriceIdx[sid]){const m={};try{(SET_CARDS_MAP[sid]()||[]).forEach(c=>{m[String(c.n)]=c;});}catch(e){} _mdPriceIdx[sid]=m;}
+  const c=_mdPriceIdx[sid][p[1]]; return c?{c,sid,ver:p[2]}:null;
+}
+// 22/12/2026: "Mais valiosas" usa todas as coleções (antes só as ativas, e mostrava "nenhuma carta" para quem tinha cartas)
+// e, quando o Dashboard passa os itens da Pokédex e dos personalizados (extra = {chave: preço}), entram também.
+function dashRenderHighlights(extra){
+  const hl=document.getElementById('dash-highlights'); if(!hl)return;
+  const best={};
+  const add=(k,fallback)=>{const inf=mdCardByKey(k); if(!inf)return; const pr=mdKeyPrice(k); const v=pr!=null?pr:(+fallback||0); if(!(v>0))return;
+    const id=inf.sid+':'+inf.c.n; if(!best[id]||v>best[id].v)best[id]={...inf,v};};
+  collected.forEach(k=>add(k,0));
+  if(extra)Object.keys(extra).forEach(k=>add(k,extra[k]));
+  const pool=Object.values(best).sort((a,b)=>b.v-a.v||String(a.c.name).localeCompare(String(b.c.name))).slice(0,6);
+  hl.innerHTML=pool.length?pool.map(({c,sid,ver,v})=>{
+    const si=dashSetInfo(sid), rb=dashRarBadge(c.rare);
+    return`<a class="dsh-card" href="fichario-novo.html#${encodeURIComponent(sid)}">
+      <img class="dsh-card-img" src="${getBinderImg(c,sid)}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">
+      <span class="dsh-card-tx"><b>${esc(dashPlain(c.name))}</b><small>${esc(si.name)} · ${esc(String(c.n))}</small>
+        <span class="dsh-card-ver"><i style="background:${VER_COLOR[ver]||'var(--n-muted)'}"></i>${esc(VER_LABEL[ver]||'')}</span></span>
+      <span class="dsh-card-r"><span class="dsh-tag">${rb.lbl}</span><b class="dsh-card-p">R$${fmtR(v)}</b></span>
+    </a>`;}).join(''):`<div class="dsh-none">Nenhuma carta marcada ainda. <a href="fichario-novo.html">Abrir fichários</a></div>`;
+}
+window.dashRenderHighlights=dashRenderHighlights;
 
 // ── DASHBOARD ────────────────────────────────────────────────────
 // 17/10/2026: etiqueta de raridade dos "Destaques". O código antigo usava c.rare.split(' ')[0], então "Rara Dupla",
@@ -1622,26 +1648,7 @@ function renderDash(){
   dashLoadProfile(false);
   try{ if(typeof renderDashExtra==='function') renderDashExtra(); }catch(e){}
 
-  // As 6 cartas mais valiosas que a pessoa tem (maior preço primeiro, empate por nome).
-  const allFich=getAllCardsWithSet();
-  const owned=allFich.filter(c=>getSlots(c,c._setId).some(s=>collected.has(slotKey(c._setId+':',c.n,s.ver))));
-  const pool=owned.sort((a,b)=>(b.price||0)-(a.price||0)||String(a.name).localeCompare(String(b.name))).slice(0,6);
-  const hl=document.getElementById('dash-highlights'); if(!hl)return;
-  hl.innerHTML=pool.length>0?pool.map(c=>{
-    const sid=c._setId;
-    const slots=getSlots(c,sid);
-    const colSlot=slots.find(s=>collected.has(slotKey(sid+':',c.n,s.ver)));
-    const ver=colSlot?.ver||'N';
-    const imgSrc=getBinderImg(c,sid);
-    const si=dashSetInfo(sid);
-    const rb=dashRarBadge(c.rare);
-    return`<a class="dsh-card" href="fichario-novo.html#${encodeURIComponent(sid)}">
-      <img class="dsh-card-img" src="${imgSrc}" alt="" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">
-      <span class="dsh-card-tx"><b>${esc(dashPlain(c.name))}</b><small>${esc(si.name)} · ${esc(String(c.n))}</small>
-        <span class="dsh-card-ver"><i style="background:${VER_COLOR[ver]}"></i>${esc(VER_LABEL[ver]||'')}</span></span>
-      <span class="dsh-card-r"><span class="dsh-tag">${rb.lbl}</span>${c.price?`<b class="dsh-card-p">R$${fmtR(c.price)}</b>`:''}</span>
-    </a>`;
-  }).join(''):`<div class="dsh-none">Nenhuma carta marcada ainda. <a href="fichario-novo.html">Abrir fichários</a></div>`;
+  dashRenderHighlights(window._dashExtraHl||null);
 }
 
 // ── 151 DE POBRE ────────────────────────────────────────────────
@@ -2010,7 +2017,7 @@ function updateDashProgress(){
         <div style="height:100%;width:${pct}%;background:var(--teal);border-radius:3px"></div></div>
       <div class="bsl"><span style="color:var(--teal)">${pct}%</span> MASTER SET COMPLETO</div>
     </div>`;
-  try{ injectPatrimonioImpact(); }catch(e){}
+  // 22/12/2026: a caixa "se completar as coleções ativas" saiu — cada coleção já mostra quanto falta
 }
 
 // Caixa de impacto no Patrimônio (Dashboard): "se você completar os fichários ativos, a coleção valeria +R$X".

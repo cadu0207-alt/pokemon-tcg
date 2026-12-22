@@ -110,17 +110,9 @@
 #dash .pc-price { font-family: var(--n-body); font-size: 15px; color: var(--n-teal); }
 #dash .rb { font-family: var(--n-body); border-radius: 999px; }
 
-/* ── ordem do Dashboard: nível → resumo → Master Set → mais valiosas → gráficos ── */
+/* ── ordem do Dashboard: segue o HTML (22/12/2026: gastos e valor primeiro, atividade no fim) ── */
 #dash.pane.active { display: flex; flex-direction: column; }
-#dash > * { order: 20; }
-#dash > #dash-empty { order: 0; }
-#dash > #xp-panel-wrap { order: 1; }
-#dash > #kpi-dash { order: 2; margin-top: 12px; margin-bottom: 0; }
-#dash > .sec-title:has(+ #progress-sets) { order: 3; }
-#dash > #progress-sets { order: 4; }
-#dash > .sec-title:has(+ #dash-highlights) { order: 5; }
-#dash > #dash-highlights { order: 6; }
-#dash > .dual { order: 7; }
+#dash > #kpi-dash { margin-top: 0; margin-bottom: 0; }
 #dash > .dual, #dash > .panel { margin-bottom: 14px !important; }
 /* o painel "Mensagens e Atualizações" não fica embaixo do botão 🎮 dos jogos */
 #dash > .updates-log-panel { order: 0; }

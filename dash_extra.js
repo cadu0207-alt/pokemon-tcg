@@ -20,6 +20,7 @@
     if (!logged() || typeof sbClient === 'undefined') { ['#dsh-bind', '#dsh-extra', '#dsh-money'].forEach(function (s) { var el = $(s); if (el) el.innerHTML = ''; }); return; }
     if (busy) { again = true; return; }
     busy = true; again = false;
+    if (!$('#dsh-money')) { var de = $('#dash-empty'); if (de) { var d0 = document.createElement('div'); d0.id = 'dsh-money'; de.insertAdjacentElement('afterend', d0); } }
     try {
       var res = await Promise.all([
         sbClient.from('binder_progress').select('binder_id,kind,name,got,tot,pct,extra,val,falta,items,updated_at').order('val', { ascending: false }).limit(80),
@@ -44,14 +45,14 @@
     var el = $('#dsh-bind'); if (!el) return;
     rows = rows.filter(function (r) { return r.tot > 0; }); // fichário apagado some sozinho (a linha é apagada junto)
     if (!rows.length) {
-      el.innerHTML = '<div class="dsh-sub-h"><h3>Pokédex e fichários personalizados</h3></div><div class="dsh-none">Abra seus fichários de Pokédex e personalizados uma vez para o progresso deles aparecer aqui. <a href="fichario-novo.html">Abrir fichários</a></div>';
+      el.innerHTML = '<section class="dsh-sec"><div class="dsh-sec-h"><h2>Pokédex e fichários personalizados</h2><a class="dsh-link" href="fichario-novo.html">Abrir fichários</a></div><div class="dsh-none">Abra seus fichários de Pokédex e personalizados uma vez para o progresso deles aparecer aqui. <a href="fichario-novo.html">Abrir fichários</a></div></section>';
       return;
     }
     var label = { dex: 'Pokédex', cb: 'Fichário personalizado', pk: 'Fichário de Pokémon' };
     var unit = { dex: 'espécies', cb: 'cartas', pk: 'cartas colocadas' };
     rows.sort(function (a, b) { return (Number(b.val) || 0) - (Number(a.val) || 0) || b.pct - a.pct; });
     var main = rows.slice(0, 6), more = rows.slice(6);
-    el.innerHTML = '<div class="dsh-sub-h"><h3>Pokédex e fichários personalizados</h3><small>valor e progresso atualizados quando você abre os fichários</small></div><div class="dsh-sets">' +
+    el.innerHTML = '<section class="dsh-sec"><div class="dsh-sec-h"><h2>Pokédex e fichários personalizados</h2><a class="dsh-link" href="fichario-novo.html">Abrir fichários</a></div><p class="dsh-sec-note">Valor e progresso atualizados quando você abre os fichários.</p><div class="dsh-sets">' +
       main.map(function (r) {
         var href = 'fichario-novo.html#' + (r.kind === 'dex' ? 'dex:' : r.kind === 'pk' ? 'pk:' : 'cb:') + encodeURIComponent(r.binder_id);
         return '<a class="dsh-set" href="' + href + '"><div class="dsh-set-top"><span class="dsh-set-ico">' + ico(r.kind === 'dex' ? 'ball' : 'folder') + '</span>' +
@@ -61,7 +62,7 @@
       }).join('') + '</div>' +
       (more.length ? '<details class="dsh-others"><summary><span>Outros fichários</span><small>' + more.length + '</small></summary><div class="dsh-others-list">' + more.map(function (r) {
         return '<a class="dsh-row" href="fichario-novo.html#' + (r.kind === 'dex' ? 'dex:' : r.kind === 'pk' ? 'pk:' : 'cb:') + encodeURIComponent(r.binder_id) + '"><span class="dsh-row-ico">' + ico(r.kind === 'dex' ? 'ball' : 'folder') + '</span><span class="dsh-row-tx"><b>' + esc(r.name) + '</b><small>' + label[r.kind] + '</small></span><span class="dsh-row-v">' + money2(r.val) + ' · ' + r.pct + '%</span></a>';
-      }).join('') + '</div></details>' : '');
+      }).join('') + '</div></details>' : '') + '</section>';
   }
 
   // ── Sleeves e moedas ──
@@ -174,6 +175,8 @@
         if (!(k in iso) || v > iso[k]) { iso[k] = v; who[k] = r.kind; }
       });
     });
+    try { var hl = {}; Object.keys(iso).forEach(function (k) { var a = null; rows.forEach(function (r) { if (!a && r.items && r.items[k] && mine[r.binder_id]) a = r.items[k]; }); hl[k] = a ? Number(a[1]) || 0 : 0; });
+      window._dashExtraHl = hl; if (typeof dashRenderHighlights === 'function') dashRenderHighlights(hl); } catch (e) { }
     var extraDex = 0, extraCb = 0;
     Object.keys(iso).forEach(function (k) { var d = iso[k] - (coll[k] || 0); if (d > 0) { if (who[k] === 'dex') extraDex += d; else extraCb += d; } });
     var compras = typeof purchases !== 'undefined' && Array.isArray(purchases) ? purchases : [];
@@ -185,18 +188,21 @@
   }
   function renderMoney() {
     var el = $('#dsh-money'); if (!el || !M) return;
+    var tot = M.total || 0, dk = M.decks;
     var parts = [['Coleções', M.coll, 'var(--n-accent)'], ['Só na Pokédex', M.dex, '#2f7de1'], ['Só nos personalizados', M.cb, '#d9861c']].filter(function (p) { return p[1] > 0.004; });
-    var tot = M.total || 0;
-    var stack = parts.length > 1 ? '<div class="dsh-m-stack" role="img" aria-label="Divisão do valor">' + parts.map(function (p) { return '<i style="width:' + (p[1] / tot * 100).toFixed(2) + '%;background:' + p[2] + '"></i>'; }).join('') + '</div>' : '';
+    var stack = parts.length > 1 ? '<div class="dsh-m-stack" role="img" aria-label="De onde vem o valor">' + parts.map(function (p) { return '<i style="width:' + (p[1] / tot * 100).toFixed(2) + '%;background:' + p[2] + '"></i>'; }).join('') + '</div>' : '';
     var leg = parts.map(function (p) { return '<li><span class="dsh-m-dot" style="background:' + p[2] + '"></span><span>' + p[0] + '</span><b>' + money2(p[1]) + '</b></li>'; }).join('');
-    var diff = tot - M.gastoCartas, ratio = M.gastoCartas > 0 ? Math.round(tot / M.gastoCartas * 100) : null;
-    var dk = M.decks;
-    var tiles =
-      '<button type="button" class="dsh-m-tile" onclick="goToTab(\'gastos\')"><small>Gasto registrado</small><b>' + money2(M.gasto) + '</b><span>' + (M.nCompras ? 'neste mês ' + money2(M.mes) : 'nenhuma compra registrada') + '</span></button>' +
-      '<button type="button" class="dsh-m-tile" onclick="goToTab(\'gastos\')"><small>Valor das cartas ÷ gasto em cartas</small><b class="' + (ratio == null ? '' : diff >= 0 ? 'dsh-ok' : 'dsh-bad') + '">' + (ratio == null ? '—' : ratio + '%') + '</b><span>' + (ratio == null ? 'registre suas compras para comparar' : (diff >= 0 ? 'vale ' + money2(diff) + ' a mais' : 'vale ' + money2(-diff) + ' a menos') + ' que o gasto') + '</span></button>' +
-      '<a class="dsh-m-tile" href="decks.html"><small>Para completar seus decks</small><b>' + (dk == null ? '…' : dk.n ? money2(dk.custo) : '—') + '</b><span>' + (dk == null ? 'calculando' : dk.n ? 'cartas que faltam, pelo menor preço' : 'nenhum deck montado') + '</span></a>' +
+    var temCompras = M.nCompras > 0, saldo = tot - M.gasto, ratio = M.gasto > 0 ? Math.round(tot / M.gasto * 100) : null;
+    var acess = M.gasto - M.gastoCartas;
+    var gastoBox = '<div class="dsh-m-big dsh-m-gasto"><small>Total gasto</small><b>' + money2(M.gasto) + '</b>' +
+      (temCompras ? '<span>' + M.nCompras + ' compra' + (M.nCompras === 1 ? '' : 's') + ' · neste mês ' + money2(M.mes) + (acess > 0.004 ? ' · ' + money2(acess) + ' em acessórios' : '') + '</span>'
+        : '<span>Você ainda não registrou compras.</span>') +
+      '<div class="dsh-m-acts"><button type="button" class="dsh-btn dsh-btn-pri" onclick="goToTab(\'gastos\');setTimeout(function(){try{openModal(\'mp\')}catch(e){}},60)">+ Registrar compra</button>' + (temCompras ? '<button type="button" class="dsh-btn" onclick="goToTab(\'gastos\')">Ver gastos</button>' : '') + '</div></div>';
+    var valorBox = '<div class="dsh-m-big"><small>Sua coleção vale</small><b>' + money2(tot) + '</b><span>Estimativa pelas cartas marcadas, cada uma contada uma vez, pela qualidade.</span>' + stack + (leg ? '<ul class="dsh-m-leg">' + leg + '</ul>' : '') + '</div>';
+    var saldoBox = '<div class="dsh-m-big"><small>Valor − gasto</small><b class="' + (ratio == null ? '' : saldo >= 0 ? 'dsh-ok' : 'dsh-bad') + '">' + (ratio == null ? '—' : (saldo >= 0 ? '+' : '−') + money2(Math.abs(saldo))) + '</b><span>' +
+      (ratio == null ? 'Registre suas compras para saber se a coleção já vale mais do que você gastou.' : 'A coleção vale ' + ratio + '% do que você gastou.') + '</span></div>';
+    var mini = '<a class="dsh-m-tile" href="decks.html"><small>Para completar seus decks</small><b>' + (dk == null ? '…' : dk.n ? money2(dk.custo) : '—') + '</b><span>' + (dk == null ? 'calculando' : dk.n ? 'cartas que faltam, pelo menor preço' : 'nenhum deck montado') + '</span></a>' +
       '<a class="dsh-m-tile" href="sleeves.html"><small>Sleeves e moedas</small><b>' + n0(M.outros) + ' un.</b><span>ainda sem preço de referência no site</span></a>';
-    el.innerHTML = '<section class="dsh-money" aria-label="Valores da coleção"><div class="dsh-m-main"><small>Valor estimado das suas cartas</small><b class="dsh-m-v">' + money2(tot) + '</b>' +
-      '<span class="dsh-m-sub">Coleções, Pokédex e fichários personalizados. Cada carta conta uma vez, pela qualidade marcada.</span>' + stack + (leg ? '<ul class="dsh-m-leg">' + leg + '</ul>' : '') + '</div><div class="dsh-m-tiles">' + tiles + '</div></section>';
+    el.innerHTML = '<section class="dsh-money" aria-label="Gastos e valor da coleção"><div class="dsh-m-hero">' + gastoBox + valorBox + saldoBox + '</div><div class="dsh-m-tiles">' + mini + '</div></section>';
   }
 })();
