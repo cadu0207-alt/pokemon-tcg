@@ -7897,6 +7897,8 @@ function hasAnySlotQueueBusy() {
     }
     if (!SET_CATALOG.some(function (s) { return s.id === setKey(st.set); }) && !isDex(st.set) && !isCb(st.set) && !isPk(st.set) && !isHome(st.set)) st.set = 'home';
 
+    // 22/12/2026: ao recarregar um fichário personalizado, a ordem padrão é a da Pokédex (como quando ele é aberto pelo menu)
+    if (isCb(st.set) && st.sort === 'num') st.sort = defaultSort();
     ensureFab();
     bind(); banner(); renderAll();
     coopBootC();
