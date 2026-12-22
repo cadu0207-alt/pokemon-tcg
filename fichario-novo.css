@@ -2044,3 +2044,11 @@ body.fn-table-focus .fn-fab {
 @media (max-width:520px){.fn-pages{margin:0 0 0 auto;padding:2px;gap:0}.fn-pages a{height:28px;padding:0 5px}.fn-top .fn-op{padding-left:8px;padding-right:8px}}
 /* barra de acesso rápido sempre no centro da tela (computador), em todas as páginas */
 @media (min-width:901px){.fn-pages{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0}}
+/* 22/12/2026 · no celular a escolha do fichário/coleção vira um botão de menu (abre a mesma lista) */
+.fn-setbtn-menu{display:none}
+@media (max-width:700px){
+  .fn-top .fn-setbtn{flex:none;width:40px;height:40px;max-width:none;padding:0;justify-content:center;margin:0;border-radius:12px}
+  .fn-top .fn-setbtn .fn-setbtn-emoji,.fn-top .fn-setbtn .fn-setbtn-txt,.fn-top .fn-setbtn .fn-caret{display:none}
+  .fn-top .fn-setbtn-menu{display:grid;place-items:center;color:var(--text)}
+}
+@media (max-width:700px){.fn-top .fn-pages{margin:0 auto}}
