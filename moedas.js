@@ -876,9 +876,9 @@
   }
   // a lista inteira da tela (sem busca nem filtros), na ordem escolhida
   function sortedBase() {
-    var keep = { q: st.q, status: st.status, region: st.region, cat: st.cat, year: st.year };
+    var keep = { q: st.q, status: st.status, cond: st.cond, region: st.region, cat: st.cat, year: st.year };
     st.q = ''; st.status = 'all'; st.cond = ''; st.region = ''; st.cat = ''; st.year = '';
-    try { return viewList(); } finally { st.q = keep.q; st.status = keep.status; st.region = keep.region; st.cat = keep.cat; st.year = keep.year; }
+    try { return viewList(); } finally { st.q = keep.q; st.status = keep.status; st.cond = keep.cond; st.region = keep.region; st.cat = keep.cat; st.year = keep.year; }
   }
   function listWithStatus(status) { var keep = st.status; st.status = status; try { return viewList(); } finally { st.status = keep; } }
   function statusSel(id, cur) {
@@ -886,6 +886,35 @@
       '<option value="all"' + (cur === 'all' ? ' selected' : '') + '>Todas (coletadas e faltantes)</option></select>';
   }
 
+  // 22/12/2026: filtros ativos podem ir junto no link (parâmetros f_* na URL, aplicados por quem abre).
+  // "Só faltantes/coletadas" já tem a própria escolha ("Abrir mostrando") e a ordem já vai na lista do link.
+  function activeFilters() {
+    var out = [];
+    if (st.cond) out.push({ k: 'f_qc', v: st.cond, t: 'Qualidade ' + st.cond + ' · ' + condLbl(st.cond) });
+    if (st.q) out.push({ k: 'f_q', v: st.q.slice(0, 60), t: 'Busca “' + st.q.slice(0, 30) + '”' });
+    if (st.region) out.push({ k: 'f_rg', v: st.region, t: 'Região ' + st.region });
+    if (st.cat) out.push({ k: 'f_ct', v: st.cat, t: 'Categoria ' + st.cat });
+    if (st.year) out.push({ k: 'f_yr', v: st.year, t: 'Ano ' + st.year });
+    return out;
+  }
+  function filtersBoxHtml() {
+    var af = activeFilters(); if (!af.length) return '';
+    return '<label class="fn-chk fn-share-f"><input type="checkbox" id="fn-share-f" checked> Levar os filtros ativos no link<small>' + af.map(function (f) { return esc(f.t); }).join(' · ') + '</small></label>';
+  }
+  function withFilters(url) {
+    var box = $('#fn-share-f'); if (!box || !box.checked) return url;
+    var u = new URL(url); activeFilters().forEach(function (f) { u.searchParams.set(f.k, f.v); }); return u.href;
+  }
+  function applyLinkFilters() {
+    try {
+      var q = new URLSearchParams(location.search), v;
+      if ((v = q.get('f_qc')) && condOk(v)) st.cond = v;
+      if ((v = q.get('f_q'))) { st.q = v.slice(0, 60); var qi = $('#sl-q'); if (qi) qi.value = st.q; }
+      if ((v = q.get('f_rg'))) st.region = v.slice(0, 40);
+      if ((v = q.get('f_ct'))) st.cat = v.slice(0, 40);
+      if ((v = q.get('f_yr')) && /^\d{4}$/.test(v)) st.year = v;
+    } catch (e) { }
+  }
   var shareUrl = '';
   function openShare() {
     if (SHARE_TOK) return;
@@ -895,7 +924,7 @@
     var k = viewKind(), what = k === 'binder' ? 'fichário' : k === 'series' ? 'série' : 'coleção';
     sheet('Compartilhar ' + what, '<div class="fn-form"><p class="fn-note"><b>' + esc(viewTitle()) + '</b> · ' + plural(list.length, 'moeda') +
       '<br>Quem abrir o link vê estas moedas e quais você tem, somente leitura e sem precisar de login. As marcações acompanham a sua coleção.</p>' +
-      '<label>Abrir mostrando' + statusSel('sl-share-filter', st.status) + '</label>' +
+      '<label>Abrir mostrando' + statusSel('sl-share-filter', st.status) + '</label>' + filtersBoxHtml() +
       '<label>Como mostrar<select id="sl-share-mode"><option value="grid">Grade</option><option value="binder">Fichário (bolsos)</option><option value="table">Tabela</option></select></label>' +
       '<button type="button" class="fn-btn" id="fn-share-go" data-act="sharerun">' + I('link', 14) + ' Gerar link e QR code</button>' +
       '<div id="fn-share-out" hidden><input id="fn-share-url" type="text" readonly aria-label="Link"><canvas id="fn-share-qr" width="220" height="220"></canvas>' +
@@ -917,7 +946,7 @@
       };
       var r = await sbClient.from('coin_shares').insert(payload).select('token').single();
       if (r.error || !r.data) throw r.error || new Error('sem token');
-      shareUrl = new URL('moedas.html?s=' + encodeURIComponent(r.data.token), location.href).href;
+      shareUrl = withFilters(new URL('moedas.html?s=' + encodeURIComponent(r.data.token), location.href).href);
       $('#fn-share-url').value = shareUrl; $('#fn-share-out').hidden = false; go.hidden = true;
       var qr = $('#fn-share-qr');
       if (qr && window.QRCode) QRCode.toCanvas(qr, shareUrl, { width: 220, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { });
@@ -1904,6 +1933,7 @@
       st.mode = ['grid', 'binder', 'table'].indexOf(d.view_mode) >= 0 ? d.view_mode : 'grid';
       if (POCKETS.some(function (p) { return p.id === String(d.pocket); })) st.pocket = String(d.pocket);
       st.sort = 'custom';
+      applyLinkFilters();
       try { document.title = d.title + ' · Moedas · MyDeck'; } catch (e) { }
     } else if (r && r.error) console.error('[moedas] link', r.error);
     renderAll();

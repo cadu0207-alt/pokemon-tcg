@@ -5079,6 +5079,38 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
  function extraTools() {
  return '';
  }
+  // 22/12/2026: filtros ativos podem ir junto no link (parâmetros f_* na URL, aplicados por quem abre)
+  function defaultSort() { return isCb(st.set) ? 'dex' : 'num'; }
+  function activeFilters() {
+    var out = [], sel = $('#fn-sort');
+    if (st.status !== 'all') out.push({ k: 'f_st', v: st.status, t: st.status === 'miss' ? 'Só faltantes' : 'Só coletadas' });
+    if (st.cond) out.push({ k: 'f_qc', v: st.cond, t: 'Qualidade ' + st.cond });
+    if (st.q) out.push({ k: 'f_q', v: st.q.slice(0, 60), t: 'Busca “' + st.q.slice(0, 30) + '”' });
+    if (st.artist) out.push({ k: 'f_ar', v: st.artist.slice(0, 80), t: 'Artista ' + st.artist });
+    if (!isDex(st.set) && !isPk(st.set) && st.sort && st.sort !== defaultSort()) {
+      var o = sel && sel.querySelector('option[value="' + st.sort + '"]');
+      out.push({ k: 'f_or', v: st.sort, t: 'Ordem: ' + (o ? o.textContent : st.sort) });
+    }
+    return out;
+  }
+  function filtersBoxHtml() {
+    var af = activeFilters(); if (!af.length) return '';
+    return '<label class="fn-chk fn-share-f"><input type="checkbox" id="fn-share-f" checked> Levar os filtros ativos no link<small>' + af.map(function (f) { return esc(f.t); }).join(' · ') + '</small></label>';
+  }
+  function withFilters(url) {
+    var box = $('#fn-share-f'); if (!box || !box.checked) return url;
+    var u = new URL(url); activeFilters().forEach(function (f) { u.searchParams.set(f.k, f.v); }); return u.href;
+  }
+  function applyLinkFilters() {
+    try {
+      var q = new URLSearchParams(location.search), v;
+      if ((v = q.get('f_st')) && /^(miss|have)$/.test(v)) st.status = v;
+      if ((v = q.get('f_qc')) && CARD_CONDITIONS.some(function (c) { return c.code === v; })) st.cond = v;
+      if ((v = q.get('f_q'))) { st.q = v.slice(0, 60); var qi = $('#fn-q'); if (qi) qi.value = st.q; }
+      if ((v = q.get('f_ar'))) st.artist = v.slice(0, 80);
+      if ((v = q.get('f_or')) && /^[a-z-]{2,12}$/.test(v)) st.sort = v;
+    } catch (e) { }
+  }
   var shareUrl = '';
   function doShare() {
     if (DEMO) { toast('Compartilhar não funciona no modo demonstração.'); return; }
@@ -5090,6 +5122,7 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     if ((isCb(st.set) || isPk(st.set)) && !cur.cards.length) { toast('Este fichário ainda não tem cartas. Adicione cartas antes de compartilhar.'); return; }
     var ln = (!dx && langSfx(st.set)) ? '<br>Este link mostra a coleção em <b>' + ({ en: 'inglês', jp: 'japonês', cn: 'chinês' }[effLang(st.set)] || '') + '</b>, com as marcações desse idioma.' : '';
     openSheet('<div class="fn-form"><p class="fn-note"><b>' + esc(dx ? cur.binder.name : (cat.label || st.set)) + '</b><br>Quem abrir o link vê sua coleção marcada, somente leitura. Mostra o que você tem agora.' + ln + '</p>' +
+      filtersBoxHtml() +
       (dx ? '' : '<label>Como mostrar<select id="fn-share-mode"><option value="grid">Grade</option><option value="binder"' + (st.view === 'binder' ? ' selected' : '') + '>Fichário (páginas)</option></select></label>') +
       '<button type="button" class="fn-btn" id="fn-share-go" data-act="sharerun">' + I('link', 14) + ' Gerar link e QR code</button>' +
       '<div id="fn-share-out" hidden><input id="fn-share-url" type="text" readonly aria-label="Link"><canvas id="fn-share-qr" width="220" height="220"></canvas>' +
@@ -5116,7 +5149,7 @@ var shareCards = cbRefs();
           : { user_id: uid(), set_key: isLangCopy(st.set) ? st.set : setKey(st.set) + langSfx(st.set), view_mode: mode, layout: layout };
       var r = await sbClient.from('binder_shares').insert(payload).select('token').single();
       if (r.error || !r.data) throw new Error('x');
-      shareUrl = new URL('?s=' + r.data.token, location.href).href;
+      shareUrl = withFilters(new URL('?s=' + r.data.token, location.href).href);
       $('#fn-share-url').value = shareUrl; $('#fn-share-out').hidden = false; go.hidden = true;
       var qr = $('#fn-share-qr'); if (qr && window.QRCode) QRCode.toCanvas(qr, shareUrl, { width: 220, margin: 1, color: { dark: '#24211c', light: '#ffffff' } }, function () { });
       else if (qr) qr.hidden = true;
@@ -7783,7 +7816,7 @@ function hasAnySlotQueueBusy() {
     var tok = new URLSearchParams(location.search).get('s');
     if (tok) {
       bind();
-      loadShare(tok).then(function (ok) { banner(); if (ok) renderAll(); else $('#fn-body').innerHTML = '<div class="fn-empty">Este link de compartilhamento não é válido ou foi apagado. <a href="./">Ir para o MyDeck</a></div>'; });
+      loadShare(tok).then(function (ok) { banner(); if (ok) { applyLinkFilters(); renderAll(); } else $('#fn-body').innerHTML = '<div class="fn-empty">Este link de compartilhamento não é válido ou foi apagado. <a href="./">Ir para o MyDeck</a></div>'; });
       return;
     }
 
