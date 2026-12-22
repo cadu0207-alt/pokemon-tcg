@@ -1470,6 +1470,31 @@ function calcCollectedValue(){
   return total;
 }
 
+// 22/12/2026: valor por carta (chave "set:numero:versão") — usado pelo Dashboard para juntar coleções, Pokédex e
+// personalizados sem contar a mesma carta duas vezes (vale o maior valor entre os lugares onde ela está marcada).
+const _mdPriceIdx={};
+function mdKeyPrice(key){
+  const p=String(key).split(':'); if(p.length!==3)return null;
+  const sid=p[0]; if(!SET_CARDS_MAP[sid])return null;
+  if(!_mdPriceIdx[sid]){const m={};try{(SET_CARDS_MAP[sid]()||[]).forEach(c=>{m[String(c.n)]=c;});}catch(e){} _mdPriceIdx[sid]=m;}
+  const c=_mdPriceIdx[sid][p[1]]; if(!c)return null;
+  const s=getSlots(c,sid).find(x=>x.ver===p[2]);
+  const v=s&&s.price!=null?s.price:c.price; return v?Number(v):0;
+}
+function mdCollectionValueMap(){
+  const out={};
+  Object.keys(SET_CARDS_MAP).forEach(sid=>{
+    (SET_CARDS_MAP[sid]?.()||[]).forEach(c=>{
+      getSlots(c,sid).forEach(s=>{
+        const key=slotKey(sid+':',c.n,s.ver);
+        if(collected.has(key)){const p=s.price||c.price; if(p)out[key]=p*condUnits(collectedQty.get(key));}
+      });
+    });
+  });
+  return out;
+}
+window.mdKeyPrice=mdKeyPrice; window.mdCollectionValueMap=mdCollectionValueMap;
+
 // ── DASHBOARD ────────────────────────────────────────────────────
 // 17/10/2026: etiqueta de raridade dos "Destaques". O código antigo usava c.rare.split(' ')[0], então "Rara Dupla",
 // "Rara Ilustrada", "Rara Holo" e "Rara" viravam todas "RARA". Agora cada raridade tem sigla própria; as cores
@@ -1572,10 +1597,8 @@ function dashKpi(o){
 function dashRenderKpis(){
   const el=document.getElementById('kpi-dash'); if(!el)return;
   const p=_dashProfile||{}, has=!!_dashProfile;
-  const fichVal=typeof calcCollectedValue==='function'?calcCollectedValue():0;
   const pess=(n,a,b)=>n==null?'':dashFmtN(n)+' '+(Number(n)===1?a:b);
   el.innerHTML=
-    dashKpi({ico:'coins',v:dashMoney(fichVal),l:'Valor da coleção',s:pess(collected.size,'carta marcada','cartas marcadas'),href:'fichario-novo.html'})+
     (function(){const cs=dashCollectionStats();return dashKpi({ico:'check',v:cs.loading?'…':dashFmtN(cs.complete),l:cs.complete===1?'Coleção completa':'Coleções completas',s:'de '+dashFmtN(cs.withCards)+(cs.withCards===1?' coleção com cartas':' coleções com cartas'),href:'fichario-novo.html'});})()+
     dashKpi({ico:'folder',v:has?dashFmtN(p.ficharios):'–',l:'Fichários personalizados',s:'Seus recortes de cartas',href:'fichario-novo.html'})+
     dashKpi({ico:'decks',v:has?dashFmtN(p.decks):'–',l:'Decks',s:'Montados no MyDeck',href:'decks.html'})+

@@ -230,6 +230,28 @@ async function fetchAllCollectionRows() {
   return rows;
 }
 
+// 22/12/2026: cartas marcadas só na Pokédex e nos fichários personalizados isolados. Cada fichário guarda
+// { "set:numero:versão": [unidades, preço] } em binder_progress.items (gravado quando a pessoa abre os fichários).
+// Fichário cooperativo de outra pessoa não entra para quem só participa.
+async function fetchBinderItems() {
+  const PAGE = 500; let offset = 0; const rows = [];
+  for (;;) {
+    const r = await sbFetch('binder_progress?select=user_id,items,custom_binders(user_id)&items=not.is.null&order=user_id.asc', {
+      headers: { Range: offset + '-' + (offset + PAGE - 1) },
+    });
+    const page = await r.json();
+    rows.push.apply(rows, page);
+    if (page.length < PAGE) break;
+    offset += PAGE;
+  }
+  return rows.filter(function (r) { return r.custom_binders && r.custom_binders.user_id === r.user_id; });
+}
+function keyPrice(k) {
+  const p = String(k).split(':'); if (p.length !== 3) return null;
+  const e = priceMap[p[0]] ? priceMap[p[0]][p[1]] : undefined; if (!e) return null;
+  return e[p[2]] != null ? e[p[2]] : e._fallback;
+}
+
 // 18/12/2026: desconto pela qualidade marcada (mesma tabela de app.js COND_FACTOR e fichario-novo.js).
 const COND_FACTOR = { M: 1, NM: 1, SP: 0.85, MP: 0.7, HP: 0.5, D: 0.3 };
 function condUnits(qty, origins) {
@@ -245,7 +267,8 @@ function condUnits(qty, origins) {
 
 // rows: [{slot_key, quantity}] -- mesma logica de calcCollectedValue() em
 // app.js: preco por versao do slot × quantity (default 1 se null/undefined).
-function valueForSlots(rows) {
+// 22/12/2026: devolve também o valor por carta, para juntar com a Pokédex e os personalizados (binder_progress.items)
+function valueForSlots(rows, perKey) {
   let total = 0;
   for (const row of rows) {
     const sk = row.slot_key != null ? row.slot_key : row; // aceita string solta tb
@@ -258,7 +281,7 @@ function valueForSlots(rows) {
     const entry = priceMap[setId] ? priceMap[setId][n] : undefined;
     if (!entry) continue;
     const price = entry[ver] != null ? entry[ver] : entry._fallback;
-    if (price) total += price * condUnits(qty, row.origins);
+    if (price) { const v = price * condUnits(qty, row.origins); total += v; if (perKey) perKey[sk] = (perKey[sk] || 0) + v; }
   }
   return Math.round(total * 100) / 100;
 }
@@ -285,9 +308,26 @@ async function main() {
     byUser[r.user_id].push({ slot_key: r.slot_key, quantity: r.quantity, origins: r.origins });
   }
 
-  const userIds = Object.keys(byUser);
+  let binderRows = [];
+  try { binderRows = await fetchBinderItems(); } catch (e) { console.log('Aviso: sem itens de fichários (' + e.message + ')'); }
+  const isoByUser = {};
+  binderRows.forEach(function (r) {
+    const m = isoByUser[r.user_id] || (isoByUser[r.user_id] = {});
+    Object.keys(r.items || {}).forEach(function (k) {
+      const a = r.items[k] || [], now = keyPrice(k);
+      const v = (Number(a[0]) || 0) * (now != null ? now : (Number(a[1]) || 0));
+      if (!(k in m) || v > m[k]) m[k] = v;
+    });
+  });
+  console.log(binderRows.length + ' fichários (Pokédex/personalizados) com cartas próprias.');
+
+  const userIds = Array.from(new Set(Object.keys(byUser).concat(Object.keys(isoByUser))));
   const snapshots = userIds.map(function (user_id) {
-    return { user_id: user_id, date: date, total_value: valueForSlots(byUser[user_id]) };
+    const per = {};
+    let total = valueForSlots(byUser[user_id] || [], per);
+    const iso = isoByUser[user_id] || {};
+    Object.keys(iso).forEach(function (k) { const d = iso[k] - (per[k] || 0); if (d > 0) total += d; });
+    return { user_id: user_id, date: date, total_value: Math.round(total * 100) / 100 };
   });
 
   console.log(snapshots.length + ' usuarios com colecao.');

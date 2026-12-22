@@ -14,19 +14,24 @@
   function logged() { try { return typeof uid === 'function' && !!uid(); } catch (e) { return false; } }
   function when(ts) { try { var d = new Date(ts); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); } catch (e) { return ''; } }
 
-  var busy = false, again = false;
+  function money2(v) { return 'R$' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  var busy = false, again = false, M = null; // M: números do resumo de valores (o custo dos decks chega depois)
   window.renderDashExtra = async function (force) {
-    if (!logged() || typeof sbClient === 'undefined') { ['#dsh-bind', '#dsh-extra'].forEach(function (s) { var el = $(s); if (el) el.innerHTML = ''; }); return; }
+    if (!logged() || typeof sbClient === 'undefined') { ['#dsh-bind', '#dsh-extra', '#dsh-money'].forEach(function (s) { var el = $(s); if (el) el.innerHTML = ''; }); return; }
     if (busy) { again = true; return; }
     busy = true; again = false;
     try {
       var res = await Promise.all([
-        sbClient.from('binder_progress').select('binder_id,kind,name,got,tot,pct,extra,updated_at').order('pct', { ascending: false }).limit(60),
+        sbClient.from('binder_progress').select('binder_id,kind,name,got,tot,pct,extra,val,falta,items,updated_at').order('val', { ascending: false }).limit(80),
         sbClient.rpc('dash_colecoes_extra'),
-        sbClient.from('user_decks').select('id,name,format,cards,updated_at').order('updated_at', { ascending: false }).limit(12)
+        sbClient.from('user_decks').select('id,name,format,cards,updated_at').order('updated_at', { ascending: false }).limit(12),
+        sbClient.from('custom_binders').select('id').eq('user_id', uid())
       ]);
-      renderBinders((res[0] && res[0].data) || []);
+      var mine = {}; ((res[3] && res[3].data) || []).forEach(function (b) { mine[b.id] = 1; });
+      var binders = (res[0] && res[0].data) || [];
+      renderBinders(binders);
       var ex = (res[1] && res[1].data) || {};
+      M = moneyCalc(binders, mine, ex); M.decks = null; renderMoney();
       var decks = (res[2] && res[2].data) || [];
       $('#dsh-extra').innerHTML = sleevesHtml('sleeves', ex.sleeves) + sleevesHtml('moedas', ex.moedas) + '<div id="dsh-decks-wrap">' + decksShell(decks) + '</div>';
       if (decks.length) renderDecks(decks);
@@ -44,17 +49,18 @@
     }
     var label = { dex: 'Pokédex', cb: 'Fichário personalizado', pk: 'Fichário de Pokémon' };
     var unit = { dex: 'espécies', cb: 'cartas', pk: 'cartas colocadas' };
+    rows.sort(function (a, b) { return (Number(b.val) || 0) - (Number(a.val) || 0) || b.pct - a.pct; });
     var main = rows.slice(0, 6), more = rows.slice(6);
-    el.innerHTML = '<div class="dsh-sub-h"><h3>Pokédex e fichários personalizados</h3><small>atualizado quando você abre os fichários</small></div><div class="dsh-sets">' +
+    el.innerHTML = '<div class="dsh-sub-h"><h3>Pokédex e fichários personalizados</h3><small>valor e progresso atualizados quando você abre os fichários</small></div><div class="dsh-sets">' +
       main.map(function (r) {
         var href = 'fichario-novo.html#' + (r.kind === 'dex' ? 'dex:' : r.kind === 'pk' ? 'pk:' : 'cb:') + encodeURIComponent(r.binder_id);
         return '<a class="dsh-set" href="' + href + '"><div class="dsh-set-top"><span class="dsh-set-ico">' + ico(r.kind === 'dex' ? 'ball' : 'folder') + '</span>' +
           '<span class="dsh-set-tx"><b>' + esc(r.name) + '</b><small>' + label[r.kind] + ' · ' + n0(r.tot) + ' ' + unit[r.kind] + '</small></span><span class="dsh-set-pct">' + r.pct + '%</span></div>' +
           bar(r.kind === 'dex' ? 'Espécies com carta' : 'Cartas que você tem', r.got, r.tot) +
-          '<div class="dsh-set-foot"><span>' + (r.kind === 'dex' && r.extra != null ? n0(r.extra) + ' com carta escolhida' : '') + '</span><span>' + when(r.updated_at) + '</span></div></a>';
+          '<div class="dsh-set-foot"><span class="dsh-ok">' + money2(r.val) + ' coletado</span><span>' + (Number(r.falta) > 0 ? 'faltam ' + money2(r.falta) : (r.kind === 'dex' && r.extra != null ? n0(r.extra) + ' com carta escolhida' : '')) + '</span></div></a>';
       }).join('') + '</div>' +
       (more.length ? '<details class="dsh-others"><summary><span>Outros fichários</span><small>' + more.length + '</small></summary><div class="dsh-others-list">' + more.map(function (r) {
-        return '<a class="dsh-row" href="fichario-novo.html#' + (r.kind === 'dex' ? 'dex:' : r.kind === 'pk' ? 'pk:' : 'cb:') + encodeURIComponent(r.binder_id) + '"><span class="dsh-row-ico">' + ico(r.kind === 'dex' ? 'ball' : 'folder') + '</span><span class="dsh-row-tx"><b>' + esc(r.name) + '</b><small>' + label[r.kind] + '</small></span><span class="dsh-row-v">' + r.pct + '% · ' + n0(r.got) + '/' + n0(r.tot) + '</span></a>';
+        return '<a class="dsh-row" href="fichario-novo.html#' + (r.kind === 'dex' ? 'dex:' : r.kind === 'pk' ? 'pk:' : 'cb:') + encodeURIComponent(r.binder_id) + '"><span class="dsh-row-ico">' + ico(r.kind === 'dex' ? 'ball' : 'folder') + '</span><span class="dsh-row-tx"><b>' + esc(r.name) + '</b><small>' + label[r.kind] + '</small></span><span class="dsh-row-v">' + money2(r.val) + ' · ' + r.pct + '%</span></a>';
       }).join('') + '</div></details>' : '');
   }
 
@@ -135,7 +141,7 @@
   async function renderDecks(decks) {
     var el = $('#dsh-decks'); if (!el) return;
     try { await loadDeckData(); } catch (e) { el.innerHTML = '<div class="dsh-none">Não consegui carregar os dados dos decks agora.</div>'; return; }
-    var cat = buildCat(), own = ownedByKey(cat);
+    var cat = buildCat(), own = ownedByKey(cat), allMiss = 0;
     el.innerHTML = decks.map(function (d) {
       var need = {}, total = 0;
       (Array.isArray(d.cards) ? d.cards : []).forEach(function (x) { var c = cat.byId[x && x[0]], q = Number(x && x[1]) || 0; if (!c || q <= 0) return; total += q; need[c.key] = (need[c.key] || 0) + q; });
@@ -144,10 +150,53 @@
         var c0 = (cat.byKey[k] || [])[0], h = Math.min(need[k], own[k] || 0), m = need[k] - h, p = c0 && c0.kind === 'EB' ? 0 : cheapest(cat, k);
         have += h; miss += m; if (p != null) missPrice += p * m;
       });
+      allMiss += missPrice;
       var fmt = d.format === 'expanded' ? 'Expanded' : 'Standard';
       return '<a class="dsh-set" href="decks.html?d=' + encodeURIComponent(d.id) + '"><div class="dsh-set-top"><span class="dsh-set-ico">' + ico('decks') + '</span><span class="dsh-set-tx"><b>' + esc(d.name) + '</b><small>' + fmt + ' · ' + total + '/60 cartas' + (total !== 60 ? ' · incompleto' : '') + '</small></span><span class="dsh-set-pct">' + pct(have, total) + '%</span></div>' +
         bar('Cartas na sua coleção', have, total) +
         '<div class="dsh-set-foot">' + (miss ? '<span>Faltam ' + miss + ' carta' + (miss === 1 ? '' : 's') + '</span><span>' + (missPrice > 0 ? 'cerca de ' + money(missPrice) : '') + '</span>' : '<span class="dsh-ok">Você tem todas as cartas</span><span></span>') + '</div></a>';
     }).join('');
+    if (M) { M.decks = { custo: allMiss, n: decks.length }; renderMoney(); }
+  }
+
+  // ── Resumo de valores (topo do Dashboard) ──
+  // Cada carta conta uma vez: se ela está marcada na coleção e também na Pokédex ou num personalizado isolado,
+  // vale o maior valor entre esses lugares. Fichários cooperativos de outra pessoa não entram (as cartas são dela).
+  function moneyCalc(rows, mine, ex) {
+    var coll = typeof mdCollectionValueMap === 'function' ? mdCollectionValueMap() : {};
+    var collTot = 0; Object.keys(coll).forEach(function (k) { collTot += coll[k]; });
+    var iso = {}, who = {};
+    rows.forEach(function (r) {
+      if (!r.items || !mine[r.binder_id]) return;
+      Object.keys(r.items).forEach(function (k) {
+        var a = r.items[k] || [], u = Number(a[0]) || 0, now = typeof mdKeyPrice === 'function' ? mdKeyPrice(k) : null;
+        var v = u * (now != null ? now : (Number(a[1]) || 0));
+        if (!(k in iso) || v > iso[k]) { iso[k] = v; who[k] = r.kind; }
+      });
+    });
+    var extraDex = 0, extraCb = 0;
+    Object.keys(iso).forEach(function (k) { var d = iso[k] - (coll[k] || 0); if (d > 0) { if (who[k] === 'dex') extraDex += d; else extraCb += d; } });
+    var compras = typeof purchases !== 'undefined' && Array.isArray(purchases) ? purchases : [];
+    var gasto = 0, gastoCartas = 0, mes = 0, ym = new Date().toISOString().slice(0, 7);
+    compras.forEach(function (p) { var v = Number(p.price) || 0; gasto += v; if (!p.acessorio) gastoCartas += v; if (String(p.date || '').slice(0, 7) === ym) mes += v; });
+    var outros = 0;
+    ['sleeves', 'moedas'].forEach(function (k) { outros += Number(ex[k] && ex[k].unidades) || 0; });
+    return { coll: collTot, dex: extraDex, cb: extraCb, total: collTot + extraDex + extraCb, gasto: gasto, gastoCartas: gastoCartas, mes: mes, nCompras: compras.length, outros: outros };
+  }
+  function renderMoney() {
+    var el = $('#dsh-money'); if (!el || !M) return;
+    var parts = [['Coleções', M.coll, 'var(--n-accent)'], ['Só na Pokédex', M.dex, '#2f7de1'], ['Só nos personalizados', M.cb, '#d9861c']].filter(function (p) { return p[1] > 0.004; });
+    var tot = M.total || 0;
+    var stack = parts.length > 1 ? '<div class="dsh-m-stack" role="img" aria-label="Divisão do valor">' + parts.map(function (p) { return '<i style="width:' + (p[1] / tot * 100).toFixed(2) + '%;background:' + p[2] + '"></i>'; }).join('') + '</div>' : '';
+    var leg = parts.map(function (p) { return '<li><span class="dsh-m-dot" style="background:' + p[2] + '"></span><span>' + p[0] + '</span><b>' + money2(p[1]) + '</b></li>'; }).join('');
+    var diff = tot - M.gastoCartas, ratio = M.gastoCartas > 0 ? Math.round(tot / M.gastoCartas * 100) : null;
+    var dk = M.decks;
+    var tiles =
+      '<button type="button" class="dsh-m-tile" onclick="goToTab(\'gastos\')"><small>Gasto registrado</small><b>' + money2(M.gasto) + '</b><span>' + (M.nCompras ? 'neste mês ' + money2(M.mes) : 'nenhuma compra registrada') + '</span></button>' +
+      '<button type="button" class="dsh-m-tile" onclick="goToTab(\'gastos\')"><small>Valor das cartas ÷ gasto em cartas</small><b class="' + (ratio == null ? '' : diff >= 0 ? 'dsh-ok' : 'dsh-bad') + '">' + (ratio == null ? '—' : ratio + '%') + '</b><span>' + (ratio == null ? 'registre suas compras para comparar' : (diff >= 0 ? 'vale ' + money2(diff) + ' a mais' : 'vale ' + money2(-diff) + ' a menos') + ' que o gasto') + '</span></button>' +
+      '<a class="dsh-m-tile" href="decks.html"><small>Para completar seus decks</small><b>' + (dk == null ? '…' : dk.n ? money2(dk.custo) : '—') + '</b><span>' + (dk == null ? 'calculando' : dk.n ? 'cartas que faltam, pelo menor preço' : 'nenhum deck montado') + '</span></a>' +
+      '<a class="dsh-m-tile" href="sleeves.html"><small>Sleeves e moedas</small><b>' + n0(M.outros) + ' un.</b><span>ainda sem preço de referência no site</span></a>';
+    el.innerHTML = '<section class="dsh-money" aria-label="Valores da coleção"><div class="dsh-m-main"><small>Valor estimado das suas cartas</small><b class="dsh-m-v">' + money2(tot) + '</b>' +
+      '<span class="dsh-m-sub">Coleções, Pokédex e fichários personalizados. Cada carta conta uma vez, pela qualidade marcada.</span>' + stack + (leg ? '<ul class="dsh-m-leg">' + leg + '</ul>' : '') + '</div><div class="dsh-m-tiles">' + tiles + '</div></section>';
   }
 })();

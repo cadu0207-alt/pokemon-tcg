@@ -1329,18 +1329,21 @@ var DEX_GEN_FALLBACK = [
     var spList = dexSpeciesForBinder(b);
     var r = dexResolve(b), totSp = spList.length;
     var ownSp = 0, completeSp = 0, filled = 0, gotSlots = 0, totSlots = 0;
-    var bid = b.id || 'shared';
+    var bid = b.id || 'shared', A = newVal(true);
 
     r.cards.forEach(function (c) {
       filled++;
       var sl = slotsOf('dex:' + bid, c), any = false, all = sl.length > 0;
       sl.forEach(function (s) {
         totSlots++;
-        if (has(keyOf('dex:' + bid, c, s.ver))) {
+        var k = keyOf('dex:' + bid, c, s.ver);
+        if (has(k)) {
           gotSlots++;
           any = true;
+          valAdd(A, c, s, k, true, typeof collectedQty !== 'undefined' ? collectedQty.get(k) : null);
         } else {
           all = false;
+          valAdd(A, c, s, k, false);
         }
       });
       if (any) ownSp++;
@@ -1369,18 +1372,38 @@ var DEX_GEN_FALLBACK = [
       gotSlots: gotSlots,
       totSlots: effectiveTotSlots,
       pct: pct,
-      pending: r.pending
+      pending: r.pending,
+      vals: A
     };
   }
 
   // 22/12/2026: guarda o progresso de Pokédex e personalizados para o Dashboard (tabela binder_progress, só do próprio usuário)
   var progSent = {}, progQueue = {}, progT = null;
   try { progSent = JSON.parse(localStorage.getItem('mydeck-binder-prog-sent') || '{}') || {}; } catch (e) { progSent = {}; }
-  function recordProg(kind, b, got, tot, pct, extra) {
+  // valor estimado de cada fichário (preço em reais do site × cópias pela qualidade, como no Dashboard).
+  // iso=true: as marcações ficam só no fichário (Pokédex e personalizados isolados), então os itens vão junto
+  // para o Dashboard somar sem contar duas vezes a mesma carta que também está nas coleções.
+  function newVal(iso) { return { v: 0, f: 0, it: {}, iso: !!iso, seen: {} }; }
+  function valAdd(A, c, s, key, owned, entry) {
+    if (!A || !c) return;
+    var p = Number(s && s.price != null ? s.price : c.price) || 0;
+    if (!owned) { A.f += p; return; }
+    if (A.seen[key]) return; A.seen[key] = 1;
+    var u = typeof mdCondUnits === 'function' ? mdCondUnits(entry || { qty: 1 }) : 1;
+    A.v += p * u;
+    if (A.iso) {
+      var sid = String(c._set || c._setId || ''), lg = c._lang && c._lang !== 'pt' ? '-' + c._lang : '';
+      var bk = sid + lg + ':' + String(c.n) + ':' + String(s && s.ver || 'N');
+      var o = A.it[bk] || [0, p]; o[0] += u; A.it[bk] = o;
+    }
+  }
+  function r2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+  function recordProg(kind, b, got, tot, pct, extra, A) {
     if (SHARE || DEMO || !b || !/^[0-9a-f-]{36}$/i.test(String(b.id)) || !loggedIn()) return;
     var nm = String(plainName(b.name) || (b.filter_config && b.filter_config.artist) || 'Sem nome').replace(/[<>]/g, '').trim().slice(0, 120) || 'Sem nome';
-    var row = { binder_id: String(b.id), kind: kind, name: nm, got: got | 0, tot: tot | 0, pct: Math.max(0, Math.min(100, pct | 0)), extra: extra == null ? null : extra | 0 };
-    var sig = [row.kind, row.name, row.got, row.tot, row.pct, row.extra].join('|');
+    var row = { binder_id: String(b.id), kind: kind, name: nm, got: got | 0, tot: tot | 0, pct: Math.max(0, Math.min(100, pct | 0)), extra: extra == null ? null : extra | 0,
+      val: r2(A && A.v), falta: r2(A && A.f), items: A && A.iso ? A.it : null };
+    var sig = [row.kind, row.name, row.got, row.tot, row.pct, row.extra, row.val, row.falta, row.items ? Object.keys(row.items).length : '-', 'v2'].join('|');
     if (progSent[uid() + ':' + row.binder_id] === sig) return;
     progQueue[row.binder_id] = { row: row, sig: sig };
     clearTimeout(progT); progT = setTimeout(flushProg, 2500);
@@ -1412,7 +1435,7 @@ var DEX_GEN_FALLBACK = [
       pct: c.pct
     };
     if (c.pending) return out;
-    recordProg('dex', b, out.got, out.tot, out.pct, out.filled);
+    recordProg('dex', b, out.got, out.tot, out.pct, out.filled, c.vals);
     return (progCache[key] = out);
   }
   function dexArt(d, spriteId) {
@@ -2296,12 +2319,14 @@ function hasRef(b, sid, n, lang) {
     var mode = getProgMode('cb:' + b.id);
     var key = 'cb:' + b.id + ':' + mode; if (progCache[key] !== undefined) return progCache[key];
     var r = cbResolve(b), tot = 0, got = 0, cardsAny = 0;
-    var scopeId = isManualStandaloneBinder(b) ? ('cb:' + b.id) : '';
+    var scopeId = isManualStandaloneBinder(b) ? ('cb:' + b.id) : '', A = newVal(!!scopeId);
     r.cards.forEach(function (c) {
       var any = false;
       slotsOf('', c).forEach(function (s) {
         tot++;
-        if (has(keyOf(scopeId, c, s.ver))) { got++; any = true; }
+        var k = keyOf(scopeId, c, s.ver);
+        if (has(k)) { got++; any = true; valAdd(A, c, s, k, true, scopeId ? manualEntryByKey(b, k) : (typeof collectedQty !== 'undefined' ? collectedQty.get(k) : null)); }
+        else valAdd(A, c, s, k, false);
       });
       if (any) cardsAny++;
     });
@@ -2309,7 +2334,7 @@ function hasRef(b, sid, n, lang) {
     var den = mode === 'cards' ? r.cards.length : tot;
   var out = { got: got, tot: tot, cards: r.cards.length, cardsAny: cardsAny, pct: den ? Math.round(num / den * 100) : 0 };
   if (r.pending) return out;
-  recordProg('cb', b, mode === 'cards' ? cardsAny : got, mode === 'cards' ? r.cards.length : tot, out.pct, r.cards.length);
+  recordProg('cb', b, mode === 'cards' ? cardsAny : got, mode === 'cards' ? r.cards.length : tot, out.pct, r.cards.length, A);
   return (progCache[key] = out);
 }
 function dropMultiProg() {
@@ -3811,7 +3836,15 @@ function pkResolve(b) {
   function pkProg(b) {
     var key = 'pk:' + b.id; if (progCache[key] !== undefined) return progCache[key];
     var r = pkResolve(b), out = { got: r.got, filled: r.filled, pct: r.filled ? Math.round(r.got / r.filled * 100) : 0 };
-    if (r.pending) return out; recordProg('pk', b, out.got, out.filled, out.pct, null); return (progCache[key] = out);
+    if (r.pending) return out;
+    var A = newVal(false), pkScope = 'pk:' + String(b.id);
+    r.pages.forEach(function (pg) { pg.forEach(function (x) {
+      if (!x || !x.c) return;
+      var sl = (getSlots(x.c, x.c._setId) || []).filter(function (s) { return s.ver === x.r.ver; })[0] || { ver: x.r.ver, price: x.c.price };
+      var k = keyOf(pkScope, x.c, x.r.ver), own = has(k);
+      valAdd(A, x.c, sl, k, own, own && typeof collectedQty !== 'undefined' ? collectedQty.get(k) : null);
+    }); });
+    recordProg('pk', b, out.got, out.filled, out.pct, null, A); return (progCache[key] = out);
   }
   function renderPkHero() {
     var b = cur.binder;
