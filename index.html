@@ -1188,19 +1188,43 @@
 
 <!-- MODAL NOVA COMPRA -->
 <div class="ov" id="mp" onclick="if(event.target===this)closeModal('mp')">
-  <div class="modal">
-    <button class="mc-btn" onclick="closeModal('mp')">✕</button>
+  <div class="modal mp-modal">
+    <button class="mc-btn" onclick="closeModal('mp')" aria-label="Fechar">✕</button>
     <h3>Nova Compra</h3>
-    <div class="ff"><label>Produto</label><input id="m-prod" placeholder="Ex: Blister Triplo ME04"></div>
-    <div class="ff"><label>Tipo</label><select id="m-tipo">
-      <option>Blister Triplo</option><option>Blister Quádruplo</option><option>Blister Unitário</option>
-      <option>Box Display</option><option>Coleção Treinador Avançado</option>
-      <option>Combo de Boosters</option><option>Coleção Parceiros Iniciais</option><option>Outro</option>
+    <div class="ff"><label>O que você comprou?</label>
+      <div class="mp-cats" id="m-cat" role="radiogroup" aria-label="Tipo de compra">
+        <button type="button" data-cat="selado" role="radio">Produto selado</button>
+        <button type="button" data-cat="carta" role="radio">Carta avulsa</button>
+        <button type="button" data-cat="sleeve" role="radio">Sleeve</button>
+        <button type="button" data-cat="moeda" role="radio">Moeda</button>
+        <button type="button" data-cat="deck" role="radio">Deck</button>
+        <button type="button" data-cat="acessorio" role="radio">Acessório</button>
+        <button type="button" data-cat="outro" role="radio">Outro</button>
+      </div>
+    </div>
+    <div class="ff mp-busca" id="m-busca-wrap" hidden>
+      <label for="m-busca" id="m-busca-l">Buscar no MyDeck</label>
+      <div class="mp-sel" id="m-sel" hidden></div>
+      <input id="m-busca" type="search" autocomplete="off" placeholder="Nome ou número">
+      <div class="mp-res" id="m-res" role="listbox" aria-label="Resultados"></div>
+    </div>
+    <div class="ff" id="m-ver-wrap" hidden><label for="m-ver">Versão</label><select id="m-ver"></select></div>
+    <div class="ff"><label for="m-prod">Nome da compra</label><input id="m-prod" maxlength="200" placeholder="Ex: Blister Triplo ME04"></div>
+    <div class="ff" id="m-tipo-wrap"><label for="m-tipo">Produto</label><select id="m-tipo">
+      <option>Booster avulso</option><option>Blister Unitário</option><option>Blister Triplo</option><option>Blister Quádruplo</option>
+      <option>Combo de Boosters</option><option>Box Display</option><option>Coleção Treinador Avançado</option>
+      <option>Coleção Parceiros Iniciais</option><option>Coleção Especial / Premium</option><option>Lata</option><option>Mini Lata</option>
+      <option>Deck pré-construído</option><option>Outro</option>
     </select></div>
-    <div class="ff"><label>Data</label><input type="date" id="m-data"></div>
-    <div class="ff"><label>Preço (R$)</label><input type="number" id="m-preco" step="0.01" min="0.01" placeholder="0,00"></div>
-    <div class="ff"><label>Nº Boosters</label><input type="number" id="m-boost" value="3" min="0"></div>
-    <div class="ff"><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="m-acess"> É acessório (não conta no R$/booster)</label></div>
+    <div class="mp-row">
+      <div class="ff" id="m-boost-wrap"><label for="m-boost">Nº de boosters</label><input type="number" id="m-boost" value="3" min="0" max="2000"></div>
+      <div class="ff" id="m-qtd-wrap"><label for="m-qtd">Quantidade</label><input type="number" id="m-qtd" value="1" min="1" max="10000"></div>
+    </div>
+    <div class="mp-row">
+      <div class="ff"><label for="m-data">Data</label><input type="date" id="m-data"></div>
+      <div class="ff"><label for="m-preco">Preço total (R$)</label><input type="number" id="m-preco" step="0.01" min="0.01" placeholder="0,00"></div>
+    </div>
+    <input type="checkbox" id="m-acess" hidden>
     <div class="mact"><button class="btn-cx" onclick="closeModal('mp')">Cancelar</button><button class="btn-add" onclick="addPurchase()">Salvar</button></div>
   </div>
 </div>
@@ -1579,6 +1603,7 @@ window.loadJsPdf=function(){
 <script defer src="icones.js"></script>
 <script defer src="app.js"></script>
 <script defer src="dash_extra.js"></script>
+<script defer src="purchase_form.js"></script>
 <script defer src="fichario_switch.js"></script>
 <script defer src="fichario_patch.js"></script>
 <script defer src="pokedex_nacional.js"></script>

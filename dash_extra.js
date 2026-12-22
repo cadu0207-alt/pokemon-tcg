@@ -227,7 +227,9 @@
   function gastosHtml() {
     var list = (typeof purchases !== 'undefined' && Array.isArray(purchases) ? purchases : []).slice();
     var tot = 0, byT = {}, byM = {};
-    list.forEach(function (p) { var v = Number(p.price) || 0, t = p.tipo || 'Outro', m = String(p.date || '').slice(0, 7); tot += v; byT[t] = (byT[t] || 0) + v; if (m) byM[m] = (byM[m] || 0) + v; });
+    var CL = window.MD_PURCHASE_CATS || {};
+    function grupo(p) { var c = p.categoria || (p.acessorio ? 'acessorio' : 'selado'); return CL[c] ? CL[c].lbl : (p.tipo || 'Outro'); }
+    list.forEach(function (p) { var v = Number(p.price) || 0, t = grupo(p), m = String(p.date || '').slice(0, 7); tot += v; byT[t] = (byT[t] || 0) + v; if (m) byM[m] = (byM[m] || 0) + v; });
     function bars(o, lbl) { var ks = Object.keys(o), mx = Math.max.apply(null, ks.map(function (k) { return o[k]; }).concat([1]));
       return ks.map(function (k) { return '<div class="dsh-g-bar"><span>' + esc(lbl(k)) + '</span><b>' + money2(o[k]) + '</b><i><span style="width:' + (o[k] / mx * 100).toFixed(1) + '%"></span></i></div>'; }).join(''); }
     var tipos = {}; Object.keys(byT).sort(function (a, b) { return byT[b] - byT[a]; }).forEach(function (k) { tipos[k] = byT[k]; });
@@ -236,7 +238,11 @@
     var rowsH = list.map(function (p) {
       var d = p.date ? new Date(p.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
       var id = esc(String(p.id));
-      return '<div class="dsh-g-row"><small>' + esc(d) + '</small><span class="dsh-g-tx"><b>' + esc(p.product || 'Compra') + '</b><small>' + esc(p.tipo || 'Outro') + (p.acessorio ? ' · acessório' : '') + (p.boost > 0 ? ' · ' + n0(p.boost) + ' boosters' : '') + '</small></span>' +
+      var r = p.item_ref && typeof p.item_ref === 'object' ? p.item_ref : null, im = r && String(r.img || '');
+      im = im && (/^https:\/\//i.test(im) || /^[a-z0-9_\-\/.]+$/i.test(im)) ? im : '';
+      var det = [p.categoria && p.categoria !== 'selado' ? grupo(p) : (p.tipo || grupo(p))];
+      if (p.qty > 1) det.push(n0(p.qty) + ' un.'); if (p.boost > 0) det.push(n0(p.boost) + ' boosters'); if (r && r.sub) det.push(r.sub);
+      return '<div class="dsh-g-row"><small>' + esc(d) + '</small><span class="dsh-g-tx">' + (im ? '<img class="dsh-g-img" alt="" loading="lazy" src="' + esc(im) + '">' : '') + '<span><b>' + esc(p.product || 'Compra') + '</b><small>' + esc(det.join(' · ')) + '</small></span></span>' +
         '<span class="dsh-g-p">' + money2(p.price) + '</span><span class="dsh-g-acts"><button type="button" aria-label="Editar compra" title="Editar" onclick="editPurchase(\'' + id + '\')">' + SV_EDIT + '</button><button type="button" aria-label="Remover compra" title="Remover" onclick="removePurchase(\'' + id + '\')">' + SV_DEL + '</button></span></div>';
     }).join('');
     return '<div class="dsh-g" id="dsh-g"><div class="dsh-g-h"><h3>Suas compras · ' + money2(tot) + '</h3><small class="dsh-m-sub">' + list.length + ' compra' + (list.length === 1 ? '' : 's') + '</small></div>' +

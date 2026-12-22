@@ -3853,3 +3853,26 @@ body.inicio-modal-open { overflow: hidden; }
   .inicio-rich-fig.mdx-al-esq, .inicio-rich-fig.mdx-al-dir { float:none; margin:12px auto 14px; }
   .inicio-rich-fig.mdx-sz-p { width:60%; } .inicio-rich-fig.mdx-sz-m, .inicio-rich-fig.mdx-al-esq, .inicio-rich-fig.mdx-al-dir { width:80% !important; }
 }
+
+/* 22/12/2026 · formulário de compra (todos os tipos + busca no site) */
+.mp-modal { width:520px; }
+.mp-cats { display:flex; flex-wrap:wrap; gap:6px; }
+.mp-cats button { padding:7px 12px; border-radius:999px; border:1px solid var(--border2); background:var(--surface2); color:var(--text); font-family:inherit; font-weight:600; font-size:13px; cursor:pointer; }
+.mp-cats button.is-on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.mp-cats button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.mp-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.mp-row > .ff[hidden] { display:none; }
+.mp-row:has(> .ff[hidden]) { grid-template-columns:1fr; }
+.mp-res { display:flex; flex-direction:column; gap:4px; max-height:240px; overflow-y:auto; margin-top:6px; }
+.mp-res:empty { display:none; }
+.mp-opt, .mp-sel { display:flex; align-items:center; gap:10px; padding:6px 8px; border:1px solid var(--border); border-radius:10px; background:var(--surface2); color:var(--text); text-align:left; font:inherit; cursor:pointer; width:100%; }
+.mp-opt:hover, .mp-opt:focus-visible { border-color:var(--accent); outline:none; }
+.mp-opt img, .mp-sel img, .mp-ph { width:36px; height:50px; object-fit:contain; border-radius:4px; flex:none; background:var(--surface); }
+.mp-tx { min-width:0; flex:1; display:flex; flex-direction:column; }
+.mp-tx b { font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mp-tx small { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mp-sel { cursor:default; border-color:var(--accent); margin-bottom:6px; }
+.mp-x { border:1px solid var(--border2); background:var(--surface); color:var(--text); border-radius:999px; padding:5px 10px; font-family:inherit; font-weight:600; font-size:12px; cursor:pointer; }
+.mp-none { font-size:12.5px; color:var(--muted); padding:6px 2px; }
+@media (max-width:560px) { .mp-row { grid-template-columns:1fr; } }
+#mp [hidden] { display:none !important; }

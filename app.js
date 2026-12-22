@@ -3587,6 +3587,8 @@ function openModal(id){
     _editPurchaseId=null;
     const t=document.querySelector('#mp h3');if(t)t.textContent='Nova Compra';
     document.getElementById('m-data').value=new Date().toISOString().split('T')[0];
+    ['m-prod','m-preco'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});
+    if(typeof mdPurchaseFormReset==='function')mdPurchaseFormReset();
   }
   if(id==='mopen'){
     _boosterSelected={};
@@ -3622,18 +3624,22 @@ async function addPurchase(){
 }
 async function _addPurchaseInner(){
   const prod=document.getElementById('m-prod').value.trim();
-  const tipo=document.getElementById('m-tipo').value;
+  // 22/12/2026: tipo de compra (selado, carta, sleeve, moeda, deck, acessório, outro) e item do site vêm de purchase_form.js
+  const fx=typeof mdPurchaseFormData==='function'?mdPurchaseFormData():null;
+  const tipo=fx?fx.tipo:document.getElementById('m-tipo').value;
   const date=document.getElementById('m-data').value;
   const price=parseFloat(document.getElementById('m-preco').value);
-  const boost=parseInt(document.getElementById('m-boost').value)||0;
-  const acess=document.getElementById('m-acess').checked;
+  const boost=fx?fx.boost:(parseInt(document.getElementById('m-boost').value)||0);
+  const acess=fx?fx.acessorio:document.getElementById('m-acess').checked;
   // Validação — nada de gravar lixo no banco (auditoria 03/08/2026)
   if(!prod){toast('Informe o nome do produto.','error');return;}
   if(!date){toast('Informe a data da compra.','error');return;}
   if(isNaN(price)||price<=0){toast('Preço inválido — informe um valor maior que zero.','error');return;}
   if(price>100000){toast('Preço muito alto — confira o valor digitado.','error');return;}
   if(boost<0||boost>2000){toast('Nº de boosters inválido.','error');return;}
+  if(prod.length>200){toast('Nome muito longo (até 200 letras).','error');return;}
   const row={date,product:prod,tipo,boost,cards:boost*6,price,acessorio:acess};
+  if(fx){row.categoria=fx.categoria;row.item_ref=fx.item_ref;row.qty=fx.qty;}
   if(_editPurchaseId!==null){
     const{data:res,error}=await sbClient.from('purchases').update(row).eq('id',_editPurchaseId).select();
     if(error||!Array.isArray(res)||!res.length){toast('Erro ao atualizar a compra. Tente de novo.','error');console.error('updatePurchase',error);return;}
@@ -3661,6 +3667,7 @@ function editPurchase(id){
   document.getElementById('m-preco').value=p.price;
   document.getElementById('m-boost').value=p.boost||0;
   document.getElementById('m-acess').checked=!!p.acessorio;
+  if(typeof mdPurchaseFormFill==='function')mdPurchaseFormFill(p);
   const t=document.querySelector('#mp h3');if(t)t.textContent='Editar Compra';
 }
 

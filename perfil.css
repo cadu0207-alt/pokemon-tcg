@@ -1305,3 +1305,5 @@
 #dash .dsh-g-acts button:hover { border-color:var(--n-accent); color:var(--n-accent); }
 #dash .dsh-g-tx { min-width:0; } #dash .dsh-g-tx b { display:block; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 @media (max-width:600px) { #dash .dsh-g-row { grid-template-columns:minmax(0,1fr) auto; } #dash .dsh-g-row > small:first-child { grid-column:1/-1; } }
+#dash .dsh-g-tx { display:flex; align-items:center; gap:10px; } #dash .dsh-g-tx > span { min-width:0; display:flex; flex-direction:column; }
+#dash .dsh-g-img { width:34px; height:46px; object-fit:contain; border-radius:4px; flex:none; background:var(--n-surface2); }
