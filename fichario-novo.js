@@ -4372,7 +4372,16 @@ return '<button type="button" class="fn-dp-item' + (r.own ? ' is-on' : '') + '" 
       items = dexVis.map(function (x) { return { sp: x.sp, c: x.c, ver: null }; });
     } else {
       if (!cur.view.length) return emptyMsg();
-      cur.view.forEach(function (c) { slotsOf(id, c).forEach(function (s) { items.push({ c: c, ver: s.ver }); }); });
+      // 22/12/2026: no modo "Cartas" cada carta ocupa um bolso só (a 1ª versão); outras versões só aparecem se estiverem marcadas
+      var soCartas = getProgMode(id) === 'cards';
+      cur.view.forEach(function (c) {
+        var sl = slotsOf(id, c);
+        if (soCartas && sl.length > 1) {
+          var tem = sl.filter(function (s) { return has(keyOf(id, c, s.ver)); });
+          sl = tem.length ? tem : sl.slice(0, 1);
+        }
+        sl.forEach(function (s) { items.push({ c: c, ver: s.ver }); });
+      });
       if (!items.length) return emptyMsg();
     }
     var organizing = !!st.organize && canOrganize() && !dexVis;
