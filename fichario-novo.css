@@ -2033,3 +2033,24 @@ body.fn-table-focus .fn-fab {
 /* 22/12/2026: opção de levar os filtros ativos no link compartilhado */
 .fn-form label.fn-share-f { flex-wrap: wrap; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border2); border-radius: 10px; background: var(--surface2); }
 .fn-form label.fn-share-f small { flex-basis: 100%; margin-left: 25px; color: var(--muted); font-size: 12px; font-weight: 500; }
+
+/* 22/12/2026 · acesso rápido entre coleções (no topo da coleção) */
+.fn-snav { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:10px; margin-top:14px; padding-top:12px; border-top:1px solid var(--n-border, var(--border)); }
+.fn-snav-b { display:flex; align-items:center; gap:8px; min-width:0; padding:6px 10px; border:1px solid var(--n-border, var(--border)); border-radius:12px; background:var(--n-surface2, var(--surface2)); color:inherit; font:inherit; cursor:pointer; text-align:left; transition:border-color .15s; }
+.fn-snav-b:last-child { justify-self:end; text-align:right; }
+.fn-snav-b:hover, .fn-snav-b:focus-visible { border-color:var(--n-accent, var(--accent)); outline:none; }
+.fn-snav-b.is-off { visibility:hidden; }
+.fn-snav-b .em { width:30px; height:30px; flex:none; display:grid; place-items:center; }
+.fn-snav-b .em img, .fn-snav-b .em svg { max-width:30px; max-height:30px; }
+.fn-snav-b .tx { min-width:0; display:flex; flex-direction:column; }
+.fn-snav-b .tx small { font-size:11px; color:var(--n-muted, var(--muted)); }
+.fn-snav-b .tx b { font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px; }
+.fn-snav-b .ar { font-size:20px; line-height:1; color:var(--n-muted, var(--muted)); }
+.fn-snav-sel { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--n-muted, var(--muted)); }
+.fn-snav-sel select { max-width:240px; padding:7px 10px; border-radius:10px; border:1px solid var(--n-border, var(--border)); background:var(--n-surface, var(--surface)); color:var(--n-text, var(--text)); font:inherit; font-size:13px; }
+@media (max-width:700px) {
+  .fn-snav { grid-template-columns:1fr 1fr; }
+  .fn-snav-sel { grid-column:1/-1; order:-1; min-width:0; } .fn-snav-sel > span { display:none; } .fn-snav-sel select { max-width:none; width:100%; min-width:0; }
+  .fn-snav-b { min-width:0; overflow:hidden; }
+  .fn-snav-b .tx b { max-width:120px; }
+}

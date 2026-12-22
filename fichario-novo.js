@@ -4532,8 +4532,34 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
       hero.style.removeProperty('--fn-c2');
     }
   }
+  // 22/12/2026: acesso rápido entre coleções — anterior/próxima (na ordem do menu) e lista para pular direto
+  function setOrderList() {
+    var by = {}, out = [];
+    SET_CATALOG.forEach(function (x) { (by[x.series || 'Outros'] = by[x.series || 'Outros'] || []).push(x); });
+    seriesOrder().forEach(function (k) { (by[k] || []).forEach(function (x) { out.push({ id: x.id, series: k, nm: (x.label || '').split('—').slice(1).join('—').trim() || x.label, code: (x.label || '').split('—')[0].trim(), emoji: x.emoji }); }); });
+    return out;
+  }
+  function heroSetNav() {
+    if (SHARE || isHome(st.set) || isDex(st.set) || isCb(st.set) || isPk(st.set)) return;
+    var hero = $('#fn-hero'); if (!hero) return;
+    var list = setOrderList(), k = setKey(st.set), i = -1;
+    list.forEach(function (x, j) { if (x.id === k) i = j; });
+    if (i < 0) return;
+    var prev = list[i - 1], next = list[i + 1], groups = {}, gOrder = [];
+    list.forEach(function (x) { if (!groups[x.series]) { groups[x.series] = []; gOrder.push(x.series); } groups[x.series].push(x); });
+    var opts = gOrder.map(function (g) { return '<optgroup label="' + esc(blockTitle(g)) + '">' + groups[g].map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === k ? ' selected' : '') + '>' + esc(x.nm + ' (' + x.code + ')') + '</option>'; }).join('') + '</optgroup>'; }).join('');
+    function btn(x, dir) {
+      if (!x) return '<span class="fn-snav-b is-off" aria-hidden="true"></span>';
+      return '<button type="button" class="fn-snav-b" data-pick="' + esc(x.id) + '" title="' + (dir < 0 ? 'Coleção anterior' : 'Próxima coleção') + ': ' + esc(x.nm) + '">' + (dir < 0 ? '<span class="ar">‹</span>' : '') +
+        '<span class="em has-ico">' + setIco(x.id, x.emoji) + '</span><span class="tx"><small>' + (dir < 0 ? 'Anterior' : 'Próxima') + '</small><b>' + esc(x.nm) + '</b></span>' + (dir > 0 ? '<span class="ar">›</span>' : '') + '</button>';
+    }
+    var nav = document.createElement('div'); nav.className = 'fn-snav';
+    nav.innerHTML = btn(prev, -1) + '<label class="fn-snav-sel"><span>Ir para</span><select id="fn-snav-sel" aria-label="Ir para outra coleção">' + opts + '</select></label>' + btn(next, 1);
+    hero.appendChild(nav);
+  }
   function renderHero() {
     renderHeroCore();
+    heroSetNav();
     applyHeroColors();
     if (SHARE) { var l = $('#fn-hero .fn-hero-links'); if (!l) { l = document.createElement('div'); l.className = 'fn-hero-links'; $('#fn-hero').appendChild(l); } l.innerHTML = '<a href="./">Montar a minha coleção no MyDeck</a>'; }
   }
@@ -6933,6 +6959,7 @@ function openBlocks() {
     });
     $$('#fn-lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
     $('#fn-sort').addEventListener('change', function (e) { st.sort = e.target.value; renderBody(); });
+    document.addEventListener('change', function (e) { if (e.target && e.target.id === 'fn-snav-sel' && e.target.value && e.target.value !== setKey(st.set)) pickSet(e.target.value); });
     $$('#fn-view button').forEach(function (b) { b.addEventListener('click', function () { st.view = b.dataset.view; LS.set('view', st.view); renderControls(); renderBody(); }); });
     $('#fn-cols-minus').addEventListener('click', function () { st.cols = Math.max(2, st.cols - 1); LS.set('cols', st.cols); renderControls(); });
     $('#fn-cols-plus').addEventListener('click', function () { st.cols = Math.min(10, st.cols + 1); LS.set('cols', st.cols); renderControls(); });
