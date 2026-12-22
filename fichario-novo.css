@@ -2042,3 +2042,5 @@ body.fn-table-focus .fn-fab {
 .fn-pages a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:900px){.fn-pages a span{display:none}.fn-pages a{padding:0 9px}}
 @media (max-width:520px){.fn-pages{margin:0 0 0 auto;padding:2px;gap:0}.fn-pages a{height:28px;padding:0 5px}.fn-top .fn-op{padding-left:8px;padding-right:8px}}
+/* barra de acesso rápido sempre no centro da tela (computador), em todas as páginas */
+@media (min-width:901px){.fn-pages{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0}}
