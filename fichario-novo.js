@@ -1388,9 +1388,9 @@ var DEX_GEN_FALLBACK = [
   async function flushProg() {
     var items = Object.keys(progQueue).map(function (k) { return progQueue[k]; }); progQueue = {};
     if (!items.length || !loggedIn()) return;
-    var rows = items.map(function (x) { return Object.assign({ updated_at: new Date().toISOString() }, x.row); });
+    var rows = items.map(function (x) { return x.row; });
     try {
-      var r = await sbClient.from('binder_progress').upsert(rows, { onConflict: 'user_id,binder_id' });
+      var r = await sbClient.rpc('binder_progress_save', { p_rows: rows });
       if (r.error) { console.warn('[fichario] progresso', r.error.message); return; }
       items.forEach(function (x) { progSent[uid() + ':' + x.row.binder_id] = x.sig; });
       try { localStorage.setItem('mydeck-binder-prog-sent', JSON.stringify(progSent)); } catch (e) { }
