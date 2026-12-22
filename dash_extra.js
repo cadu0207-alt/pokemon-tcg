@@ -35,7 +35,7 @@
       M = moneyCalc(binders, mine, ex); M.decks = null; renderMoney();
       var decks = (res[2] && res[2].data) || [];
       $('#dsh-extra').innerHTML = sleevesHtml('sleeves', ex.sleeves) + sleevesHtml('moedas', ex.moedas) + '<div id="dsh-decks-wrap">' + decksShell(decks) + '</div>';
-      if (decks.length) renderDecks(decks);
+      if (decks.length) renderDecks(decks); else { M.decks = { custo: 0, n: 0 }; renderMoney(); }
     } catch (e) { console.warn('[dash] extra', e); }
     finally { busy = false; if (again) { again = false; setTimeout(window.renderDashExtra, 50); } }
   };
@@ -179,6 +179,16 @@
       window._dashExtraHl = hl; if (typeof dashRenderHighlights === 'function') dashRenderHighlights(hl); } catch (e) { }
     var extraDex = 0, extraCb = 0;
     Object.keys(iso).forEach(function (k) { var d = iso[k] - (coll[k] || 0); if (d > 0) { if (who[k] === 'dex') extraDex += d; else extraCb += d; } });
+    // valores de agora para o gráfico (mesma divisão do registro diário)
+    try {
+      var byKind = { dex: {}, cb: {} };
+      rows.forEach(function (r) { if (!r.items || !mine[r.binder_id]) return; var m = byKind[r.kind === 'dex' ? 'dex' : 'cb'];
+        Object.keys(r.items).forEach(function (k) { var a = r.items[k] || [], now = typeof mdKeyPrice === 'function' ? mdKeyPrice(k) : null, v = (Number(a[0]) || 0) * (now != null ? now : (Number(a[1]) || 0)); if (!(k in m) || v > m[k]) m[k] = v; }); });
+      var sum = function (o) { var t = 0; Object.keys(o).forEach(function (k) { t += o[k]; }); return Math.round(t * 100) / 100; };
+      var bt = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+      window._dashLive = { date: bt, total: Math.round((collTot + extraDex + extraCb) * 100) / 100, col: Math.round(collTot * 100) / 100, dex: sum(byKind.dex), cb: sum(byKind.cb) };
+      if (typeof renderPatrimonio === 'function') renderPatrimonio();
+    } catch (e) { }
     var compras = typeof purchases !== 'undefined' && Array.isArray(purchases) ? purchases : [];
     var gasto = 0, gastoCartas = 0, mes = 0, ym = new Date().toISOString().slice(0, 7);
     compras.forEach(function (p) { var v = Number(p.price) || 0; gasto += v; if (!p.acessorio) gastoCartas += v; if (String(p.date || '').slice(0, 7) === ym) mes += v; });
@@ -197,12 +207,40 @@
     var gastoBox = '<div class="dsh-m-big dsh-m-gasto"><small>Total gasto</small><b>' + money2(M.gasto) + '</b>' +
       (temCompras ? '<span>' + M.nCompras + ' compra' + (M.nCompras === 1 ? '' : 's') + ' · neste mês ' + money2(M.mes) + (acess > 0.004 ? ' · ' + money2(acess) + ' em acessórios' : '') + '</span>'
         : '<span>Você ainda não registrou compras.</span>') +
-      '<div class="dsh-m-acts"><button type="button" class="dsh-btn dsh-btn-pri" onclick="goToTab(\'gastos\');setTimeout(function(){try{openModal(\'mp\')}catch(e){}},60)">+ Registrar compra</button>' + (temCompras ? '<button type="button" class="dsh-btn" onclick="goToTab(\'gastos\')">Ver gastos</button>' : '') + '</div></div>';
+      '<div class="dsh-m-acts"><button type="button" class="dsh-btn dsh-btn-pri" onclick="openModal(\'mp\')">+ Registrar compra</button>' + (temCompras ? '<button type="button" class="dsh-btn" data-dshg aria-expanded="' + gOpen + '">' + (gOpen ? 'Fechar gastos' : 'Ver gastos') + '</button>' : '') + '</div></div>';
     var valorBox = '<div class="dsh-m-big"><small>Sua coleção vale</small><b>' + money2(tot) + '</b><span>Estimativa pelas cartas marcadas, cada uma contada uma vez, pela qualidade.</span>' + stack + (leg ? '<ul class="dsh-m-leg">' + leg + '</ul>' : '') + '</div>';
     var saldoBox = '<div class="dsh-m-big"><small>Valor − gasto</small><b class="' + (ratio == null ? '' : saldo >= 0 ? 'dsh-ok' : 'dsh-bad') + '">' + (ratio == null ? '—' : (saldo >= 0 ? '+' : '−') + money2(Math.abs(saldo))) + '</b><span>' +
       (ratio == null ? 'Registre suas compras para saber se a coleção já vale mais do que você gastou.' : 'A coleção vale ' + ratio + '% do que você gastou.') + '</span></div>';
     var mini = '<a class="dsh-m-tile" href="decks.html"><small>Para completar seus decks</small><b>' + (dk == null ? '…' : dk.n ? money2(dk.custo) : '—') + '</b><span>' + (dk == null ? 'calculando' : dk.n ? 'cartas que faltam, pelo menor preço' : 'nenhum deck montado') + '</span></a>' +
       '<a class="dsh-m-tile" href="sleeves.html"><small>Sleeves e moedas</small><b>' + n0(M.outros) + ' un.</b><span>ainda sem preço de referência no site</span></a>';
-    el.innerHTML = '<section class="dsh-money" aria-label="Gastos e valor da coleção"><div class="dsh-m-hero">' + gastoBox + valorBox + saldoBox + '</div><div class="dsh-m-tiles">' + mini + '</div></section>';
+    el.innerHTML = '<section class="dsh-money" aria-label="Gastos e valor da coleção"><div class="dsh-m-hero">' + gastoBox + valorBox + saldoBox + '</div>' + (gOpen && temCompras ? gastosHtml() : '') + '<div class="dsh-m-tiles">' + mini + '</div></section>';
+  }
+  // ── Compras (a aba Gastos não tem mais menu; a lista fica aqui) ──
+  var gOpen = false;
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-dshg]'); if (!b) return;
+    gOpen = !gOpen; renderMoney();
+    if (gOpen) { var g = $('#dsh-g'); if (g && g.scrollIntoView) g.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+  });
+  var SV_EDIT = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  var SV_DEL = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+  function gastosHtml() {
+    var list = (typeof purchases !== 'undefined' && Array.isArray(purchases) ? purchases : []).slice();
+    var tot = 0, byT = {}, byM = {};
+    list.forEach(function (p) { var v = Number(p.price) || 0, t = p.tipo || 'Outro', m = String(p.date || '').slice(0, 7); tot += v; byT[t] = (byT[t] || 0) + v; if (m) byM[m] = (byM[m] || 0) + v; });
+    function bars(o, lbl) { var ks = Object.keys(o), mx = Math.max.apply(null, ks.map(function (k) { return o[k]; }).concat([1]));
+      return ks.map(function (k) { return '<div class="dsh-g-bar"><span>' + esc(lbl(k)) + '</span><b>' + money2(o[k]) + '</b><i><span style="width:' + (o[k] / mx * 100).toFixed(1) + '%"></span></i></div>'; }).join(''); }
+    var tipos = {}; Object.keys(byT).sort(function (a, b) { return byT[b] - byT[a]; }).forEach(function (k) { tipos[k] = byT[k]; });
+    var meses = {}; Object.keys(byM).sort().slice(-6).forEach(function (k) { meses[k] = byM[k]; });
+    var mesLbl = function (k) { return new Date(k + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }); };
+    var rowsH = list.map(function (p) {
+      var d = p.date ? new Date(p.date + 'T12:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+      var id = esc(String(p.id));
+      return '<div class="dsh-g-row"><small>' + esc(d) + '</small><span class="dsh-g-tx"><b>' + esc(p.product || 'Compra') + '</b><small>' + esc(p.tipo || 'Outro') + (p.acessorio ? ' · acessório' : '') + (p.boost > 0 ? ' · ' + n0(p.boost) + ' boosters' : '') + '</small></span>' +
+        '<span class="dsh-g-p">' + money2(p.price) + '</span><span class="dsh-g-acts"><button type="button" aria-label="Editar compra" title="Editar" onclick="editPurchase(\'' + id + '\')">' + SV_EDIT + '</button><button type="button" aria-label="Remover compra" title="Remover" onclick="removePurchase(\'' + id + '\')">' + SV_DEL + '</button></span></div>';
+    }).join('');
+    return '<div class="dsh-g" id="dsh-g"><div class="dsh-g-h"><h3>Suas compras · ' + money2(tot) + '</h3><small class="dsh-m-sub">' + list.length + ' compra' + (list.length === 1 ? '' : 's') + '</small></div>' +
+      '<div class="dsh-g-sum"><div class="dsh-g-box"><small>Por tipo</small>' + bars(tipos, function (k) { return k; }) + '</div><div class="dsh-g-box"><small>Por mês</small>' + bars(meses, mesLbl) + '</div></div>' +
+      '<div class="dsh-g-list">' + rowsH + '</div></div>';
   }
 })();

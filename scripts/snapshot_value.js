@@ -236,7 +236,7 @@ async function fetchAllCollectionRows() {
 async function fetchBinderItems() {
   const PAGE = 500; let offset = 0; const rows = [];
   for (;;) {
-    const r = await sbFetch('binder_progress?select=user_id,items,custom_binders(user_id)&items=not.is.null&order=user_id.asc', {
+    const r = await sbFetch('binder_progress?select=user_id,kind,items,custom_binders(user_id)&items=not.is.null&order=user_id.asc', {
       headers: { Range: offset + '-' + (offset + PAGE - 1) },
     });
     const page = await r.json();
@@ -310,24 +310,30 @@ async function main() {
 
   let binderRows = [];
   try { binderRows = await fetchBinderItems(); } catch (e) { console.log('Aviso: sem itens de fichários (' + e.message + ')'); }
-  const isoByUser = {};
+  // isoByUser: maior valor por carta entre todos os fichários isolados; dexBy/cbBy: o mesmo, só Pokédex / só personalizados
+  const isoByUser = {}, dexBy = {}, cbBy = {};
   binderRows.forEach(function (r) {
     const m = isoByUser[r.user_id] || (isoByUser[r.user_id] = {});
+    const pk = r.kind === 'dex' ? dexBy : cbBy, mk = pk[r.user_id] || (pk[r.user_id] = {});
     Object.keys(r.items || {}).forEach(function (k) {
       const a = r.items[k] || [], now = keyPrice(k);
       const v = (Number(a[0]) || 0) * (now != null ? now : (Number(a[1]) || 0));
       if (!(k in m) || v > m[k]) m[k] = v;
+      if (!(k in mk) || v > mk[k]) mk[k] = v;
     });
   });
+  const sumOf = function (o) { let t = 0; Object.keys(o || {}).forEach(function (k) { t += o[k]; }); return Math.round(t * 100) / 100; };
   console.log(binderRows.length + ' fichários (Pokédex/personalizados) com cartas próprias.');
 
   const userIds = Array.from(new Set(Object.keys(byUser).concat(Object.keys(isoByUser))));
   const snapshots = userIds.map(function (user_id) {
     const per = {};
-    let total = valueForSlots(byUser[user_id] || [], per);
+    const col = valueForSlots(byUser[user_id] || [], per);
+    let total = col;
     const iso = isoByUser[user_id] || {};
     Object.keys(iso).forEach(function (k) { const d = iso[k] - (per[k] || 0); if (d > 0) total += d; });
-    return { user_id: user_id, date: date, total_value: Math.round(total * 100) / 100 };
+    return { user_id: user_id, date: date, total_value: Math.round(total * 100) / 100,
+      val_col: col, val_dex: sumOf(dexBy[user_id]), val_cb: sumOf(cbBy[user_id]) };
   });
 
   console.log(snapshots.length + ' usuarios com colecao.');

@@ -1119,7 +1119,7 @@ async function _loadAllImpl(){
     // passa de 1000 cartas via parte da coleção "sumir" ao recarregar, mesmo com tudo salvo no banco.
     // slot_key é único por usuário (collection_user_slot_unique), então ordena de forma estável.
     ()=>fetchAllRows(()=>sbClient.from('collection').select('slot_key,quantity,origins').eq('user_id',myUid).order('slot_key',{ascending:true})),
-    ()=>sbClient.from('value_history').select('date,total_value').eq('user_id',myUid).order('date',{ascending:true}),
+    ()=>sbClient.from('value_history').select('date,total_value,val_col,val_dex,val_cb').eq('user_id',myUid).order('date',{ascending:true}),
     ()=>sbClient.from('card_listings').select('*').eq('user_id',myUid).order('created_at',{ascending:false}),
     ()=>sbClient.from('buy_orders').select('*').eq('buyer_id',myUid).order('created_at',{ascending:false})
   ];
@@ -4915,6 +4915,23 @@ function renderEvolucao(){
 // Actions — não há gravação client-side aqui, só leitura.
 let _ptDays=(function(){try{const raw=localStorage.getItem('dash_pt_days');if(raw===null)return 90;const v=+raw;return [30,90,0].indexOf(v)>=0?v:90;}catch(e){return 90;}})();
 function setPtDays(d){_ptDays=d;try{localStorage.setItem('dash_pt_days',String(d));}catch(e){}renderPatrimonio();}
+// 22/12/2026: o que o gráfico soma — tudo (cada carta uma vez), só coleções, só Pokédex ou só personalizados.
+// Registros antigos (antes de 23/12/2026) só têm o total, que era só das coleções.
+let _ptScope=(function(){try{const v=localStorage.getItem('dash_pt_scope');return ['tudo','col','dex','cb'].indexOf(v)>=0?v:'tudo';}catch(e){return 'tudo';}})();
+function setPtScope(v){_ptScope=v;try{localStorage.setItem('dash_pt_scope',v);}catch(e){}renderPatrimonio();}
+function ptVal(r){
+  const t=Number(r.total_value)||0;
+  if(_ptScope==='col')return r.val_col!=null?Number(r.val_col):t;
+  if(_ptScope==='dex')return Number(r.val_dex)||0;
+  if(_ptScope==='cb')return Number(r.val_cb)||0;
+  return t;
+}
+// hoje: o Dashboard calcula na hora (dash_extra.js) e o gráfico mostra esse ponto até a gravação da noite
+function ptRows(){
+  const rows=(valueHistory||[]).slice(), live=window._dashLive;
+  if(live&&live.date){const i=rows.findIndex(r=>r.date===live.date); const row={date:live.date,total_value:live.total,val_col:live.col,val_dex:live.dex,val_cb:live.cb,_live:1}; if(i>=0)rows[i]=row; else if(!rows.length||rows[rows.length-1].date<live.date)rows.push(row);}
+  return rows;
+}
 function ptNice(v){ if(v<=0)return 1; const p=Math.pow(10,Math.floor(Math.log10(v))),m=v/p; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p; }
 function renderPatrimonio(){
   // 18/12/2026 (2ª versão): período 30/90 dias/tudo, eixo do tempo pelas datas reais (dias sem registro não
@@ -4922,15 +4939,17 @@ function renderPatrimonio(){
   // mudança em relação ao registro anterior e tabela. Dados: value_history (um registro por dia, à noite).
   const el=document.getElementById('chart-patrimonio');
   if(!el)return;
-  if(!valueHistory||valueHistory.length<2){
+  const VH=ptRows();
+  const scopes=[['tudo','Tudo'],['col','Coleções'],['dex','Pokédex'],['cb','Personalizados']].map(([v,l])=>`<button type="button" class="pt-chip${_ptScope===v?' on':''}" onclick="setPtScope('${v}')">${l}</button>`).join('');
+  if(!VH||VH.length<2){
     el.innerHTML='<div class="dsh-none">Ainda sem histórico suficiente. O valor da coleção é registrado uma vez por dia, à noite. Volte amanhã.</div>';
     return;
   }
   const DAY=864e5, t=d=>new Date(d+'T12:00:00').getTime();
-  const lastT=t(valueHistory[valueHistory.length-1].date);
-  let rows=_ptDays?valueHistory.filter(v=>t(v.date)>lastT-_ptDays*DAY):valueHistory.slice();
-  if(rows.length<2)rows=valueHistory.slice(-2);
-  const n=rows.length, vals=rows.map(v=>Number(v.total_value)||0), ts=rows.map(v=>t(v.date));
+  const lastT=t(VH[VH.length-1].date);
+  let rows=_ptDays?VH.filter(v=>t(v.date)>lastT-_ptDays*DAY):VH.slice();
+  if(rows.length<2)rows=VH.slice(-2);
+  const n=rows.length, vals=rows.map(ptVal), ts=rows.map(v=>t(v.date));
   const W=760,H=240,L=64,R=18,T=22,B=28;
   const t0=ts[0],t1=ts[n-1]||t0+DAY;
   const maxRaw=Math.max(...vals), step=ptNice(maxRaw/4), maxV=step*Math.ceil(maxRaw/step||1);
@@ -4954,13 +4973,14 @@ function renderPatrimonio(){
   el.innerHTML=`
     <div class="pt-head">
       <div class="pt-sum">
-        <div><small>Valor atual</small><b>R$${fmtR(last)}</b></div>
-        <div><small>Variação ${_ptDays?'em '+_ptDays+' dias':'desde o início'}</small><b class="${delta>=0?'dsh-ok':'dsh-bad'}">${sign(delta)}R$${fmtR(Math.abs(delta))} <span>(${sign(deltaPct)}${pctTxt(deltaPct)})</span></b></div>
+        <div><small>Valor atual${rows[n-1]._live?' (agora)':''}</small><b>R$${fmtR(last)}</b></div>
+        <div><small>Variação ${_ptDays?'em '+_ptDays+' dias':'desde o início'}</small><b class="${delta>=0?'dsh-ok':'dsh-bad'}">${sign(delta)}R$${fmtR(Math.abs(delta))} ${first>0?`<span>(${sign(deltaPct)}${pctTxt(deltaPct)})</span>`:''}</b></div>
         <div><small>Maior valor</small><b>R$${fmtR(maxRaw)} <span>${dl(rows[iMax].date,{day:'2-digit',month:'short'})}</span></b></div>
         <div><small>Menor valor</small><b>R$${fmtR(vals[iMin])} <span>${dl(rows[iMin].date,{day:'2-digit',month:'short'})}</span></b></div>
       </div>
-      <div class="pt-chips">${chips}</div>
+      <div class="pt-chipcol"><div class="pt-chips" role="group" aria-label="O que o gráfico soma">${scopes}</div><div class="pt-chips" role="group" aria-label="Período">${chips}</div></div>
     </div>
+    ${_ptScope==='tudo'?'':`<div class="pt-note">${_ptScope==='col'?'Só as cartas marcadas nas coleções.':_ptScope==='dex'?'Só as cartas marcadas nas Pokédex (mesmo as que também estão nas coleções).':'Só as cartas marcadas nos fichários personalizados (mesmo as que também estão nas coleções).'} Pokédex e personalizados entram no registro diário a partir de 23/12/2026.</div>`}
     <div class="pt-plot">
       <svg class="pt-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do valor da coleção">
         ${grid}
