@@ -1256,3 +1256,8 @@
 /* 19/12/2026: estatísticas do admin separadas por área */
 #admin .admin-stats-h { margin:18px 0 8px; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--n-muted, var(--muted)); }
 #admin .admin-stats-h:first-child { margin-top:0; }
+/* 22/12/2026: Dashboard · Pokédex/personalizados, sleeves, moedas e decks */
+#dash .dsh-sub-h { display:flex; align-items:baseline; gap:10px; margin:18px 0 10px; }
+#dash .dsh-sub-h h3 { margin:0; font-size:15px; font-weight:800; color:var(--n-text); }
+#dash .dsh-sub-h small { color:var(--n-muted, var(--muted)); font-size:12px; }
+#dash #dsh-extra .dsh-sec { margin-top:28px; }

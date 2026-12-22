@@ -1373,6 +1373,29 @@ var DEX_GEN_FALLBACK = [
     };
   }
 
+  // 22/12/2026: guarda o progresso de Pokédex e personalizados para o Dashboard (tabela binder_progress, só do próprio usuário)
+  var progSent = {}, progQueue = {}, progT = null;
+  try { progSent = JSON.parse(localStorage.getItem('mydeck-binder-prog-sent') || '{}') || {}; } catch (e) { progSent = {}; }
+  function recordProg(kind, b, got, tot, pct, extra) {
+    if (SHARE || DEMO || !b || !/^[0-9a-f-]{36}$/i.test(String(b.id)) || !loggedIn()) return;
+    var nm = String(plainName(b.name) || (b.filter_config && b.filter_config.artist) || 'Sem nome').replace(/[<>]/g, '').trim().slice(0, 120) || 'Sem nome';
+    var row = { binder_id: String(b.id), kind: kind, name: nm, got: got | 0, tot: tot | 0, pct: Math.max(0, Math.min(100, pct | 0)), extra: extra == null ? null : extra | 0 };
+    var sig = [row.kind, row.name, row.got, row.tot, row.pct, row.extra].join('|');
+    if (progSent[uid() + ':' + row.binder_id] === sig) return;
+    progQueue[row.binder_id] = { row: row, sig: sig };
+    clearTimeout(progT); progT = setTimeout(flushProg, 2500);
+  }
+  async function flushProg() {
+    var items = Object.keys(progQueue).map(function (k) { return progQueue[k]; }); progQueue = {};
+    if (!items.length || !loggedIn()) return;
+    var rows = items.map(function (x) { return Object.assign({ updated_at: new Date().toISOString() }, x.row); });
+    try {
+      var r = await sbClient.from('binder_progress').upsert(rows, { onConflict: 'user_id,binder_id' });
+      if (r.error) { console.warn('[fichario] progresso', r.error.message); return; }
+      items.forEach(function (x) { progSent[uid() + ':' + x.row.binder_id] = x.sig; });
+      try { localStorage.setItem('mydeck-binder-prog-sent', JSON.stringify(progSent)); } catch (e) { }
+    } catch (e) { }
+  }
   function dexProg(b) {
     var mode = getProgMode('dex:' + b.id);
     var dMode = getDexMode('dex:' + b.id);
@@ -1389,6 +1412,7 @@ var DEX_GEN_FALLBACK = [
       pct: c.pct
     };
     if (c.pending) return out;
+    recordProg('dex', b, out.got, out.tot, out.pct, out.filled);
     return (progCache[key] = out);
   }
   function dexArt(d, spriteId) {
@@ -2285,6 +2309,7 @@ function hasRef(b, sid, n, lang) {
     var den = mode === 'cards' ? r.cards.length : tot;
   var out = { got: got, tot: tot, cards: r.cards.length, cardsAny: cardsAny, pct: den ? Math.round(num / den * 100) : 0 };
   if (r.pending) return out;
+  recordProg('cb', b, mode === 'cards' ? cardsAny : got, mode === 'cards' ? r.cards.length : tot, out.pct, r.cards.length);
   return (progCache[key] = out);
 }
 function dropMultiProg() {
@@ -3786,7 +3811,7 @@ function pkResolve(b) {
   function pkProg(b) {
     var key = 'pk:' + b.id; if (progCache[key] !== undefined) return progCache[key];
     var r = pkResolve(b), out = { got: r.got, filled: r.filled, pct: r.filled ? Math.round(r.got / r.filled * 100) : 0 };
-    if (r.pending) return out; return (progCache[key] = out);
+    if (r.pending) return out; recordProg('pk', b, out.got, out.filled, out.pct, null); return (progCache[key] = out);
   }
   function renderPkHero() {
     var b = cur.binder;

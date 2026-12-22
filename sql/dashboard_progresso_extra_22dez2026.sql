@@ -1,0 +1,4 @@
+-- 22/12/2026 · Dashboard (aplicada no Supabase, migração dashboard_progresso_extra_22dez2026)
+-- binder_progress: progresso de Pokédex/personalizados gravado pela página dos fichários (RLS: só o próprio usuário;
+--   só insere para fichário próprio ou cooperativo; apagar o fichário apaga a linha).
+-- dash_colecoes_extra(): resumo de sleeves e moedas do usuário logado (coleção, catálogo, séries e fichários).

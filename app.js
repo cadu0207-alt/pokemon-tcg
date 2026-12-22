@@ -1597,6 +1597,7 @@ function renderDash(){
   }
   dashRenderKpis();
   dashLoadProfile(false);
+  try{ if(typeof renderDashExtra==='function') renderDashExtra(); }catch(e){}
 
   // As 6 cartas mais valiosas que a pessoa tem (maior preço primeiro, empate por nome).
   const allFich=getAllCardsWithSet();
