@@ -2033,3 +2033,12 @@ body.fn-table-focus .fn-fab {
 /* 22/12/2026: opção de levar os filtros ativos no link compartilhado */
 .fn-form label.fn-share-f { flex-wrap: wrap; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border2); border-radius: 10px; background: var(--surface2); }
 .fn-form label.fn-share-f small { flex-basis: 100%; margin-left: 25px; color: var(--muted); font-size: 12px; font-weight: 500; }
+
+/* 22/12/2026 · acesso rápido entre as páginas de coleção (cartas, sleeves, moedas, decks) */
+.fn-pages{display:flex;align-items:center;gap:2px;padding:3px;margin:0 auto;border:1px solid var(--border);border-radius:999px;background:var(--surface2);flex:none}
+.fn-pages a{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;color:var(--text2);text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap}
+.fn-pages a:hover{color:var(--text);background:var(--surface)}
+.fn-pages a.is-on{background:var(--accent);color:#fff}
+.fn-pages a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:900px){.fn-pages a span{display:none}.fn-pages a{padding:0 9px}}
+@media (max-width:520px){.fn-pages{margin:0 0 0 auto;padding:2px;gap:0}.fn-pages a{height:28px;padding:0 5px}.fn-top .fn-op{padding-left:8px;padding-right:8px}}
