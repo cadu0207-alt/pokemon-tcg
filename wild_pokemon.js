@@ -78,6 +78,7 @@
     try { if (window.matchMedia('(max-width: 900px), (hover: none) and (pointer: coarse)').matches) return WP_LIFETIME_MOBILE_MS; } catch (e) {}
     return WP_LIFETIME_MS;
   }
+  const WP_SHINY_EXTRA_MS = 10000;  // 23/12/2026 (shiny): o shiny fica 10 s a mais (o teto de 50 s e o do servidor seguem)
   const WP_PICK_MS = 20000;         // tempo com o seletor de bola (ou uma janela do jogo) aberto
   const WP_MAX_VISIBLE_MS = 50000;  // teto desde a aparição, somando as pausas
   const WP_MIN_RESUME_MS = 3000;    // ao fechar o seletor, volta com pelo menos isto
@@ -266,6 +267,7 @@
     back: '<path d="m15 18-6-6 6-6"/>',
     down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
     evolve: '<path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="m7 7 5-5 5 5"/>',
+    sparkle: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 3v4"/><path d="M17 5h4"/><path d="M5 17v3"/><path d="M3.5 18.5h3"/>', // 23/12/2026: shiny
     candy: '<path d="M8.5 8.5a5 5 0 1 0 7 7 5 5 0 1 0-7-7"/><path d="M8.5 8.5 7 4 4 7l4.5 1.5M15.5 15.5 17 20l3-3-4.5-1.5"/>'
   };
   function wpIco(name, size) {
@@ -362,8 +364,18 @@
     return `<img class="wp-ball-icon" src="${wpBallSpriteUrl(tier)}" alt="${meta.label}" style="width:${size}px;height:${size}px">`;
   }
 
-  function wpSpriteUrl(dex) {
-    return `assets/wild/${dex}.webp`;
+  function wpSpriteUrl(dex, shiny) {
+    return shiny ? `assets/wild/shiny/${dex}.webp` : `assets/wild/${dex}.webp`;
+  }
+  // 23/12/2026 (shiny): imagem do Pokémon; o shiny vem dentro de um <span class="wp-foil"> com o brilho holográfico
+  // recortado no formato do desenho (máscara com a própria imagem). attrs = o resto da tag <img> (alt, class, loading).
+  function wpMonImg(dex, shiny, attrs) {
+    const src = wpSpriteUrl(dex, shiny);
+    const img = `<img src="${src}" ${attrs || 'alt=""'}>`;
+    if (!shiny) return img;
+    let abs = src;
+    try { abs = new URL(src, location.href).href; } catch (e) {}
+    return `<span class="wp-foil" style="--wp-foil-src:url('${abs}')">${img}<span class="wp-foil-glint" aria-hidden="true"></span></span>`;
   }
 
   // 15/10/2026: raw.githubusercontent.com é bloqueado em alguns provedores/
@@ -379,13 +391,15 @@
     const img = ev.target;
     if (!img || img.tagName !== 'IMG') return;
     const src = img.currentSrc || img.src || '';
+    const localShiny = src.match(/assets\/wild\/shiny\/(\d+)\.webp$/);
+    if (localShiny) { img.src = WP_RAW_PREFIX + 'sprites/pokemon/other/official-artwork/shiny/' + localShiny[1] + '.png'; return; }
     const local = src.match(/assets\/wild\/(\d+)\.webp$/);
     if (local) { img.src = WP_RAW_PREFIX + 'sprites/pokemon/other/official-artwork/' + local[1] + '.png'; return; }
     if (src.startsWith(WP_RAW_PREFIX)) {
       img.src = WP_JSD_PREFIX + src.slice(WP_RAW_PREFIX.length);
     } else if (src.startsWith(WP_JSD_PREFIX) && !img.dataset.wpFb2) {
-      const m = src.match(/official-artwork\/(\d+)\.png$/);
-      if (m) { img.dataset.wpFb2 = '1'; img.src = `https://img.pokemondb.net/sprites/home/normal/${(WP_KANTO151.find(x => x.d === +m[1]) || {}).s || m[1]}.png`; }
+      const m = src.match(/official-artwork\/(shiny\/)?(\d+)\.png$/);
+      if (m) { img.dataset.wpFb2 = '1'; img.src = `https://img.pokemondb.net/sprites/home/${m[1] ? 'shiny' : 'normal'}/${(WP_KANTO151.find(x => x.d === +m[2]) || {}).s || m[2]}.png`; }
     } else if (src.startsWith('https://img.pokemondb.net/sprites/home/') && !img.dataset.wpSil) {
       // 23/12/2026: as 3 reservas falharam: silhueta no lugar da imagem quebrada
       img.dataset.wpSil = '1'; img.classList.add('wp-sprite-fallback'); img.src = WP_SILHOUETTE_SRC;
@@ -559,7 +573,7 @@
       wpKeepGuestCatches(wpUid());
       await wpImportGuest(); // antes de ler a nuvem, pra o que for importado já vir na leitura
       const [catchesRes, ballsRes] = await Promise.all([
-        sbClient.from('wild_catches').select('pokemon_slug,count,first_caught_at').eq('user_id', wpUid()),
+        sbClient.from('wild_catches').select('pokemon_slug,count,first_caught_at,shiny_count').eq('user_id', wpUid()),
         sbClient.from('wild_balls').select('pokeball,greatball,ultraball,masterball').eq('user_id', wpUid()).maybeSingle(),
       ]);
 
@@ -568,7 +582,7 @@
       if (!catchesRes.error && catchesRes.data) {
         const cloudCatches = {};
         catchesRes.data.forEach(row => {
-          cloudCatches[row.pokemon_slug] = { count: row.count, firstCaughtAt: new Date(row.first_caught_at).getTime() };
+          cloudCatches[row.pokemon_slug] = { count: row.count, firstCaughtAt: new Date(row.first_caught_at).getTime(), shiny: row.shiny_count || 0 };
         });
         wpCatches = cloudCatches;
         wpSaveJSON(WP_STORAGE_CATCHES, wpCatches);
@@ -609,7 +623,7 @@
     if (!wpHasClient() || !wpUid()) { wpBackpack = []; wpBackpackLoaded = true; return; }
     const { data, error } = await sbClient
       .from('wild_backpack')
-      .select('id,pokemon_slug,dex,rarity,hp,atk,def,spd,crit,t_hp,t_atk,t_def,t_spd,t_crit,exceptional,nickname,caught_at')
+      .select('id,pokemon_slug,dex,rarity,hp,atk,def,spd,crit,t_hp,t_atk,t_def,t_spd,t_crit,exceptional,shiny,nickname,caught_at')
       .eq('user_id', wpUid())
       .order('caught_at', { ascending: false });
     if (error) { console.warn('[wp] falha ao buscar mochila:', error.message); return; }
@@ -743,7 +757,7 @@
       <h3>Mochila cheia</h3>
       <div class="wp-sub">${hasRoom ? 'Agora há uma vaga: guarde o novo ou escolha quem sai.' : `Escolha quem sai para ${esc(name)} entrar, ou abra mão dele.`} <span class="wp-pend-left" aria-live="off"></span></div>
       <div class="wp-pend-new ${p.exceptional ? 'wp-bp-exceptional' : ''}">
-        <img src="${wpSpriteUrl(p.dex)}" alt="" decoding="async">
+        ${wpMonImg(p.dex, p.shiny, 'alt="" decoding="async"')}
         <div>
           <div class="wp-pend-name">${p.exceptional ? wpIco('gem', 14) + ' ' : ''}${esc(name)} <span style="color:${meta.color}">${meta.label}</span></div>
           <div class="wp-pend-stats">${wpMiniStats(p)} · média <b>${wpStatAvg(p)}</b>${p.exceptional ? ' · Espécime Perfeito' : ''}</div>
@@ -755,7 +769,7 @@
         const inTeam = wpLoadout.principal_id === e.id || (wpLoadout.team_ids || []).includes(e.id);
         const tr = wpTrainedTotal(e);
         return `<button type="button" class="wp-pend-item ${e.exceptional ? 'wp-bp-exceptional' : ''}" role="radio" aria-checked="false" data-id="${e.id}">
-          <img src="${wpSpriteUrl(e.dex)}" alt="" loading="lazy" decoding="async">
+          ${wpMonImg(e.dex, e.shiny, 'alt="" loading="lazy" decoding="async"')}
           <span class="wp-pend-iname">${e.exceptional ? wpIco('gem', 11) + ' ' : ''}${esc(wpBackpackDisplayName(e))}</span>
           <span class="wp-pend-imeta"><span style="color:${m.color}">${m.label}</span> · média ${wpStatAvg(e)}${tr ? ` · treino +${tr}` : ''}${inTeam ? ` · ${wpIco('shield', 10)} no time` : ''}</span>
         </button>`;
@@ -1114,6 +1128,39 @@
       0%, 100% { opacity: 0; transform: scale(.3); }
       50%      { opacity: 1; transform: scale(1); }
     }
+    /* 23/12/2026 (shiny): brilho de foil holográfico recortado no desenho (máscara = a própria imagem) */
+    .wp-foil { position: relative; display: inline-block; line-height: 0; vertical-align: middle; flex: none; isolation: isolate; }
+    .wp-foil > img { display: block; }
+    .wp-foil::after, .wp-foil > .wp-foil-glint {
+      content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+      -webkit-mask: var(--wp-foil-src) center / contain no-repeat; mask: var(--wp-foil-src) center / contain no-repeat;
+    }
+    .wp-foil::after {
+      background: linear-gradient(125deg, #ff3cac 0%, #ffd23c 18%, #3cffa0 34%, #3cc8ff 50%, #b43cff 66%, #ff3cac 82%, #ffd23c 100%);
+      background-size: 300% 300%; mix-blend-mode: color-dodge; opacity: .42;
+      animation: wpFoilShift 5s linear infinite;
+    }
+    .wp-foil > .wp-foil-glint {
+      background: linear-gradient(105deg, transparent 38%, rgba(255,255,255,.95) 48%, rgba(255,255,255,.2) 54%, transparent 62%);
+      background-size: 260% 100%; background-repeat: no-repeat; mix-blend-mode: overlay;
+      animation: wpFoilGlint 2.6s ease-in-out infinite;
+    }
+    @keyframes wpFoilShift { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }
+    @keyframes wpFoilGlint { 0%, 15% { background-position: 140% 0; } 75%, 100% { background-position: -40% 0; } }
+    .wp-spawn .wp-foil { position: relative; z-index: 2; display: block; width: 100%; height: 100%; }
+    .wp-spawn .wp-foil > img { width: 100%; height: 100%; }
+    .wp-tb-spot .wp-foil { display: block; width: 72px; margin: 0 auto; }
+    .wp-tb-spot .wp-foil > img { margin: 0; }
+    .wp-aura-shiny { background: conic-gradient(from 0deg, #ff3cac55, #ffd23c55, #3cffa055, #3cc8ff55, #b43cff55, #ff3cac55); animation: wpAuraPulse 1.6s ease-in-out infinite, wpRingSpin 6s linear infinite; }
+    .wp-ring-shiny { border-top-color: #e8f4ff; border-right-color: #ff9be0; border-bottom-color: #9be8ff; animation: wpRingSpin 1.2s linear infinite; }
+    .wp-sparkles-shiny span { background: #fff; box-shadow: 0 0 8px 3px rgba(190, 230, 255, .9); width: 5px; height: 5px; }
+    .wp-spawn-shiny { filter: drop-shadow(0 0 10px rgba(200, 235, 255, .85)) drop-shadow(0 4px 14px rgba(0,0,0,.5)); }
+    .wp-shiny-tag { position: absolute; top: 2px; left: 4px; z-index: 4; display: inline-flex; align-items: center; gap: 1px; font-size: 10px; font-weight: 700; color: #c08bff; }
+    .wp-shiny-tag-bp { left: auto; right: 4px; }
+    .wp-bp-exceptional .wp-shiny-tag-bp { right: 20px; }
+    .wp-dex-shiny { position: relative; border-color: color-mix(in srgb, #b43cff 45%, transparent) !important; }
+    .wp-shiny-banner { background: linear-gradient(100deg, color-mix(in srgb, #ff3cac 14%, transparent), color-mix(in srgb, #3cc8ff 14%, transparent)); }
+    @media (prefers-reduced-motion: reduce) { .wp-foil::after, .wp-foil > .wp-foil-glint, .wp-aura-shiny, .wp-ring-shiny { animation: none; } }
     .wp-spawn.wp-bl { left: -78px; bottom: 18px; } /* 17/10/2026: acima do contador (14px) e do botão Batalhar (64px) */
     /* 15/10/2026: --wpx por canto. As animações peek/shy/fled usam
        translateX(var(--wpx,86px)) e sobrescrevem o transform do .wp-in — sem
@@ -1760,6 +1807,15 @@
     return pool.length ? pool[Math.floor(Math.random() * pool.length)] : WP_KANTO151[0];
   }
 
+  // 23/12/2026 (shiny): aura própria, prateada e furta-cor, com faíscas — não entrega a raridade, só que é shiny
+  function wpShinyAuraHtml() {
+    const sparkles = Array.from({ length: 9 }, () => {
+      const top = Math.round(Math.random() * 88), left = Math.round(Math.random() * 88), delay = (Math.random() * 1.4).toFixed(2);
+      return `<span style="top:${top}%;left:${left}%;animation-delay:${delay}s"></span>`;
+    }).join('');
+    return `<div class="wp-aura wp-aura-shiny"></div><div class="wp-ring wp-ring-shiny"></div><div class="wp-sparkles wp-sparkles-shiny">${sparkles}</div>`;
+  }
+
   // Aura visual por raridade — comum não tem nada (fica "normal" mesmo),
   // rara tem brilho verde suave, especial ganha um anel giratório azul,
   // ultra-rara ganha anel dourado mais rápido + partículas brilhando.
@@ -1832,6 +1888,7 @@
         if (data.event_gift) wpReceiveEventGift(data.event_gift); // vale mesmo se o Pokémon não chegar a ser mostrado
         if (data.spare_ball) wpReceiveSpareBall(data.spare_ball); // 23/12/2026 (R2): estava sem nenhuma bola
         mon = WP_KANTO151.find(m => m.s === data.slug);
+        if (mon && data.shiny) mon = { ...mon, shiny: true }; // 23/12/2026: cópia, para não marcar a espécie inteira
         spawnId = data.spawn_id;
       } catch (e) { return; }
       finally { wpSpawnPending = false; }
@@ -1849,12 +1906,12 @@
     const corner = WP_CORNERS[Math.floor(Math.random() * WP_CORNERS.length)];
 
     const el = document.createElement('div');
-    el.className = `wp-spawn ${corner}`;
-    el.innerHTML = `${wpAuraHtml(mon.r)}<img src="${wpSpriteUrl(mon.d)}" alt="" decoding="async">`;
+    el.className = `wp-spawn ${corner}${mon.shiny ? ' wp-spawn-shiny' : ''}`;
+    el.innerHTML = `${mon.shiny ? wpShinyAuraHtml() : wpAuraHtml(mon.r)}${wpMonImg(mon.d, mon.shiny, 'alt="" decoding="async"')}`;
     el.title = '???';
     // 17/10/2026: acessível por teclado (Enter/Espaço) e sem entregar o nome no alt ("???" é parte do jogo)
     el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); el.setAttribute('data-wp-kb', '1');
-    el.setAttribute('aria-label', 'Um Pokémon selvagem apareceu. Pressione Enter para tentar capturar.');
+    el.setAttribute('aria-label', mon.shiny ? 'Um Pokémon selvagem brilhante (shiny) apareceu. Pressione Enter para tentar capturar.' : 'Um Pokémon selvagem apareceu. Pressione Enter para tentar capturar.');
     document.body.appendChild(el);
     wpActiveEl = el;
     wpActiveMon = mon;
@@ -1873,8 +1930,9 @@
 
     wpSpawnedAt = Date.now();
     wpTimeLeftMs = null;
-    wpArmDespawn(el, wpLifetimeMs());
+    wpArmDespawn(el, wpLifetimeMs() + (mon.shiny ? WP_SHINY_EXTRA_MS : 0));
     wpSyncClock(); // se uma janela do jogo está aberta por cima, o relógio já nasce parado
+    if (mon.shiny) wpToastRaw('sparkle', 'Um Pokémon <b>shiny</b> apareceu! Ele brilha e fica um pouco mais na tela.', true);
     wpMaybeShowIntro();
 
     el.addEventListener('click', (ev) => {
@@ -2007,7 +2065,7 @@
       <button type="button" class="wp-aim-x" aria-label="Desistir sem gastar a bola">${wpIco('x', 16)}</button>
       <div class="wp-aim-stage" aria-hidden="true">
         <span class="wp-aim-z1"></span><span class="wp-aim-z2"></span>
-        <img src="${wpSpriteUrl(mon.d)}" alt="" decoding="async">
+        ${wpMonImg(mon.d, mon.shiny, 'alt="" decoding="async"')}
         <span class="wp-aim-ring"></span>
       </div>
       <div class="wp-aim-hint">${wpBallIconHtml(tier, 16)} Toque com o anel no centro</div>`;
@@ -2197,7 +2255,7 @@
     let ok = false;
     try {
       const [catchesRes, ballsRes] = await Promise.all([
-        sbClient.from('wild_catches').select('pokemon_slug,count,first_caught_at').eq('user_id', wpUid()),
+        sbClient.from('wild_catches').select('pokemon_slug,count,first_caught_at,shiny_count').eq('user_id', wpUid()),
         sbClient.from('wild_balls').select('pokeball,greatball,ultraball,masterball').eq('user_id', wpUid()).maybeSingle(),
       ]);
       if (!catchesRes.error && catchesRes.data && !ballsRes.error && ballsRes.data) {
@@ -2276,6 +2334,7 @@
       wpCatches[mon.s] = wpCatches[mon.s] || { count: 0 };
       wpCatches[mon.s].count = result.count || (wpCatches[mon.s].count + 1);
       wpCatches[mon.s].firstCaughtAt = wpCatches[mon.s].firstCaughtAt || Date.now();
+      if (result.shiny) wpCatches[mon.s].shiny = result.shiny_count || ((wpCatches[mon.s].shiny || 0) + 1);
       wpSaveCatches();
 
       // Convite pra criar conta, uma vez, no 1º comum que o visitante guarda neste aparelho
@@ -2292,13 +2351,13 @@
           id: result.backpack_entry.id, pokemon_slug: mon.s, dex: mon.d, rarity: mon.r,
           hp: result.backpack_entry.hp, atk: result.backpack_entry.atk, def: result.backpack_entry.def,
           spd: result.backpack_entry.spd, crit: result.backpack_entry.crit,
-          exceptional: result.backpack_entry.exceptional, nickname: null, caught_at: new Date().toISOString(),
+          exceptional: result.backpack_entry.exceptional, shiny: !!(result.backpack_entry.shiny || result.shiny), nickname: null, caught_at: new Date().toISOString(),
         });
         wpBackpackLoaded = true;
       }
       if (typeof result.backpack_cap === 'number') wpBackpackCap = result.backpack_cap;
       if (typeof result.candies === 'number') wpCandies = result.candies;
-      wpCandyGainedToast(result.candy_gained || 0);
+      if (!result.shiny) wpCandyGainedToast(result.candy_gained || 0); // o do shiny vai no aviso da captura
       wpMissionsAfterAction();
       wpUpdateBadge();
 
@@ -2313,6 +2372,8 @@
       wpSoundCatch();
       if (wpBelowNow) {
         wpToastRaw('sliders', `${mon.n} (média ${wpStatAvg(wpBelowNow)}) ficou abaixo do seu mínimo de ${wpMinAvg()} — voltou pra natureza. Conta na Pokédex e deu XP.`, true);
+      } else if (result.shiny) {
+        wpToastRaw('sparkle', `SHINY! Você pegou ${mon.n} brilhante${result.backpack_entry && result.backpack_entry.exceptional ? ', e é Espécime Perfeito' : ''}! +1 doce (agora tem ${wpCandies}).`, true);
       } else if (result.backpack_entry && result.backpack_entry.exceptional) {
         wpToastRaw('gem', `Espécime PERFEITO! ${mon.n} nasceu com sorte rara (5% melhores) — abra a mochila pra ver.`, true);
       } else {
@@ -2377,9 +2438,9 @@
       // só aparece quando o backpack_entry veio junto (sempre vem numa
       // captura normal; guard aqui é só defensivo).
       const avgHtml = entry ? ` <span class="wp-toast-avg">Média ${wpStatAvg(entry)}</span>` : '';
-      el.innerHTML = `<img src="${wpSpriteUrl(mon.d)}" alt=""><span>${isNew ? 'Você pegou!!!' : 'De novo!'} <b style="color:${meta.color}">${mon.n}</b> · ${meta.label}${avgHtml}</span>`;
+      el.innerHTML = `${wpMonImg(mon.d, mon.shiny)}<span>${isNew ? 'Você pegou!!!' : 'De novo!'} <b style="color:${meta.color}">${mon.n}</b> · ${meta.label}${avgHtml}</span>`;
     } else {
-      el.innerHTML = `<img src="${wpSpriteUrl(mon.d)}" alt=""><span><b>${mon.n}</b> fugiu com a ${WP_BALL_META[tier].label}! Foi por pouco.</span>`;
+      el.innerHTML = `${wpMonImg(mon.d, mon.shiny)}<span><b>${mon.n}</b>${mon.shiny ? ' shiny' : ''} fugiu com a ${WP_BALL_META[tier].label}! Foi por pouco.</span>`;
     }
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('wp-show'));
@@ -2601,6 +2662,7 @@
       <ul>
         <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
+        <li>Shiny: 1 em cada 250 aparições vem shiny, com cor rara e brilho de foil, e fica 10 s a mais na tela. Por enquanto só o Charizard tem shiny; outros vão entrar aos poucos. A captura usa a chance normal, dá 1 doce garantido e o selo de shiny na mochila e na Pokédex. Os atributos são os mesmos de um Pokémon normal.</li>
         <li>Espécime Perfeito: nasceu com a sorte entre as 5% melhores nos 5 atributos, em qualquer raridade. É a sorte da captura: treino e evolução não tiram nem dão o selo.</li><li>Mochila cheia (20/20): ao capturar, você escolhe quem sai para o novo entrar, ou abre mão dele. Ele espera 10 minutos.</li>
         <li>Doces: ao liberar um Pokémon, ou capturar com a mochila cheia, às vezes vem 1 doce. A chance é de 10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro.</li>
         <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
@@ -2728,8 +2790,10 @@
     const dexHtml = WP_KANTO151.map(mon => {
       const got = !!wpCatches[mon.s];
       const meta = WP_RARITY_META[mon.r];
-      return `<div class="wp-cell ${got ? 'wp-got' : ''}">
-        <img src="${wpSpriteUrl(mon.d)}" alt="" loading="lazy" decoding="async">
+      const sh = got ? (wpCatches[mon.s].shiny || 0) : 0; // 23/12/2026: shinies capturados desta espécie
+      return `<div class="wp-cell ${got ? 'wp-got' : ''} ${sh ? 'wp-dex-shiny' : ''}">
+        ${sh ? `<span class="wp-shiny-tag" title="Shiny capturado: ${sh}">${wpIco('sparkle', 11)}${sh > 1 ? sh : ''}</span>` : ''}
+        ${wpMonImg(mon.d, sh > 0, 'alt="" loading="lazy" decoding="async"')}
         <div class="wp-n">${got ? mon.n : '???'}</div>
         <div class="wp-r" style="color:${got ? meta.color : 'transparent'}">${got ? meta.label : ''}</div>
       </div>`;
@@ -2847,8 +2911,9 @@
       const over = wpBelowMin(entry);
       return `<div class="wp-cell wp-bp-cell ${entry.exceptional ? 'wp-bp-exceptional' : ''} ${over ? 'wp-bp-over' : ''}" data-id="${entry.id}" ${over ? `title="Média ${wpStatAvg(entry)} — abaixo do seu mínimo de ${capNow}"` : ''}>
         ${entry.exceptional ? `<span class="wp-bp-exceptional-tag" title="Espécime Perfeito">${wpIco('gem', 12)}</span>` : ''}
+        ${entry.shiny ? `<span class="wp-shiny-tag wp-shiny-tag-bp" title="Shiny">${wpIco('sparkle', 11)}</span>` : ''}
         ${tags ? `<span class="wp-bp-cell-tags">${tags}</span>` : ''}
-        <img src="${wpSpriteUrl(entry.dex)}" alt="" loading="lazy" decoding="async">
+        ${wpMonImg(entry.dex, entry.shiny, 'alt="" loading="lazy" decoding="async"')}
         <div class="wp-bp-nick">${esc(wpBackpackDisplayName(entry))}</div>
         <div class="wp-r" style="color:${meta.color}">${meta.label}${over ? ` · ${wpIco('down', 10)} ${wpStatAvg(entry)}` : ''}</div>
       </div>`;
@@ -2976,12 +3041,13 @@
 
     container.innerHTML = `
       <div class="wp-bp-detail-head">
-        <img src="${wpSpriteUrl(entry.dex)}" alt="">
+        ${wpMonImg(entry.dex, entry.shiny)}
         <div style="flex:1">
           <input class="wp-bp-nick-input" maxlength="24" value="${esc(wpBackpackDisplayName(entry))}" placeholder="Apelido">
           <div class="wp-sub" style="margin:4px 0 0"><span style="color:${meta.color}">${meta.label}</span> · capturado em ${caughtDate}</div>
         </div>
       </div>
+      ${entry.shiny ? `<div class="wp-bp-full-banner wp-shiny-banner">${wpIco('sparkle', 14)} Shiny — cor rara e brilho. Os atributos são os mesmos de um ${esc((WP_KANTO151.find(m => m.d === entry.dex) || {}).n || 'Pokémon')} normal.</div>` : ''}
       ${entry.exceptional ? `<div class="wp-bp-full-banner">${wpIco('gem', 14)} Espécime Perfeito — nasceu com a sorte entre as 5% melhores da espécie.</div>` : ''}
       <div class="wp-sub" style="margin:6px 0 0">Os atributos seguem a base da espécie${WP_RARITY_STAT_PCT[entry.rarity] ? `, com bônus de +${{ rara: 5, especial: 10, ultra_rara: 18 }[entry.rarity] || 0} pontos e +${WP_RARITY_STAT_PCT[entry.rarity]}% por ser ${meta.label.toLowerCase()}` : ''}.</div>
       <div class="wp-bp-avg-card">
@@ -3158,7 +3224,7 @@
   function wpTbCard(f, extra) {
     const meta = WP_RARITY_META[f.rarity] || WP_RARITY_META.comum;
     return `<div class="wp-tb-card ${extra || ''}">
-      <img src="${wpSpriteUrl(f.dex)}" alt="">
+      ${wpMonImg(f.dex, f.shiny)}
       <div class="wp-tb-card-txt"><b>${esc(f.name || f.species)}</b><span style="color:${meta.color}">${meta.label}</span>
         <div>${wpTbTypesHtml(f.types)}</div><small>Média ${wpTbAvg(f)} · Vida ${f.max}</small></div>
     </div>`;
@@ -3167,7 +3233,7 @@
     const pct = Math.max(0, Math.round(f.hp / f.max * 100));
     const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i < f.energy ? 'on' : ''}"></i>`).join('');
     return `<div class="wp-tb-fighter" data-side="${side}">
-      <div class="wp-tb-spot"><img src="${wpSpriteUrl(f.dex)}" alt="" class="${side === 'p' ? 'wp-tb-mine' : ''}"></div>
+      <div class="wp-tb-spot">${wpMonImg(f.dex, f.shiny, `alt="" class="${side === 'p' ? 'wp-tb-mine' : ''}"`)}</div>
       <div class="wp-n">${side === 'p' ? 'Você' : 'Rival'} — ${esc(f.name || f.species)}</div>
       <div>${wpTbTypesHtml(f.types)}</div>
       <div class="wp-battle-hpbar-track"><div class="wp-battle-hpbar-fill ${pct < 30 ? 'wp-battle-low' : ''}" style="width:${pct}%"></div></div>
@@ -3178,7 +3244,7 @@
   }
   function wpTbBench(list, cur, side) {
     if (list.length < 2) return '';
-    return `<div class="wp-tb-bench" data-side="${side}">${list.map((f, i) => `<img src="${wpSpriteUrl(f.dex)}" alt="" title="${esc(f.name || f.species)}" class="${f.hp <= 0 ? 'out' : ''} ${i === cur ? 'cur' : ''}">`).join('')}</div>`;
+    return `<div class="wp-tb-bench" data-side="${side}">${list.map((f, i) => `<img src="${wpSpriteUrl(f.dex, f.shiny)}" alt="" title="${esc(f.name || f.species)}${f.shiny ? ' (shiny)' : ''}" class="${f.hp <= 0 ? 'out' : ''} ${i === cur ? 'cur' : ''}">`).join('')}</div>`;
   }
 
   function wpTbOpen(view) {
