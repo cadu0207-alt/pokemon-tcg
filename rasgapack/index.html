@@ -10,17 +10,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800;900&display=swap">
 <style>
-@font-face{font-family:"Nunito Fb";src:local("Arial"),local("ArialMT"),local("Helvetica");font-weight:100 500;size-adjust:101%;ascent-override:99%;descent-override:35%;line-gap-override:0%}
-@font-face{font-family:"Nunito Fb";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica Bold"),local("Helvetica-Bold");font-weight:600 1000;size-adjust:101%;ascent-override:99%;descent-override:35%;line-gap-override:0%}
-@font-face{font-family:"Lilita Fb";src:local("Arial Black"),local("Arial-Black"),local("Arial Bold"),local("Arial-BoldMT");font-weight:100 1000;size-adjust:88%;ascent-override:105%;descent-override:26%;line-gap-override:0%}
+@font-face{font-family:"Nunito Fb";src:local("Arial"),local("ArialMT"),local("Helvetica"),local("Roboto"),local("Roboto-Regular");font-weight:100 500;size-adjust:101%;ascent-override:99%;descent-override:35%;line-gap-override:0%}
+@font-face{font-family:"Nunito Fb";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica Bold"),local("Helvetica-Bold"),local("Roboto Bold"),local("Roboto-Bold");font-weight:600 1000;size-adjust:101%;ascent-override:99%;descent-override:35%;line-gap-override:0%}
+@font-face{font-family:"Lilita Fb";src:local("Arial Black"),local("Arial-Black"),local("Arial Bold"),local("Arial-BoldMT"),local("Roboto Black"),local("Roboto-Black"),local("Roboto Bold"),local("Roboto-Bold");font-weight:100 1000;size-adjust:88%;ascent-override:105%;descent-override:26%;line-gap-override:0%}
 :root{color-scheme:light dark;--bg:light-dark(#f4efe4,#0e0f13);--bg2:light-dark(#efe5d1,#17181f);--ink:light-dark(#17171b,#f4f2ec);--mut:light-dark(#55555f,#a3a3ad);--pan:light-dark(#ffffff,#1a1b21);--pan2:light-dark(#ece6d9,#272830);--line:light-dark(#00000014,#ffffff14);--hl:light-dark(#ffffffd9,#ffffff0f);--shc:light-dark(#5a3d1033,#000000b3);--red:#d7263d;--redt:light-dark(#c21d33,#ff5a6e);--goldt:light-dark(#875800,#e39a0b);--red2:#a3152a;--red3:#ff4d63;--gold:#ffc83d;--gold2:#e39a0b;--ok:#22a06b;--vio:#8a63ff;--teal:#18a07a;--bgglow:light-dark(#fff9ec,#1d1f2a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;color:var(--ink);font:16px/1.5 Nunito,"Nunito Fb",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(80px + env(safe-area-inset-bottom));min-height:100dvh;background:radial-gradient(900px 520px at 50% -160px,var(--bgglow),transparent 70%),var(--bg);background-repeat:no-repeat}
+body{margin:0;color:var(--ink);font:16px/1.5 Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;padding-bottom:calc(80px + env(safe-area-inset-bottom));min-height:100dvh;background:radial-gradient(900px 520px at 50% -160px,var(--bgglow),transparent 70%),var(--bg);background-repeat:no-repeat}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-h1,h2,h3{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1,h2,h3{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;line-height:1.05;margin:0}
 .scroll{overflow-x:auto}
 /* topo */
 .top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));background:linear-gradient(135deg,#ef3b52 0%,#d7263d 46%,#b3172b 100%);color:#fff;position:sticky;top:0;z-index:20;overflow:hidden}
@@ -36,7 +36,7 @@ h1,h2,h3{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;
 .lvbar .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffae1a,#ffd34d 60%,#fff0a8);border-radius:9px;transition:width .6s;position:relative;overflow:hidden}
 .lvbar .bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffffb0,transparent);transform:translateX(-100%);animation:barsh 3.4s ease-in-out infinite}
 @keyframes barsh{55%,100%{transform:translateX(100%)}}
-.lvbadge{background:linear-gradient(180deg,#ffe17a,#ffc22a);color:#3a2500;border-radius:8px;padding:1px 8px;line-height:1.25;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:16px;box-shadow:0 2px 0 #b97a0c}
+.lvbadge{background:linear-gradient(180deg,#ffe17a,#ffc22a);color:#3a2500;border-radius:8px;padding:1px 8px;line-height:1.25;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;box-shadow:0 2px 0 #b97a0c}
 /* navegação */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;background:color-mix(in srgb,var(--pan) 90%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -10px 30px -20px var(--shc);grid-template-columns:repeat(5,minmax(0,1fr))}
 nav.tabs button{min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800;color:var(--mut);position:relative;transition:color .2s;font-size:13px}
@@ -77,7 +77,7 @@ section{animation:secin .35s ease-out}
 .gline[open]>summary{padding:6px 2px}
 .gline .h2row{margin:4px 0 8px}
 .mut{color:var(--mut)}
-.small{font-size:13px}
+.small{font-size:14px}
 .panel{background:linear-gradient(180deg,var(--hl),transparent 46px),var(--pan);border-radius:20px;padding:14px;border:1px solid var(--line);box-shadow:0 12px 26px -18px var(--shc)}
 .btn{min-height:48px;border-radius:14px;padding:10px 16px;font-weight:900;font-size:16px;background:var(--pan2);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;box-shadow:inset 0 1px 0 var(--hl),0 3px 0 var(--line);transition:transform .12s,box-shadow .12s,filter .2s}
 .btn.pri{background:linear-gradient(180deg,#f0405a,#cf2037);color:#fff;box-shadow:0 4px 0 var(--red2),inset 0 1px 0 #ffffff4d,0 10px 20px -10px #d7263daa}
@@ -102,7 +102,7 @@ section{animation:secin .35s ease-out}
 .daily{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .dchip{--ac:var(--red);position:relative;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 14px 6px 8px;border-radius:999px;font-weight:800;font-size:14px;background:linear-gradient(110deg,color-mix(in srgb,var(--ac) 16%,transparent),transparent 70%),var(--pan);border:1px solid var(--line);box-shadow:0 6px 14px -12px var(--shc);white-space:nowrap}
 .dchip svg{width:26px;height:26px;padding:4px;border-radius:50%;flex:none;color:color-mix(in srgb,var(--ac) 80%,var(--ink));background:color-mix(in srgb,var(--ac) 20%,var(--pan2))}
-.dchip b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:18px;line-height:1}
+.dchip b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:18px;line-height:1}
 .dchip small{font-size:13px;color:var(--mut);font-weight:800}
 .dchip.ch{--ac:var(--gold)}.dchip.bx{--ac:var(--vio)}
 button.dchip:active{transform:scale(.97)}
@@ -114,7 +114,7 @@ button.dchip:active{transform:scale(.97)}
 .lock svg{width:38px;height:38px}
 .slot .meta{width:100%;text-align:center;display:grid;gap:2px;justify-items:center}
 .slot .meta h3{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.slot .meta h3 small{font-family:Nunito,"Nunito Fb",sans-serif;font-size:13px;font-weight:800;color:var(--mut)}
+.slot .meta h3 small{font-family:Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px;font-weight:800;color:var(--mut)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cta .btn svg{width:20px;height:20px}
 details.more .pity{margin:8px 0 12px}
@@ -125,7 +125,7 @@ details.more .pity{margin:8px 0 12px}
 .buy{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
 .buy .btn{flex-direction:column;gap:0;line-height:1.15;padding:10px}
 .buy .btn small{font-weight:700;font-size:13px;opacity:.85}
-.note{font-size:13px;color:var(--mut);margin-top:10px}
+.note{font-size:14px;color:var(--mut);margin-top:10px}
 .linkbtn{color:var(--redt);font-weight:900;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 4px}
 /* cartas */
 .cimg{position:relative;aspect-ratio:733/1024;border-radius:4.5%/3.3%;overflow:hidden;background:var(--pan2);box-shadow:0 6px 16px -6px #0008}
@@ -167,7 +167,7 @@ details.more .pity{margin:8px 0 12px}
 .mi.ok::before{background:var(--ok)}
 .mi .prog{grid-column:1/-1;height:9px}
 .mi b{font-size:16px}
-.mi .rw{font-size:13px;color:var(--mut);font-weight:800}
+.mi .rw{font-size:14px;color:var(--mut);font-weight:800}
 .mi.ok{border-color:color-mix(in srgb,var(--ok) 70%,transparent);background:linear-gradient(120deg,color-mix(in srgb,var(--ok) 14%,transparent),transparent 60%),var(--pan)}
 .mi.ok .btn.pri{animation:nudge 1.6s ease-in-out infinite}
 @keyframes nudge{0%,100%{transform:none}50%{transform:scale(1.07)}}
@@ -177,7 +177,7 @@ details.more .pity{margin:8px 0 12px}
 .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:radial-gradient(130% 140% at 0% 0%,color-mix(in srgb,var(--gold) 30%,transparent),transparent 55%),linear-gradient(180deg,var(--hl),transparent 46px),var(--pan)}
 .ring{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--gold) calc(var(--p)*1%),var(--pan2) 0);position:relative;box-shadow:0 0 28px -6px #ffc83d99}
 .ring::before{content:"";position:absolute;inset:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--pan),var(--pan2))}
-.ring b{position:relative;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:36px;text-shadow:0 2px 0 var(--line)}
+.ring b{position:relative;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:36px;text-shadow:0 2px 0 var(--line)}
 .show{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px;padding:14px 12px 18px;border-radius:20px;background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--gold) 20%,transparent),transparent 70%),linear-gradient(180deg,var(--pan2),var(--pan));border:1px solid var(--line);box-shadow:inset 0 -10px 0 -6px var(--line);position:relative}
 .show>button .cimg{transition:transform .25s}
 .show>button:active .cimg{transform:scale(.96)}
@@ -185,7 +185,7 @@ details.more .pity{margin:8px 0 12px}
 .show .empty{aspect-ratio:733/1024;border-radius:10px;border:2px dashed var(--line);display:grid;place-items:center;color:var(--mut);font-size:13px;font-weight:800;text-align:center;padding:6px}
 .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .ach{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px}
-.ach .md{width:42px;height:42px;padding:0;max-height:none;overflow:visible;border-radius:50%;background:var(--pan2);display:grid;place-items:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;color:var(--mut);box-shadow:inset 0 0 0 2px var(--line);animation:none}
+.ach .md{width:42px;height:42px;padding:0;max-height:none;overflow:visible;border-radius:50%;background:var(--pan2);display:grid;place-items:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--mut);box-shadow:inset 0 0 0 2px var(--line);animation:none}
 .ach .md svg{width:22px;height:22px}
 .ach.got{background:linear-gradient(120deg,color-mix(in srgb,var(--gold) 14%,transparent),transparent 55%),var(--pan)}
 .ach.got .md{background:radial-gradient(circle at 35% 30%,#fff6c9,#ffc83d 50%,#d9971a);color:#7a4a00;box-shadow:inset 0 0 0 2px #b97a0c,0 4px 12px -4px #d9971a}
@@ -193,8 +193,8 @@ details.more .pity{margin:8px 0 12px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .stat{background:linear-gradient(180deg,color-mix(in srgb,var(--ac,var(--red)) 12%,transparent),transparent 60%),var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px 12px;border-top:3px solid var(--ac,var(--red))}
 .stat:nth-child(2){--ac:var(--teal)}.stat:nth-child(3){--ac:#d63fb8}.stat:nth-child(4){--ac:var(--gold2)}
-.stat b{display:block;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:28px;line-height:1.1}
-.stat span{font-size:13px;color:var(--mut);font-weight:700}
+.stat b{display:block;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:28px;line-height:1.1}
+.stat span{font-size:14px;color:var(--mut);font-weight:700}
 .rbars{display:grid;gap:6px}
 .rbars .r{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;font-weight:800}
 .rbars .r>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -210,7 +210,7 @@ textarea{width:100%;min-height:90px;font:16px/1.4 ui-monospace,monospace;border-
 .ov[data-dim="1"]::after{opacity:.72}
 .ov[hidden]{display:none}
 .ovtop{display:flex;align-items:center;gap:10px;min-height:48px;position:relative;z-index:2}
-.ovtop .t{flex:1;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:clamp(15px,4.4vw,20px);line-height:1.05;text-shadow:0 2px 0 #0007;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.ovtop .t{flex:1;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:clamp(15px,4.4vw,20px);line-height:1.05;text-shadow:0 2px 0 #0007;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .ovtop .btn{background:#ffffff1f;color:#fff;box-shadow:inset 0 0 0 1px #ffffff26;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #stage{flex:1;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);place-items:center;position:relative;min-height:0;perspective:1400px;z-index:4}
 #stage>*{grid-area:1/1}
@@ -243,10 +243,10 @@ textarea{width:100%;min-height:90px;font:16px/1.4 ui-monospace,monospace;border-
 .gsp{position:absolute;top:-4%;left:var(--l);width:var(--sz,8px);height:var(--sz,8px);border-radius:50%;background:radial-gradient(circle,#fff 0 25%,#ffe27a 40%,#ffc83d00 70%);animation:gfall var(--t,4s) linear var(--dl,0s) infinite}
 @keyframes gfall{0%{transform:translateY(0) scale(.6);opacity:0}12%{opacity:1}100%{transform:translateY(105vh) scale(1.1);opacity:0}}
 .goldbanner{position:absolute;top:2%;left:0;right:0;text-align:center;z-index:9;pointer-events:none;animation:gban .8s cubic-bezier(.3,1.6,.5,1) backwards}
-.goldbanner b{display:block;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:clamp(30px,9vw,44px);line-height:1;color:#ffe27a;text-shadow:0 3px 0 #8a5a00,0 0 24px #ffc83dcc}
+.goldbanner b{display:block;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:clamp(30px,9vw,44px);line-height:1;color:#ffe27a;text-shadow:0 3px 0 #8a5a00,0 0 24px #ffc83dcc}
 .goldbanner small{display:inline-block;margin-top:6px;font-weight:900;font-size:13px;color:#3a2500;background:linear-gradient(180deg,#fff3b8,#ffc83d);padding:2px 10px;border-radius:999px;box-shadow:0 4px 12px #0007}
 @keyframes gban{from{transform:scale(2.4);opacity:0}}
-.rban{position:absolute;top:1%;left:0;right:0;text-align:center;z-index:11;pointer-events:none;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:clamp(34px,11vw,54px);line-height:1;color:#fff1b8;text-shadow:0 3px 0 #8a5a00,0 0 26px #ffc83d,0 0 60px #ffc83d99;animation:rban 2.4s cubic-bezier(.3,1.4,.5,1) forwards}
+.rban{position:absolute;top:1%;left:0;right:0;text-align:center;z-index:11;pointer-events:none;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:clamp(34px,11vw,54px);line-height:1;color:#fff1b8;text-shadow:0 3px 0 #8a5a00,0 0 26px #ffc83d,0 0 60px #ffc83d99;animation:rban 2.4s cubic-bezier(.3,1.4,.5,1) forwards}
 @keyframes rban{0%{transform:scale(2.6);opacity:0}14%{transform:scale(1);opacity:1}78%{transform:none;opacity:1}100%{transform:translateY(-18px);opacity:0}}
 /* pacote no palco */
 .pkw{--pc:#1f7fd1;--pc2:#0d3f73;position:relative;width:min(68vw,calc((100dvh - 240px)*.62),240px);aspect-ratio:.62;animation:pkin3 1.05s cubic-bezier(.2,.85,.3,1) backwards;z-index:2}
@@ -330,6 +330,11 @@ textarea{width:100%;min-height:90px;font:16px/1.4 ui-monospace,monospace;border-
 .dtl .cimg{width:min(78vw,300px);margin:0 auto;transition:transform .15s}
 .dtl #mdc{padding:8px 0;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 16%,transparent),transparent);perspective:900px}
 .dtl .cimg.holo{box-shadow:0 0 0 2px var(--rc),0 0 40px 4px color-mix(in srgb,var(--rc) 60%,transparent),0 20px 40px -14px #000a}
+/* bugs: brilho do modal no iPhone. isolation fecha o grupo de mistura (color-dodge) dentro da carta inclinada; touch-action deixa o dedo inclinar a carta em vez de rolar (sem pointercancel) */
+.dtl .cimg{isolation:isolate;touch-action:none}
+@supports (-webkit-touch-callout:none){.dtl .cimg.shiny::before{animation:none}.dtl .cimg :is(.sh,.rvf){-webkit-transform:translateZ(0);transform:translateZ(0)}}
+@supports not (color:color-mix(in srgb,red 50%,blue)){.dtl .cimg.holo{box-shadow:0 0 0 2px var(--rc),0 0 40px 4px var(--rc),0 20px 40px -14px #000a}.dtl #mdc{background:radial-gradient(closest-side,#ffc83d29,transparent)}}
+.md{overscroll-behavior:contain}body:has(.md-bg:not([hidden])){overflow:hidden}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px}
 .kv dt{color:var(--mut);font-weight:700}.kv dd{margin:0;font-weight:800}
 table.odds{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 14px}
@@ -339,7 +344,7 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 #toasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));z-index:90;display:grid;gap:8px;width:min(92vw,420px);pointer-events:none}
 .toast{background:linear-gradient(135deg,color-mix(in srgb,var(--ink) 92%,var(--red)),var(--ink));color:var(--bg);border-radius:16px;padding:12px 14px 12px 16px;font-weight:800;box-shadow:0 14px 34px -10px #000a,inset 4px 0 0 var(--red);animation:tin .45s cubic-bezier(.3,1.5,.5,1);pointer-events:auto;cursor:pointer}
 .toast.lv{background:linear-gradient(135deg,#fff1a8,#ffc83d);color:#3a2500;box-shadow:0 14px 34px -10px #e39a0bcc,inset 4px 0 0 #b97a0c}
-.toast b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:19px;display:block}
+.toast b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:19px;display:block}
 @keyframes tin{from{transform:translateY(-18px) scale(.94);opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(min-width:760px){.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
@@ -392,18 +397,18 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .p3holo{top:-20%;bottom:-20%;left:-100%;width:300%;opacity:.4;mix-blend-mode:overlay;background:repeating-linear-gradient(112deg,#ff6ad5 0,#c774e8 3%,#94d0ff 6.5%,#7cf2c8 10%,#fff7a8 13.5%,#ff6ad5 17%);will-change:transform}
 .p3gl{top:0;bottom:0;left:-75%;width:250%;background:linear-gradient(104deg,transparent 38%,#ffffff12 43%,#ffffffa8 49.5%,#ffffff30 52%,transparent 60%);will-change:transform}
 .p3shade{inset:0;background:linear-gradient(180deg,#00000052,transparent 8%,transparent 86%,#00000066),linear-gradient(90deg,#00000066,transparent 13%,transparent 87%,#00000066);box-shadow:inset 0 0 0 calc(var(--u)*.5) #ffffff38}
-.p3logo{left:0;right:0;top:calc(var(--u)*2.6);text-align:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;color:#fff;line-height:.86}
+.p3logo{left:0;right:0;top:calc(var(--u)*2.6);text-align:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;line-height:.86}
 .p3logo b{display:block;font-weight:400;font-size:calc(var(--u)*15.5);letter-spacing:calc(var(--u)*.5);text-shadow:calc(var(--u)*.55) calc(var(--u)*.55) 0 var(--pc2),calc(var(--u)*-.55) calc(var(--u)*.55) 0 var(--pc2),calc(var(--u)*.55) calc(var(--u)*-.55) 0 var(--pc2),calc(var(--u)*-.55) calc(var(--u)*-.55) 0 var(--pc2),0 calc(var(--u)*1.9) 0 color-mix(in srgb,var(--pc2) 70%,#000),0 0 calc(var(--u)*5) #0007}
 .p3logo i{display:inline-block;font-style:normal;font-size:calc(var(--u)*5);letter-spacing:calc(var(--u)*1.3);padding:calc(var(--u)*.9) calc(var(--u)*2.4) calc(var(--u)*.6) calc(var(--u)*3.6);margin-top:calc(var(--u)*.6);color:#3a2500;background:linear-gradient(180deg,#fff3b8,#ffc83d 60%,#f0a60e);border-radius:calc(var(--u)*1.2);transform:rotate(-3deg);box-shadow:0 calc(var(--u)*.8) 0 #a86d07,0 calc(var(--u)*1.6) calc(var(--u)*2.4) #0006}
 .p3win{left:8%;right:8%;top:23%;bottom:25%;overflow:hidden;border-radius:calc(var(--u)*7) calc(var(--u)*7) calc(var(--u)*4) calc(var(--u)*4);background:color-mix(in srgb,var(--pc2) 70%,#000);box-shadow:0 0 0 calc(var(--u)*1.3) #fff,0 0 0 calc(var(--u)*2.5) color-mix(in srgb,var(--pc2) 75%,#000),0 calc(var(--u)*3) calc(var(--u)*7) #000b}
 .p3win img{position:absolute;left:-12%;top:calc(var(--u)*-13);width:124%;max-width:none;height:auto;display:block}
 .p3win::after{content:"";position:absolute;inset:0;background:linear-gradient(158deg,#ffffff5c,transparent 28%,transparent 72%,#0000006b);box-shadow:inset 0 0 calc(var(--u)*4) #0009}
 .p3seal{right:2%;top:16.5%;width:calc(var(--u)*22);height:calc(var(--u)*22);background:color-mix(in srgb,var(--pc2) 55%,#000);clip-path:var(--star);transform:rotate(14deg);z-index:2}
-.p3seal i{position:absolute;inset:calc(var(--u)*1);display:grid;place-content:center;text-align:center;font-style:normal;background:radial-gradient(circle at 35% 28%,#fff,#fff0b0 45%,#ffc83d 80%);clip-path:var(--star);color:#3a2500;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;line-height:.8}
+.p3seal i{position:absolute;inset:calc(var(--u)*1);display:grid;place-content:center;text-align:center;font-style:normal;background:radial-gradient(circle at 35% 28%,#fff,#fff0b0 45%,#ffc83d 80%);clip-path:var(--star);color:#3a2500;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:.8}
 .p3seal b{display:block;font-weight:400;font-size:calc(var(--u)*9.5)}
-.p3seal small{display:block;font-size:calc(var(--u)*3.3);letter-spacing:calc(var(--u)*.25);font-family:Nunito,sans-serif;font-weight:900;text-transform:uppercase}
-.p3name{left:3%;right:3%;bottom:6%;min-height:calc(var(--u)*17);display:grid;place-items:center;text-align:center;padding:calc(var(--u)*1.4) calc(var(--u)*8);font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:calc(var(--u)*7.4);line-height:1;color:#fff;background:linear-gradient(180deg,#ffffff40,transparent 45%,#00000033),linear-gradient(90deg,color-mix(in srgb,var(--pc2) 80%,#000),color-mix(in srgb,var(--pc) 75%,#000) 50%,color-mix(in srgb,var(--pc2) 80%,#000));clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);box-shadow:inset 0 calc(var(--u)*.7) 0 #ffd96a,inset 0 calc(var(--u)*-.7) 0 #ffd96a;text-shadow:0 calc(var(--u)*.6) 0 #0009,0 0 calc(var(--u)*3) #0006}
-.p3name small{display:block;font-family:Nunito,sans-serif;font-weight:900;font-size:calc(var(--u)*2.7);letter-spacing:calc(var(--u)*.8);text-transform:uppercase;color:#ffe9a8;margin-bottom:calc(var(--u)*.8);text-shadow:none}
+.p3seal small{display:block;font-size:calc(var(--u)*3.3);letter-spacing:calc(var(--u)*.25);font-family:Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:900;text-transform:uppercase}
+.p3name{left:3%;right:3%;bottom:6%;min-height:calc(var(--u)*17);display:grid;place-items:center;text-align:center;padding:calc(var(--u)*1.4) calc(var(--u)*8);font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:calc(var(--u)*7.4);line-height:1;color:#fff;background:linear-gradient(180deg,#ffffff40,transparent 45%,#00000033),linear-gradient(90deg,color-mix(in srgb,var(--pc2) 80%,#000),color-mix(in srgb,var(--pc) 75%,#000) 50%,color-mix(in srgb,var(--pc2) 80%,#000));clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);box-shadow:inset 0 calc(var(--u)*.7) 0 #ffd96a,inset 0 calc(var(--u)*-.7) 0 #ffd96a;text-shadow:0 calc(var(--u)*.6) 0 #0009,0 0 calc(var(--u)*3) #0006}
+.p3name small{display:block;font-family:Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:900;font-size:calc(var(--u)*2.7);letter-spacing:calc(var(--u)*.8);text-transform:uppercase;color:#ffe9a8;margin-bottom:calc(var(--u)*.8);text-shadow:none}
 .p3foot{left:0;right:0;bottom:1.2%;text-align:center;font-weight:900;font-size:calc(var(--u)*2.6);letter-spacing:calc(var(--u)*.5);text-transform:uppercase;color:#ffffffb0}
 .p3tz{display:none!important}
 .ov .p3tz{display:block!important;left:0;right:0;top:0;height:calc(var(--u)*6);border-top:calc(var(--u)*.7) dashed #ffffffd0;animation:tzp 1.6s ease-in-out infinite}
@@ -412,14 +417,14 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .pkw.tz .p3tz,.pkw.open .p3tz{opacity:0!important;animation:none}
 /* verso */
 .p3back .p3pat{background:repeating-linear-gradient(45deg,#ffffff10 0 calc(var(--u)*1.6),transparent calc(var(--u)*1.6) calc(var(--u)*7)),repeating-linear-gradient(-45deg,#ffffff10 0 calc(var(--u)*1.6),transparent calc(var(--u)*1.6) calc(var(--u)*7)),radial-gradient(70% 45% at 50% 34%,color-mix(in srgb,var(--pc) 60%,#fff) 0%,transparent 70%)}
-.p3em{left:50%;top:4%;width:calc(var(--u)*30);height:calc(var(--u)*30);margin-left:calc(var(--u)*-15);border-radius:50%;display:grid;place-content:center;text-align:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;color:#fff;line-height:.85;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--pc2) 85%,#000) 0 56%,#fff 57% 61%,color-mix(in srgb,var(--pc) 85%,#fff) 62% 74%,#fff 75% 78%,transparent 79%);box-shadow:0 calc(var(--u)*2) calc(var(--u)*6) #0008}
+.p3em{left:50%;top:4%;width:calc(var(--u)*30);height:calc(var(--u)*30);margin-left:calc(var(--u)*-15);border-radius:50%;display:grid;place-content:center;text-align:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;line-height:.85;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--pc2) 85%,#000) 0 56%,#fff 57% 61%,color-mix(in srgb,var(--pc) 85%,#fff) 62% 74%,#fff 75% 78%,transparent 79%);box-shadow:0 calc(var(--u)*2) calc(var(--u)*6) #0008}
 .p3em b{font-weight:400;font-size:calc(var(--u)*6);text-shadow:0 calc(var(--u)*.7) 0 #0008}
 .p3em i{font-style:normal;font-size:calc(var(--u)*2.6);letter-spacing:calc(var(--u)*1);color:#ffe17a;margin-top:calc(var(--u)*1)}
 /* o texto do verso fica para leitores de tela; o painel mostra o mesmo de forma visual */
 .p3bt{width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .p3bt b{color:#ffe17a;font-weight:900}
-.p3bc{left:8%;right:8%;top:62%;text-align:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:calc(var(--u)*6.6);line-height:1;color:#fff;padding:calc(var(--u)*1.6) 0;border-top:calc(var(--u)*.5) solid #ffffff45;border-bottom:calc(var(--u)*.5) solid #ffffff45;text-shadow:0 calc(var(--u)*.6) 0 #0009}
-.p3bc small{display:block;font-family:Nunito,sans-serif;font-weight:900;font-size:calc(var(--u)*2.7);letter-spacing:calc(var(--u)*.8);text-transform:uppercase;color:#ffe9a8;margin-bottom:calc(var(--u)*.8)}
+.p3bc{left:8%;right:8%;top:62%;text-align:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:calc(var(--u)*6.6);line-height:1;color:#fff;padding:calc(var(--u)*1.6) 0;border-top:calc(var(--u)*.5) solid #ffffff45;border-bottom:calc(var(--u)*.5) solid #ffffff45;text-shadow:0 calc(var(--u)*.6) 0 #0009}
+.p3bc small{display:block;font-family:Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:900;font-size:calc(var(--u)*2.7);letter-spacing:calc(var(--u)*.8);text-transform:uppercase;color:#ffe9a8;margin-bottom:calc(var(--u)*.8)}
 .p3bn{left:8%;right:36%;bottom:5%;color:#ffffffc0;font-weight:800;font-size:calc(var(--u)*2.8);line-height:1.25}
 .p3bar{right:8%;bottom:5%;width:24%;height:calc(var(--u)*10);background:linear-gradient(#fff,#fff) padding-box;border-radius:calc(var(--u)*1)}
 .p3bar::before{content:"";position:absolute;inset:calc(var(--u)*1.2) calc(var(--u)*1.4);background:repeating-linear-gradient(90deg,#111 0 1.5px,transparent 1.5px 3px,#111 3px 6px,transparent 6px 7.5px,#111 7.5px 8.5px,transparent 8.5px 11px)}
@@ -515,13 +520,13 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .rpk.win{background:color-mix(in srgb,var(--ok) 18%,transparent);box-shadow:inset 0 0 0 2px var(--ok)}
 .rpk.lose{background:color-mix(in srgb,var(--red) 14%,transparent);box-shadow:inset 0 0 0 2px var(--red)}
 .rres{font-weight:900;min-height:24px}
-.rmsg{text-align:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:24px;margin:12px 0 4px;animation:sumh .5s cubic-bezier(.3,1.6,.5,1)}
+.rmsg{text-align:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:24px;margin:12px 0 4px;animation:sumh .5s cubic-bezier(.3,1.6,.5,1)}
 .rmsg.ok{color:var(--ok)}.rmsg.no{color:var(--red)}
 .whoc{position:relative;width:min(100%,300px);aspect-ratio:1;margin:10px auto 0;border-radius:20px;overflow:hidden;background:var(--pan2);box-shadow:inset 0 0 0 2px var(--line)}
 .whoc img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 18%;transform:scale(var(--zs,2.4));transform-origin:var(--ox,50%) var(--oy,30%);transition:transform .6s cubic-bezier(.3,1,.4,1)}
 .whoc.rev{aspect-ratio:733/1024;width:min(64%,240px)}
 .whoc.rev img{transform:none;object-fit:contain;object-position:50% 50%}
-.whoc.noimg img{opacity:0}.whoc.noimg::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:44px "Lilita One","Lilita Fb",system-ui;color:var(--mut)}
+.whoc.noimg img{opacity:0}.whoc.noimg::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:44px "Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--mut)}
 .whoo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:480px;margin:14px auto 0}
 .whoo .btn{font-size:15px;min-height:52px;white-space:normal;overflow-wrap:anywhere}
 .whoo .btn.win{background:color-mix(in srgb,var(--ok) 26%,var(--pan2));box-shadow:inset 0 0 0 2px var(--ok)}
@@ -541,7 +546,7 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .seal{width:24px;height:24px;color:var(--gold2);flex:none;filter:drop-shadow(0 2px 3px #e39a0b88)}
 .famc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .famc .cap{font-size:13px}
-.pat .patn b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:40px;line-height:1;display:block}
+.pat .patn b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:40px;line-height:1;display:block}
 .selos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
 .selo{display:grid;justify-items:center;gap:2px;text-align:center;font-weight:900;font-size:13px;padding:8px 4px;border-radius:12px;background:var(--pan2);opacity:.55}
 .selo small{font-size:13px;color:var(--mut);font-weight:800}
@@ -580,7 +585,7 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .fams .fam{content-visibility:auto;contain-intrinsic-size:auto 260px}
 body.zz .lvbar .bar i::after,body.zz .dot,body.zz .mi.ok .btn.pri,body.zz .show::before,body.zz .cimg.shiny::before{animation-play-state:paused}
 /* toasts */
-.toast small{display:block;font-size:13px;font-weight:700;opacity:.8;margin-top:2px}
+.toast small{display:block;font-size:14px;font-weight:700;opacity:.8;margin-top:2px}
 .feed{display:grid;gap:6px}
 .feed div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:14px}
 .feed b{font-weight:900}
@@ -612,7 +617,7 @@ body.zz .lvbar .bar i::after,body.zz .dot,body.zz .mi.ok .btn.pri,body.zz .show:
 /* resumo: melhor carta em destaque */
 .bestw{display:grid;justify-items:center;gap:6px;margin:12px auto 4px;position:relative;animation:sumh .7s cubic-bezier(.3,1.5,.5,1) .15s backwards}
 .bestw::before{content:"";position:absolute;left:50%;top:44%;width:min(120vw,560px);height:min(120vw,560px);margin:calc(min(120vw,560px)/-2) 0 0 calc(min(120vw,560px)/-2);border-radius:50%;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--rc) 60%,#fff) 0deg 4deg,transparent 4deg 16deg);-webkit-mask:radial-gradient(closest-side,#000 8%,#0008 38%,transparent 70%);mask:radial-gradient(closest-side,#000 8%,#0008 38%,transparent 70%);opacity:.45;animation:spin 24s linear infinite;pointer-events:none;z-index:-1}
-.bestl{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:15px;letter-spacing:.6px;text-transform:uppercase;color:#3a2500;background:linear-gradient(180deg,#fff3b8,#ffc83d);padding:3px 14px;border-radius:999px;box-shadow:0 4px 14px #0008}
+.bestl{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:15px;letter-spacing:.6px;text-transform:uppercase;color:#3a2500;background:linear-gradient(180deg,#fff3b8,#ffc83d);padding:3px 14px;border-radius:999px;box-shadow:0 4px 14px #0008}
 .bestc{width:min(52vw,210px);padding:0;display:block}
 .bestc .cimg{box-shadow:0 0 0 3px var(--rc),0 0 40px 6px color-mix(in srgb,var(--rc) 70%,transparent),0 20px 40px -12px #000}
 .bestc .cimg .sh{opacity:.75;animation:holo 3.2s ease-in-out infinite alternate}
@@ -635,7 +640,7 @@ body.zz .lvbar .bar i::after,body.zz .dot,body.zz .mi.ok .btn.pri,body.zz .show:
 .evh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
 .evh svg{width:30px;height:30px;color:var(--gold2)}
 .evh b{font-size:18px}
-.evn{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:30px;line-height:1;color:var(--goldt)}
+.evn{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:30px;line-height:1;color:var(--goldt)}
 .evtrack{position:relative;padding-bottom:18px}
 .evd{position:absolute;bottom:0;transform:translateX(-50%);font-size:13px;font-weight:900;color:var(--mut)}
 .evd:last-child{transform:translateX(-100%)}
@@ -696,7 +701,7 @@ body.zz .lvbar .bar i::after,body.zz .dot,body.zz .mi.ok .btn.pri,body.zz .show:
 .p3mir{transform:scaleX(-1);filter:blur(calc(var(--u)*1.4)) brightness(.55) saturate(1.2)}
 .p3back.ph>.p3pat{display:none}
 .p3bp{left:9%;right:9%;top:30%;display:grid!important;gap:calc(var(--u)*1.2);padding:calc(var(--u)*3) calc(var(--u)*3);border-radius:calc(var(--u)*3);text-align:center;color:#fff;background:#0009;box-shadow:inset 0 0 0 calc(var(--u)*.5) #ffffff40}
-.p3bp b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:calc(var(--u)*9);line-height:1;color:#ffe17a}
+.p3bp b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:calc(var(--u)*9);line-height:1;color:#ffe17a}
 .p3bp span{display:block;font-weight:900;font-size:calc(var(--u)*3.6);line-height:1.2}
 .p3bp small{display:block;font-weight:700;font-size:calc(var(--u)*2.9);opacity:.85;line-height:1.25}
 /* comprar: Máquina de Pó e Abrir 5 em Mais opções */
@@ -710,7 +715,7 @@ details.more .buy{margin-top:0}
 /* Mesa: estrelas e Pacote da Mesa */
 .mstar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-bottom:12px;padding:10px 12px;border-radius:14px;background:linear-gradient(110deg,color-mix(in srgb,var(--gold) 20%,transparent),transparent 70%),var(--pan2)}
 .mstar .prog{grid-column:1/-1;height:8px}
-.snum{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:22px;color:var(--goldt)}
+.snum{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:22px;color:var(--goldt)}
 .stars{display:flex;justify-content:center;gap:4px;font-size:34px;line-height:1;margin:4px 0}
 .stars i{font-style:normal;color:var(--pan2);text-shadow:0 1px 0 var(--line)}
 .stars i.on{color:var(--gold);text-shadow:0 2px 0 #b97a0c,0 0 14px #ffc83d99;animation:starp .5s cubic-bezier(.3,1.6,.5,1) backwards}
@@ -734,7 +739,7 @@ details.more .buy{margin-top:0}
 .weld span.rdy{border-color:var(--teal);background:color-mix(in srgb,var(--teal) 18%,var(--pan2))}
 .weld span.got{opacity:.5}
 /* r3b: regra em 1 linha e o "?" que abre o detalhe */
-.rule{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:13px;font-weight:700;color:var(--mut)}
+.rule{display:flex;align-items:center;gap:8px;margin:10px 0 0;font-size:14px;font-weight:700;color:var(--mut)}
 .rule>span{flex:1;min-width:0}
 .qbtn{position:relative;flex:none;width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;padding:0;font-weight:900;font-size:15px;line-height:1;color:var(--ink);background:var(--pan2);border:1px solid var(--line)}
 .qbtn::after{content:"";position:absolute;inset:-8px}
@@ -773,7 +778,7 @@ details.pmore{margin-top:14px}
 .bxph{position:absolute;inset:7% 5% 27%;display:flex;gap:3%}
 .bxph img{flex:1;min-width:0;height:100%;object-fit:cover;border-radius:3px;box-shadow:0 3px 8px #0008}
 .bxl{position:absolute;left:0;right:0;bottom:4%;text-align:center;color:#fff;line-height:1.05;text-shadow:0 2px 0 #0009}
-.bxl i{display:block;font-style:normal;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:calc(var(--w)*.085);letter-spacing:.04em}
+.bxl i{display:block;font-style:normal;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:calc(var(--w)*.085);letter-spacing:.04em}
 .bxl small{font-size:max(12px,calc(var(--w)*.045));font-weight:800;opacity:.9}
 .bxglow{position:absolute;left:8%;right:8%;bottom:calc(var(--h)*.8);height:calc(var(--w)*.95);transform-origin:50% 100%;pointer-events:none;opacity:.6;
  background:conic-gradient(from -30deg at 50% 100%,transparent 0deg,#fff9 6deg,transparent 12deg,#fffc 20deg,transparent 27deg,#fff8 34deg,transparent 42deg,#fffb 50deg,transparent 60deg),radial-gradient(60% 40% at 50% 100%,#fff,#ffe9a080 45%,transparent 75%);
@@ -800,7 +805,7 @@ details.pmore{margin-top:14px}
 /* r4: booster plano na caixa */
 .pkf{display:block;width:100%;aspect-ratio:.62;border-radius:7%/4.5%;overflow:hidden;background:linear-gradient(160deg,var(--pc),var(--pc2));box-shadow:0 6px 14px -6px #000a,inset 0 0 0 1px #ffffff30}
 .pkf img{width:100%;height:100%;object-fit:cover;display:block}
-.pkf b{display:grid;place-items:center;height:100%;padding:4px;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:13px;color:#fff;text-align:center}
+.pkf b{display:grid;place-items:center;height:100%;padding:4px;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:13px;color:#fff;text-align:center}
 /* r4: álbum com anéis e filtros que grudam no topo */
 .arings{margin-top:6px}
 .arings>summary{gap:12px;min-height:62px;padding:4px 0}
@@ -817,7 +822,7 @@ details.pmore{margin-top:14px}
 .arg.sh{--c:#c774e8}
 .arg.off{--c:var(--mut)}
 .atx{flex:1;min-width:0;display:grid;gap:2px}
-.atx>b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:20px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atx>b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:20px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .atx .prog{position:relative;height:7px;margin-top:2px}
 .atx .prog s{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#00000040;text-decoration:none}
 .atx .prog s.on{background:#ffffffc0}
@@ -886,6 +891,47 @@ details.pmore{margin-top:14px}
 .vsoon .soonl{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .vsoon .soonl li{padding:10px 12px;border-radius:12px;background:var(--pan2);font-size:15px}
 .sumline.minor{color:#cfe3ff;font-size:14px}
+/* Compartilhar carta rara */
+.shrp{position:fixed;inset:0;z-index:95;background:#08090cf2;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));animation:fade .2s}
+.shrp[hidden]{display:none}
+.shrb{width:min(420px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#fff}
+.shri{width:100%;display:flex;justify-content:center;min-height:120px}
+.shri img{max-width:100%;max-height:62vh;border-radius:14px;box-shadow:0 10px 30px #000a;-webkit-touch-callout:default;user-select:auto}
+.shrb .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.shrb a.btn{text-decoration:none}
+.shrbtn{flex-basis:100%;max-width:220px;margin:4px auto 0}
+.acts .shrbtn{flex-basis:auto;margin:0}
+/* história: painel do Seu Zé no alto da tela */
+.zsp{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:58;width:min(94vw,460px);background:var(--pan);color:var(--ink);border-radius:20px;padding:12px 14px 10px;box-shadow:0 18px 40px -12px #000a,inset 0 0 0 2px #d7263d55;animation:zsin .35s cubic-bezier(.3,1.4,.5,1);cursor:pointer;-webkit-user-select:none;user-select:none}
+@keyframes zsin{from{opacity:0;transform:translate(-50%,-16px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){.zsp{animation:none}}
+.zsin{display:flex;gap:12px;align-items:flex-start}
+.zsin .ze,.zsbtn .ze{width:56px;height:56px;flex:none}
+.zstx{min-width:0}
+.zslab{display:block;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.zstx b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,sans-serif;font-weight:400;font-size:19px;display:block;line-height:1.15}
+.zstx p{margin:4px 0 0;font-size:16px;line-height:1.35;font-weight:600}
+.zstx .zsgift{font-size:14px;font-weight:800;color:#b97a0c}
+.zsbar{display:flex;align-items:center;gap:8px;margin-top:10px}
+.zsbar .btn{min-height:40px;padding:6px 14px;font-size:15px}
+.zsdots{display:flex;gap:5px;margin-right:auto}
+.zsdots i{width:8px;height:8px;border-radius:50%;background:var(--pan2)}
+.zsdots i.on{background:#d7263d}
+.zsbtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 14px;padding:10px 14px;cursor:pointer}
+.zsbtn>span:nth-of-type(1){display:grid;flex:1}
+.zsgo{font-weight:900;color:#d7263d}
+.zsbtn>svg:not(.ze){width:56px;height:56px;flex:none;padding:12px;border-radius:14px;background:var(--pan2);color:var(--redt)}
+.zsrows{display:grid;gap:8px;margin-top:10px}
+.zsrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--pan2);text-align:left;width:100%}
+.zsrow>span:first-child{display:grid}
+.zsrow.off{opacity:.6}
+/* r6: Desafio do Dia */
+.ddc{background:linear-gradient(120deg,color-mix(in srgb,var(--ok) 14%,transparent),transparent 60%),var(--pan)}
+.ddsq{font-size:30px;letter-spacing:4px;margin:6px 0 0;line-height:1.2}
+.ddrev{display:grid;gap:6px;margin-top:10px;text-align:left}
+.ddr{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--pan2);font-size:15px}
+.ddr span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;color:#fff;flex:none;background:var(--red)}
+.ddr.ok span{background:var(--ok)}
 </style>
 </head>
 <body>
@@ -913,15 +959,15 @@ details.pmore{margin-top:14px}
   <section id="t-prof" hidden></section>
 </main>
 
-<nav class="tabs" role="tablist">
-  <button role="tab" data-t="open" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 7h14M5 17h14"/></svg>Abrir</button>
-  <button role="tab" data-t="album" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/></svg>Álbum</button>
-  <button role="tab" data-t="vale" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 9h18l-2-5H5z"/><path d="M5 9v11h14V9M10 20v-5h4v5"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>Vale<span class="dot" id="valeDot" hidden></span></button>
-  <button role="tab" data-t="mis" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>Missões<span class="dot" id="misDot" hidden></span></button>
-  <button role="tab" data-t="prof" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Perfil</button>
+<nav class="tabs" role="tablist" aria-label="Seções do jogo">
+  <button role="tab" id="tab-open" aria-controls="t-open" data-t="open" aria-selected="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 7h14M5 17h14"/></svg>Abrir</button>
+  <button role="tab" id="tab-album" aria-controls="t-album" data-t="album" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/></svg>Álbum</button>
+  <button role="tab" id="tab-vale" aria-controls="t-vale" data-t="vale" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 9h18l-2-5H5z"/><path d="M5 9v11h14V9M10 20v-5h4v5"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>Vale<span class="dot" id="valeDot" hidden><span class="sr">, tem novidade</span></span></button>
+  <button role="tab" id="tab-mis" aria-controls="t-mis" data-t="mis" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/></svg>Missões<span class="dot" id="misDot" hidden><span class="sr">, tem novidade</span></span></button>
+  <button role="tab" id="tab-prof" aria-controls="t-prof" data-t="prof" aria-selected="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Perfil</button>
 </nav>
 
-<div class="ov" id="ov" hidden>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovt" hidden>
   <div class="ovtop"><span class="t" id="ovt">Pacote</span><button class="btn sm snd" id="sndAsk" aria-pressed="false" aria-label="Som"></button><span class="sndtip" id="sndTip" hidden>Sem som? Tire o iPhone do silencioso.</span><button class="btn sm" id="ovAll">Abrir tudo</button></div>
   <div id="stage"></div>
   <p class="hint" id="hint"></p>
@@ -1107,6 +1153,7 @@ function norm(s){const raw=s&&typeof s==='object'?s:null;const f=fresh();s=Objec
  if(!Array.isArray(s.exp.slots))s.exp.slots=[];while(s.exp.slots.length<4)s.exp.slots.push(null);if(!Array.isArray(s.trade.reqs))s.trade.reqs=[];
  s.fam.done=s.fam.done||{};s.rec.first=s.rec.first||{};s.pat.wk=s.pat.wk||{};if(!Array.isArray(s.pat.sel))s.pat.sel=[];
  const nn=v=>Math.max(0,Math.floor(+v)||0);for(const k of['std','prem','free','chest','box'])s.inv[k]=nn(s.inv[k]);s.coins=nn(s.coins);s.dust=nn(s.dust);
+ /* r6: números e listas vindos de código colado ou da nuvem */s.xp=nn(s.xp);s.level=Math.max(1,nn(s.level));s.days=Math.max(1,nn(s.days));if(!Array.isArray(s.wish))s.wish=[];s.wish=s.wish.filter(x=>typeof x==='string'&&CI[x]);if(!Array.isArray(s.show))s.show=[];if(!s.ach||typeof s.ach!=='object'||Array.isArray(s.ach))s.ach={};if(!s.inv.cor||typeof s.inv.cor!=='object'||Array.isArray(s.inv.cor))s.inv.cor={};for(const k in s.inv.cor)s.inv.cor[k]=nn(s.inv.cor[k]);
  if(raw&&raw.freeT==null)s.freeT=Date.now();s.freeT=safeT(s.freeT);
  if(!Array.isArray(s.evt.cl))s.evt.cl=[];if(!s.evt.stamps||typeof s.evt.stamps!=='object')s.evt.stamps={};s.evt.n=nn(s.evt.n);if(typeof s.evt.wk!=='string')s.evt.wk='';
  if(!Array.isArray(s.feed))s.feed=[];s.feed=s.feed.filter(x=>x&&typeof x==='object').slice(0,30);if(typeof s.frame!=='string')s.frame=null;
@@ -1154,7 +1201,8 @@ const freeEta=()=>S.inv.free>=FREE_CAP?'':'Próximo pacote grátis em '+durTxt(f
 let S=null;
 function loadLocal(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
 let dbRef=null,dbReady=false,dbTimer=0;
-function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+let saveWarn=false,impAsk='',impAt=0;
+function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){/* r6: avisa uma vez quando o aparelho não deixa salvar */if(!saveWarn){saveWarn=true;try{toast('Não consegui salvar neste aparelho','Para não perder nada, use Perfil › Copiar progresso.')}catch(er){}}}
  if(dbReady&&dbRef){clearTimeout(dbTimer);dbTimer=setTimeout(()=>{dbRef.set({state:JSON.parse(JSON.stringify(S))}).catch(()=>{})},1500)}}
 
 /* ---------- utilidades de jogo ---------- */
@@ -1431,7 +1479,7 @@ function tick(){const t=today();
  if(!Array.isArray(S.mis.extra))S.mis.extra=[];
  /* fix2: relógio que volta (ajuste manual, fuso) não conta dia novo nem zera o diário; quando a data volta ao normal, segue como o mesmo dia */
  const back=/^\d{4}-\d\d-\d\d$/.test(S.lastDay||'')&&t<S.lastDay;
- if(S.lastDay!==t&&!back){const gap=Math.max(1,daysBetween(S.lastDay,t));S.inv.chest=Math.min(2,S.inv.chest+gap);S.days++;S.lastDay=t;
+ if(S.lastDay!==t&&!back){const gap=/^\d{4}-\d\d-\d\d$/.test(S.lastDay||'')?Math.max(1,daysBetween(S.lastDay,t)||1):1;S.inv.chest=Math.min(2,S.inv.chest+gap);S.days++;S.lastDay=t;
   /* fix1: feitas e não pegas entram sozinhas (como o evento); em andamento ficam guardadas, até 3 e sem tipo repetido */
   const got=[],carry=[],ck=new Set(),keepX=S.mis.extra.filter(mready);
   for(const m of S.mis.list){const d=MIS.find(x=>x.id===m.id);if(d&&!m.cl&&m.p>=d.g){m.cl=true;if(S.week)S.week.daily++;got.push(grant({c:d.c,x:d.x,d:d.d}))}}
@@ -1656,7 +1704,9 @@ const NEUT='#ffd77a';
 /* r5: toda carta 10, e a 9 quando é Rara ou melhor, recebe o mesmo pré-brilho e a mesma carga neutra: o pacote comum não se entrega antes do toque */
 const chg=(pk,i)=>{const id=pk&&pk.ids[i];if(!id||!CI[id])return false;const n=pk.ids.length,r=CI[id].r;return tier(r)>=1||(!pk.gold&&(i===n-1||(i===n-2&&RANK[r]>=RANK.R)))};
 /* r5: as 3 últimas viram com "segure para carregar, solte para revelar" (o toque do iPhone cai no soltar) */
-const holdI=()=>!!OP&&OP.ph==='one'&&!RM&&OP.i>=OP.pk.ids.length-3;
+/* bugs: o slot só segura e carrega se a tabela dele pode dar Rara Dupla ou melhor (no Padrão a carta 8 é C/U/R e vira num toque) */
+const slotHit=(pk,i)=>{if(!pk||pk.gold||OP.hits)return true;const P=PACK[pk.type];if(!P)return true;const s=Array.isArray(pk.slot)&&Number.isInteger(pk.slot[i])?pk.slot[i]:i,t=SLOTS(P)[s];return !t||Object.keys(t).some(r=>RANK[r]>=RANK.DR)};
+const holdI=()=>!!OP&&OP.ph==='one'&&!RM&&OP.i>=OP.pk.ids.length-3&&slotHit(OP.pk,OP.i);
 const chT0=tr=>tr>=3?950+rnd(450):tr>=2?650+rnd(450):tr>=1?450+rnd(400):350+rnd(250);
 /* r4: carga em etapas. Começa neutra e igual em DR, IR, UR, SIR e HR (de 450 a 1.400 ms, faixas que se cruzam);
    a cor real entra nos últimos 260 ms e o escurecimento só no último meio segundo da Especial ou Hiper */
@@ -1795,6 +1845,7 @@ function summary(boxRes){
   <p class="sumline minor" id="sumMinor" style="--d:${end+90}ms" hidden></p>
   <div class="sumb" style="--d:${end+120}ms">${again}<button class="btn" id="closeOv">Fechar</button></div></div>`;
  spScan($('#stage'));$('#hint').textContent='';
+ shrHookSum(best);
  checkAll();
  /* r5: conquistas, famílias, recordes e marcos deste pacote saem numa linha só do resumo, sem aviso separado */
  {const mq=MQ.splice(0),el=$('#sumMinor');if(el&&mq.length){el.textContent=mq.slice(0,3).map(x=>x.title).join(' · ')+(mq.length>3?` · e mais ${mq.length-3}`:'');el.hidden=false}}
@@ -1820,7 +1871,7 @@ function brokeSum(){const a=altList().slice(0,3),eta=freeEta();
  return `${a.length?'<p class="sumline">Sem moedas agora. Dá para seguir assim:</p>':'<p class="sumline">Tudo feito por agora.</p>'}${a.map((x,i)=>altBtn(x,i,1)).join('')}${eta?`<p class="sumline">${eta}</p>`:''}`}
 function brokeBox(){const a=altList().filter(x=>x.open!=='dstd').slice(0,3),eta=freeEta();
  return `<div class="broke" id="brokeBox"><b>Sem moedas agora. Enquanto isso:</b>${a.length?`<div class="acts">${a.map((x,i)=>altBtn(x,S.level>=DUST_L&&S.dust>=dustCost('std')?1:i,0)).join('')}</div>`:''}${eta?`<span class="mut small">${eta}</span>`:''}</div>`}
-function closeOv(){clearFx();dim(0);$('#ov').dataset.mode='';$('#ov').hidden=true;document.body.style.overflow='';OP=null;render();flush();introNext()}
+function closeOv(){clearFx();dim(0);$('#ov').dataset.mode='';$('#ov').hidden=true;document.body.style.overflow='';OP=null;render();flush();introNext();zsNext()}
 function openBox(sid){
  autoSound();const col=S.col[sid],p0=[col.pDR,col.pSIR],pks=[];for(let i=0;i<10;i++)pks.push(genPack(sid,'std'));
  const top=()=>pks.flatMap(p=>p.ids);
@@ -2024,7 +2075,7 @@ function openCard(id){
  ${(()=>{const s=seaCur();return n&&s&&!s.done&&s.ids.includes(id)&&!s.got[id]?`<button class="btn sm" data-seap="${S.sea.cur}" data-seaid="${id}" ${S.dust>=seaCost(id)?'':'disabled'}>Colar no Álbum de Temporada · ${fmt(seaCost(id))} Pó</button>`:''})()}
  ${!n&&S.level<4?'<span class="mut small">Criar com Pó e lista de desejos liberam no nível 4.</span>':!n&&!ul?'<span class="mut small">Criar com Pó e lista de desejos liberam quando a coleção for liberada.</span>':''}
  </div></div>`;
- $('#mdbg').hidden=false;tilt($('#mdc'));
+ if($('#mdbg').hidden)mdPrev=document.activeElement;$('#mdbg').hidden=false;tilt($('#mdc'));shrHookMd(id);try{$('#mdx')?.focus({preventScroll:true})}catch(e){}
  const bind=(sel,fn)=>{const b=$(sel);if(b)b.onclick=fn};
  bind('#mdx',closeMd);
  bind('#fav',()=>{if(inShow)S.show=S.show.filter(x=>x!==id);else{S.show.push(id);const fv=S.mis.fav||(S.mis.fav=[]);if(!fv.includes(id))fv.push(id);if(!S.seen.includes(id)){S.seen.push(id);ev('fav',1)}}checkAll();openCard(id);render()});
@@ -2032,14 +2083,15 @@ function openCard(id){
  bind('#wish',()=>{S.wish=wish?S.wish.filter(x=>x!==id):[...S.wish,id];save();openCard(id);render()});
  bind('#craft',()=>{if(S.dust<CRAFT[c.r]||!unlocked(sid))return;S.dust-=CRAFT[c.r];S.col[sid].cards[id]=1;S.wish=S.wish.filter(x=>x!==id);S.st.crafted++;seaGot([id]);ev('craft',1);addXP(10);toast('Carta criada',(c.name||'Carta')+' entrou no álbum.');checkAll();openCard(id);render()});
  bind('#polish',()=>{if(!polish(id,1))return;openCard(id);render()});
- bind('#usecor',()=>{S.inv.cor[sid]--;S.col[sid].cards[id]=1;seaGot([id]);S.wish=S.wish.filter(x=>x!==id);toast('Ficha Coringa usada',(c.name||'Carta')+' entrou no álbum.');checkAll();openCard(id);render()});
+ bind('#usecor',()=>{if(!(S.inv.cor[sid]>0)||owned(sid,id))return;S.inv.cor[sid]--;S.col[sid].cards[id]=1;seaGot([id]);S.wish=S.wish.filter(x=>x!==id);toast('Ficha Coringa usada',(c.name||'Carta')+' entrou no álbum.');checkAll();openCard(id);render()});
 }
 /* r4: com a coleção 100%, dá para polir a única cópia pelo dobro do Pó */
 const polNeed=(id,one)=>{const c=CI[id];const n=owned(c.s,id);return n>=2?polCost(c.r):one&&n>=1&&pct(c.s)>=100?polCost(c.r)*2:0};
 function polish(id,one){const c=CI[id];if(!c)return false;const col=S.col[c.s],n=owned(c.s,id),pc=polNeed(id,one);
  if(S.level<SHINY_L||col.shiny[id]||!pc||S.dust<pc)return false;
  S.dust-=pc;if(n>=2)col.cards[id]--;col.shiny[id]=Date.now();S.st.polished++;ev('shiny',1);addXP(15);toast('Carta polida',(c.name||'Carta')+' agora é Brilhante.');checkAll();return true}
-function closeMd(){$('#mdbg').hidden=true;$('#md').innerHTML=''}
+let mdPrev=null;
+function closeMd(){$('#mdbg').hidden=true;$('#md').innerHTML='';setTimeout(zsNext,800);const p=mdPrev;mdPrev=null;try{if(p&&p.isConnected&&p.focus)p.focus({preventScroll:true})}catch(e){}}
 function oddsModal(){
  const sid=S.sel,t=setOf(sid);
  const tbl=(title,o)=>`<h3 style="font-size:18px;margin-top:8px">${title}</h3><table class="odds"><thead><tr><th>Raridade</th><th>Chance</th></tr></thead><tbody>${Object.entries(o).map(([r,w])=>`<tr><td>${rtag(avail(sid,r))}</td><td>${String(w).replace('.',',')}%</td></tr>`).join('')}</tbody></table>`;
@@ -2112,7 +2164,7 @@ function renderProf(){if(!PTABS.some(x=>x[0]===profTab))profTab='res';
   <div><h2 style="font-size:26px">${esc(S.title)}</h2><div class="mut small" style="font-weight:800">${fmt(S.xp)} de ${fmt(n)} XP para o nível ${S.level+1}</div>
   <div class="chips" style="margin-top:8px">${S.titles.map(t=>`<button class="chip" data-title="${esc(t)}" aria-pressed="${t===S.title}">${esc(t)}</button>`).join('')}</div></div></div>
  <div class="chips ptabs" role="tablist">${PTABS.map(([k,l])=>`<button class="chip" role="tab" data-ptab="${k}" aria-selected="${profTab===k}" aria-pressed="${profTab===k}">${l}</button>`).join('')}</div>`;
- setHTML($('#t-prof'),head+(profTab==='ach'?profAch():profTab==='rec'?profRec():profRes()))}
+ setHTML($('#t-prof'),head+(profTab==='res'?zsBtn()+trnBtn():'')+(profTab==='ach'?profAch():profTab==='rec'?profRec():profRes()))}
 function profRes(){
  const pp=patPts(),nx=SELOS.find(s=>!S.pat.sel.includes(s[0])),frs=frames(),frm=S.frame!=null&&(S.frame===''||frs.includes(S.frame))?S.frame:frs[frs.length-1]||'';
  return `<div class="h2row"><h2>Vitrine</h2><span class="mut small">${S.show.length}/${showMax()} espaços</span></div>
@@ -2439,6 +2491,7 @@ function aucView(){const head=`<div class="vh">${ic('auc')}<h3>Leilão do Seu Z�
 let vale={v:'home'};
 function valeHTML(){
  if((vale.v==='mem'||vale.v==='rar'||vale.v==='who')&&G&&G.k===vale.v)return G.done?gameEnd():vale.v==='mem'?memView():vale.v==='who'?whoView():rarView();
+ if(vale.v==='dd'&&S&&S.level>=MEM_L)return ddView();
  if(vale.v==='pick'&&xsel.slot>=0&&xsel.slot<expSlots()&&!S.exp.slots[xsel.slot])return pickView();
  vale.v='home';
  return `<div class="h2row vhd"><div><h2>Vale</h2><span class="mut small">Tudo aqui é sem gastar moedas</span></div>${fan3(bestOwned(3))}</div>
@@ -2583,7 +2636,7 @@ function renderGoals(){const el=$('#goals');if(!el)return;const gs=goals(),dup=n
  <div class="h2row"><h2>Próximos objetivos</h2></div><div class="goals">${gs.map(g=>`<div class="goal" style="--ac:${g.ac}"><span class="gic">${ic(g.ic)}</span><div class="gtx"><span class="glab">${g.lab}</span><b>${esc(g.t)}</b><span class="mut small">${esc(g.sub)}</span><div class="prog k"><i style="width:${clamp(g.p||0,0,100).toFixed(0)}%"></i></div></div><button class="btn sm ${g.lab==='Agora'?'pri':''}" data-goal="${esc(g.act)}">${esc(g.btn)}</button></div>`).join('')}</div></details>`)}
 const TABS=['open','album','vale','mis','prof'];
 function goTab(t){if(!TABS.includes(t))return;tab=t;document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.t===t));
- for(const k of TABS)$('#t-'+k).hidden=k!==tab;render();scrollTo(0,0);introNext()}
+ for(const k of TABS)$('#t-'+k).hidden=k!==tab;render();scrollTo(0,0);introNext();zsNext()}
 function openChest(){if(!S.inv.chest)return;S.inv.chest--;toast('Baú aberto',grant({c:CHEST_C}));checkAll();render()}
 function doGoal(a){if(!$('#ov').hidden)closeOv();const [k,arg]=String(a).split(':');
  if(k==='free'){if(!unlocked(S.sel))S.sel=SETS[0].id;if(tab!=='open')goTab('open');startOpen('free');return}
@@ -2739,7 +2792,11 @@ document.addEventListener('click',e=>{
  if(t.closest('#snd')){setSound(!sound);render();return}
  if(t.closest('#exp')){const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));const ta=$('#impt');ta.value=code;ta.select();
   navigator.clipboard?.writeText(code).then(()=>toast('Copiado','Seu código de progresso foi copiado.'),()=>toast('Código pronto','Selecione o texto na caixa e copie.'));return}
- if(t.closest('#imp')){try{const v=$('#impt').value.trim();const s=JSON.parse(decodeURIComponent(escape(atob(v))));if(!s||!s.col)throw 0;S=norm(s);tick();save();toast('Progresso carregado','Tudo certo.');render();newsR2();newsR2b();newsR3b()}catch(err){toast('Código inválido','Confira se colou o código inteiro.')}return}
+ if(t.closest('#imp')){try{const v=$('#impt').value.trim();const s=JSON.parse(decodeURIComponent(escape(atob(v))));if(!s||!s.col)throw 0;
+  /* r6: pede um segundo toque e guarda uma cópia do progresso atual antes de trocar */
+  if(impAsk!==v||Date.now()-impAt>2e4){impAsk=v;impAt=Date.now();toast('Toque de novo em Carregar','Isso troca seu nível '+S.level+' pelo nível '+(Math.max(1,Math.floor(+s.level)||1))+' do código.');return}
+  impAsk='';try{localStorage.setItem(KEY+'_bak',JSON.stringify(S))}catch(er){}
+  S=norm(s);tick();save();toast('Progresso carregado','Tudo certo. O anterior ficou guardado neste aparelho.');render();newsR2();newsR2b();newsR3b()}catch(err){toast('Código inválido','Confira se colou o código inteiro.')}return}
 });
 $('#mdbg').addEventListener('click',e=>{if(e.target.id==='mdbg')closeMd()});
 document.addEventListener('toggle',e=>{if(e.target?.id==='gline')gOpen=!!e.target.open;else if(e.target?.classList?.contains?.('arings'))alb.det=!!e.target.open},true);
@@ -2756,8 +2813,11 @@ addEventListener('resize',()=>{p3dirty=true;p3kick()});
 let actMs=0,actT=Date.now(),reminded=false;
 const actAdd=()=>{const now=Date.now(),dt=now-actT;actT=now;if(dt>0&&dt<=90e3)actMs+=dt};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)actAdd();else actT=Date.now()});
+/* r6: ao sair do app, manda o progresso para a nuvem na hora */
+function dbFlush(){if(!dbTimer||!dbReady||!dbRef||!S)return;clearTimeout(dbTimer);dbTimer=0;try{dbRef.set({state:JSON.parse(JSON.stringify(S))}).catch(()=>{})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)dbFlush()});addEventListener('pagehide',dbFlush);
 setInterval(()=>{if(document.hidden)actT=Date.now();else actAdd();if(!reminded&&actMs>30*60e3){reminded=true;toast('Já faz 30 minutos','Que tal uma pausa? Seu progresso fica salvo.')}
- if(S&&S.lastDay!==today()&&!(today()<S.lastDay)){tick();save();render()}/* fix2: relógio atrasado não redesenha a cada 30 s */
+ if(S&&S.lastDay!==today()&&!(today()<S.lastDay)&&$('#ov').hidden){tick();save();render()}/* r6: com pacote aberto, a virada espera ele fechar *//* fix2: relógio atrasado não redesenha a cada 30 s */
  if(S){const add=freeTick();if(add){save();toast('Pacote grátis chegou',add>1?`${add} pacotes grátis esperando.`:'Tem 1 pacote grátis esperando.');if(tab==='open'&&$('#ov').hidden)render();else renderTop()}else if(tab==='open'&&$('#ov').hidden){renderFree();renderGoals()}}
  if(S){const n=expReadyN();if(n!==lastReady){lastReady=n;renderTop();if(tab==='open')renderGoals();else if(tab==='vale'&&vale.v==='home')render()}}},30e3);
 let lastReady=-1;
@@ -2958,7 +3018,7 @@ function valeHome(){const P=[[4,'barraca',barracaView,()=>S.trade.reqs.some(q=>t
   [EXP_L,'exp',expView,()=>expReadyN()?5:[...Array(expSlots()).keys()].some(i=>!S.exp.slots[i])&&S.exp.sent<EXP_DAY?4:1],[COS_L,'cos',cosView,()=>0]];
  const on=P.filter(p=>S.level>=p[0]).map((p,i)=>({h:p[2](),s:p[3](),i})).sort((a,b)=>b.s-a.s||a.i-b.i),off=P.filter(p=>S.level<p[0]).sort((a,b)=>a[0]-b[0]);
  const soon=off.length?`<div class="panel vsec vsoon"><div class="vh">${ic('lock')}<h3>${on.length?'Em breve no Vale':'O Vale abre no nível '+off[0][0]}</h3></div><ul class="soonl">${off.map(p=>`<li><b>Nível ${p[0]}</b> · ${VSOON[p[1]][0]}: <span class="mut">${VSOON[p[1]][1]}</span></li>`).join('')}</ul></div>`:'';
- return on.map(x=>x.h).join('')+soon}
+ return ddCard()+on.map(x=>x.h).join('')+soon}
 
 /* ---------- início ---------- */
 /* aviso único ao abrir a versão com 440 cartas e pacotes de 10 */
@@ -2994,6 +3054,252 @@ async function connectDb(){try{if(!window.claude?.use)return;const [db,user]=awa
  const remoteT=snap.exists?(snap.data()?.state?.t||0):0;
  if(S.st.packs>0&&(S.t||0)>remoteT&&!(snap.metadata?.fromCache&&!snap.exists))dbRef.set({state:JSON.parse(JSON.stringify(S))}).catch(()=>{});
 }catch(e){}}
+/* ===== Compartilhar carta rara: imagem 1080×1920 feita no aparelho, só com imagens locais (mesma origem) ===== */
+const XSSHW=1080,XSSHH=1920,XSSHF='"Lilita One","Lilita Fb","Arial Black",Arial,sans-serif',XSSHB='Nunito,"Nunito Fb",Arial,sans-serif';
+const XSSHIM=new Map(),XSSHC=new Map();let XSSHR=null,XSSHDL=null;
+/* dentro do Claude o compartilhar do navegador é bloqueado; o salvar do Claude (downloads) abre a folha do aparelho no app */
+try{const u=window.claude&&window.claude.use&&window.claude.use('downloads');if(u&&u.then)u.then(d=>{XSSHDL=d||null}).catch(()=>{})}catch(e){}
+/* carta que vale compartilhar: Rara Dupla para cima ou Brilhante */
+const shrRare=(id,sh)=>!!CI[id]&&(sh||RANK[CI[id].r]>=RANK.DR);
+function shrImg(src){if(XSSHIM.has(src))return XSSHIM.get(src);const p=new Promise(r=>{if(typeof Image==='undefined')return r(null);try{const im=new Image();im.decoding='async';im.onload=()=>r(im);im.onerror=()=>r(null);im.src=src}catch(e){r(null)}});XSSHIM.set(src,p);if(XSSHIM.size>20)XSSHIM.delete(XSSHIM.keys().next().value);return p}
+function shrRR(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
+function shrFit(x,t,size,font,maxW,w=''){let s=size;do{x.font=`${w}${s}px ${font}`;if(!maxW||x.measureText(t).width<=maxW)break;s-=2}while(s>18);return s}
+function shrPill(x,t,cx,cy,col,size=38){x.font=`900 ${size}px ${XSSHB}`;const w=x.measureText(t).width+size*1.4,h=size*1.6;x.save();shrRR(x,cx-w/2,cy-h/2,w,h,h/2);x.fillStyle=col;x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(t,cx,cy+1);x.restore()}
+async function shrDraw(id,sh){const c=CI[id];if(!c)return null;let cv;try{cv=document.createElement('canvas')}catch(e){return null}
+ if(!cv||typeof cv.getContext!=='function')return null;cv.width=XSSHW;cv.height=XSSHH;const x=cv.getContext('2d');if(!x)return null;
+ const col=sh?'#e58cff':(RC[c.r]||'#3f86e0'),im=await shrImg(img(id));
+ try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
+ x.fillStyle='#0b0c11';x.fillRect(0,0,XSSHW,XSSHH);
+ {const g=x.createRadialGradient(540,800,60,540,800,1100);g.addColorStop(0,col+'99');g.addColorStop(.55,col+'26');g.addColorStop(1,'#0b0c1100');x.fillStyle=g;x.fillRect(0,0,XSSHW,XSSHH)}
+ x.textAlign='center';x.textBaseline='alphabetic';
+ x.fillStyle='#ffc83d';x.font=`84px ${XSSHF}`;x.fillText('Rasga Pacote',540,130);
+ x.fillStyle='#ffffffd8';x.font=`800 34px ${XSSHB}`;x.fillText('Olha a carta que eu tirei!',540,184);
+ /* carta 600×838 em escala */
+ const W=740,H=Math.round(W*838/600),X=(XSSHW-W)/2,Y=240,R=W*.045;
+ x.save();x.shadowColor=col;x.shadowBlur=W*.14;shrRR(x,X,Y,W,H,R);x.fillStyle='#1b1d24';x.fill();x.restore();
+ x.save();shrRR(x,X,Y,W,H,R);x.clip();
+ if(im)x.drawImage(im,X,Y,W,H);else{x.fillStyle=RC[c.r]||'#333';x.fillRect(X,Y,W,H);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';shrFit(x,c.name||'Carta',72,XSSHB,W*.9,'800 ');x.fillText(c.name||'Carta',X+W/2,Y+H/2)}
+ if(sh){const g=x.createLinearGradient(X,Y,X+W,Y+H);g.addColorStop(0,'#ff8cf04d');g.addColorStop(.5,'#ffffff00');g.addColorStop(1,'#7cf2ff4d');x.fillStyle=g;x.fillRect(X,Y,W,H)}
+ x.restore();
+ x.save();shrRR(x,X,Y,W,H,R);x.lineWidth=10;x.strokeStyle=col;x.stroke();x.restore();
+ x.textAlign='center';x.textBaseline='alphabetic';
+ const y0=Y+H;
+ shrPill(x,(RN[c.r]||'Carta')+(sh?' · ✦ Brilhante':''),540,y0+82,col);
+ x.fillStyle='#fff';shrFit(x,c.name||'Carta '+c.n,68,XSSHF,980);x.fillText(c.name||'Carta '+c.n,540,y0+196);
+ x.fillStyle='#ffffffde';shrFit(x,`${setOf(c.s)?.name||''} · Nº ${c.n}`,36,XSSHB,980,'800 ');x.fillText(`${setOf(c.s)?.name||''} · Nº ${c.n}`,540,y0+254);
+ const lv=`Nível ${S&&S.level||1}${S&&S.title?' · '+S.title:''}`;
+ shrPill(x,lv,540,y0+330,'#ffffff26',32);
+ x.fillStyle='#ffc83d';x.font=`900 32px ${XSSHB}`;x.fillText('Rasga Pacote · sem dinheiro de verdade',540,XSSHH-70);
+ return cv}
+function shrBlob(cv){return new Promise(r=>{try{if(cv&&cv.toBlob)cv.toBlob(b=>r(b||null),'image/png');else r(null)}catch(e){r(null)}})}
+const shrKey=(id,sh)=>id+':'+(sh?1:0)+':'+(S?S.level:0)+':'+(S?S.title:'');
+/* gera antes do toque: na hora do toque o share é chamado direto (o Safari não perde o gesto) */
+function shrPre(id,sh){if(!CI[id])return null;const k=shrKey(id,sh);if(XSSHC.has(k))return XSSHC.get(k);
+ const e={k,id,sh:!!sh,blob:null,url:'',done:false,p:null};
+ e.p=shrDraw(id,sh).then(async cv=>{if(cv){e.blob=await shrBlob(cv);if(e.blob)try{e.url=URL.createObjectURL(e.blob)}catch(er){}if(!e.url)try{e.url=cv.toDataURL('image/png')}catch(er){}}e.done=true;if(XSSHR===e)shrFill();return e}).catch(()=>{e.done=true;if(XSSHR===e)shrFill();return e});
+ XSSHC.set(k,e);while(XSSHC.size>4){const o=XSSHC.get(XSSHC.keys().next().value);if(o&&o.url&&o.url.startsWith('blob:'))try{URL.revokeObjectURL(o.url)}catch(er){}XSSHC.delete(o.k)}return e}
+const shrName=e=>'rasga-pacote-'+String(e.id).replace(/[^a-z0-9-]/gi,'')+'.png';
+function shrFile(e){try{if(e&&e.blob&&typeof File==='function')return new File([e.blob],shrName(e),{type:'image/png'})}catch(er){}return null}
+/* só abre a folha de compartilhar do aparelho; quem escolhe o app e envia é a pessoa */
+function shrGo(id,sh){const e=shrPre(id,sh);if(!e)return '';const f=shrFile(e);
+ if(!XSSHDL&&f&&navigator.share&&(!navigator.canShare||navigator.canShare({files:[f]}))){try{navigator.share({files:[f],title:'Rasga Pacote'}).catch(err=>{if(!err||err.name!=='AbortError')shrOpen(e)});return 'share'}catch(er){}}
+ shrOpen(e);return 'sheet'}
+function shrEl(){let el=document.getElementById('shrp');if(!el){el=document.createElement('div');el.id='shrp';el.className='shrp';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+ el.addEventListener('click',ev=>{const t=ev.target;ev.stopPropagation();if(t===el||t.closest('#shrX'))shrOff();else if(t.closest('#shrDL')&&XSSHR&&XSSHDL&&XSSHR.blob){const t2=document.getElementById('shrt');XSSHDL.save({filename:shrName(XSSHR),data:XSSHR.blob}).then(()=>{if(t2)t2.textContent='Pronto! Agora é só mandar no WhatsApp.'}).catch(er=>{if(t2)t2.textContent=er&&er.code==='declined'?'Tudo bem, nada foi salvo.':'Não deu para salvar aqui. Toque e segure a imagem para salvar.'})}
+ else if(t.closest('#shrS')&&XSSHR){const e=XSSHR,f=shrFile(e);if(f&&navigator.share)try{navigator.share({files:[f],title:'Rasga Pacote'}).catch(()=>{})}catch(er){}}});
+ document.body.appendChild(el)}return el}
+function shrOpen(e){XSSHR=e;const el=shrEl();
+ el.innerHTML=`<div class="shrb"><div class="shri" id="shri"></div><p id="shrt"></p><p class="small" style="opacity:.75">A imagem é feita no seu aparelho. Nada é enviado sozinho.</p><div class="acts" id="shra"></div></div>`;
+ el.hidden=false;shrFill()}
+function shrFill(){const e=XSSHR;if(!e)return;const b=document.getElementById('shri'),t=document.getElementById('shrt'),a=document.getElementById('shra');if(!b||!t||!a)return;
+ if(e.url){b.innerHTML=`<img id="shrImg" src="${esc(e.url)}" alt="Imagem para salvar ou mandar">`;t.textContent='Baixe a imagem ou toque e segure para salvar. Depois é só mandar no WhatsApp.';
+  a.innerHTML=(XSSHDL&&e.blob?'<button class="btn pri" id="shrDL">Salvar ou mandar</button>':`<a class="btn pri" id="shrD" href="${esc(e.url)}" download="${esc(shrName(e))}">Baixar imagem</a>${navigator.share&&shrFile(e)?'<button class="btn" id="shrS">Compartilhar</button>':''}`)+'<button class="btn" id="shrX">Fechar</button>'}
+ else{b.innerHTML='';t.textContent=e.done?'Não deu para montar a imagem agora.':'Preparando a imagem…';a.innerHTML='<button class="btn" id="shrX">Fechar</button>'}}
+function shrOff(){XSSHR=null;const el=document.getElementById('shrp');if(el){el.hidden=true;el.innerHTML=''}}
+function shrBtn(id,sh){const b=document.createElement('button');b.type='button';b.className='btn sm shrbtn';b.textContent='Compartilhar';b.setAttribute('aria-label','Compartilhar imagem da carta');
+ b.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault();shrGo(id,sh)});return b}
+/* gancho do resumo do pacote: botão embaixo da melhor carta, só se ela for rara */
+function shrHookSum(best){try{if(!best||!shrRare(best.id,best.sh))return;const m=document.querySelector('#stage .bestm');if(!m||m.querySelector('.shrbtn'))return;m.appendChild(shrBtn(best.id,!!best.sh));setTimeout(()=>shrPre(best.id,!!best.sh),600)}catch(e){}}
+/* gancho do detalhe da carta (Álbum e resumo): só para carta que a pessoa já tem */
+function shrHookMd(id){try{const c=CI[id];if(!c||!S||!owned(c.s,id))return;const sh=!!S.col[c.s].shiny[id];const a=document.querySelector('#md .acts');if(!a||a.querySelector('.shrbtn'))return;a.appendChild(shrBtn(id,sh));if(shrRare(id,sh))setTimeout(()=>{if(!$('#mdbg').hidden)shrPre(id,sh)},500)}catch(e){}}
+addEventListener('keydown',e=>{if(e.key==='Escape'){const el=document.getElementById('shrp');if(el&&!el.hidden){shrOff();e.stopImmediatePropagation();e.preventDefault()}}},true);
+/* ===== fim Compartilhar ===== */
+/* ---------- história: causos do Seu Zé (abertura, 25/50/75/100% de cada coleção e final) ----------
+   S.zs={got:{id:ts},seen:[ids],rw:[ids]} é opcional; save antigo ganha as cenas já alcançadas como pendentes, uma por vez */
+const ZS_MS=[25,50,75,100],ZS_RW={25:{c:100},50:{d:40},75:{c:150},100:{d:80}};
+const ZS_SET=[
+ {25:['O primeiro pedaço',['Olha só, um quarto desta coleção! Ela era do meu avô, o Zé Grande, que montou a primeira barraca da praça.','Ele dizia que carta é igual feijão: a gente cuida e ela cresce. Feijão virar carta eu nunca vi, mas respeito.','Continua assim, que o fichário já está até mais gordinho.']],
+  50:['Metade, sô!',['Metade! Isso pede um pastel. Eu pago, você come e eu fico olhando.','Quando o Ventão passou, esta coleção foi parar no lago. O Juca pescou três cartas e uma bota.','A bota eu não guardei. As cartas, sim. Uma delas está no seu álbum agora, viu?']],
+  75:['A notícia corre',['Três quartos! A Dona Cida já está espalhando na feira que tem gente boa no Vale.','Ela fala rápido. Daqui a pouco o Vale inteiro sabe. Até as galinhas.','Falta pouco. Sobrou repetida? Passa na barraca que a gente dá um jeito.']],
+  100:['A coleção do avô',['Completa! A coleção do Zé Grande, inteirinha, depois de tanto tempo…','Dá licença que entrou um cisco no meu olho. Dois ciscos. Um caminhão de cisco.','Pronto, passou. Vou pendurar uma bandeirinha nova na barraca em sua homenagem.','E ainda tem folha vazia nas outras coleções. Bora?']]},
+ {25:['Lanternas na praça',['Esta é a coleção das noites de lanterna. Antigamente a feira ia até de madrugada.','As cartas brilhavam tanto que a gente economizava vela. O prefeito adorava.','Com um quarto dela de volta, acendi a primeira lanterna. Repara ali no poste!']],
+  50:['O causo do fantasma',['Tem gente que jura que a barraca é assombrada: barulho de papel rasgando de madrugada…','Era eu. Sem sono. Rasgando pacote. Mistério resolvido.','Metade desta coleção! As lanternas já estão fazendo fila para acender.']],
+  75:['Festa à vista',['Três quartos! O Juca quer fazer a Festa das Lanternas. Ele queria até fogos.','Eu disse: Juca, fogos assustam os cachorros. Ele topou fazer só bolo. Bolo pode.','Falta um tantinho para a praça ficar iluminada de novo.']],
+  100:['Praça acesa',['Todas as lanternas acesas! Fazia anos que a praça não ficava assim.','A Dona Cida trouxe chá de gengibre quentinho para todo mundo. Até para a criançada.','Obrigado, freguês. Você devolveu as noites do Vale.']]},
+ {25:['A bagunça do Ventão',['Esta foi a coleção que mais voou no Ventão. Achei carta dentro de bolo, de bota e de casinha de cachorro.','Por isso ela é bagunçada assim: cada pacote é uma surpresa.','Um quarto já está no lugar. A bagunça está perdendo, viu?']],
+  50:['Segura a lona!',['Ontem ventou de novo e eu segurei a barraca com as duas mãos e um pé.','Desta vez nenhuma carta voou. Está tudo guardadinho no seu álbum.','Metade da coleção mais bagunceira do Vale. Respeito!']],
+  75:['Arrumando a casa',['Três quartos! A Dona Cida chegou com uma vassoura e disse que agora é organização.','Ela organizou até as minhas meias. Por número. Não pergunta.','Falta pouco para esta coleção ficar em ordem pela primeira vez na história.']],
+  100:['Fim da ventania',['Completa! A coleção que o vento levou voltou todinha, uma por uma.','Vou escrever no caderno: hoje o Vale venceu o Ventão. Com letra caprichada.','Se ventar de novo, eu já sei quem chamar.']]}];
+/* r7: segundo ato, "O Brilho do Vale": causos para depois do álbum (Brilhantes, reversas, temporadas, Desafio do Dia, 100 dias) */
+const ZS2=[
+ {id:'b1',t:'O brilho escondido',lab:'Segundo ato · Brilhante',rw:{d:40},h:'conseguir a 1ª carta Brilhante',ok:()=>shTot()>=1,L:['Freguês, chega mais perto. Essa carta aí está brilhando diferente, não está?','Meu avô dizia que toda carta guarda um brilho escondido. Só aparece para quem cuida dela de verdade.','Eu achava que era história de vô. Pelo jeito não era. Vamos ver quantas mais acordam?']},
+ {id:'b25',t:'A Dona Cida desconfia',lab:'Segundo ato · Brilhante 25%',rw:{c:150},h:'ter 25% de Brilhantes numa coleção',ok:()=>SETS.some(t=>shPct(t.id)>=25),L:['A Dona Cida passou aqui e perguntou se eu tinha trocado a lâmpada da barraca.','Eu disse que não. É o seu fichário que está iluminando a praça.','Ela pôs os óculos escuros e foi embora resmungando. Acho que gostou.']},
+ {id:'r50',t:'O lado do avesso',lab:'Segundo ato · Reversas 50%',rw:{d:60},h:'ter metade das reversas de uma coleção',ok:()=>SETS.some(t=>rvPct(t.id)>=50),L:['O Juca jura que as cartas reversas são as mesmas cartas, só que de pijama.','Não sei de onde ele tira essas coisas. Mas que elas brilham de um jeito diferente, brilham.','Metade das reversas de uma coleção! O Juca quer saber se você empresta para ele mostrar ao primo.']},
+ {id:'t1',t:'A primeira temporada',lab:'Segundo ato · Temporada',rw:{c:200},h:'completar um Álbum de Temporada',ok:()=>(S.st.seaDone||0)>=1,L:['Uma temporada inteira! Na minha época, temporada era quando chovia ou não chovia.','Vou guardar o selo dessa temporada na lata de biscoito, junto com as coisas importantes.','A lata já está cheia de botão, mas eu dou um jeito.']},
+ {id:'d10',t:'O povo do desafio',lab:'Segundo ato · Desafio do Dia',rw:{d:50},h:'jogar 10 Desafios do Dia',ok:()=>!!S.dd&&(S.dd.n||0)>=10,L:['Agora a feira toda faz o Desafio do Dia. Até o padeiro.','Ontem ele errou a carta mais rara e queimou o pão de queijo de nervoso.','Dez desafios! Você está ficando mais esperto que o padeiro. Não conta para ele.']},
+ {id:'dia100',t:'Cem dias de feira',lab:'Segundo ato · 100 dias',rw:{c:300,d:100},h:'jogar em 100 dias diferentes',ok:()=>(S.days||0)>=100,L:['Cem dias! A praça fez até bolo. O Juca escreveu seu nome com granulado.','Errou duas letras, mas a intenção é o que conta.','Obrigado por voltar tantas vezes, freguês. A barraca fica mais alegre com você.']},
+ {id:'b100',t:'A coleção acordada',lab:'Segundo ato · Brilhante 100%',rw:{d:150},h:'ter todas as Brilhantes de uma coleção',ok:()=>SETS.some(t=>shPct(t.id)>=100),L:['Todas as Brilhantes de uma coleção. Todinhas. Eu nunca tinha visto isso.','Meu avô dizia que quando uma coleção acorda inteira, o Vale fica protegido por mais cem anos.','Eu não sei se é verdade. Mas hoje eu dormi tranquilo.']},
+ {id:'guard',t:'Guardião do Vale',lab:'Segundo ato · Final',rw:{c:500,d:200,title:'Guardião do Vale'},h:'ver todos os causos do segundo ato',ok:()=>!!S.zs&&['b1','b25','r50','t1','b100'].every(x=>(S.zs.seen||[]).includes(x)),L:['Freguês, a praça inteira se juntou aqui. Pode ficar sem graça, é homenagem.','Você achou o brilho escondido, cuidou das reversas, fechou temporada e acordou uma coleção inteira.','A Dona Cida bordou isto aqui. Está escrito Guardião do Vale. Com dois erros, mas bordado é difícil.','Agora é oficial: o Vale tem um guardião. E o café continua de graça.']}];
+const ZS=[{id:'abre',t:'Freguês novo na praça',lab:'Abertura',rw:{c:100},ok:()=>true,h:'começar a jogar',L:['Ô, freguês novo! Chega mais, que o café está passado. Eu sou o Seu Zé, da barraca listrada.','Isto aqui é o Vale. Já teve a maior feira de cartas do mundo… bom, do mundo do Vale.','Um dia bateu um ventão danado e espalhou o Fichário Grande do Vale por tudo quanto é canto. Voou carta até no telhado da padaria.','Desde então eu guardo pacote. Cada carta que volta para o álbum é um pedacinho do Vale voltando para casa.','Bora rasgar? Com carinho, mas com vontade!']},
+ ...SETS.slice(0,ZS_SET.length).flatMap((t,i)=>ZS_MS.map(m=>({id:'s'+i+'_'+m,t:ZS_SET[i][m][0],lab:t.name+' · '+m+'%',rw:ZS_RW[m],sid:t.id,m,h:t.name+' com '+m+'%',ok:()=>unlocked(t.id)&&pct(t.id)>=m,L:ZS_SET[i][m][1]}))),
+ {id:'fim',t:'O Fichário Grande',lab:'Final',rw:{c:500,d:200,title:'Sócio da Barraca'},h:'completar todas as coleções',ok:()=>SETS.length>0&&SETS.every(t=>pct(t.id)>=100),L:['Freguês… senta aqui. Todas as coleções completas. O Fichário Grande do Vale está inteiro de novo.','Quarenta anos guardando pacote, e eu achando que ia ficar só guardando mesmo.','Agora a feira volta, as lanternas ficam acesas e o Juca pode fazer o bolo dele.','Toma este avental listrado. Não é só um avental: é sócio da barraca. Café de graça para sempre!','E se chegar coleção nova, a gente rasga junto. Combinado?']},
+ ...ZS2];
+const ZSI=Object.fromEntries(ZS.map(c=>[c.id,c]));
+let ZV=null,zsT=0;
+function zsState(){if(!S)return null;let z=S.zs;
+ if(!z||typeof z!=='object'||Array.isArray(z)){z=S.zs={got:{},seen:[],rw:[]};}
+ if(!z.got||typeof z.got!=='object'||Array.isArray(z.got))z.got={};
+ for(const k of['seen','rw'])z[k]=Array.isArray(z[k])?z[k].filter(x=>typeof x==='string'&&ZSI[x]):[];
+ return z}
+/* marca as cenas alcançadas; não mostra nada */
+function zsSync(){const z=zsState();if(!z)return 0;let n=0;
+ for(const c of ZS){if(z.got[c.id])continue;let ok=false;try{ok=c.ok()}catch(e){}if(ok){z.got[c.id]=Date.now()+n;n++}}
+ if(n)save();return n}
+const zsPend=()=>{const z=zsState();return z?ZS.filter(c=>z.got[c.id]&&!z.seen.includes(c.id)).sort((a,b)=>z.got[a.id]-z.got[b.id]||ZS.indexOf(a)-ZS.indexOf(b)):[]};
+/* mostra a próxima cena pendente, só numa tela calma, uma de cada vez, com 30 s entre elas */
+function zsNext(){if(!S||ZV||!$('#ov').hidden||!$('#mdbg').hidden||document.hidden)return false;if(Date.now()-zsT<3e4)return false;
+ zsSync();const c=zsPend()[0];if(!c)return false;ZV={id:c.id,i:0,re:false};zsShow();return true}
+function zsRewTxt(c){const r=c.rw;if(!r)return '';return [r.c&&fmt(r.c)+' moedas',r.d&&fmt(r.d)+' de Pó',r.title&&'título “'+r.title+'”'].filter(Boolean).join(', ')}
+function zsShow(){const v=ZV,c=v&&ZSI[v.id];let el=$('#zsP');if(!c){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='zsP';el.className='zsp';el.setAttribute('role','dialog');el.setAttribute('aria-label','Causo do Seu Zé');document.body.append(el);
+  el.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('[data-zsskip]'))zsEnd(true);else zsAdv()})}
+ const i=Math.max(0,Math.min(v.i,c.L.length-1)),last=i>=c.L.length-1,z=zsState(),paid=!v.re&&!z.rw.includes(c.id)&&c.rw;
+ el.innerHTML=`<div class="zsin">${ZE_SVG}<div class="zstx"><span class="zslab">${esc(c.lab)}${v.re?' · revendo':''}</span><b>${esc(c.t)}</b><p aria-live="polite">${esc(c.L[i])}</p>
+  ${last&&paid?`<p class="zsgift">Presente do Seu Zé: ${esc(zsRewTxt(c))}</p>`:''}</div></div>
+  <div class="zsbar"><span class="zsdots" aria-hidden="true">${c.L.map((_,j)=>`<i class="${j<=i?'on':''}"></i>`).join('')}</span>
+  ${last?'':'<button class="btn sm" data-zsskip="1">Pular</button>'}<button class="btn sm pri" data-zsgo="1">${last?(paid?'Pegar e fechar':'Fechar'):'Continuar'}</button></div>`}
+function zsAdv(){const v=ZV,c=v&&ZSI[v.id];if(!c){zsEnd(false);return}if(v.i<c.L.length-1){v.i++;zsShow()}else zsEnd(false)}
+/* fechar ou pular conta como lida; o presente sai uma vez só */
+function zsEnd(skip){const v=ZV;ZV=null;const el=$('#zsP');if(el)el.remove();zsT=Date.now();if(!v||!S)return;const c=ZSI[v.id],z=zsState();if(!c||!z)return;
+ if(!z.seen.includes(c.id))z.seen.push(c.id);
+ if(!v.re&&c.rw&&!z.rw.includes(c.id)){z.rw.push(c.id);const g=grant(c.rw);toast(skip?'Causo guardado':'Causo do Seu Zé',(g?'Presente: '+g+'. ':'')+'Dá para rever no Perfil › Causos do Seu Zé.');}
+ save();renderTop();if(tab==='prof')renderProf()}
+function zsRead(id){const z=zsState();if(!z||!z.got[id]||!ZSI[id])return false;closeMd();if(ZV){const el=$('#zsP');if(el)el.remove()}ZV={id,i:0,re:z.seen.includes(id)};zsShow();return true}
+/* Perfil: botão e lista das cenas liberadas */
+function zsBtn(){const z=zsState();if(!z)return '';zsSync();const n=ZS.filter(c=>z.got[c.id]).length,p=zsPend().length;
+ return `<button class="panel zsbtn" data-zslist="1">${ZE_SVG}<span><b>Causos do Seu Zé</b><span class="mut small">${n} de ${ZS.length} liberados${p?` · ${p} novo${p>1?'s':''}`:''}</span></span><span class="zsgo">Ver</span></button>`}
+function zsList(){const z=zsState();if(!z)return;
+ const row=c=>z.got[c.id]?`<button class="zsrow" data-zsread="${c.id}"><span><span class="mut small">${esc(c.lab)}</span><b>${esc(c.t)}</b></span><span class="mut small">${z.seen.includes(c.id)?'Rever':'Novo!'}</span></button>`
+  :`<div class="zsrow off"><span><span class="mut small">${esc(c.lab)}</span><b>Ainda guardado</b></span><span class="mut small">${esc(c.h)}</span></div>`;
+ $('#md').innerHTML=`<button class="x" id="mdx" aria-label="Fechar">×</button><h2>Causos do Seu Zé</h2><p class="mut small">A história do Vale, contada na barraca. Um causo a cada 25% de cada coleção e, no segundo ato, causos para Brilhantes, reversas, temporadas e muito mais. Cada um dá um presentinho uma vez só.</p><div class="zsrows">${ZS.map(row).join('')}</div>`;
+ $('#mdbg').hidden=false;$('#mdx').onclick=closeMd}
+document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;let b;
+ if(t.closest('[data-zslist]')){zsList();return}
+ if(b=t.closest('[data-zsread]')){zsRead(b.dataset.zsread)}});
+setInterval(()=>{if(S)zsNext()},2e4);
+setTimeout(()=>{if(S)zsNext()},2500);
+
+/* ---------- r6: Desafio do Dia — 5 perguntas iguais para todo mundo no mesmo dia, resultado em quadradinhos para mandar aos amigos ----------
+   S.dd={day,a:[1/0],done,n,perf} é opcional; sem perda se faltar um dia (não há sequência que zera) */
+const DD_N=5,DD_0='2026-12-23',DD_RW={c:40,d:10},DD_PERF={d:15};
+let DDV=null;
+function ddState(){if(!S)return null;let d=S.dd;if(!d||typeof d!=='object'||Array.isArray(d))d=S.dd={day:'',a:[],done:false,n:0,perf:0};
+ if(!Array.isArray(d.a))d.a=[];d.a=d.a.filter(x=>x===0||x===1).slice(0,DD_N);d.n=Math.max(0,Math.floor(+d.n)||0);d.perf=Math.max(0,Math.floor(+d.perf)||0);
+ if(d.day!==today()){d.day=today();d.a=[];d.done=false}return d}
+const ddNo=()=>Math.max(1,daysBetween(DD_0,today())+1);
+/* as perguntas saem só da data: mesma ordem, mesmas cartas e mesmas opções em todo aparelho */
+function ddQs(day){const r=srng(hashS('dd'+day)),all=CARDS.filter(c=>c.name&&CI[c.id]).slice().sort((a,b)=>a.id<b.id?-1:1),used=new Set(),qs=[];
+ for(let i=0;i<DD_N;i++){
+  if(i%2===0){const P=all.filter(c=>c.k==='P'&&!used.has(c.name)),c=P[Math.floor(r()*P.length)]||all[0];used.add(c.name);
+   const names=[...new Set(all.filter(x=>x.k===c.k&&x.name!==c.name).map(x=>x.name))].sort();
+   const opts=shuffleR([c.name,...shuffleR(names,r).slice(0,3)],r);
+   qs.push({k:'who',id:c.id,ans:c.name,opts,ox:30+Math.floor(r()*41),oy:25+Math.floor(r()*16),zs:(2.2+r()*.6).toFixed(2)})}
+  else{const rs=[...new Set(all.map(c=>c.r))].sort((a,b)=>RANK[a]-RANK[b]);
+   const a=Math.floor(r()*(rs.length-1)),gap=1+Math.floor(r()*Math.min(3,rs.length-1-a)),pick=x=>{const L=all.filter(c=>c.r===x);return L[Math.floor(r()*L.length)].id};
+   qs.push({k:'rar',pair:shuffleR([pick(rs[a]),pick(rs[a+gap])],r)})}}
+ return qs}
+const ddWin=q=>RANK[CI[q.pair[0]].r]>RANK[CI[q.pair[1]].r]?0:1;
+const ddSq=a=>a.map(x=>x?'🟩':'🟥').join('');
+function ddText(){const d=ddState(),ok=d.a.filter(Boolean).length;let t=`Rasga Pacote · Desafio do Dia #${ddNo()}\n${ddSq(d.a)} ${ok}/${DD_N}`;
+ try{if(!window.claude&&/^https:/.test(location.href))t+='\n'+location.origin+location.pathname}catch(e){}return t}
+function ddCard(){if(!S||S.level<MEM_L)return '';const d=ddState(),ok=d.a.filter(Boolean).length,i=d.a.length;
+ return `<div class="panel vsec ddc"><div class="vh">${ic('flag')}<h3>Desafio do Dia #${ddNo()}</h3></div>
+ <p class="small" style="margin:4px 0 10px">${d.done?`Hoje: <b>${ddSq(d.a)} ${ok}/${DD_N}</b>. Amanhã tem outro, igual para todo mundo.`:`5 perguntas rápidas, as mesmas para todo mundo hoje. Depois é só mandar o resultado para os amigos.`}</p>
+ <div class="acts">${d.done?`<button class="btn pri" data-ddshare="1">Mandar resultado</button><button class="btn" data-ddgo="1">Ver respostas</button>`:`<button class="btn pri" data-ddgo="1">${i?`Continuar (${i}/${DD_N})`:'Jogar'}</button>`}</div>
+ <p class="mut small" style="margin:8px 0 0">Prêmio de hoje: ${fmt(DD_RW.c)} moedas e ${DD_RW.d} de Pó, mais ${DD_PERF.d} de Pó se acertar tudo. Faltar um dia não tira nada.${d.n?` Você já jogou ${d.n} desafio${d.n>1?'s':''}.`:''}</p></div>`}
+function ddView(){const d=ddState(),qs=ddQs(d.day),top=`<div class="gtop"><button class="btn sm" data-vale="home">${ic('back')}Voltar</button><h2>Desafio do Dia #${ddNo()}</h2></div>`;
+ if(d.done&&!DDV){const ok=d.a.filter(Boolean).length;
+  return top+`<div class="panel gend"><h2>${ok===DD_N?'Acertou tudo!':ok>=3?'Mandou bem!':'Amanhã tem revanche!'}</h2><p class="ddsq" aria-label="${ok} de ${DD_N} acertos">${ddSq(d.a)}</p><p style="font-weight:800;margin:6px 0">${ok} de ${DD_N} acertos</p>
+  <div class="ddrev">${qs.map((q,i)=>`<div class="ddr ${d.a[i]?'ok':'no'}"><span>${i+1}</span>${q.k==='who'?`Quem é? <b>${esc(q.ans)}</b>`:`Mais rara: <b>${esc(CI[q.pair[ddWin(q)]].name||'Carta')}</b> (${esc(RN[CI[q.pair[ddWin(q)]].r]||'')})`}</div>`).join('')}</div>
+  <div class="acts" style="justify-content:center;margin-top:12px"><button class="btn pri" data-ddshare="1">Mandar resultado</button><button class="btn" data-vale="home">Voltar ao Vale</button></div>
+  <p class="mut small" id="ddmsg" style="margin-top:8px">O resultado vai como texto com quadradinhos, sem mostrar as respostas.</p></div>`}
+ const i=DDV?DDV.i:d.a.length,q=qs[i];if(!q){DDV=null;return ddView()}
+ const pk=DDV?DDV.pick:-1,info=`<p class="mut small" style="text-align:center;margin:4px 0">Pergunta <b>${i+1}</b> de ${DD_N} · ${ddSq(d.a.slice(0,DDV?i+1:i))||'…'}</p>`;
+ const foot=pk<0?'':`<div style="text-align:center;margin-top:12px"><p class="rmsg ${d.a[i]?'ok':'no'}">${d.a[i]?'Acertou!':'Não foi dessa vez'}</p><button class="btn pri" id="ddNext">${i+1>=DD_N?'Ver resultado':'Próxima'}</button></div>`;
+ if(q.k==='who'){const c=CI[q.id];
+  return top+info+`<p style="text-align:center;font-weight:800;margin:2px 0">Quem é?</p><div class="whoc ${pk>=0?'rev':''}" style="--ox:${q.ox}%;--oy:${q.oy}%;--zs:${q.zs}"><img src="${img(q.id)}" alt="${pk>=0?esc(c.name):'Pedaço da arte de uma carta'}" decoding="async" onerror="${IMG_ERR}"></div>
+  <div class="whoo">${q.opts.map((n,j)=>`<button class="btn ${pk<0?'':n===q.ans?'win':j===pk?'lose':''}" data-ddp="${j}" ${pk>=0?'aria-disabled="true"':''}>${esc(n)}</button>`).join('')}</div>${foot}`}
+ const w=ddWin(q);
+ return top+info+`<p style="text-align:center;font-weight:800;margin:2px 0">Qual é mais rara?</p><div class="rar2">${q.pair.map((id,j)=>`<button class="rpk ${pk<0?'':j===w?'win':j===pk?'lose':''}" data-ddp="${j}" ${pk>=0?'aria-disabled="true"':''}>${gimg(id,pk>=0?{cls:holoCls(CI[id].r),rc:RC[CI[id].r]}:{})}<span class="rres">${pk<0?'Esta':rtag(CI[id].r)}</span></button>`).join('')}</div>${foot}`}
+function ddGo(){const d=ddState();if(!d||S.level<MEM_L)return;DDV=null;vale.v='dd';G=null;render();scrollTo(0,0)}
+/* a resposta fica gravada no toque: recarregar a página não deixa responder de novo */
+function ddPick(j){const d=ddState();if(!d||d.done||DDV)return;const i=d.a.length,q=ddQs(d.day)[i];if(!q)return;j=+j;
+ const ok=q.k==='who'?q.opts[j]===q.ans:j===ddWin(q);if(q.k==='who'&&!q.opts[j])return;if(q.k==='rar'&&j!==0&&j!==1)return;
+ d.a.push(ok?1:0);DDV={i,pick:j};try{haptic&&haptic(ok?12:30)}catch(e){}
+ if(d.a.length>=DD_N){d.done=true;d.n++;const all=d.a.every(Boolean);if(all)d.perf++;let g=grant(DD_RW);if(all)g+=', '+grant(DD_PERF);S.st.dd=(S.st.dd||0)+1;
+  setTimeout(()=>toast('Desafio do Dia feito','Prêmio: '+g+'.'),400)}
+ save();render()}
+function ddNext(){DDV=null;render();scrollTo(0,0)}
+function ddShare(){const t=ddText(),msg=m=>{const el=$('#ddmsg');if(el)el.textContent=m;else toast('Desafio do Dia',m)};
+ const copy=()=>{try{navigator.clipboard.writeText(t).then(()=>msg('Resultado copiado. É só colar no WhatsApp.'),()=>msg(t))}catch(e){msg(t)}};
+ if(!window.claude&&navigator.share){try{navigator.share({text:t}).catch(er=>{if(!er||er.name!=='AbortError')copy()});return}catch(e){}}
+ copy()}
+document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;let b;
+ if(t.closest('[data-ddgo]')){ddGo();return}
+ if(b=t.closest('[data-ddp]')){if(b.getAttribute('aria-disabled')!=='true')ddPick(b.dataset.ddp);return}
+ if(t.closest('#ddNext')){ddNext();return}
+ if(t.closest('[data-ddshare]')){ddShare();return}});
+
+/* ---------- r7: Cartão do Treinador — imagem 1080×1920 com vitrine, coleções e marcas, feita no aparelho ---------- */
+async function trnDraw(){let cv;try{cv=document.createElement('canvas')}catch(e){return null}if(!cv||typeof cv.getContext!=='function')return null;
+ cv.width=XSSHW;cv.height=XSSHH;const x=cv.getContext('2d');if(!x)return null;
+ const show=S.show.filter(id=>CI[id]).slice(0,6),ims=await Promise.all(show.map(id=>shrImg(img(id))));
+ try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
+ x.fillStyle='#0b0c11';x.fillRect(0,0,XSSHW,XSSHH);
+ {const g=x.createRadialGradient(540,520,40,540,520,1000);g.addColorStop(0,'#d7263d88');g.addColorStop(.6,'#d7263d1a');g.addColorStop(1,'#0b0c1100');x.fillStyle=g;x.fillRect(0,0,XSSHW,XSSHH)}
+ x.textAlign='center';x.textBaseline='alphabetic';
+ x.fillStyle='#ffc83d';x.font=`84px ${XSSHF}`;x.fillText('Rasga Pacote',540,130);
+ x.fillStyle='#ffffffd8';x.font=`800 34px ${XSSHB}`;x.fillText('Cartão do Treinador',540,184);
+ x.fillStyle='#fff';shrFit(x,S.title||'Treinador',76,XSSHF,960);x.fillText(S.title||'Treinador',540,290);
+ shrPill(x,`Nível ${S.level} · ${S.days} dia${S.days>1?'s':''} de jogo`,540,352,'#ffffff26',34);
+ /* vitrine 3×2 */
+ const W=270,H=Math.round(W*1024/733),gx=36,X0=(XSSHW-3*W-2*gx)/2,Y0=420;
+ for(let i=0;i<6;i++){const X=X0+(i%3)*(W+gx),Y=Y0+Math.floor(i/3)*(H+30),id=show[i];
+  x.save();shrRR(x,X,Y,W,H,14);if(id){const c=CI[id];x.shadowColor=RC[c.r]||'#000';x.shadowBlur=26;x.fillStyle='#1b1d24';x.fill();x.shadowBlur=0;x.clip();if(ims[i])x.drawImage(ims[i],X,Y,W,H)}
+  else{x.setLineDash([12,10]);x.lineWidth=4;x.strokeStyle='#ffffff33';x.stroke()}x.restore()}
+ /* coleções */
+ let y=Y0+2*(H+30)+50;x.textAlign='left';
+ for(const t of SETS){const ul=unlocked(t.id),p=ul?pct(t.id):0;
+  x.fillStyle='#fff';x.font=`800 34px ${XSSHB}`;x.fillText(t.name,90,y);x.textAlign='right';x.fillStyle=ul?'#ffc83d':'#ffffff66';x.fillText(ul?`${Math.floor(p)}%`:'bloqueada',990,y);x.textAlign='left';
+  x.save();shrRR(x,90,y+16,900,18,9);x.fillStyle='#ffffff1f';x.fill();if(p>0){shrRR(x,90,y+16,Math.max(18,900*p/100),18,9);x.fillStyle=t.color||'#ffc83d';x.fill()}x.restore();y+=92}
+ /* marcas */
+ const zs=S.zs&&Array.isArray(S.zs.seen)?S.zs.seen.length:0;
+ const st=[[fmt(S.st.packs||0),'pacotes'],[fmt(shTot()),'Brilhantes'],[fmt(S.dd&&S.dd.n||0),'desafios'],[fmt(zs),'causos']];
+ x.textAlign='center';st.forEach(([v,l],i)=>{const cx=90+112+i*225;x.fillStyle='#fff';x.font=`64px ${XSSHF}`;x.fillText(v,cx,y+40);x.fillStyle='#ffffffb0';x.font=`800 28px ${XSSHB}`;x.fillText(l,cx,y+82)});
+ x.fillStyle='#ffc83d';x.font=`900 32px ${XSSHB}`;x.fillText('Rasga Pacote · sem dinheiro de verdade',540,XSSHH-70);
+ return cv}
+function trnGo(){if(!S)return;const k='trn:'+S.level+':'+S.title+':'+S.show.join(',')+':'+S.st.packs;
+ let e=XSSHC.get(k);if(!e){e={k,id:'treinador',sh:false,blob:null,url:'',done:false,p:null};
+  e.p=trnDraw().then(async cv=>{if(cv){e.blob=await shrBlob(cv);if(e.blob)try{e.url=URL.createObjectURL(e.blob)}catch(er){}if(!e.url)try{e.url=cv.toDataURL('image/png')}catch(er){}}e.done=true;if(XSSHR===e)shrFill();return e}).catch(()=>{e.done=true;if(XSSHR===e)shrFill();return e});
+  XSSHC.set(k,e)}
+ shrOpen(e)}
+const trnBtn=()=>`<button class="panel zsbtn" data-trn="1">${ic('flag')}<span><b>Cartão do Treinador</b><span class="mut small">Sua vitrine e suas coleções numa imagem para mandar aos amigos</span></span><span class="zsgo">Ver</span></button>`;
+document.addEventListener('click',e=>{const t=e.target;if(t instanceof Element&&t.closest('[data-trn]'))trnGo()});
+
+/* r7: acessibilidade — setas do teclado nas abas e painéis ligados às abas */
+for(const k of TABS){const el=document.getElementById('t-'+k);if(el){el.setAttribute('role','tabpanel');el.setAttribute('aria-labelledby','tab-'+k)}}
+document.querySelector('nav.tabs')?.addEventListener('keydown',e=>{const keys={ArrowRight:1,ArrowLeft:-1,Home:'f',End:'l'};if(!(e.key in keys))return;e.preventDefault();
+ const i=TABS.indexOf(tab),d=keys[e.key],n=d==='f'?0:d==='l'?TABS.length-1:(i+d+TABS.length)%TABS.length;goTab(TABS[n]);document.getElementById('tab-'+TABS[n])?.focus()});
 const h=window.claude?.hot;
 if(h?.ready)h.ready(d=>start(d));else start(h?.data??null);
 }
