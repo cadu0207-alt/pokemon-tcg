@@ -353,6 +353,27 @@ select public.xp_unlock_achievement(l.user_id, 'wild_battle_win_10')
    and not exists (select 1 from public.user_achievements u where u.user_id = l.user_id and u.achievement_code = 'wild_battle_win_10');
 update public.achievements set description = 'Vença 10 batalhas atacando outros treinadores.' where code = 'wild_battle_win_10';
 
+-- ══ PEDIDO 23/12: STATS COM BÔNUS EM % PELA RARIDADE ═══════════════════════════════
+-- Antes: sorteio 1–100 (média 50) + pontos fixos pela raridade (+0, +5, +10, +18), escondidos do jogador.
+-- Agora: o sorteio é a qualidade do indivíduo (igual para todas as raridades) e a raridade multiplica:
+-- comum +0%, rara +10%, especial +20%, ultra-rara +35%. Teto 100. Médias: 50 / 55 / 60 / 66 (antes 50/55/60/68).
+-- Vale só para capturas novas; quem já está na mochila fica como está (o bônus de antes tinha o mesmo tamanho).
+-- Para mudar a escala, troque os números aqui e em WP_RARITY_STAT_PCT (wild_pokemon.js).
+create or replace function public.wp_rarity_stat_mult(p_rarity text)
+returns numeric
+language sql immutable
+as $$
+  select case p_rarity when 'rara' then 1.10 when 'especial' then 1.20 when 'ultra_rara' then 1.35 else 1.00 end;
+$$;
+create or replace function public.wp_roll_stat_pct(p_mult numeric)
+returns smallint
+language sql volatile
+as $$
+  select greatest(1, least(100, round(((random() + random()) / 2) * 100 * p_mult)))::smallint;
+$$;
+revoke all on function public.wp_rarity_stat_mult(text) from public, anon, authenticated;
+revoke all on function public.wp_roll_stat_pct(numeric) from public, anon, authenticated;
+
 -- ══ ITENS 5 e 6: CAPTURA (base: catch_wild_pokemon do pacote E2) ══════════════════
 -- 5) Espécime Perfeito: média dos 5 stats >= 80 (soma >= 400) OU os 5 stats >= 75. Antes: os 5 >= 85,
 --    cerca de 1 em 2.500 ultras. Agora, por captura: comum ~1 em 4.000, rara ~1 em 400, especial ~1 em 80,
@@ -395,6 +416,7 @@ declare
   v_backpack_full  boolean := false;
   v_bonus          int;
   v_backpack_skipped boolean := false;
+  v_mult           numeric;
 begin
   if auth.uid() is null then raise exception 'Você precisa estar logado.'; end if;
   if p_tier not in ('pokeball','greatball','ultraball','masterball') then raise exception 'Bola inválida.'; end if;
@@ -486,12 +508,13 @@ begin
     -- mas o indivíduo não é guardado (antes era gravado sempre e a mochila crescia sem fim).
     select count(*) into v_backpack_count from wild_backpack where user_id = auth.uid();
     if v_backpack_count < v_backpack_cap then
-      v_bonus := wp_rarity_stat_bonus(v_sp.rarity);
+      -- 23/12/2026 (bônus por raridade): o sorteio é a "qualidade" (igual para todas) e a raridade soma uma %
+      v_mult := wp_rarity_stat_mult(v_sp.rarity);
       insert into wild_backpack (user_id, pokemon_slug, dex, rarity, hp, atk, def, spd, crit)
       values (
         auth.uid(), v_sp.slug, v_sp.dex, v_sp.rarity,
-        wp_roll_stat(v_bonus), wp_roll_stat(v_bonus), wp_roll_stat(v_bonus),
-        wp_roll_stat(v_bonus), wp_roll_stat(v_bonus)
+        wp_roll_stat_pct(v_mult), wp_roll_stat_pct(v_mult), wp_roll_stat_pct(v_mult),
+        wp_roll_stat_pct(v_mult), wp_roll_stat_pct(v_mult)
       )
       returning * into v_bp;
       v_backpack_count := v_backpack_count + 1;
