@@ -332,13 +332,14 @@
     return Math.round(sum / WP_STAT_ORDER.length);
   }
 
-  // Pokébolas: PNG de pixel art 30×30 em assets/wild/ball-*.png (o desenho em CSS de antes saiu).
-  // 23/12/2026: .wp-ball-icon usa image-rendering: pixelated para ficar nítida em 13–28 px.
+  // Pokébolas: 23/12/2026 (item 21): arte própria do MyDeck em SVG (assets/wild/esfera-<tier>.svg, ~1 KB cada,
+  // geradas por scripts/build_wild_esferas.py) no lugar dos PNGs oficiais da PokeAPI. Vetor: nítidas de 13 a 28 px.
+  // Arquivos locais, sem reserva externa. Nomes novos de propósito: o sw.js guarda assets/wild/ em cache-first.
   // 17/10/2026: sprites servidos pelo próprio site (assets/wild/, gerados por scripts/build_wild_sprites.py): WebP de
   // 160 px (~7 KB) em vez do artwork de 475 px (~118 KB) do raw.githubusercontent.com — que alguns provedores bloqueiam.
   // Se o arquivo local falhar, o listener de erro abaixo cai no PokeAPI (raw -> jsDelivr -> pokemondb) como antes.
   function wpBallSpriteUrl(tier) {
-    return `assets/wild/ball-${tier}.png`;
+    return `assets/wild/esfera-${tier}.svg`;
   }
   function wpBallIconHtml(tier, size) {
     size = size || 26;
@@ -353,7 +354,7 @@
   // 15/10/2026: raw.githubusercontent.com é bloqueado em alguns provedores/
   // antivírus/DNS — o Pokémon "aparecia" invisível (só a div, sem imagem) e o
   // jogador nunca via nada (report do Alex). Toda <img> do PokeAPI que falhar
-  // (Pokémon, pokébolas, mochila, batalha) é recarregada pelo espelho
+  // (Pokémon, mochila, batalha) é recarregada pelo espelho
   // jsDelivr do MESMO repositório; se também falhar, o artwork do Pokémon
   // vem do CDN da PokeAPI em outro formato. Listener único em captura —
   // cobre imagens criadas depois sem mexer em cada innerHTML.
@@ -365,8 +366,6 @@
     const src = img.currentSrc || img.src || '';
     const local = src.match(/assets\/wild\/(\d+)\.webp$/);
     if (local) { img.src = WP_RAW_PREFIX + 'sprites/pokemon/other/official-artwork/' + local[1] + '.png'; return; }
-    const localBall = src.match(/assets\/wild\/ball-(\w+)\.png$/);
-    if (localBall && WP_BALL_META[localBall[1]]) { img.src = WP_RAW_PREFIX + 'sprites/items/' + WP_BALL_META[localBall[1]].img + '.png'; return; }
     if (src.startsWith(WP_RAW_PREFIX)) {
       img.src = WP_JSD_PREFIX + src.slice(WP_RAW_PREFIX.length);
     } else if (src.startsWith(WP_JSD_PREFIX) && !img.dataset.wpFb2) {
@@ -1070,7 +1069,7 @@
     .wp-ball-btn .wp-ball-pct { font-size: 14px; font-weight: 700; line-height: 1.1; color: var(--wp-gold); }
     @media (max-width: 420px) { .wp-ballpicker { gap: 5px; padding: 8px; } .wp-ball-btn { min-width: 56px; padding: 6px 6px; } .wp-ball-btn .wp-ball-name { font-size: 9px; } }
     .wp-ball-disabled { opacity: .3; cursor: not-allowed; }
-    .wp-ball-icon { object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+    .wp-ball-icon { object-fit: contain; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
     .wp-badge .wp-ball-icon { vertical-align: -3px; }
     .wp-thrown-ball {
       position: fixed; z-index: 9999; pointer-events: none;
