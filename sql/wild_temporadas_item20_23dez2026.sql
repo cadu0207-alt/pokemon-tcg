@@ -207,6 +207,6 @@ end $do$;
 -- (mantém o acesso que a função já tinha: anon e authenticated leem o ranking da Início)
 
 -- o cache calculado com o corte do UTC é refeito na próxima leitura (nada é apagado)
-update public.wild_ranking_cache set computed_at = null where period in ('day', 'week', 'month');
+update public.wild_ranking_cache set computed_at = '2000-01-01'::timestamptz where period in ('day', 'week', 'month');  -- computed_at é not null em produção
 
 commit;
