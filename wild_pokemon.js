@@ -832,6 +832,37 @@
     .wp-ball-btn .wp-ball-qty { font-family: 'DM Sans', system-ui, sans-serif; color: var(--wp-mu); }
     .wp-fan-note { margin: 14px 0 0; font-size: 11px; line-height: 1.4; color: var(--wp-mu); }
     .wp-battle-type { margin: 2px 0 0; font-size: 11px; }
+    /* 23/12/2026: batalha por turnos */
+    .wp-tb-modal { max-width: 520px; }
+    .wp-tb-modal .wp-bp-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .wp-tb-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .wp-tb-card { display: flex; gap: 8px; align-items: center; flex: 1 1 140px; min-width: 140px; padding: 8px; border: 1px solid var(--wp-bd); border-radius: 10px; background: var(--wp-s1); }
+    .wp-tb-card.sel { border-color: var(--wp-gold); box-shadow: 0 0 0 1px var(--wp-gold); }
+    .wp-tb-card img { width: 44px; height: 44px; object-fit: contain; flex: none; }
+    .wp-tb-card-txt { display: flex; flex-direction: column; gap: 1px; font-size: 12px; min-width: 0; }
+    .wp-tb-card-txt small { color: var(--wp-mu); font-size: 11px; }
+    .wp-tb-pickable { position: relative; flex: 1 1 140px; cursor: pointer; display: flex; }
+    .wp-tb-pos { position: absolute; top: -6px; left: -6px; z-index: 1; background: var(--wp-gold); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 12px; font-weight: 700; }
+    .wp-tb-type { display: inline-block; margin: 2px 4px 0 0; padding: 0 6px; border-radius: 8px; font-size: 11px; background: var(--wp-s2); color: var(--wp-tx); }
+    .wp-tb-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .wp-tb-arena { display: flex; gap: 10px; margin: 8px 0; }
+    .wp-tb-fighter { flex: 1; text-align: center; min-width: 0; }
+    .wp-tb-fighter img { width: 72px; height: 72px; object-fit: contain; }
+    .wp-tb-fighter img.wp-tb-mine { transform: scaleX(-1); } /* virado para o rival */
+    .wp-tb-hp { font-size: 12px; color: var(--wp-mu); margin-top: 2px; }
+    .wp-tb-energy { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
+    .wp-tb-energy i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--wp-gold); }
+    .wp-tb-energy i.on { background: var(--wp-gold); }
+    .wp-tb-bench { display: flex; gap: 4px; justify-content: center; }
+    .wp-tb-bench img { width: 26px; height: 26px; object-fit: contain; opacity: .8; }
+    .wp-tb-bench img.out { opacity: .25; filter: grayscale(1); }
+    .wp-tb-bench img.cur { opacity: 1; outline: 2px solid var(--wp-gold); border-radius: 50%; }
+    .wp-tb-log { min-height: 40px; font-size: 13px; line-height: 1.4; margin: 6px 0; padding: 8px; border-radius: 8px; background: var(--wp-s1); }
+    .wp-tb-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .wp-tb-moves .wp-bp-btn { display: flex; flex-direction: column; align-items: flex-start; min-height: 44px; text-align: left; }
+    .wp-tb-moves .wp-bp-btn small { font-size: 11px; color: var(--wp-mu); font-weight: 400; }
+    .wp-tb-switch { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .wp-tb-switch .wp-bp-btn { min-height: 44px; }
     .wp-battle-type.wp-type-up { color: var(--wp-ok); font-weight: 700; }
     .wp-battle-type.wp-type-down { color: var(--wp-acc); }
     /* 23/12/2026 (R3): nome e chance de captura no seletor */
@@ -1870,9 +1901,10 @@
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
         <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
-        <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. A luta é automática.</li>
+        <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. Você vê a equipe do rival antes e, no 3x3, escolhe a ordem da sua.</li>
+        <li>A luta é por turnos: a cada rodada escolha golpe fraco, médio ou forte (o forte gasta 3 de energia), defender (metade do dano e +1 energia) ou trocar de Pokémon. Quem derruba um rival recupera 20% da vida.</li>
         <li>Cada Pokémon ataca com o melhor dos seus tipos: contra quem é fraco a ele o golpe vale 50% a mais, e contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
-        <li>Mais Agilidade ataca primeiro. O dano é o Ataque menos metade da Defesa do outro. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance, igual no modo solo). A vida é o HP vezes 3.</li>
+        <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 100 + 0,8 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance).</li>
         <li>Até 60 batalhas por dia. Vitória dá 25 XP, nas 10 primeiras vitórias do dia; derrota não dá XP.</li>
       </ul>
       <h4>Ranking e eventos</h4>
@@ -2227,18 +2259,180 @@
     wpArenaEl.textContent = 'Buscando rival…';
     wpArenaEl.classList.add('wp-arena-disabled');
 
-    const { data, error } = await sbClient.rpc('battle_random_opponent');
+    // 23/12/2026 (itens 10 e 11): batalha por turnos. O servidor sorteia o rival, mostra as duas equipes e
+    // resolve cada rodada (battle_start / battle_set_order / battle_turn); aqui só desenhamos e mandamos a jogada.
+    const { data, error } = await sbClient.rpc('battle_start');
 
     wpBattleBusy = false;
     if (error) {
-      wpToastRaw('alert', error.message, false);
+      wpToastRaw('alert', esc(error.message), false);
       wpUpdateArenaButton();
       return;
     }
-    wpLoadout.wins = data.my_record.wins;
-    wpLoadout.losses = data.my_record.losses;
     wpUpdateArenaButton();
-    wpOpenBattleModal(data);
+    wpTbOpen(data);
+  }
+
+  // ── Batalha por turnos (23/12/2026, itens 10 e 11) ──────────────────────────────────────
+  const WP_TB_POWER = [20, 32, 55];
+  const WP_TB_COST = [0, 1, 3];
+  const WP_TB_LABEL = ['Fraco', 'Médio', 'Forte'];
+  function wpTbTypesHtml(types) {
+    return String(types || '').split('').filter(t => WP_TYPE_NAMES[t]).map(t => `<span class="wp-tb-type">${WP_TYPE_NAMES[t]}</span>`).join('');
+  }
+  function wpTbAvg(f) { return Math.round((f.hpstat + f.atk + f.def + f.spd + f.crit) / 5); }
+  function wpTbCard(f, extra) {
+    const meta = WP_RARITY_META[f.rarity] || WP_RARITY_META.comum;
+    return `<div class="wp-tb-card ${extra || ''}">
+      <img src="${wpSpriteUrl(f.dex)}" alt="">
+      <div class="wp-tb-card-txt"><b>${esc(f.name || f.species)}</b><span style="color:${meta.color}">${meta.label}</span>
+        <div>${wpTbTypesHtml(f.types)}</div><small>Média ${wpTbAvg(f)} · Vida ${f.max}</small></div>
+    </div>`;
+  }
+  function wpTbFighterHtml(f, side) {
+    const pct = Math.max(0, Math.round(f.hp / f.max * 100));
+    const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i < f.energy ? 'on' : ''}"></i>`).join('');
+    return `<div class="wp-tb-fighter" data-side="${side}">
+      <img src="${wpSpriteUrl(f.dex)}" alt="" class="${side === 'p' ? 'wp-tb-mine' : ''}">
+      <div class="wp-n">${side === 'p' ? 'Você' : 'Rival'} — ${esc(f.name || f.species)}</div>
+      <div>${wpTbTypesHtml(f.types)}</div>
+      <div class="wp-battle-hpbar-track"><div class="wp-battle-hpbar-fill ${pct < 30 ? 'wp-battle-low' : ''}" style="width:${pct}%"></div></div>
+      <div class="wp-tb-hp">${f.hp}/${f.max}</div>
+      <div class="wp-tb-energy" aria-label="Energia ${f.energy} de 5">${pips}</div>
+    </div>`;
+  }
+  function wpTbBench(list, cur) {
+    if (list.length < 2) return '';
+    return `<div class="wp-tb-bench">${list.map((f, i) => `<img src="${wpSpriteUrl(f.dex)}" alt="" title="${esc(f.name || f.species)}" class="${f.hp <= 0 ? 'out' : ''} ${i === cur ? 'cur' : ''}">`).join('')}</div>`;
+  }
+
+  function wpTbOpen(view) {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'wp-modal-backdrop';
+    backdrop.innerHTML = `<div class="wp-modal wp-battle-modal wp-tb-modal">
+      <button class="wp-close" aria-label="Fechar">${wpIco('x', 18)}</button>
+      <h3>Arena</h3>
+      <div class="wp-battle-format">${view.format === '1x1' ? 'Duelo 1x1' : 'Batalha em Equipe 3x3'} contra ${esc(view.rival_name || 'Treinador')}</div>
+      <div class="wp-tb-body"></div>
+    </div>`;
+    document.body.appendChild(backdrop);
+    wpSyncClock();
+    const ctx = { backdrop, view, busy: false, closeArmed: false, order: [] };
+    backdrop.querySelector('.wp-close').addEventListener('click', () => wpTbClose(ctx));
+    wpTbRender(ctx);
+  }
+
+  async function wpTbClose(ctx) {
+    if (ctx.view.status === 'done') { wpCloseModal(ctx.backdrop); return; }
+    if (!ctx.closeArmed) {
+      ctx.closeArmed = true;
+      const n = ctx.backdrop.querySelector('.wp-tb-note');
+      if (n) n.textContent = 'Fechar agora conta como derrota. Toque no X de novo para desistir.';
+      return;
+    }
+    try { await sbClient.rpc('battle_forfeit', { p_session: ctx.view.session_id }); } catch (e) {}
+    wpCloseModal(ctx.backdrop);
+    wpFetchLoadout().then(wpUpdateArenaButton).catch(() => {});
+  }
+
+  function wpTbRender(ctx) {
+    const v = ctx.view, body = ctx.backdrop.querySelector('.wp-tb-body');
+    if (v.status === 'order') {
+      body.innerHTML = `
+        <div class="wp-sub">Equipe do rival, na ordem em que entra:</div>
+        <div class="wp-tb-row">${v.foes.map(f => wpTbCard(f)).join('')}</div>
+        <div class="wp-sub" style="margin-top:12px">Sua equipe: toque nos Pokémon na ordem em que você quer que entrem.</div>
+        <div class="wp-tb-row wp-tb-pick">${v.team.map((f, i) => {
+          const pos = ctx.order.indexOf(i);
+          return `<div role="button" tabindex="0" data-wp-kb="1" data-i="${i}" class="wp-tb-pickable" aria-label="${esc(f.name || f.species)}${pos >= 0 ? ', ' + (pos + 1) + 'º' : ''}">${pos >= 0 ? `<span class="wp-tb-pos">${pos + 1}º</span>` : ''}${wpTbCard(f, pos >= 0 ? 'sel' : '')}</div>`;
+        }).join('')}</div>
+        <div class="wp-tb-actions">
+          <button class="wp-bp-btn wp-tb-go" ${ctx.order.length === 3 ? '' : 'disabled'}>Começar</button>
+          <button class="wp-bp-btn wp-tb-keep">Manter a ordem</button>
+        </div>
+        <div class="wp-sub wp-tb-note">Leia os tipos: quem tem vantagem bate 50% mais forte.</div>`;
+      body.querySelectorAll('.wp-tb-pickable').forEach(el => el.addEventListener('click', () => {
+        const i = +el.dataset.i, at = ctx.order.indexOf(i);
+        if (at >= 0) ctx.order.splice(at, 1); else ctx.order.push(i);
+        wpTbRender(ctx);
+      }));
+      const send = async (order) => {
+        if (ctx.busy) return; ctx.busy = true;
+        const { data, error } = await sbClient.rpc('battle_set_order', { p_session: v.session_id, p_order: order });
+        ctx.busy = false;
+        if (error) { wpToastRaw('alert', esc(error.message), false); return; }
+        ctx.view = Object.assign(data, { rival_name: v.rival_name });
+        wpTbRender(ctx);
+      };
+      body.querySelector('.wp-tb-go').addEventListener('click', () => { if (ctx.order.length === 3) send(ctx.order); });
+      body.querySelector('.wp-tb-keep').addEventListener('click', () => send([0, 1, 2]));
+      return;
+    }
+
+    const you = v.team[v.p], foe = v.foes[v.f];
+    const done = v.status === 'done';
+    const moves = (v.moves && you) ? you.slots.map((t, k) => ({ t, k, name: (v.moves[t] || [])[k] || WP_TB_LABEL[k] })) : [];
+    const alive = v.team.map((f, i) => ({ f, i })).filter(x => x.f.hp > 0 && x.i !== v.p);
+    body.innerHTML = `
+      ${wpTbBench(v.foes, v.f)}
+      <div class="wp-tb-arena">${wpTbFighterHtml(foe, 'f')}${wpTbFighterHtml(you, 'p')}</div>
+      ${wpTbBench(v.team, v.p)}
+      <div class="wp-tb-log" aria-live="polite">${ctx.lastLog || (v.rounds ? '' : 'Sua vez: escolha um golpe.')}</div>
+      ${done ? '' : `<div class="wp-tb-moves">${moves.map(m => `<button class="wp-bp-btn wp-tb-move" data-k="${m.k}" ${you.energy < WP_TB_COST[m.k] ? 'disabled' : ''}>
+          <b>${esc(m.name)}</b><small>${WP_TYPE_NAMES[m.t] || ''} · poder ${WP_TB_POWER[m.k]} · energia ${WP_TB_COST[m.k]}</small></button>`).join('')}
+        <button class="wp-bp-btn wp-tb-defend"><b>Defender</b><small>metade do dano · +1 energia</small></button>
+        ${alive.length ? `<div class="wp-tb-switch"><span class="wp-sub">Trocar por:</span>${alive.map(x => `<button class="wp-bp-btn wp-tb-sw" data-i="${x.i}">${esc(x.f.name || x.f.species)}</button>`).join('')}</div>` : ''}
+      </div>`}
+      <div class="wp-sub wp-tb-note">${done ? '' : 'Trocar gasta a rodada. Fechar no meio conta como derrota.'}</div>
+      <div class="wp-battle-final" style="display:${done ? 'block' : 'none'}"></div>`;
+    if (done) { wpTbShowFinal(ctx); return; }
+    body.querySelectorAll('.wp-tb-move').forEach(b => b.addEventListener('click', () => wpTbPlay(ctx, { type: 'move', slot: +b.dataset.k })));
+    body.querySelector('.wp-tb-defend').addEventListener('click', () => wpTbPlay(ctx, { type: 'defend' }));
+    body.querySelectorAll('.wp-tb-sw').forEach(b => b.addEventListener('click', () => wpTbPlay(ctx, { type: 'switch', index: +b.dataset.i })));
+  }
+
+  async function wpTbPlay(ctx, action) {
+    if (ctx.busy) return; ctx.busy = true; ctx.closeArmed = false;
+    ctx.backdrop.querySelectorAll('.wp-tb-moves button').forEach(b => { b.disabled = true; });
+    const before = ctx.view;
+    const { data, error } = await sbClient.rpc('battle_turn', { p_session: before.session_id, p_action: action });
+    if (error) { ctx.busy = false; wpToastRaw('alert', esc(error.message), false); wpTbRender(ctx); return; }
+    // conta a rodada em frases, uma de cada vez, e depois desenha o estado novo
+    const nameOf = (side, i) => { const list = side === 'p' ? data.team : data.foes; const f = list[i]; return f ? esc(f.name || f.species) : ''; };
+    let pIdx = before.p, fIdx = before.f;
+    const lines = [];
+    for (const e of (data.events || [])) {
+      if (e.kind === 'switch') { pIdx = e.index; lines.push(`Você chamou ${nameOf('p', pIdx)}.`); }
+      else if (e.kind === 'defend') lines.push(e.side === 'p' ? 'Você se defendeu.' : 'O rival se defendeu.');
+      else if (e.kind === 'move') {
+        const who = e.side === 'p' ? nameOf('p', pIdx) : 'Rival ' + nameOf('f', fIdx);
+        const extra = [e.crit ? 'Crítico!' : '', e.mult > 1 ? 'Vantagem de tipo!' : e.mult < 1 ? 'Pouco efeito.' : '', e.guarded ? 'A defesa segurou metade.' : ''].filter(Boolean).join(' ');
+        lines.push(`${who} usou ${esc(e.name || '')}: -${e.dmg}. ${extra}${e.fainted ? ' Caiu!' : ''}`);
+        if (typeof wpSoundHit === 'function') wpSoundHit(!!e.crit);
+      }
+      else if (e.kind === 'heal') lines.push(`Você recuperou ${e.amount} de vida.`);
+      else if (e.kind === 'enter') { if (e.side === 'p') pIdx = e.index; else fIdx = e.index; lines.push(e.side === 'p' ? `Entra ${nameOf('p', e.index)}.` : `O rival chama ${nameOf('f', e.index)}.`); }
+      else if (e.kind === 'timeout') lines.push('O tempo da batalha acabou.');
+    }
+    ctx.view = Object.assign(data, { rival_name: before.rival_name });
+    ctx.lastLog = lines.join('<br>');
+    ctx.busy = false;
+    wpTbRender(ctx);
+  }
+
+  function wpTbShowFinal(ctx) {
+    const v = ctx.view, res = v.result || {};
+    const won = v.winner === 'p';
+    const el = ctx.backdrop.querySelector('.wp-battle-final');
+    el.innerHTML = `
+      <div class="wp-battle-banner ${won ? 'wp-win' : 'wp-lose'}">${won ? 'VITÓRIA!' : 'DERROTA'}</div>
+      ${res.my_record ? `<div class="wp-battle-record">Seu retrospecto: ${res.my_record.wins}V - ${res.my_record.losses}D</div>` : ''}
+      ${wpBattleXpLine(res, won)}`;
+    if (res.my_record) { wpLoadout.wins = res.my_record.wins; wpLoadout.losses = res.my_record.losses; wpUpdateArenaButton(); }
+    if (won) wpSoundVictory(); else wpSoundDefeat();
+    if (typeof xpFetchAll === 'function') {
+      xpFetchAll().then(() => { if (typeof xpRenderBadge === 'function' && typeof currentUser !== 'undefined') xpRenderBadge(currentUser); });
+    }
   }
 
   // ── Modal de batalha: anima cada duelo rodada a rodada ──────────
