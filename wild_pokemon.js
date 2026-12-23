@@ -3377,6 +3377,13 @@
       if (!wpBackpackLoaded) await wpFetchBackpack();
       return wpBackpack;
     },
+    // 23/12/2026 (item 18): o modo solo paga bolas no servidor; aqui só mostra o saldo que o servidor devolveu
+    setBalls: b => {
+      if (!b) return;
+      wpBalls = { pokeball: b.pokeball || 0, greatball: b.greatball || 0, ultraball: b.ultraball || 0, masterball: b.masterball || 0 };
+      wpSaveBalls();
+      wpUpdateBadge();
+    },
   };
 
   // ── Debug (console) ─────────────────────────────────────────

@@ -1,15 +1,18 @@
 // ================================================================
-// MyDeck — Pokémon Escondidos: MODO SOLO (versão de teste, 27/11/2026)
+// MyDeck — Pokémon Escondidos: MODO SOLO (Kanto)
 // ================================================================
-// Fase "Kanto": mapa com 8 cidades de ginásio e a 9ª, Kanto, com o campeonato. Nesta versão só a primeira cidade
-// abre: trilha de 10 combates e o ginásio. Cada Pokémon luta com poderes do(s) seu(s) tipo(s) (3 por tipo: fraco,
-// médio e forte) e os atributos da mochila valem na força.
+// Mapa com 8 cidades de ginásio e a 9ª, Kanto, com a Liga (4 da Elite + campeão). Cada Pokémon luta com poderes do(s)
+// seu(s) tipo(s) (3 por tipo: fraco, médio e forte) e os atributos da mochila valem na força.
 //
-// É um PROTÓTIPO: roda só no navegador, guarda o progresso no aparelho e NÃO dá bola, XP nem prêmio (por isso pode
-// ficar no navegador; quando houver prêmio, o servidor terá de conferir cada turno). Aberto a todos desde 27/11/2026,
-// ainda marcado como teste. Quem não quiser ver o botão neste aparelho abre o site com ?solo=0 (?solo=1 traz de volta).
+// 23/12/2026 (item 18): o modo solo passou para o SERVIDOR. O progresso fica na conta (wild_solo_progress), as etapas e
+// os rivais vêm do banco (wild_solo_stages) e cada rodada é decidida no servidor (solo_start / solo_turn), com o mesmo
+// motor da batalha entre treinadores. Ginásios e campeão pagam bolas na primeira vitória. Este arquivo só mostra e
+// manda as escolhas; nada que ele faça muda o resultado. Precisa de conta. O progresso antigo do aparelho
+// (localStorage, protótipo) é importado uma vez: o inicial e a trilha de Pewter (sem o ginásio, que tem de ser vencido).
+// Quem não quiser ver o botão neste aparelho abre o site com ?solo=0 (?solo=1 traz de volta).
 //
-// As regras (parte de cima) também rodam no Node, para calibrar e testar: require('./wild_solo.js').
+// As regras (parte de cima) também rodam no Node, para calibrar: scripts/wild_solo_calibrar.js. Mantenha-as iguais às
+// do servidor (wp_tb_damage, wp_type_mult, wp_solo_rival_choose, solo_turn).
 // ================================================================
 (function () {
   'use strict';
@@ -45,21 +48,13 @@
   // ── Números do combate (ajuste aqui para calibrar) ────────────
   const RULES = {
     power: [20, 32, 55], cost: [0, 1, 3], maxEnergy: 5, startEnergy: 1,
-    advantage: 1.25, disadvantage: 0.8, defend: 0.5, spread: 0.15, critMult: 1.5,
+    advantage: 1.5, disadvantage: 0.67, defend: 0.5, spread: 0.15, critMult: 1.5, // 23/12/2026 (item 18): vantagem igual à do servidor (wp_type_mult)
     critDiv: 250, // 23/12/2026: mesma regra da batalha entre treinadores (wp_battle_duel): chance = Crítico ÷ 250 (antes ÷ 400)
     heal: 0.2, // quem derruba um rival recupera 20% da vida
   };
   const STARTERS = [1, 4, 7];
-  const STARTER_STAT = 60; // igual para todos: ninguém precisa ficar refazendo até sair um bom
+  const STARTER_STAT = 60; // igual para todos (o servidor soma +2 por insígnia: wp_solo_starter_stat)
 
-  // ── Primeira cidade: 10 combates e o ginásio ──────────────────
-  const stage = (level, dexes) => dexes.map(dex => ({ dex, level }));
-  // Combates 1 a 4: um rival (dá pra passar só com o inicial). Depois vêm dois e três: hora de levar capturas.
-  const CITY1 = [
-    stage(38, [16]), stage(42, [19]), stage(45, [10]), stage(46, [21]), stage(46, [13, 41]),
-    stage(48, [32, 29]), stage(50, [27, 56]), stage(49, [74, 17, 46]), stage(51, [35, 74, 41]), stage(53, [27, 50, 74]),
-  ];
-  const GYM1 = [{ dex: 74, level: 54 }, { dex: 75, level: 56 }, { dex: 95, level: 59 }];
   // posições do nosso mapa (desenho próprio): o caminho serpenteia na ordem em que as cidades vão abrir
   const CITIES = [
     { name: 'Pewter', gym: 'r' }, { name: 'Cerulean', gym: 'w' },
@@ -153,7 +148,7 @@
     return events;
   }
 
-  const LOGIC = { TYPES, MON_TYPES, CHART, RULES, STARTERS, STARTER_STAT, CITY1, GYM1, CITIES, typesOf, multiplier, defaultSlots, flatStats, makeFighter, rivalsOf, createBattle, computeDamage, rivalChoose, playRound, active };
+  const LOGIC = { TYPES, MON_TYPES, CHART, RULES, STARTERS, STARTER_STAT, CITIES, typesOf, multiplier, defaultSlots, flatStats, makeFighter, rivalsOf, createBattle, computeDamage, rivalChoose, playRound, active };
   if (typeof module !== 'undefined' && module.exports) { module.exports = LOGIC; return; }
 
   // ================================================================
@@ -168,15 +163,45 @@
   const enabled = () => { try { return localStorage.getItem(FLAG) !== '0'; } catch (e) { return true; } };
 
   const api = () => window.wpSoloApi;
-  const saveKey = () => `wp_solo_v1:${(api() && api().uid()) || 'visitante'}`;
-  const loadSave = () => { try { return Object.assign({ starter: null, done: 0, badges: [], team: [], slots: {} }, JSON.parse(localStorage.getItem(saveKey())) || {}); } catch (e) { return { starter: null, done: 0, badges: [], team: [], slots: {} }; } };
-  const writeSave = () => { try { localStorage.setItem(saveKey(), JSON.stringify(save)); } catch (e) { } };
+  const client = () => (typeof sbClient !== 'undefined' && sbClient ? sbClient : null);
+  const uid = () => (api() && api().uid()) || null;
+  async function rpc(name, args) {
+    const c = client();
+    if (!c) throw new Error('Sem conexão com o servidor.');
+    const { data, error } = await c.rpc(name, args || {});
+    if (error) throw new Error(error.message || 'Erro no servidor.');
+    return data;
+  }
+  // progresso antigo (protótipo, no aparelho): lido só para importar uma vez; a conta passa a valer
+  const legacyKey = () => `wp_solo_v1:${uid() || 'visitante'}`;
+  const LEGACY_DONE = 'wp_solo_v1_importado';
+  function legacySave() {
+    try {
+      for (const k of [legacyKey(), 'wp_solo_v1:visitante']) {
+        const v = JSON.parse(localStorage.getItem(k) || 'null');
+        if (v && v.starter) return { key: k, starter: Number(v.starter), done: Number(v.done) || 0, slots: v.slots || {} };
+      }
+    } catch (e) { }
+    return null;
+  }
+  const PREFS = () => `wp_solo_time:${uid()}`; // time e golpes que a pessoa montou (o servidor guarda o último que lutou)
+  const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(PREFS())) || null; } catch (e) { return null; } };
+  const writePrefs = () => { try { localStorage.setItem(PREFS(), JSON.stringify({ team: prefs.team, slots: prefs.slots })); } catch (e) { } };
+
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const species = dex => api().species().find(m => m.d === dex) || { n: `#${dex}`, s: '' };
   const sprite = dex => api().spriteUrl(dex);
-  const typeTag = t => `<span class="ws-type" style="--c:${TYPES[t].color}">${TYPES[t].name}</span>`;
+  const typeTag = t => (TYPES[t] ? `<span class="ws-type" style="--c:${TYPES[t].color}">${TYPES[t].name}</span>` : '');
+  const BALL_NAME = { pokeball: 'Poké Ball', greatball: 'Great Ball', ultraball: 'Ultra Ball' };
+  const rewardText = r => Object.entries(r || {}).filter(([, n]) => n > 0).map(([t, n]) => `${n} ${BALL_NAME[t] || t}`).join(' + ');
+  const ico = {
+    bolt: '<svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>',
+    shield: '<svg class="ws-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>',
+    swords: '<svg class="ws-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4M7 17l-3 3M3 19l2 2"/></svg>',
+    gift: '<svg class="ws-ico" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg>',
+  };
 
-  let root = null, body = null, save = null, owned = [], token = 0, mapa = null;
+  let root = null, body = null, st = null, owned = [], token = 0, mapa = null, prefs = { team: ['starter'], slots: {} };
   const dropMap = () => { if (mapa) { mapa.destroy(); mapa = null; } };
 
   const style = document.createElement('style');
@@ -335,14 +360,26 @@
     .ws-head button:hover { border-color: var(--wp-acc); color: var(--wp-acc); }
     .ws-ico { vertical-align: -3px; }
 `;
-  document.head.appendChild(style);
+  document.head.appendChild(style);  style.textContent += `
+    .ws-reward { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--wp-gold); }
+    .ws-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--wp-gold); background: color-mix(in srgb, var(--wp-gold) 10%, transparent); font-size: 13px; }
+    .ws-banner .ws-grow { flex: 1; }
+    .ws-banner .ws-btn { padding: 7px 12px; font-size: 13px; }
+    .ws-err { color: var(--wp-acc); font-size: 13px; text-align: center; margin: 8px 0; }
+    .ws-switch { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .ws-switch .ws-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 12px; }
+    .ws-switch img { width: 26px; height: 26px; object-fit: contain; }
+    .ws-step.ws-champ { background: linear-gradient(135deg, color-mix(in srgb, var(--wp-gold) 18%, transparent), color-mix(in srgb, var(--wp-acc) 12%, transparent)); }
+  `;
 
-  const badgeSvg = '<svg class="ws-badge" viewBox="0 0 100 100" aria-label="Insígnia de Pedra"><polygon points="50,4 90,28 90,72 50,96 10,72 10,28" fill="#8d8a80" stroke="#ffd166" stroke-width="5"/><polygon points="50,22 72,50 50,78 28,50" fill="#c9bba8"/></svg>';
+  const badgeSvg = (city) => {
+    const c = CITIES[city - 1], t = c && c.gym ? TYPES[c.gym] : null;
+    return `<svg class="ws-badge" viewBox="0 0 100 100" aria-label="Insígnia de ${esc(c ? c.name : '')}"><polygon points="50,4 90,28 90,72 50,96 10,72 10,28" fill="${t ? t.color : '#ffd34d'}" stroke="#ffd166" stroke-width="5"/><polygon points="50,22 72,50 50,78 28,50" fill="#ffffff" opacity=".55"/></svg>`;
+  };
 
   function close() { token++; dropMap(); if (root) { root.remove(); root = null; } }
   async function open() {
     if (root) return;
-    save = loadSave();
     root = document.createElement('div');
     root.className = 'wp-modal-backdrop ws-backdrop'; // a classe do minigame também pausa o relógio da aparição
     root.innerHTML = `<div class="ws-sheet" role="dialog" aria-modal="true" aria-label="Modo solo">
@@ -351,8 +388,13 @@
     document.body.appendChild(root);
     body = root.querySelector('.ws-body');
     root.querySelector('[data-go="close"]').addEventListener('click', close);
-    root.querySelector('[data-go="map"]').addEventListener('click', () => showMap());
-    showMap();
+    root.querySelector('[data-go="map"]').addEventListener('click', () => { if (st) showMap(); });
+    if (!uid() || !client()) {
+      screen('Modo solo', `<div class="ws-result"><h4>Entre na sua conta</h4><p class="ws-note">O modo solo guarda o progresso e os prêmios na sua conta. Entre no site e abra de novo.</p></div>`);
+      return;
+    }
+    await reload(true);
+    if (root && st) showMap();
   }
   function screen(title, html) {
     token++;
@@ -361,124 +403,187 @@
     body.innerHTML = html;
     body.scrollTop = 0;
   }
+  function showError(e, retry) {
+    screen('Modo solo', `<div class="ws-result"><h4>Não deu certo</h4><p class="ws-err">${esc(e && e.message ? e.message : e)}</p><button type="button" class="ws-btn ws-primary" data-go="retry">Tentar de novo</button></div>`);
+    body.querySelector('[data-go="retry"]').addEventListener('click', retry || (() => reload(true).then(() => st && showMap())));
+  }
+
+  // Lê o estado na conta. Na primeira vez, traz o progresso antigo do aparelho (uma vez só).
+  async function reload(first) {
+    if (first) screen('Modo solo', '<p class="ws-note">Carregando seu progresso…</p>');
+    try {
+      st = await rpc('solo_state');
+      const old = legacySave(), flag = `${LEGACY_DONE}:${uid()}`;
+      let seen = false;
+      try { seen = !!localStorage.getItem(flag); } catch (e) { }
+      if (st && !(st.progress && st.progress.imported) && old && !seen) {
+        st = await rpc('solo_import_local', { p_starter: old.starter, p_done: old.done });
+        try { localStorage.setItem(flag, '1'); } catch (e) { }
+        if (!loadPrefs()) { prefs = { team: ['starter'], slots: old.slots || {} }; writePrefs(); }
+      }
+    } catch (e) { st = null; showError(e); return; }
+    prefs = { team: ['starter'], slots: {} };
+    const saved = loadPrefs();
+    if (saved) prefs = { team: saved.team || ['starter'], slots: saved.slots || {} };
+    else if (st.progress && Array.isArray(st.progress.last_team) && st.progress.last_team.length) {
+      prefs.team = st.progress.last_team.map(m => m.id);
+      st.progress.last_team.forEach(m => { prefs.slots[m.id] = m.slots; });
+    }
+  }
+  const progress = () => (st && st.progress) || { starter: null, done: [0, 0, 0, 0, 0, 0, 0, 0, 0] };
+  const stagesOf = city => (st.stages || []).filter(s => s.city === city);
+  const cityOpen = city => stagesOf(city).some(s => s.open);
+  const cityWon = city => { const list = stagesOf(city); return list.length > 0 && list.every(s => s.won); };
 
   function showMap() {
-    screen('Kanto', `<p class="ws-note">Versão de teste: só a primeira cidade está aberta. O progresso fica neste aparelho e ainda não há prêmios.</p>
+    const badges = CITIES.map((c, i) => i).filter(i => i < 8 && cityWon(i + 1)); // a Liga (9ª) não é insígnia
+    const opens = CITIES.map((c, i) => i).filter(i => cityOpen(i + 1));
+    const next = opens.filter(i => !badges.includes(i)).pop();
+    const target = next != null ? next : 0;
+    const s = st.session;
+    screen('Kanto', `${s ? `<div class="ws-banner"><span class="ws-grow">Você tem uma luta em andamento.</span><button type="button" class="ws-btn" data-go="resume">Continuar</button><button type="button" class="ws-btn" data-go="forfeit">Desistir</button></div>` : ''}
+      <p class="ws-note">O progresso fica na sua conta. Ginásios e o campeão dão bolas na primeira vitória.${st.progress && st.progress.battles_today ? ` Combates hoje: ${st.progress.battles_today} de ${st.daily_max}.` : ''}</p>
       <div class="ws-mapa"></div>
-      <p class="ws-note ws-soon" aria-live="polite">Insígnias: ${save.badges.length} de 8</p>
-      <button type="button" class="ws-btn ws-primary" data-go="city">${save.starter ? 'Ir para Pewter' : 'Começar em Pewter'}</button>`);
-    const enter = () => (save.starter ? showTrail() : showStarter());
-    body.querySelector('[data-go="city"]').addEventListener('click', enter);
+      <p class="ws-note ws-soon" aria-live="polite">Insígnias: ${st.badges} de 8${st.champion ? ' · Campeão de Kanto' : ''}</p>
+      <button type="button" class="ws-btn ws-primary" data-go="city">${progress().starter ? `Ir para ${CITIES[target].name}` : 'Começar em Pewter'}</button>`);
+    const enter = i => (progress().starter ? showTrail(i + 1) : showStarter());
+    body.querySelector('[data-go="city"]').addEventListener('click', () => enter(target));
+    if (s) {
+      body.querySelector('[data-go="resume"]').addEventListener('click', () => showBattle(s));
+      body.querySelector('[data-go="forfeit"]').addEventListener('click', async () => {
+        try { await rpc('solo_forfeit', { p_session: s.session_id }); } catch (e) { }
+        await reload(); if (root && st) showMap();
+      });
+    }
     if (!window.wsMapa) return; // sem o desenho do mapa, o botão continua levando à cidade
     mapa = window.wsMapa.render(body.querySelector('.ws-mapa'), {
-      cities: CITIES, badges: save.badges, open: [0], types: TYPES,
+      cities: CITIES, badges, open: opens, types: TYPES,
       onCity: i => {
-        if (i === 0) return enter();
-        body.querySelector('.ws-soon').textContent = `${CITIES[i].name}: abre em breve. Insígnias: ${save.badges.length} de 8`;
+        if (opens.includes(i)) return enter(i);
+        body.querySelector('.ws-soon').textContent = i === 8
+          ? `A Liga abre com as 8 insígnias. Você tem ${st.badges}.`
+          : `${CITIES[i].name} abre quando você vencer o ginásio de ${CITIES[i - 1].name}.`;
       },
     });
   }
 
   function showStarter() {
-    screen('Escolha seu inicial', `<p class="ws-note">Todos começam com um destes, com ${STARTER_STAT} em cada atributo. A escolha não muda depois.</p>
+    screen('Escolha seu inicial', `<p class="ws-note">Todos começam com um destes, com ${st.starter_stat} em cada atributo (+2 a cada insígnia). A escolha não muda depois.</p>
       <div class="ws-cards">${STARTERS.map(d => `<button type="button" class="ws-card" data-dex="${d}"><img src="${sprite(d)}" alt=""><b>${esc(species(d).n)}</b>${typesOf(d).map(typeTag).join(' ')}</button>`).join('')}</div>
       <p class="ws-note" style="margin-top:12px">O ginásio de Pewter é de Pedra: Água e Planta têm vantagem nele. Quem começa com Fogo vai precisar capturar ajuda no minigame.</p>`);
-    body.querySelectorAll('[data-dex]').forEach(b => b.addEventListener('click', () => {
-      save.starter = Number(b.dataset.dex);
-      save.team = ['starter'];
-      writeSave();
-      showTrail();
+    body.querySelectorAll('[data-dex]').forEach(b => b.addEventListener('click', async () => {
+      body.querySelectorAll('[data-dex]').forEach(x => { x.disabled = true; });
+      try { st = await rpc('solo_choose_starter', { p_dex: Number(b.dataset.dex) }); } catch (e) { showError(e); return; }
+      prefs.team = ['starter']; writePrefs();
+      showTrail(1);
     }));
   }
 
-  const stageList = () => CITY1.concat([GYM1]);
-  function showTrail() {
-    const rows = stageList().map((foes, i) => {
-      const gym = i === CITY1.length, done = i < save.done, next = i === save.done;
-      const types = [...new Set(foes.flatMap(f => typesOf(f.dex)))];
-      return `<button type="button" class="ws-step ${next ? 'ws-next' : ''} ${gym ? 'ws-gym' : ''}" data-stage="${i}" ${i > save.done ? 'disabled' : ''}>
-        <span class="ws-num">${done ? '✓' : gym ? '★' : i + 1}</span>
-        <span class="ws-grow"><b>${gym ? 'Ginásio de Pewter' : `Combate ${i + 1}`}</b><br>${types.map(typeTag).join(' ')} <span class="ws-avg">força ${foes[foes.length - 1].level}</span></span>
-        ${foes.map(f => `<img src="${sprite(f.dex)}" alt="${esc(species(f.dex).n)}">`).join('')}</button>`;
+  const foeTypesOf = foes => [...new Set(foes.flatMap(f => (f.dex ? typesOf(f.dex) : [])))];
+  function showTrail(city) {
+    const list = stagesOf(city), c = CITIES[city - 1];
+    const rows = list.map(s => {
+      const boss = s.kind !== 'trail', next = s.open && !s.won;
+      const top = s.foes.reduce((m, f) => Math.max(m, f.level), 0);
+      const prize = !s.won && rewardText(s.reward);
+      return `<button type="button" class="ws-step ${next ? 'ws-next' : ''} ${boss ? 'ws-gym' : ''} ${s.kind === 'champion' ? 'ws-champ' : ''}" data-stage="${s.stage}" ${s.open ? '' : 'disabled'}>
+        <span class="ws-num">${s.won ? '✓' : boss ? '★' : s.stage}</span>
+        <span class="ws-grow"><b>${esc(s.name)}</b><br>${foeTypesOf(s.foes).map(typeTag).join(' ')} <span class="ws-avg">força ${top}</span>${prize ? `<br><span class="ws-reward">${ico.gift} ${esc(prize)}</span>` : ''}</span>
+        ${s.foes.map(f => (f.dex ? `<img src="${sprite(f.dex)}" alt="${esc(species(f.dex).n)}">` : '')).join('')}</button>`;
     }).join('');
-    screen('Pewter', `<p class="ws-note">${save.badges.includes(0) ? 'Você já tem a Insígnia de Pedra. Dá pra repetir os combates quando quiser.' : `${Math.min(save.done, CITY1.length)} de ${CITY1.length} combates vencidos. O ginásio abre depois do décimo.`}</p><div class="ws-trail">${rows}</div>`);
-    body.querySelectorAll('[data-stage]').forEach(b => b.addEventListener('click', () => showTeam(Number(b.dataset.stage))));
-    const next = body.querySelector('.ws-next');
-    if (next) next.scrollIntoView({ block: 'center' });
+    const trail = list.filter(s => s.kind === 'trail'), wins = trail.filter(s => s.won).length;
+    const note = city === 9
+      ? (st.champion ? 'Você é o Campeão de Kanto. Dá pra repetir as lutas quando quiser.' : 'Vença a Elite em ordem e depois o campeão.')
+      : cityWon(city) ? `Você já tem a insígnia de ${c.name}. Dá pra repetir os combates quando quiser.`
+        : `${wins} de ${trail.length} combates vencidos. O ginásio abre depois do último.`;
+    screen(city === 9 ? 'Liga de Kanto' : c.name, `<p class="ws-note">${note}</p><div class="ws-trail">${rows}</div>`);
+    body.querySelectorAll('[data-stage]').forEach(b => b.addEventListener('click', () => showTeam(city, Number(b.dataset.stage))));
+    const nextEl = body.querySelector('.ws-next');
+    if (nextEl) nextEl.scrollIntoView({ block: 'center' });
   }
 
   // lista do que a pessoa pode levar: o inicial e a mochila do minigame
   function roster() {
-    const list = [{ id: 'starter', dex: save.starter, stats: flatStats(STARTER_STAT), nick: null }];
+    const list = [{ id: 'starter', dex: progress().starter, stats: flatStats(st.starter_stat), nick: null }];
     owned.forEach(e => list.push({ id: e.id, dex: e.dex, stats: e, nick: e.nickname }));
     return list;
   }
   const avgOf = s => Math.round((s.hp + s.atk + s.def + s.spd + s.crit) / 5);
   function slotsFor(item) {
-    const t = typesOf(item.dex), saved = save.slots[item.id];
+    const t = typesOf(item.dex), saved = prefs.slots[item.id];
     return saved && saved.length === 3 && saved.every(x => t.includes(x)) ? saved.slice() : defaultSlots(item.dex);
   }
 
-  async function showTeam(index) {
+  async function showTeam(city, stageNo) {
     screen('Seu time', '<p class="ws-note">Carregando a mochila…</p>');
     const mine = token;
     try { owned = (await api().backpack()) || []; } catch (e) { owned = []; }
     if (mine !== token || !root) return;
     const all = roster();
-    save.team = save.team.filter(id => all.some(r => r.id === id)).slice(0, 3);
-    if (!save.team.length) save.team = ['starter'];
-    renderTeam(index);
+    prefs.team = prefs.team.filter(id => all.some(r => r.id === id)).slice(0, 3);
+    if (!prefs.team.length) prefs.team = ['starter'];
+    renderTeam(city, stageNo);
   }
-  function renderTeam(index) {
+  function renderTeam(city, stageNo, errMsg) {
     const keep = body.scrollTop;
-    const all = roster(), foes = stageList()[index];
-    const foeTypes = [...new Set(foes.flatMap(f => typesOf(f.dex)))];
+    const all = roster(), stage = stagesOf(city).find(s => s.stage === stageNo);
+    const foeTypes = foeTypesOf(stage.foes);
     const sorted = all.slice().sort((a, b) => (a.id === 'starter' ? -1 : b.id === 'starter' ? 1 : avgOf(b.stats) - avgOf(a.stats)));
-    const chosen = save.team.map(id => all.find(r => r.id === id));
-    // 18/12/2026: duas colunas no computador (escolher | seu time), uma no celular
+    const chosen = prefs.team.map(id => all.find(r => r.id === id));
     screen('Seu time', `<div class="ws-team-layout">
       <section class="ws-team-pick">
         <div class="ws-sec-head"><h4>Seus Pokémon</h4><span>${sorted.length} disponíveis · toque para colocar ou tirar</span></div>
-        ${owned.length ? '' : '<p class="ws-note">Capture Pokémon no minigame para ter mais opções (precisa de conta).</p>'}
+        ${owned.length ? '' : '<p class="ws-note">Capture Pokémon no minigame para ter mais opções.</p>'}
         <div class="ws-roster">${sorted.map(r => {
-          const pos = save.team.indexOf(r.id);
+          const pos = prefs.team.indexOf(r.id);
           return `<button type="button" class="ws-card ws-pick ${pos >= 0 ? 'ws-on' : ''}" data-id="${esc(r.id)}" aria-pressed="${pos >= 0}">${pos >= 0 ? `<span class="ws-order">${pos + 1}</span>` : ''}<img src="${sprite(r.dex)}" alt=""><b>${esc(r.nick || species(r.dex).n)}</b><span class="ws-tags">${typesOf(r.dex).map(typeTag).join('')}</span><span class="ws-avg">média ${avgOf(r.stats)}</span></button>`;
         }).join('')}</div>
       </section>
       <aside class="ws-team-side">
-        <div class="ws-rivals"><span class="ws-rivals-lbl">Rivais</span><span class="ws-tags">${foeTypes.map(typeTag).join('')}</span><span class="ws-rivals-n">${foes.length} Pokémon</span></div>
+        <div class="ws-rivals"><span class="ws-rivals-lbl">${esc(stage.name)}</span><span class="ws-tags">${foeTypes.map(typeTag).join('')}</span><span class="ws-rivals-n">${stage.foes.length} Pokémon · força ${stage.foes.reduce((m, f) => Math.max(m, f.level), 0)}</span></div>
         <div class="ws-sec-head"><h4>Seu time</h4><span>${chosen.length}/3 · na ordem em que entram</span></div>
         ${chosen.map((r, i) => {
           const slots = slotsFor(r), types = typesOf(r.dex);
-          return `<div class="ws-member"><div class="ws-member-head"><span class="ws-order">${i + 1}</span><img src="${sprite(r.dex)}" alt=""><b>${esc(r.nick || species(r.dex).n)}</b><span class="ws-tags">${types.map(typeTag).join('')}</span></div>${['Fraco', 'Médio', 'Forte'].map((label, s) => `<div class="ws-slotrow"><span class="ws-slot-lbl">${label}${RULES.cost[s] ? ` · ${RULES.cost[s]} <svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>` : ''}</span>${types.length > 1
+          return `<div class="ws-member"><div class="ws-member-head"><span class="ws-order">${i + 1}</span><img src="${sprite(r.dex)}" alt=""><b>${esc(r.nick || species(r.dex).n)}</b><span class="ws-tags">${types.map(typeTag).join('')}</span></div>${['Fraco', 'Médio', 'Forte'].map((label, s) => `<div class="ws-slotrow"><span class="ws-slot-lbl">${label}${RULES.cost[s] ? ` · ${RULES.cost[s]} ${ico.bolt}` : ''}</span>${types.length > 1
             ? `<select data-member="${esc(r.id)}" data-slot="${s}" aria-label="Golpe ${label.toLowerCase()}">${types.map(t => `<option value="${t}" ${slots[s] === t ? 'selected' : ''}>${TYPES[t].moves[s]} (${TYPES[t].name})</option>`).join('')}</select>`
             : `<span class="ws-slot-move">${TYPES[types[0]].moves[s]} ${typeTag(types[0])}</span>`}</div>`).join('')}</div>`;
         }).join('')}
-        <button type="button" class="ws-btn ws-primary ws-sticky" data-go="fight"><svg class="ws-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6M16 16l4 4M19 21l2-2"/><path d="M14.5 6.5 18 3h3v3l-3.5 3.5"/><path d="m5 14 4 4M7 17l-3 3M3 19l2 2"/></svg> Lutar</button>
+        ${errMsg ? `<p class="ws-err">${esc(errMsg)}</p>` : ''}
+        <button type="button" class="ws-btn ws-primary ws-sticky" data-go="fight">${ico.swords} Lutar</button>
       </aside>
     </div>`);
     body.scrollTop = keep;
     body.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
-      const id = b.dataset.id, pos = save.team.indexOf(id);
-      if (pos >= 0) { if (save.team.length > 1) save.team.splice(pos, 1); }
-      else if (save.team.length < 3) save.team.push(id);
-      writeSave();
-      renderTeam(index);
+      const id = b.dataset.id, pos = prefs.team.indexOf(id);
+      if (pos >= 0) { if (prefs.team.length > 1) prefs.team.splice(pos, 1); }
+      else if (prefs.team.length < 3) prefs.team.push(id);
+      writePrefs();
+      renderTeam(city, stageNo);
     }));
     body.querySelectorAll('select[data-member]').forEach(sel => sel.addEventListener('change', () => {
       const item = all.find(r => r.id === sel.dataset.member), slots = slotsFor(item);
       slots[Number(sel.dataset.slot)] = sel.value;
-      save.slots[item.id] = slots;
-      writeSave();
+      prefs.slots[item.id] = slots;
+      writePrefs();
     }));
-    body.querySelector('[data-go="fight"]').addEventListener('click', () => startBattle(index));
+    body.querySelector('[data-go="fight"]').addEventListener('click', async e => {
+      e.currentTarget.disabled = true;
+      const team = prefs.team.map(id => ({ id, slots: slotsFor(all.find(r => r.id === id)) }));
+      try {
+        const view = await rpc('solo_start', { p_city: city, p_stage: stageNo, p_team: team });
+        if (root) showBattle(view);
+      } catch (err) { if (root) renderTeam(city, stageNo, err.message); }
+    });
   }
 
-  function startBattle(index) {
-    const all = roster();
-    const team = save.team.map(id => all.find(r => r.id === id)).map(r => makeFighter(r.dex, r.stats, { slots: slotsFor(r), nick: r.nick }));
-    const battle = createBattle(team, rivalsOf(stageList()[index]), index >= CITY1.length ? 1 : index / 20);
-    screen(index >= CITY1.length ? 'Ginásio de Pewter' : `Combate ${index + 1}`, `
+  // ── Luta: quem decide é o servidor (solo_turn); aqui só animamos os eventos que ele devolve ──
+  const clone = o => JSON.parse(JSON.stringify(o));
+  function showBattle(view) {
+    const stage = stagesOf(view.city).find(s => s.stage === view.stage) || { name: 'Luta', kind: 'trail' };
+    let cur = clone(view), busy = false;
+    const moveName = (t, s) => ((cur.moves && cur.moves[t]) || (TYPES[t] && TYPES[t].moves) || [])[s] || '';
+    const typesArr = f => String(f.types || 'n').split('');
+    screen(stage.name, `
       <div class="ws-battle">
         <div class="ws-battle-main">
           <div class="ws-stage">
@@ -487,44 +592,65 @@
           </div>
           <div class="ws-log" role="status">Escolha um golpe.</div>
         </div>
-        <div class="ws-battle-side"><div class="ws-sec-head"><h4>Golpes</h4><span>energia: ● cheia · ○ vazia</span></div><div class="ws-moves"></div></div>
+        <div class="ws-battle-side"><div class="ws-sec-head"><h4>Golpes</h4><span>energia: ● cheia · ○ vazia</span></div><div class="ws-moves"></div><div class="ws-switch"></div>
+          <button type="button" class="ws-btn" data-go="giveup" style="margin-top:12px;width:100%">Desistir</button></div>
       </div>`);
     const mine = token;
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const alive = () => mine === token && root;
     const sideEl = s => body.querySelector(`[data-side="${s}"]`);
-    const nameOf = (s, f) => esc(f.nick || species(f.dex).n) + (s === 'f' ? ' rival' : '');
+    const act = s => (s === 'p' ? cur.team[cur.p] : cur.foes[cur.f]);
+    const nameOf = (s, f) => esc(f.name || species(f.dex).n) + (s === 'f' ? ' rival' : '');
     function drawSide(s) {
-      const f = active(battle, s), left = (s === 'p' ? battle.team.length - battle.p : battle.foes.length - battle.f);
-      const info = `<div class="ws-info"><b>${nameOf(s, f)}</b> ${f.types.map(typeTag).join(' ')}<div class="ws-hp"><i style="width:${100 * f.hp / f.maxHp}%" class="${f.hp / f.maxHp < .3 ? 'ws-low' : ''}"></i></div><span class="ws-hptext">${f.hp}/${f.maxHp}</span> <span class="ws-energy">${'●'.repeat(f.energy)}${'○'.repeat(RULES.maxEnergy - f.energy)}</span> <span class="ws-avg" title="Pokémon que restam no time">×${left}</span></div>`;
+      const f = act(s), list = s === 'p' ? cur.team : cur.foes, left = list.filter(x => x.hp > 0).length;
+      const info = `<div class="ws-info"><b>${nameOf(s, f)}</b> ${typesArr(f).map(typeTag).join(' ')}<div class="ws-hp"><i style="width:${100 * f.hp / f.max}%" class="${f.hp / f.max < .3 ? 'ws-low' : ''}"></i></div><span class="ws-hptext">${f.hp}/${f.max}</span> <span class="ws-energy">${'●'.repeat(f.energy)}${'○'.repeat(Math.max(0, RULES.maxEnergy - f.energy))}</span> <span class="ws-avg" title="Pokémon de pé no time">×${left}</span></div>`;
       const img = `<img src="${sprite(f.dex)}" alt="${nameOf(s, f)}">`;
       sideEl(s).innerHTML = s === 'p' ? img + info : info + img;
     }
+    function setHp(s, f, hp) {
+      f.hp = hp;
+      const bar = sideEl(s).querySelector('.ws-hp i');
+      if (!bar) return;
+      bar.style.width = `${100 * hp / f.max}%`;
+      bar.classList.toggle('ws-low', hp / f.max < .3);
+      sideEl(s).querySelector('.ws-hptext').textContent = `${hp}/${f.max}`;
+    }
     function drawMoves(locked) {
-      const me = active(battle, 'p'), foe = active(battle, 'f');
+      const me = act('p'), foe = act('f');
       const box = body.querySelector('.ws-moves');
       box.innerHTML = [0, 1, 2].map(s => {
-        const t = me.slots[s], m = multiplier(t, foe.types);
-        return `<button type="button" class="ws-btn" data-slot="${s}" ${locked || me.energy < RULES.cost[s] ? 'disabled' : ''} style="border-left:4px solid ${TYPES[t].color}">${TYPES[t].moves[s]}<small><span class="${m > 1 ? 'ws-good' : m < 1 ? 'ws-bad' : ''}">${m > 1 ? '▲ vantagem' : m < 1 ? '▼ pouco efeito' : TYPES[t].name}</span><span>${RULES.cost[s] ? `${RULES.cost[s]} <svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg>` : 'livre'}</span></small></button>`;
-      }).join('') + `<button type="button" class="ws-btn" data-defend="1" ${locked ? 'disabled' : ''}><svg class="ws-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg> Defender<small><span>metade do dano</span><span>+1 <svg class="ws-ico" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></span></small></button>`;
+        const t = me.slots[s], m = multiplier(t, typesArr(foe));
+        return `<button type="button" class="ws-btn" data-slot="${s}" ${locked || me.energy < RULES.cost[s] ? 'disabled' : ''} style="border-left:4px solid ${TYPES[t].color}">${esc(moveName(t, s))}<small><span class="${m > 1 ? 'ws-good' : m < 1 ? 'ws-bad' : ''}">${m > 1 ? '▲ vantagem' : m < 1 ? '▼ pouco efeito' : TYPES[t].name}</span><span>${RULES.cost[s] ? `${RULES.cost[s]} ${ico.bolt}` : 'livre'}</span></small></button>`;
+      }).join('') + `<button type="button" class="ws-btn" data-defend="1" ${locked ? 'disabled' : ''}>${ico.shield} Defender<small><span>metade do dano</span><span>+1 ${ico.bolt}</span></small></button>`;
       box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => turn(b.dataset.defend ? { type: 'defend' } : { type: 'move', slot: Number(b.dataset.slot) })));
+      const sw = body.querySelector('.ws-switch');
+      const others = cur.team.map((f, i) => ({ f, i })).filter(x => x.i !== cur.p && x.f.hp > 0);
+      sw.innerHTML = others.length ? `<span class="ws-avg" style="width:100%">Trocar (o rival ataca quem entra):</span>${others.map(x => `<button type="button" class="ws-btn" data-switch="${x.i}" ${locked ? 'disabled' : ''}><img src="${sprite(x.f.dex)}" alt="">${esc(x.f.name)} ${x.f.hp}/${x.f.max}</button>`).join('')}` : '';
+      sw.querySelectorAll('[data-switch]').forEach(b => b.addEventListener('click', () => turn({ type: 'switch', index: Number(b.dataset.switch) })));
     }
     async function turn(action) {
-      const log = body.querySelector('.ws-log');
-      const before = { p: active(battle, 'p'), f: active(battle, 'f') };
-      const hpShown = { p: before.p.hp, f: before.f.hp };
-      const events = playRound(battle, action);
-      if (!events.length) return;
+      if (busy) return;
+      busy = true;
       drawMoves(true);
-      for (const ev of events) {
+      const log = body.querySelector('.ws-log');
+      let res;
+      try { res = await rpc('solo_turn', { p_session: cur.session_id, p_action: action }); }
+      catch (e) { busy = false; if (alive()) { log.textContent = e.message; drawMoves(false); } return; }
+      if (!alive()) return;
+      for (const ev of res.events || []) {
         if (!alive()) return;
         if (ev.kind === 'defend') {
           sideEl(ev.side).classList.add('ws-shield');
           log.textContent = `${ev.side === 'p' ? 'Você' : 'O rival'} se defende.`;
           await wait(450);
+        } else if (ev.kind === 'switch' || ev.kind === 'enter') {
+          cur[ev.side] = ev.index;
+          drawSide(ev.side);
+          log.innerHTML = `<b>${nameOf(ev.side, act(ev.side))}</b> entra na luta.`;
+          await wait(600);
         } else if (ev.kind === 'move') {
-          const other = ev.side === 'p' ? 'f' : 'p';
-          log.innerHTML = `<b>${nameOf(ev.side, before[ev.side])}</b>: ${ev.name}!`;
+          const other = ev.side === 'p' ? 'f' : 'p', attacker = act(ev.side), f = act(other);
+          log.innerHTML = `<b>${nameOf(ev.side, attacker)}</b>: ${esc(ev.name || moveName(ev.type, ev.slot))}!`;
           const img = sideEl(ev.side).querySelector('img');
           img.classList.add(`ws-lunge-${ev.side}`);
           await wait(260);
@@ -532,11 +658,7 @@
           const victim = sideEl(other).querySelector('img');
           victim.classList.add('ws-shake');
           sideEl(other).insertAdjacentHTML('beforeend', `<span class="ws-float">-${ev.dmg}</span>`);
-          hpShown[other] = ev.hp;
-          const f = before[other], bar = sideEl(other).querySelector('.ws-hp i');
-          bar.style.width = `${100 * ev.hp / f.maxHp}%`;
-          bar.classList.toggle('ws-low', ev.hp / f.maxHp < .3);
-          sideEl(other).querySelector('.ws-hptext').textContent = `${ev.hp}/${f.maxHp}`;
+          setHp(other, f, ev.hp);
           const extra = [ev.crit ? 'Golpe crítico!' : '', ev.mult > 1 ? 'Vantagem de tipo!' : ev.mult < 1 ? 'Pouco efeito.' : '', ev.guarded ? 'O escudo segurou metade.' : ''].filter(Boolean).join(' ');
           if (extra) log.insertAdjacentHTML('beforeend', `<br>${extra}`);
           await wait(520);
@@ -545,43 +667,53 @@
           victim.classList.remove('ws-shake');
           if (ev.fainted) { victim.classList.add('ws-faint'); log.innerHTML = `<b>${nameOf(other, f)}</b> desmaiou.`; await wait(750); }
         } else if (ev.kind === 'heal') {
-          const f = before[ev.side], bar = sideEl(ev.side).querySelector('.ws-hp i');
-          bar.style.width = `${100 * ev.hp / f.maxHp}%`;
-          bar.classList.toggle('ws-low', ev.hp / f.maxHp < .3);
-          sideEl(ev.side).querySelector('.ws-hptext').textContent = `${ev.hp}/${f.maxHp}`;
-          log.innerHTML = `<b>${nameOf(ev.side, f)}</b> recuperou ${ev.amount} de vida.`;
+          setHp(ev.side, act(ev.side), ev.hp);
+          log.innerHTML = `<b>${nameOf(ev.side, act(ev.side))}</b> recuperou ${ev.amount} de vida.`;
           await wait(550);
-        } else if (ev.kind === 'enter') {
-          drawSide(ev.side);
-          log.innerHTML = `<b>${nameOf(ev.side, active(battle, ev.side))}</b> entra na luta.`;
-          await wait(600);
-        } else if (ev.kind === 'end') {
-          await wait(350);
-          if (alive()) finish(index, ev.winner === 'p');
-          return;
+        } else if (ev.kind === 'timeout') {
+          log.textContent = 'O tempo da luta acabou.';
+          await wait(700);
         }
       }
       if (!alive()) return;
+      cur = clone(res);
+      if (res.status === 'done') { await wait(350); if (alive()) finish(res, stage); return; }
       for (const s of ['p', 'f']) { sideEl(s).classList.remove('ws-shield'); drawSide(s); }
       log.textContent = 'Sua vez.';
+      busy = false;
       drawMoves(false);
     }
+    body.querySelector('[data-go="giveup"]').addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      let res = null;
+      try { res = await rpc('solo_forfeit', { p_session: cur.session_id }); } catch (e) { }
+      if (alive()) finish({ result: (res && res.result) || { winner: 'f' }, city: cur.city, stage: cur.stage }, stage);
+    });
     drawSide('p'); drawSide('f'); drawMoves(false);
   }
 
-  function finish(index, won) {
-    const gym = index >= CITY1.length;
-    if (won) {
-      save.done = Math.max(save.done, index + 1);
-      if (gym && !save.badges.includes(0)) save.badges.push(0);
-      writeSave();
-    }
+  async function finish(res, stage) {
+    const r = res.result || { winner: res.winner };
+    const won = r.winner === 'p', city = res.city;
+    if (r.balls && api() && typeof api().setBalls === 'function') api().setBalls(r.balls);
+    const prize = r.first && rewardText(r.reward);
     screen(won ? 'Vitória' : 'Derrota', `<div class="ws-result">
-      <h4>${won ? (gym ? 'Ginásio vencido!' : 'Você venceu!') : 'Não foi dessa vez'}</h4>
-      ${won && gym ? `${badgeSvg}<p><b>Insígnia de Pedra</b> conquistada.</p><p class="ws-note">As próximas cidades chegam nas próximas versões.</p>` : ''}
-      <p class="ws-note">${won ? (gym ? '' : 'O próximo combate está liberado.') : 'Dicas: veja o tipo dos rivais, leve quem tem vantagem e guarde energia para o golpe forte. Pokémon com média maior, capturados no minigame, batem mais forte.'}</p>
-      <button type="button" class="ws-btn ws-primary" data-go="next">${won ? 'Continuar na trilha' : 'Mudar o time e tentar de novo'}</button></div>`);
-    body.querySelector('[data-go="next"]').addEventListener('click', () => (won ? showTrail() : showTeam(index)));
+      <h4>${won ? (r.champion ? 'Campeão de Kanto!' : r.badge ? 'Ginásio vencido!' : 'Você venceu!') : 'Não foi dessa vez'}</h4>
+      ${won && r.badge ? `${badgeSvg(r.badge)}<p><b>Insígnia de ${esc(CITIES[r.badge - 1].name)}</b> conquistada. Seu inicial ficou mais forte (+2 em tudo).</p>` : ''}
+      ${prize ? `<p class="ws-reward" style="font-size:14px;justify-content:center">${ico.gift} ${esc(prize)} na sua conta</p>` : ''}
+      <p class="ws-note">${won ? (r.badge && r.badge < 8 ? `${esc(CITIES[r.badge].name)} está aberta no mapa.` : r.badge === 8 ? 'A Liga de Kanto está aberta no mapa.' : stage.kind === 'trail' && r.first ? 'O próximo combate está liberado.' : '') : 'Dicas: veja o tipo dos rivais, leve quem tem vantagem e guarde energia para o golpe forte. Pokémon com média maior, capturados e treinados no minigame, batem mais forte.'}</p>
+      <button type="button" class="ws-btn ws-primary" data-go="next">${won ? 'Continuar' : 'Mudar o time e tentar de novo'}</button></div>`);
+    const btn = body.querySelector('[data-go="next"]');
+    btn.disabled = true;
+    await reload();
+    if (!root || !st) return;
+    btn.disabled = false;
+    btn.addEventListener('click', () => {
+      if (!won) return showTeam(city, res.stage);
+      if (r.badge && r.badge < 8) return showMap();
+      showTrail(city);
+    });
   }
 
   window.wsSolo = { enabled, open, close, logic: LOGIC };
