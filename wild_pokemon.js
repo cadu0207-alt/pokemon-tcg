@@ -1,16 +1,18 @@
 // ================================================================
-// MyDeck — Pokémon Escondidos + Pokébolas (wild_pokemon.js) — v2 TESTE
+// MyDeck — Pokémon Escondidos + Pokébolas (wild_pokemon.js)
 // ================================================================
-// v2 (18/08/2026): evolução do protótipo v1 (27 Parceiros Iniciais).
-// Mudanças: pool = Kanto 151 completo, sistema de pokébolas (ganhar
-// por uso do site, jogar na captura com chance de fuga), suspense
-// de captura (bola treme antes de confirmar), som opcional (mudo
-// por padrão), coleção com raridade.
+// Minigame de captura (Kanto 151) com pokébolas, anel de habilidade,
+// mochila com atributos individuais, doces/treino, missões diárias e
+// semanais e batalha por turnos na Arena.
 //
-// Ainda é TESTE — persistência 100% localStorage, sem Supabase e
-// sem integração real com xp_system.js. Se validar a sensação de
-// jogo, o próximo passo é migrar pra tabela Supabase com RPC
-// (mesmo padrão anti-cheat do leilão/XP) — ver [[project_pokemon_escondidos]].
+// Com conta, o SERVIDOR (Supabase, funções wild_*/wp_*/battle_* em
+// sql/wild_*.sql) decide tudo: qual Pokémon aparece e quando
+// (wild_spawn), captura, saldo de bolas, atributos, XP, doces, missões
+// e cada rodada da batalha. O navegador só desenha e manda a escolha
+// do jogador. As tabelas wild_* só aceitam leitura do próprio dono;
+// toda escrita passa por RPC.
+// Sem conta (visitante), a captura é local e só decorativa
+// (localStorage); até 10 comuns vão para a conta ao criar uma.
 //
 // Arquivo AUTOCONTIDO: não edita app.js/style.css/index.html (além
 // da 1 linha de <script> já existente). Prefixo wp* em tudo.
@@ -31,11 +33,9 @@
 // bola é sempre consumida na tentativa (sucesso ou fuga), igual ao
 // jogo oficial — isso dá peso real à escolha de qual bola usar.
 //
-// Ganho de bolas nesta fase de teste: ainda não conectado às ações
-// reais do site (vencer leilão, completar set etc — isso fica pra
-// quando migrar pro Supabase). Por enquanto: uso do site (timer +
-// troca de aba) dá chance de Poké Ball, e existe uma função pública
-// pra simular outros gatilhos:
+// Ganho de bolas (sempre no servidor, com conta): uso do site (timer +
+// troca de aba, até 10 Poké Balls/dia), 1 Great Ball no primeiro acesso
+// do dia, conquistas, kit de evento e missões. Ver o "Como jogar".
 //   (wpGrantBall saiu no pacote B de 17/10/2026: bola só muda no servidor — ver wild_servidor_pacote_b_17out2026.sql)
 //
 // ── Botões no badge (canto inferior esquerdo) ──────────────────
@@ -734,7 +734,7 @@
     try {
       const { data, error } = await sbClient.rpc('wild_mission_claim', { p_code: code });
       if (error || !data || !data.ok) {
-        wpToastRaw('alert', (error && error.message) || 'Não deu pra resgatar agora, tente de novo.', false);
+        wpToastRaw('alert', (error && error.message) ? esc(error.message) : 'Não deu pra resgatar agora, tente de novo.', false);
         await wpFetchMissions();
       } else {
         if (data.balls) { wpBalls = data.balls; wpSaveBalls(); wpUpdateBadge(); }
@@ -810,7 +810,7 @@
   async function wpSetLoadout(principalId, teamIds) {
     if (!wpHasClient() || !wpUid()) return false;
     const { data, error } = await sbClient.rpc('set_wild_loadout', { p_principal_id: principalId, p_team_ids: teamIds });
-    if (error) { wpToastRaw('alert', error.message, false); return false; }
+    if (error) { wpToastRaw('alert', esc(error.message), false); return false; }
     wpLoadout.principal_id = data.principal_id;
     wpLoadout.team_ids = data.team_ids || [];
     wpUpdateArenaButton();
@@ -1934,7 +1934,7 @@
         }
         return res;
       }).then(({ data, error }) => {
-        if (error) { console.warn('[wp] catch_wild_pokemon falhou:', error.message); return { error: error.message }; }
+        if (error) { console.warn('[wp] catch_wild_pokemon falhou:', error.message); return { error: error.message, code: error.code }; }
         return data; // { success, balls, count, total_xp, level }
       }).catch(e => {
         console.warn('[wp] catch_wild_pokemon — falha de conexão:', e);
@@ -1968,21 +1968,74 @@
     setTimeout(wobbleStep, 500);
   }
 
+  // Avaliação 23/12/2026 (item 11): depois de um erro na captura, o saldo e a coleção vêm do banco (o que está lá manda).
+  // quiet = o servidor já disse o motivo; só corrige a tela. Sem quiet, conta se a bola foi gasta e se o Pokémon ficou.
+  async function wpRecheckAfterCatchError(mon, tier, prevBall, prevCount, quiet) {
+    if (!wpHasClient() || !wpUid()) return false;
+    let ok = false;
+    try {
+      const [catchesRes, ballsRes] = await Promise.all([
+        sbClient.from('wild_catches').select('pokemon_slug,count,first_caught_at').eq('user_id', wpUid()),
+        sbClient.from('wild_balls').select('pokeball,greatball,ultraball,masterball').eq('user_id', wpUid()).maybeSingle(),
+      ]);
+      if (!catchesRes.error && catchesRes.data && !ballsRes.error && ballsRes.data) {
+        const cloud = {};
+        catchesRes.data.forEach(row => { cloud[row.pokemon_slug] = { count: row.count, firstCaughtAt: new Date(row.first_caught_at).getTime() }; });
+        wpCatches = cloud;
+        wpSaveCatches();
+        wpBalls = {
+          pokeball: ballsRes.data.pokeball || 0, greatball: ballsRes.data.greatball || 0,
+          ultraball: ballsRes.data.ultraball || 0, masterball: ballsRes.data.masterball || 0,
+        };
+        wpSaveBalls();
+        wpUpdateBadge();
+        ok = true;
+      }
+    } catch (e) { console.warn('[wp] conferência depois do erro na captura falhou:', e); }
+    if (quiet) return ok;
+    if (!ok) {
+      // sem conexão nem para conferir: a tela volta a mostrar a bola, e o saldo real chega no próximo carregamento
+      wpBalls[tier] = prevBall;
+      wpUpdateBadge();
+      wpToastRaw('alert', 'Ainda sem conexão. Seu saldo e sua coleção serão conferidos quando a página carregar de novo.', false);
+      return false;
+    }
+    const caught = ((wpCatches[mon.s] && wpCatches[mon.s].count) || 0) > prevCount;
+    const spent = (wpBalls[tier] || 0) < prevBall;
+    if (caught) {
+      wpFetchBackpack();
+      wpMissionsAfterAction();
+      if (typeof xpFetchAll === 'function') xpFetchAll().then(() => { if (typeof xpRenderBadge === 'function' && typeof currentUser !== 'undefined') xpRenderBadge(currentUser); });
+      wpToastRaw('check', `A captura tinha dado certo: ${esc(mon.n)} está na sua coleção.`, true);
+    } else if (spent) {
+      wpToastRaw('wind', `O arremesso chegou ao servidor: a ${WP_BALL_META[tier].label} foi gasta e ${esc(mon.n)} fugiu.`, false);
+    } else {
+      wpToastRaw('check', 'O arremesso não chegou ao servidor. Sua bola não foi gasta.', true);
+    }
+    return true;
+  }
+
   function wpResolveCatch(result, mon, el, ballEl, tier) {
     ballEl.remove();
 
     if (result.error) {
-      // Não deu pra confirmar com o servidor (rede caiu no meio) — não
-      // creditamos nada às cegas. Devolve a bola visualmente (o
-      // decremento otimista foi só de tela, a RPC não chegou a debitar
-      // de verdade nesse caso) e avisa, sem fingir captura nem fuga.
-      wpBalls[tier] = (wpBalls[tier] || 0) + 1;
-      wpUpdateBadge();
       // 27/11/2026: o Pokémon sai da tela. Antes ficava parado, sem responder: este arremesso já era a vez dele.
       el.classList.add('wp-fled');
       setTimeout(() => el.remove(), 550);
-      // 17/10/2026: o servidor agora também recusa por limite/intervalo — mostra o motivo dele (a bola não é gasta)
-      wpToastRaw('alert', (result.error && result.error !== 'conexão') ? `${result.error} (sua bola não foi gasta)` : 'Não deu pra confirmar agora e o Pokémon foi embora. Sua bola não foi gasta.', false);
+      const prevBall = (wpBalls[tier] || 0) + 1; // antes do desconto otimista
+      const prevCount = (wpCatches[mon.s] && wpCatches[mon.s].count) || 0;
+      if (result.code === 'P0001') {
+        // O servidor recusou com um motivo (limite, intervalo, aparição vencida): nada foi gravado e a bola não foi gasta.
+        wpBalls[tier] = prevBall;
+        wpUpdateBadge();
+        wpToastRaw('alert', `${esc(result.error)} (sua bola não foi gasta)`, false);
+        wpRecheckAfterCatchError(mon, tier, prevBall, prevCount, true); // confere em silêncio
+      } else {
+        // Avaliação 23/12/2026: sem resposta (rede caiu) a captura pode ter sido gravada antes de a resposta se perder.
+        // Em vez de devolver a bola na tela às cegas, relê o saldo e a coleção no servidor e conta o que aconteceu.
+        wpToastRaw('alert', 'Não deu pra confirmar a captura agora. Conferindo com o servidor…', false);
+        wpRecheckAfterCatchError(mon, tier, prevBall, prevCount, false);
+      }
       if (!wpActiveEl) wpActiveMon = null; // outro pode ter aparecido enquanto a resposta não vinha
       return;
     }
@@ -2076,7 +2129,10 @@
     const el = document.createElement('div');
     el.className = `wp-toast ${success === false ? 'wp-fail' : ''}`;
     el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `<span class="wp-toast-ic">${wpIco(WP_ICO[emoji] ? emoji : (success === false ? 'alert' : 'check'), 22)}</span><span>${text}</span>`;
+    // avaliação 23/12/2026: aceita também o HTML de um ícone pronto (wpBallIconHtml), não só o nome do ícone
+    const icon = (typeof emoji === 'string' && emoji.trim().charAt(0) === '<') ? emoji
+      : wpIco(WP_ICO[emoji] ? emoji : (success === false ? 'alert' : 'check'), 22);
+    el.innerHTML = `<span class="wp-toast-ic">${icon}</span><span>${text}</span>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('wp-show'));
     setTimeout(() => { el.classList.remove('wp-show'); setTimeout(() => el.remove(), 350); }, 3400);
@@ -2639,7 +2695,7 @@
       btn.textContent = 'Treinando…';
       const { data, error } = await sbClient.rpc('wild_train', { p_backpack_id: entry.id, p_stat: k });
       if (error || !data) {
-        wpToastRaw('alert', (error && error.message) || 'Não deu pra treinar agora, tenta de novo.', false);
+        wpToastRaw('alert', (error && error.message) ? esc(error.message) : 'Não deu pra treinar agora, tenta de novo.', false);
         await wpFetchCandies();
       } else {
         wpCandies = data.candies;
@@ -2912,112 +2968,8 @@
     }
   }
 
-  // ── Modal de batalha: anima cada duelo rodada a rodada ──────────
-  function wpOpenBattleModal(result) {
-    const backdrop = document.createElement('div');
-    backdrop.className = 'wp-modal-backdrop';
-
-    backdrop.innerHTML = `<div class="wp-modal wp-battle-modal">
-      <button class="wp-close" aria-label="Fechar">${wpIco('x', 18)}</button>
-      <h3>Arena</h3>
-      <div class="wp-battle-format">${result.format === '1x1' ? 'Duelo 1x1' : 'Batalha em Equipe 3x3'}</div>
-      <div class="wp-battle-list"></div>
-      <div class="wp-battle-final" style="display:none"></div>
-    </div>`;
-    document.body.appendChild(backdrop);
-    wpSyncClock();
-    backdrop.querySelector('.wp-close').addEventListener('click', () => wpCloseModal(backdrop));
-
-    const list = backdrop.querySelector('.wp-battle-list');
-    result.duels.forEach((_, i) => {
-      const d = document.createElement('div');
-      d.className = 'wp-battle-duel';
-      d.dataset.idx = i;
-      list.appendChild(d);
-    });
-
-    wpPlayDuelsSequentially(backdrop, result, 0);
-  }
-
-  // 23/12/2026 (item 9): tipo com que cada lado ataca e se tem vantagem (mesma tabela do modo solo)
-  const WP_TYPE_NAMES = { n: 'Normal', f: 'Fogo', w: 'Água', e: 'Elétrico', g: 'Planta', i: 'Gelo', l: 'Lutador', p: 'Veneno',
-    t: 'Terra', v: 'Voador', y: 'Psíquico', b: 'Inseto', r: 'Pedra', h: 'Fantasma', d: 'Dragão' };
-  function wpBattleTypeTag(type, mult) {
-    if (!type || !WP_TYPE_NAMES[type]) return '';
-    const m = Number(mult) || 1;
-    const note = m > 1 ? ' · forte contra o rival' : m < 1 ? ' · fraco contra o rival' : '';
-    return `<div class="wp-sub wp-battle-type ${m > 1 ? 'wp-type-up' : m < 1 ? 'wp-type-down' : ''}">Ataca com ${WP_TYPE_NAMES[type]}${note}</div>`;
-  }
-
-  function wpPlayDuelsSequentially(backdrop, result, idx) {
-    if (idx >= result.duels.length) {
-      wpShowBattleFinal(backdrop, result);
-      return;
-    }
-    const duel = result.duels[idx];
-    const el = backdrop.querySelector(`.wp-battle-duel[data-idx="${idx}"]`);
-    const aName = duel.a.slug, bName = duel.b.slug;
-    const aMonName = (WP_KANTO151.find(m => m.s === aName) || {}).n || aName;
-    const bMonName = (WP_KANTO151.find(m => m.s === bName) || {}).n || bName;
-    const aHpMax = duel.a.hp * 3, bHpMax = duel.b.hp * 3;
-
-    el.innerHTML = `
-      <div class="wp-battle-vs">
-        <div class="wp-battle-side" data-side="a">
-          <img src="${wpSpriteUrl(duel.a.dex)}" alt="">
-          <div class="wp-n">Você — ${aMonName}</div>
-          ${wpBattleTypeTag(duel.result.a_type, duel.result.a_mult)}
-          <div class="wp-battle-hpbar-track"><div class="wp-battle-hpbar-fill" style="width:100%"></div></div>
-        </div>
-        <div class="wp-battle-vs-label">VS</div>
-        <div class="wp-battle-side" data-side="b">
-          <img src="${wpSpriteUrl(duel.b.dex)}" alt="">
-          <div class="wp-n">Rival — ${bMonName}</div>
-          ${wpBattleTypeTag(duel.result.b_type, duel.result.b_mult)}
-          <div class="wp-battle-hpbar-track"><div class="wp-battle-hpbar-fill" style="width:100%"></div></div>
-        </div>
-      </div>
-      <div class="wp-battle-dmg">&nbsp;</div>
-      <div class="wp-battle-duel-result"></div>
-    `;
-
-    const barA = el.querySelector('[data-side="a"] .wp-battle-hpbar-fill');
-    const barB = el.querySelector('[data-side="b"] .wp-battle-hpbar-fill');
-    const dmgEl = el.querySelector('.wp-battle-dmg');
-    const log = duel.result.log;
-    let step = 0;
-
-    function playStep() {
-      if (step >= log.length) {
-        const resEl = el.querySelector('.wp-battle-duel-result');
-        resEl.textContent = duel.result.winner === 'a' ? 'Você venceu este duelo!' : 'O rival venceu este duelo.';
-        setTimeout(() => wpPlayDuelsSequentially(backdrop, result, idx + 1), 900);
-        return;
-      }
-      const hit = log[step];
-      const sideEl = el.querySelector(`[data-side="${hit.side}"]`);
-      sideEl.classList.add('wp-battle-hit');
-      wpSoundHit(hit.crit);
-      // 23/12/2026 (item 9): tipo na batalha — o servidor manda o multiplicador de cada golpe
-      const typeTxt = hit.mult > 1 ? ' · Vantagem de tipo!' : hit.mult < 1 ? ' · Pouco efeito' : '';
-      dmgEl.textContent = `${hit.crit ? 'CRÍTICO! ' : ''}-${hit.dmg}${typeTxt}`;
-      dmgEl.classList.toggle('wp-battle-crit', !!hit.crit);
-
-      if (hit.side === 'a') {
-        const pct = Math.max(0, Math.min(100, (hit.hp_b / bHpMax) * 100));
-        barB.style.width = pct + '%';
-        barB.classList.toggle('wp-battle-low', pct < 30);
-      } else {
-        const pct = Math.max(0, Math.min(100, (hit.hp_a / aHpMax) * 100));
-        barA.style.width = pct + '%';
-        barA.classList.toggle('wp-battle-low', pct < 30);
-      }
-      setTimeout(() => sideEl.classList.remove('wp-battle-hit'), 200);
-      step++;
-      setTimeout(playStep, 550);
-    }
-    playStep();
-  }
+  // (avaliação 23/12/2026: saiu o duelo automático antigo — wpOpenBattleModal, wpBattleTypeTag, wpPlayDuelsSequentially e
+  //  wpShowBattleFinal, sem chamada desde a batalha por turnos dos itens 10 e 11)
 
   // ── Rank de batalha (23/12/2026, item 17) ────────────────────────
   // Separado do nível/título de colecionador do topo do site. Mesmas faixas do wp_battle_rank_info (SQL).
@@ -3072,24 +3024,6 @@
     else if (won) txt = 'Você já ganhou o XP das 10 vitórias de hoje. A vitória conta no ranking.';
     else txt = 'Derrota não dá XP.' + (left !== null && left > 0 ? ` Ainda dá para ganhar XP em ${left} ${left === 1 ? 'vitória' : 'vitórias'} hoje.` : '');
     return `<div class="wp-battle-record">${txt}</div>`;
-  }
-
-  function wpShowBattleFinal(backdrop, result) {
-    const won = result.overall === 'a';
-    const finalEl = backdrop.querySelector('.wp-battle-final');
-    finalEl.style.display = 'block';
-    finalEl.innerHTML = `
-      <div class="wp-battle-banner ${won ? 'wp-win' : 'wp-lose'}">${won ? 'VITÓRIA!' : 'DERROTA'}</div>
-      <div class="wp-battle-record">Seu retrospecto: ${result.my_record.wins}V - ${result.my_record.losses}D</div>
-      ${wpBattleXpLine(result, won)}
-    `;
-    if (won) wpSoundVictory(); else wpSoundDefeat();
-    wpMissionsAfterAction();
-    if (typeof xpFetchAll === 'function') {
-      xpFetchAll().then(() => {
-        if (typeof xpRenderBadge === 'function' && typeof currentUser !== 'undefined') xpRenderBadge(currentUser);
-      });
-    }
   }
 
   // ── Eventos de aparição (pacote D, 17/10/2026) ──────────────────────────────────────────
@@ -3379,7 +3313,7 @@
   };
   // (window.wpReset removido no pacote B — mexia em saldo local e no banco; wpGrantBall também saiu)
   window.wpStatus = () => {
-    const balls = WP_BALL_ORDER.map(t => `${WP_BALL_META[t].emoji}${wpBalls[t] || 0}`).join(' ');
+    const balls = WP_BALL_ORDER.map(t => `${WP_BALL_META[t].label} ${wpBalls[t] || 0}`).join(', ');
     return `${Object.keys(wpCatches).length}/${WP_KANTO151.length} capturados · bolas: ${balls} · Poké Ball hoje: ${wpDailyBallsCount()}/${WP_DAILY_BALL_CAP}`;
   };
 })();
