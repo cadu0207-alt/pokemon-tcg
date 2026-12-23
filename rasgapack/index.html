@@ -10,17 +10,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;700;800;900&display=swap">
 <style>
-@font-face{font-family:"Nunito Fb";src:local("Arial"),local("ArialMT"),local("Helvetica");font-weight:100 500;size-adjust:101%;ascent-override:99%;descent-override:35%;line-gap-override:0%}
-@font-face{font-family:"Nunito Fb";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica Bold"),local("Helvetica-Bold");font-weight:600 1000;size-adjust:101%;ascent-override:99%;descent-override:35%;line-gap-override:0%}
-@font-face{font-family:"Lilita Fb";src:local("Arial Black"),local("Arial-Black"),local("Arial Bold"),local("Arial-BoldMT");font-weight:100 1000;size-adjust:88%;ascent-override:105%;descent-override:26%;line-gap-override:0%}
+@font-face{font-family:"Nunito Fb";src:local("Arial"),local("ArialMT"),local("Helvetica"),local("Roboto"),local("Roboto-Regular");font-weight:100 500;size-adjust:101%;ascent-override:99%;descent-override:35%;line-gap-override:0%}
+@font-face{font-family:"Nunito Fb";src:local("Arial Bold"),local("Arial-BoldMT"),local("Helvetica Bold"),local("Helvetica-Bold"),local("Roboto Bold"),local("Roboto-Bold");font-weight:600 1000;size-adjust:101%;ascent-override:99%;descent-override:35%;line-gap-override:0%}
+@font-face{font-family:"Lilita Fb";src:local("Arial Black"),local("Arial-Black"),local("Arial Bold"),local("Arial-BoldMT"),local("Roboto Black"),local("Roboto-Black"),local("Roboto Bold"),local("Roboto-Bold");font-weight:100 1000;size-adjust:88%;ascent-override:105%;descent-override:26%;line-gap-override:0%}
 :root{color-scheme:light dark;--bg:light-dark(#f4efe4,#0e0f13);--bg2:light-dark(#efe5d1,#17181f);--ink:light-dark(#17171b,#f4f2ec);--mut:light-dark(#55555f,#a3a3ad);--pan:light-dark(#ffffff,#1a1b21);--pan2:light-dark(#ece6d9,#272830);--line:light-dark(#00000014,#ffffff14);--hl:light-dark(#ffffffd9,#ffffff0f);--shc:light-dark(#5a3d1033,#000000b3);--red:#d7263d;--redt:light-dark(#c21d33,#ff5a6e);--goldt:light-dark(#875800,#e39a0b);--red2:#a3152a;--red3:#ff4d63;--gold:#ffc83d;--gold2:#e39a0b;--ok:#22a06b;--vio:#8a63ff;--teal:#18a07a;--bgglow:light-dark(#fff9ec,#1d1f2a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;color:var(--ink);font:16px/1.5 Nunito,"Nunito Fb",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(80px + env(safe-area-inset-bottom));min-height:100dvh;background:radial-gradient(900px 520px at 50% -160px,var(--bgglow),transparent 70%),var(--bg);background-repeat:no-repeat}
+body{margin:0;color:var(--ink);font:16px/1.5 Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;padding-bottom:calc(80px + env(safe-area-inset-bottom));min-height:100dvh;background:radial-gradient(900px 520px at 50% -160px,var(--bgglow),transparent 70%),var(--bg);background-repeat:no-repeat}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-h1,h2,h3{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1,h2,h3{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;line-height:1.05;margin:0}
 .scroll{overflow-x:auto}
 /* topo */
 .top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));background:linear-gradient(135deg,#ef3b52 0%,#d7263d 46%,#b3172b 100%);color:#fff;position:sticky;top:0;z-index:20;overflow:hidden}
@@ -36,7 +36,7 @@ h1,h2,h3{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;
 .lvbar .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffae1a,#ffd34d 60%,#fff0a8);border-radius:9px;transition:width .6s;position:relative;overflow:hidden}
 .lvbar .bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffffffb0,transparent);transform:translateX(-100%);animation:barsh 3.4s ease-in-out infinite}
 @keyframes barsh{55%,100%{transform:translateX(100%)}}
-.lvbadge{background:linear-gradient(180deg,#ffe17a,#ffc22a);color:#3a2500;border-radius:8px;padding:1px 8px;line-height:1.25;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:16px;box-shadow:0 2px 0 #b97a0c}
+.lvbadge{background:linear-gradient(180deg,#ffe17a,#ffc22a);color:#3a2500;border-radius:8px;padding:1px 8px;line-height:1.25;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:16px;box-shadow:0 2px 0 #b97a0c}
 /* navegação */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;background:color-mix(in srgb,var(--pan) 90%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -10px 30px -20px var(--shc);grid-template-columns:repeat(5,minmax(0,1fr))}
 nav.tabs button{min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-weight:800;color:var(--mut);position:relative;transition:color .2s;font-size:13px}
@@ -102,7 +102,7 @@ section{animation:secin .35s ease-out}
 .daily{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .dchip{--ac:var(--red);position:relative;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:6px 14px 6px 8px;border-radius:999px;font-weight:800;font-size:14px;background:linear-gradient(110deg,color-mix(in srgb,var(--ac) 16%,transparent),transparent 70%),var(--pan);border:1px solid var(--line);box-shadow:0 6px 14px -12px var(--shc);white-space:nowrap}
 .dchip svg{width:26px;height:26px;padding:4px;border-radius:50%;flex:none;color:color-mix(in srgb,var(--ac) 80%,var(--ink));background:color-mix(in srgb,var(--ac) 20%,var(--pan2))}
-.dchip b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:18px;line-height:1}
+.dchip b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:18px;line-height:1}
 .dchip small{font-size:13px;color:var(--mut);font-weight:800}
 .dchip.ch{--ac:var(--gold)}.dchip.bx{--ac:var(--vio)}
 button.dchip:active{transform:scale(.97)}
@@ -114,7 +114,7 @@ button.dchip:active{transform:scale(.97)}
 .lock svg{width:38px;height:38px}
 .slot .meta{width:100%;text-align:center;display:grid;gap:2px;justify-items:center}
 .slot .meta h3{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.slot .meta h3 small{font-family:Nunito,"Nunito Fb",sans-serif;font-size:13px;font-weight:800;color:var(--mut)}
+.slot .meta h3 small{font-family:Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px;font-weight:800;color:var(--mut)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cta .btn svg{width:20px;height:20px}
 details.more .pity{margin:8px 0 12px}
@@ -177,7 +177,7 @@ details.more .pity{margin:8px 0 12px}
 .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;background:radial-gradient(130% 140% at 0% 0%,color-mix(in srgb,var(--gold) 30%,transparent),transparent 55%),linear-gradient(180deg,var(--hl),transparent 46px),var(--pan)}
 .ring{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--gold) calc(var(--p)*1%),var(--pan2) 0);position:relative;box-shadow:0 0 28px -6px #ffc83d99}
 .ring::before{content:"";position:absolute;inset:9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--pan),var(--pan2))}
-.ring b{position:relative;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:36px;text-shadow:0 2px 0 var(--line)}
+.ring b{position:relative;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:36px;text-shadow:0 2px 0 var(--line)}
 .show{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:10px;padding:14px 12px 18px;border-radius:20px;background:radial-gradient(120% 80% at 50% 0%,color-mix(in srgb,var(--gold) 20%,transparent),transparent 70%),linear-gradient(180deg,var(--pan2),var(--pan));border:1px solid var(--line);box-shadow:inset 0 -10px 0 -6px var(--line);position:relative}
 .show>button .cimg{transition:transform .25s}
 .show>button:active .cimg{transform:scale(.96)}
@@ -185,7 +185,7 @@ details.more .pity{margin:8px 0 12px}
 .show .empty{aspect-ratio:733/1024;border-radius:10px;border:2px dashed var(--line);display:grid;place-items:center;color:var(--mut);font-size:13px;font-weight:800;text-align:center;padding:6px}
 .achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .ach{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px}
-.ach .md{width:42px;height:42px;padding:0;max-height:none;overflow:visible;border-radius:50%;background:var(--pan2);display:grid;place-items:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;color:var(--mut);box-shadow:inset 0 0 0 2px var(--line);animation:none}
+.ach .md{width:42px;height:42px;padding:0;max-height:none;overflow:visible;border-radius:50%;background:var(--pan2);display:grid;place-items:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--mut);box-shadow:inset 0 0 0 2px var(--line);animation:none}
 .ach .md svg{width:22px;height:22px}
 .ach.got{background:linear-gradient(120deg,color-mix(in srgb,var(--gold) 14%,transparent),transparent 55%),var(--pan)}
 .ach.got .md{background:radial-gradient(circle at 35% 30%,#fff6c9,#ffc83d 50%,#d9971a);color:#7a4a00;box-shadow:inset 0 0 0 2px #b97a0c,0 4px 12px -4px #d9971a}
@@ -193,7 +193,7 @@ details.more .pity{margin:8px 0 12px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .stat{background:linear-gradient(180deg,color-mix(in srgb,var(--ac,var(--red)) 12%,transparent),transparent 60%),var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px 12px;border-top:3px solid var(--ac,var(--red))}
 .stat:nth-child(2){--ac:var(--teal)}.stat:nth-child(3){--ac:#d63fb8}.stat:nth-child(4){--ac:var(--gold2)}
-.stat b{display:block;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:28px;line-height:1.1}
+.stat b{display:block;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:28px;line-height:1.1}
 .stat span{font-size:13px;color:var(--mut);font-weight:700}
 .rbars{display:grid;gap:6px}
 .rbars .r{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px;font-weight:800}
@@ -210,7 +210,7 @@ textarea{width:100%;min-height:90px;font:16px/1.4 ui-monospace,monospace;border-
 .ov[data-dim="1"]::after{opacity:.72}
 .ov[hidden]{display:none}
 .ovtop{display:flex;align-items:center;gap:10px;min-height:48px;position:relative;z-index:2}
-.ovtop .t{flex:1;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:clamp(15px,4.4vw,20px);line-height:1.05;text-shadow:0 2px 0 #0007;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.ovtop .t{flex:1;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:clamp(15px,4.4vw,20px);line-height:1.05;text-shadow:0 2px 0 #0007;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .ovtop .btn{background:#ffffff1f;color:#fff;box-shadow:inset 0 0 0 1px #ffffff26;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 #stage{flex:1;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);place-items:center;position:relative;min-height:0;perspective:1400px;z-index:4}
 #stage>*{grid-area:1/1}
@@ -243,10 +243,10 @@ textarea{width:100%;min-height:90px;font:16px/1.4 ui-monospace,monospace;border-
 .gsp{position:absolute;top:-4%;left:var(--l);width:var(--sz,8px);height:var(--sz,8px);border-radius:50%;background:radial-gradient(circle,#fff 0 25%,#ffe27a 40%,#ffc83d00 70%);animation:gfall var(--t,4s) linear var(--dl,0s) infinite}
 @keyframes gfall{0%{transform:translateY(0) scale(.6);opacity:0}12%{opacity:1}100%{transform:translateY(105vh) scale(1.1);opacity:0}}
 .goldbanner{position:absolute;top:2%;left:0;right:0;text-align:center;z-index:9;pointer-events:none;animation:gban .8s cubic-bezier(.3,1.6,.5,1) backwards}
-.goldbanner b{display:block;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:clamp(30px,9vw,44px);line-height:1;color:#ffe27a;text-shadow:0 3px 0 #8a5a00,0 0 24px #ffc83dcc}
+.goldbanner b{display:block;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:clamp(30px,9vw,44px);line-height:1;color:#ffe27a;text-shadow:0 3px 0 #8a5a00,0 0 24px #ffc83dcc}
 .goldbanner small{display:inline-block;margin-top:6px;font-weight:900;font-size:13px;color:#3a2500;background:linear-gradient(180deg,#fff3b8,#ffc83d);padding:2px 10px;border-radius:999px;box-shadow:0 4px 12px #0007}
 @keyframes gban{from{transform:scale(2.4);opacity:0}}
-.rban{position:absolute;top:1%;left:0;right:0;text-align:center;z-index:11;pointer-events:none;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:clamp(34px,11vw,54px);line-height:1;color:#fff1b8;text-shadow:0 3px 0 #8a5a00,0 0 26px #ffc83d,0 0 60px #ffc83d99;animation:rban 2.4s cubic-bezier(.3,1.4,.5,1) forwards}
+.rban{position:absolute;top:1%;left:0;right:0;text-align:center;z-index:11;pointer-events:none;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:clamp(34px,11vw,54px);line-height:1;color:#fff1b8;text-shadow:0 3px 0 #8a5a00,0 0 26px #ffc83d,0 0 60px #ffc83d99;animation:rban 2.4s cubic-bezier(.3,1.4,.5,1) forwards}
 @keyframes rban{0%{transform:scale(2.6);opacity:0}14%{transform:scale(1);opacity:1}78%{transform:none;opacity:1}100%{transform:translateY(-18px);opacity:0}}
 /* pacote no palco */
 .pkw{--pc:#1f7fd1;--pc2:#0d3f73;position:relative;width:min(68vw,calc((100dvh - 240px)*.62),240px);aspect-ratio:.62;animation:pkin3 1.05s cubic-bezier(.2,.85,.3,1) backwards;z-index:2}
@@ -330,6 +330,11 @@ textarea{width:100%;min-height:90px;font:16px/1.4 ui-monospace,monospace;border-
 .dtl .cimg{width:min(78vw,300px);margin:0 auto;transition:transform .15s}
 .dtl #mdc{padding:8px 0;background:radial-gradient(closest-side,color-mix(in srgb,var(--gold) 16%,transparent),transparent);perspective:900px}
 .dtl .cimg.holo{box-shadow:0 0 0 2px var(--rc),0 0 40px 4px color-mix(in srgb,var(--rc) 60%,transparent),0 20px 40px -14px #000a}
+/* bugs: brilho do modal no iPhone. isolation fecha o grupo de mistura (color-dodge) dentro da carta inclinada; touch-action deixa o dedo inclinar a carta em vez de rolar (sem pointercancel) */
+.dtl .cimg{isolation:isolate;touch-action:none}
+@supports (-webkit-touch-callout:none){.dtl .cimg.shiny::before{animation:none}.dtl .cimg :is(.sh,.rvf){-webkit-transform:translateZ(0);transform:translateZ(0)}}
+@supports not (color:color-mix(in srgb,red 50%,blue)){.dtl .cimg.holo{box-shadow:0 0 0 2px var(--rc),0 0 40px 4px var(--rc),0 20px 40px -14px #000a}.dtl #mdc{background:radial-gradient(closest-side,#ffc83d29,transparent)}}
+.md{overscroll-behavior:contain}body:has(.md-bg:not([hidden])){overflow:hidden}
 .kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:14px}
 .kv dt{color:var(--mut);font-weight:700}.kv dd{margin:0;font-weight:800}
 table.odds{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 14px}
@@ -339,7 +344,7 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 #toasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));z-index:90;display:grid;gap:8px;width:min(92vw,420px);pointer-events:none}
 .toast{background:linear-gradient(135deg,color-mix(in srgb,var(--ink) 92%,var(--red)),var(--ink));color:var(--bg);border-radius:16px;padding:12px 14px 12px 16px;font-weight:800;box-shadow:0 14px 34px -10px #000a,inset 4px 0 0 var(--red);animation:tin .45s cubic-bezier(.3,1.5,.5,1);pointer-events:auto;cursor:pointer}
 .toast.lv{background:linear-gradient(135deg,#fff1a8,#ffc83d);color:#3a2500;box-shadow:0 14px 34px -10px #e39a0bcc,inset 4px 0 0 #b97a0c}
-.toast b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:19px;display:block}
+.toast b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:19px;display:block}
 @keyframes tin{from{transform:translateY(-18px) scale(.94);opacity:0}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(min-width:760px){.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
@@ -392,18 +397,18 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .p3holo{top:-20%;bottom:-20%;left:-100%;width:300%;opacity:.4;mix-blend-mode:overlay;background:repeating-linear-gradient(112deg,#ff6ad5 0,#c774e8 3%,#94d0ff 6.5%,#7cf2c8 10%,#fff7a8 13.5%,#ff6ad5 17%);will-change:transform}
 .p3gl{top:0;bottom:0;left:-75%;width:250%;background:linear-gradient(104deg,transparent 38%,#ffffff12 43%,#ffffffa8 49.5%,#ffffff30 52%,transparent 60%);will-change:transform}
 .p3shade{inset:0;background:linear-gradient(180deg,#00000052,transparent 8%,transparent 86%,#00000066),linear-gradient(90deg,#00000066,transparent 13%,transparent 87%,#00000066);box-shadow:inset 0 0 0 calc(var(--u)*.5) #ffffff38}
-.p3logo{left:0;right:0;top:calc(var(--u)*2.6);text-align:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;color:#fff;line-height:.86}
+.p3logo{left:0;right:0;top:calc(var(--u)*2.6);text-align:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;line-height:.86}
 .p3logo b{display:block;font-weight:400;font-size:calc(var(--u)*15.5);letter-spacing:calc(var(--u)*.5);text-shadow:calc(var(--u)*.55) calc(var(--u)*.55) 0 var(--pc2),calc(var(--u)*-.55) calc(var(--u)*.55) 0 var(--pc2),calc(var(--u)*.55) calc(var(--u)*-.55) 0 var(--pc2),calc(var(--u)*-.55) calc(var(--u)*-.55) 0 var(--pc2),0 calc(var(--u)*1.9) 0 color-mix(in srgb,var(--pc2) 70%,#000),0 0 calc(var(--u)*5) #0007}
 .p3logo i{display:inline-block;font-style:normal;font-size:calc(var(--u)*5);letter-spacing:calc(var(--u)*1.3);padding:calc(var(--u)*.9) calc(var(--u)*2.4) calc(var(--u)*.6) calc(var(--u)*3.6);margin-top:calc(var(--u)*.6);color:#3a2500;background:linear-gradient(180deg,#fff3b8,#ffc83d 60%,#f0a60e);border-radius:calc(var(--u)*1.2);transform:rotate(-3deg);box-shadow:0 calc(var(--u)*.8) 0 #a86d07,0 calc(var(--u)*1.6) calc(var(--u)*2.4) #0006}
 .p3win{left:8%;right:8%;top:23%;bottom:25%;overflow:hidden;border-radius:calc(var(--u)*7) calc(var(--u)*7) calc(var(--u)*4) calc(var(--u)*4);background:color-mix(in srgb,var(--pc2) 70%,#000);box-shadow:0 0 0 calc(var(--u)*1.3) #fff,0 0 0 calc(var(--u)*2.5) color-mix(in srgb,var(--pc2) 75%,#000),0 calc(var(--u)*3) calc(var(--u)*7) #000b}
 .p3win img{position:absolute;left:-12%;top:calc(var(--u)*-13);width:124%;max-width:none;height:auto;display:block}
 .p3win::after{content:"";position:absolute;inset:0;background:linear-gradient(158deg,#ffffff5c,transparent 28%,transparent 72%,#0000006b);box-shadow:inset 0 0 calc(var(--u)*4) #0009}
 .p3seal{right:2%;top:16.5%;width:calc(var(--u)*22);height:calc(var(--u)*22);background:color-mix(in srgb,var(--pc2) 55%,#000);clip-path:var(--star);transform:rotate(14deg);z-index:2}
-.p3seal i{position:absolute;inset:calc(var(--u)*1);display:grid;place-content:center;text-align:center;font-style:normal;background:radial-gradient(circle at 35% 28%,#fff,#fff0b0 45%,#ffc83d 80%);clip-path:var(--star);color:#3a2500;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;line-height:.8}
+.p3seal i{position:absolute;inset:calc(var(--u)*1);display:grid;place-content:center;text-align:center;font-style:normal;background:radial-gradient(circle at 35% 28%,#fff,#fff0b0 45%,#ffc83d 80%);clip-path:var(--star);color:#3a2500;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;line-height:.8}
 .p3seal b{display:block;font-weight:400;font-size:calc(var(--u)*9.5)}
-.p3seal small{display:block;font-size:calc(var(--u)*3.3);letter-spacing:calc(var(--u)*.25);font-family:Nunito,sans-serif;font-weight:900;text-transform:uppercase}
-.p3name{left:3%;right:3%;bottom:6%;min-height:calc(var(--u)*17);display:grid;place-items:center;text-align:center;padding:calc(var(--u)*1.4) calc(var(--u)*8);font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:calc(var(--u)*7.4);line-height:1;color:#fff;background:linear-gradient(180deg,#ffffff40,transparent 45%,#00000033),linear-gradient(90deg,color-mix(in srgb,var(--pc2) 80%,#000),color-mix(in srgb,var(--pc) 75%,#000) 50%,color-mix(in srgb,var(--pc2) 80%,#000));clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);box-shadow:inset 0 calc(var(--u)*.7) 0 #ffd96a,inset 0 calc(var(--u)*-.7) 0 #ffd96a;text-shadow:0 calc(var(--u)*.6) 0 #0009,0 0 calc(var(--u)*3) #0006}
-.p3name small{display:block;font-family:Nunito,sans-serif;font-weight:900;font-size:calc(var(--u)*2.7);letter-spacing:calc(var(--u)*.8);text-transform:uppercase;color:#ffe9a8;margin-bottom:calc(var(--u)*.8);text-shadow:none}
+.p3seal small{display:block;font-size:calc(var(--u)*3.3);letter-spacing:calc(var(--u)*.25);font-family:Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:900;text-transform:uppercase}
+.p3name{left:3%;right:3%;bottom:6%;min-height:calc(var(--u)*17);display:grid;place-items:center;text-align:center;padding:calc(var(--u)*1.4) calc(var(--u)*8);font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:calc(var(--u)*7.4);line-height:1;color:#fff;background:linear-gradient(180deg,#ffffff40,transparent 45%,#00000033),linear-gradient(90deg,color-mix(in srgb,var(--pc2) 80%,#000),color-mix(in srgb,var(--pc) 75%,#000) 50%,color-mix(in srgb,var(--pc2) 80%,#000));clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);box-shadow:inset 0 calc(var(--u)*.7) 0 #ffd96a,inset 0 calc(var(--u)*-.7) 0 #ffd96a;text-shadow:0 calc(var(--u)*.6) 0 #0009,0 0 calc(var(--u)*3) #0006}
+.p3name small{display:block;font-family:Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:900;font-size:calc(var(--u)*2.7);letter-spacing:calc(var(--u)*.8);text-transform:uppercase;color:#ffe9a8;margin-bottom:calc(var(--u)*.8);text-shadow:none}
 .p3foot{left:0;right:0;bottom:1.2%;text-align:center;font-weight:900;font-size:calc(var(--u)*2.6);letter-spacing:calc(var(--u)*.5);text-transform:uppercase;color:#ffffffb0}
 .p3tz{display:none!important}
 .ov .p3tz{display:block!important;left:0;right:0;top:0;height:calc(var(--u)*6);border-top:calc(var(--u)*.7) dashed #ffffffd0;animation:tzp 1.6s ease-in-out infinite}
@@ -412,14 +417,14 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .pkw.tz .p3tz,.pkw.open .p3tz{opacity:0!important;animation:none}
 /* verso */
 .p3back .p3pat{background:repeating-linear-gradient(45deg,#ffffff10 0 calc(var(--u)*1.6),transparent calc(var(--u)*1.6) calc(var(--u)*7)),repeating-linear-gradient(-45deg,#ffffff10 0 calc(var(--u)*1.6),transparent calc(var(--u)*1.6) calc(var(--u)*7)),radial-gradient(70% 45% at 50% 34%,color-mix(in srgb,var(--pc) 60%,#fff) 0%,transparent 70%)}
-.p3em{left:50%;top:4%;width:calc(var(--u)*30);height:calc(var(--u)*30);margin-left:calc(var(--u)*-15);border-radius:50%;display:grid;place-content:center;text-align:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;color:#fff;line-height:.85;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--pc2) 85%,#000) 0 56%,#fff 57% 61%,color-mix(in srgb,var(--pc) 85%,#fff) 62% 74%,#fff 75% 78%,transparent 79%);box-shadow:0 calc(var(--u)*2) calc(var(--u)*6) #0008}
+.p3em{left:50%;top:4%;width:calc(var(--u)*30);height:calc(var(--u)*30);margin-left:calc(var(--u)*-15);border-radius:50%;display:grid;place-content:center;text-align:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#fff;line-height:.85;background:radial-gradient(circle at 50% 50%,color-mix(in srgb,var(--pc2) 85%,#000) 0 56%,#fff 57% 61%,color-mix(in srgb,var(--pc) 85%,#fff) 62% 74%,#fff 75% 78%,transparent 79%);box-shadow:0 calc(var(--u)*2) calc(var(--u)*6) #0008}
 .p3em b{font-weight:400;font-size:calc(var(--u)*6);text-shadow:0 calc(var(--u)*.7) 0 #0008}
 .p3em i{font-style:normal;font-size:calc(var(--u)*2.6);letter-spacing:calc(var(--u)*1);color:#ffe17a;margin-top:calc(var(--u)*1)}
 /* o texto do verso fica para leitores de tela; o painel mostra o mesmo de forma visual */
 .p3bt{width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .p3bt b{color:#ffe17a;font-weight:900}
-.p3bc{left:8%;right:8%;top:62%;text-align:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:calc(var(--u)*6.6);line-height:1;color:#fff;padding:calc(var(--u)*1.6) 0;border-top:calc(var(--u)*.5) solid #ffffff45;border-bottom:calc(var(--u)*.5) solid #ffffff45;text-shadow:0 calc(var(--u)*.6) 0 #0009}
-.p3bc small{display:block;font-family:Nunito,sans-serif;font-weight:900;font-size:calc(var(--u)*2.7);letter-spacing:calc(var(--u)*.8);text-transform:uppercase;color:#ffe9a8;margin-bottom:calc(var(--u)*.8)}
+.p3bc{left:8%;right:8%;top:62%;text-align:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:calc(var(--u)*6.6);line-height:1;color:#fff;padding:calc(var(--u)*1.6) 0;border-top:calc(var(--u)*.5) solid #ffffff45;border-bottom:calc(var(--u)*.5) solid #ffffff45;text-shadow:0 calc(var(--u)*.6) 0 #0009}
+.p3bc small{display:block;font-family:Nunito,"Nunito Fb",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:900;font-size:calc(var(--u)*2.7);letter-spacing:calc(var(--u)*.8);text-transform:uppercase;color:#ffe9a8;margin-bottom:calc(var(--u)*.8)}
 .p3bn{left:8%;right:36%;bottom:5%;color:#ffffffc0;font-weight:800;font-size:calc(var(--u)*2.8);line-height:1.25}
 .p3bar{right:8%;bottom:5%;width:24%;height:calc(var(--u)*10);background:linear-gradient(#fff,#fff) padding-box;border-radius:calc(var(--u)*1)}
 .p3bar::before{content:"";position:absolute;inset:calc(var(--u)*1.2) calc(var(--u)*1.4);background:repeating-linear-gradient(90deg,#111 0 1.5px,transparent 1.5px 3px,#111 3px 6px,transparent 6px 7.5px,#111 7.5px 8.5px,transparent 8.5px 11px)}
@@ -515,13 +520,13 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .rpk.win{background:color-mix(in srgb,var(--ok) 18%,transparent);box-shadow:inset 0 0 0 2px var(--ok)}
 .rpk.lose{background:color-mix(in srgb,var(--red) 14%,transparent);box-shadow:inset 0 0 0 2px var(--red)}
 .rres{font-weight:900;min-height:24px}
-.rmsg{text-align:center;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:24px;margin:12px 0 4px;animation:sumh .5s cubic-bezier(.3,1.6,.5,1)}
+.rmsg{text-align:center;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:24px;margin:12px 0 4px;animation:sumh .5s cubic-bezier(.3,1.6,.5,1)}
 .rmsg.ok{color:var(--ok)}.rmsg.no{color:var(--red)}
 .whoc{position:relative;width:min(100%,300px);aspect-ratio:1;margin:10px auto 0;border-radius:20px;overflow:hidden;background:var(--pan2);box-shadow:inset 0 0 0 2px var(--line)}
 .whoc img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 18%;transform:scale(var(--zs,2.4));transform-origin:var(--ox,50%) var(--oy,30%);transition:transform .6s cubic-bezier(.3,1,.4,1)}
 .whoc.rev{aspect-ratio:733/1024;width:min(64%,240px)}
 .whoc.rev img{transform:none;object-fit:contain;object-position:50% 50%}
-.whoc.noimg img{opacity:0}.whoc.noimg::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:44px "Lilita One","Lilita Fb",system-ui;color:var(--mut)}
+.whoc.noimg img{opacity:0}.whoc.noimg::after{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:44px "Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--mut)}
 .whoo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:480px;margin:14px auto 0}
 .whoo .btn{font-size:15px;min-height:52px;white-space:normal;overflow-wrap:anywhere}
 .whoo .btn.win{background:color-mix(in srgb,var(--ok) 26%,var(--pan2));box-shadow:inset 0 0 0 2px var(--ok)}
@@ -541,7 +546,7 @@ table.odds td:last-child,table.odds th:last-child{text-align:right;font-variant-
 .seal{width:24px;height:24px;color:var(--gold2);flex:none;filter:drop-shadow(0 2px 3px #e39a0b88)}
 .famc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .famc .cap{font-size:13px}
-.pat .patn b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:40px;line-height:1;display:block}
+.pat .patn b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:40px;line-height:1;display:block}
 .selos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
 .selo{display:grid;justify-items:center;gap:2px;text-align:center;font-weight:900;font-size:13px;padding:8px 4px;border-radius:12px;background:var(--pan2);opacity:.55}
 .selo small{font-size:13px;color:var(--mut);font-weight:800}
@@ -612,7 +617,7 @@ body.zz .lvbar .bar i::after,body.zz .dot,body.zz .mi.ok .btn.pri,body.zz .show:
 /* resumo: melhor carta em destaque */
 .bestw{display:grid;justify-items:center;gap:6px;margin:12px auto 4px;position:relative;animation:sumh .7s cubic-bezier(.3,1.5,.5,1) .15s backwards}
 .bestw::before{content:"";position:absolute;left:50%;top:44%;width:min(120vw,560px);height:min(120vw,560px);margin:calc(min(120vw,560px)/-2) 0 0 calc(min(120vw,560px)/-2);border-radius:50%;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--rc) 60%,#fff) 0deg 4deg,transparent 4deg 16deg);-webkit-mask:radial-gradient(closest-side,#000 8%,#0008 38%,transparent 70%);mask:radial-gradient(closest-side,#000 8%,#0008 38%,transparent 70%);opacity:.45;animation:spin 24s linear infinite;pointer-events:none;z-index:-1}
-.bestl{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:15px;letter-spacing:.6px;text-transform:uppercase;color:#3a2500;background:linear-gradient(180deg,#fff3b8,#ffc83d);padding:3px 14px;border-radius:999px;box-shadow:0 4px 14px #0008}
+.bestl{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:15px;letter-spacing:.6px;text-transform:uppercase;color:#3a2500;background:linear-gradient(180deg,#fff3b8,#ffc83d);padding:3px 14px;border-radius:999px;box-shadow:0 4px 14px #0008}
 .bestc{width:min(52vw,210px);padding:0;display:block}
 .bestc .cimg{box-shadow:0 0 0 3px var(--rc),0 0 40px 6px color-mix(in srgb,var(--rc) 70%,transparent),0 20px 40px -12px #000}
 .bestc .cimg .sh{opacity:.75;animation:holo 3.2s ease-in-out infinite alternate}
@@ -635,7 +640,7 @@ body.zz .lvbar .bar i::after,body.zz .dot,body.zz .mi.ok .btn.pri,body.zz .show:
 .evh{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
 .evh svg{width:30px;height:30px;color:var(--gold2)}
 .evh b{font-size:18px}
-.evn{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:30px;line-height:1;color:var(--goldt)}
+.evn{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:30px;line-height:1;color:var(--goldt)}
 .evtrack{position:relative;padding-bottom:18px}
 .evd{position:absolute;bottom:0;transform:translateX(-50%);font-size:13px;font-weight:900;color:var(--mut)}
 .evd:last-child{transform:translateX(-100%)}
@@ -696,7 +701,7 @@ body.zz .lvbar .bar i::after,body.zz .dot,body.zz .mi.ok .btn.pri,body.zz .show:
 .p3mir{transform:scaleX(-1);filter:blur(calc(var(--u)*1.4)) brightness(.55) saturate(1.2)}
 .p3back.ph>.p3pat{display:none}
 .p3bp{left:9%;right:9%;top:30%;display:grid!important;gap:calc(var(--u)*1.2);padding:calc(var(--u)*3) calc(var(--u)*3);border-radius:calc(var(--u)*3);text-align:center;color:#fff;background:#0009;box-shadow:inset 0 0 0 calc(var(--u)*.5) #ffffff40}
-.p3bp b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:calc(var(--u)*9);line-height:1;color:#ffe17a}
+.p3bp b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:calc(var(--u)*9);line-height:1;color:#ffe17a}
 .p3bp span{display:block;font-weight:900;font-size:calc(var(--u)*3.6);line-height:1.2}
 .p3bp small{display:block;font-weight:700;font-size:calc(var(--u)*2.9);opacity:.85;line-height:1.25}
 /* comprar: Máquina de Pó e Abrir 5 em Mais opções */
@@ -710,7 +715,7 @@ details.more .buy{margin-top:0}
 /* Mesa: estrelas e Pacote da Mesa */
 .mstar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-bottom:12px;padding:10px 12px;border-radius:14px;background:linear-gradient(110deg,color-mix(in srgb,var(--gold) 20%,transparent),transparent 70%),var(--pan2)}
 .mstar .prog{grid-column:1/-1;height:8px}
-.snum{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:22px;color:var(--goldt)}
+.snum{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:22px;color:var(--goldt)}
 .stars{display:flex;justify-content:center;gap:4px;font-size:34px;line-height:1;margin:4px 0}
 .stars i{font-style:normal;color:var(--pan2);text-shadow:0 1px 0 var(--line)}
 .stars i.on{color:var(--gold);text-shadow:0 2px 0 #b97a0c,0 0 14px #ffc83d99;animation:starp .5s cubic-bezier(.3,1.6,.5,1) backwards}
@@ -773,7 +778,7 @@ details.pmore{margin-top:14px}
 .bxph{position:absolute;inset:7% 5% 27%;display:flex;gap:3%}
 .bxph img{flex:1;min-width:0;height:100%;object-fit:cover;border-radius:3px;box-shadow:0 3px 8px #0008}
 .bxl{position:absolute;left:0;right:0;bottom:4%;text-align:center;color:#fff;line-height:1.05;text-shadow:0 2px 0 #0009}
-.bxl i{display:block;font-style:normal;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-size:calc(var(--w)*.085);letter-spacing:.04em}
+.bxl i{display:block;font-style:normal;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:calc(var(--w)*.085);letter-spacing:.04em}
 .bxl small{font-size:max(12px,calc(var(--w)*.045));font-weight:800;opacity:.9}
 .bxglow{position:absolute;left:8%;right:8%;bottom:calc(var(--h)*.8);height:calc(var(--w)*.95);transform-origin:50% 100%;pointer-events:none;opacity:.6;
  background:conic-gradient(from -30deg at 50% 100%,transparent 0deg,#fff9 6deg,transparent 12deg,#fffc 20deg,transparent 27deg,#fff8 34deg,transparent 42deg,#fffb 50deg,transparent 60deg),radial-gradient(60% 40% at 50% 100%,#fff,#ffe9a080 45%,transparent 75%);
@@ -800,7 +805,7 @@ details.pmore{margin-top:14px}
 /* r4: booster plano na caixa */
 .pkf{display:block;width:100%;aspect-ratio:.62;border-radius:7%/4.5%;overflow:hidden;background:linear-gradient(160deg,var(--pc),var(--pc2));box-shadow:0 6px 14px -6px #000a,inset 0 0 0 1px #ffffff30}
 .pkf img{width:100%;height:100%;object-fit:cover;display:block}
-.pkf b{display:grid;place-items:center;height:100%;padding:4px;font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:13px;color:#fff;text-align:center}
+.pkf b{display:grid;place-items:center;height:100%;padding:4px;font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:13px;color:#fff;text-align:center}
 /* r4: álbum com anéis e filtros que grudam no topo */
 .arings{margin-top:6px}
 .arings>summary{gap:12px;min-height:62px;padding:4px 0}
@@ -817,7 +822,7 @@ details.pmore{margin-top:14px}
 .arg.sh{--c:#c774e8}
 .arg.off{--c:var(--mut)}
 .atx{flex:1;min-width:0;display:grid;gap:2px}
-.atx>b{font-family:"Lilita One","Lilita Fb",Nunito,sans-serif;font-weight:400;font-size:20px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atx>b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-weight:400;font-size:20px;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .atx .prog{position:relative;height:7px;margin-top:2px}
 .atx .prog s{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#00000040;text-decoration:none}
 .atx .prog s.on{background:#ffffffc0}
@@ -887,7 +892,7 @@ details.pmore{margin-top:14px}
 .vsoon .soonl li{padding:10px 12px;border-radius:12px;background:var(--pan2);font-size:15px}
 .sumline.minor{color:#cfe3ff;font-size:14px}
 /* Compartilhar carta rara */
-.shrp{position:fixed;inset:0;z-index:95;background:#000000d0;display:flex;align-items:center;justify-content:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));animation:fade .2s}
+.shrp{position:fixed;inset:0;z-index:95;background:#08090cf2;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));animation:fade .2s}
 .shrp[hidden]{display:none}
 .shrb{width:min(420px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#fff}
 .shri{width:100%;display:flex;justify-content:center;min-height:120px}
@@ -1117,6 +1122,7 @@ function norm(s){const raw=s&&typeof s==='object'?s:null;const f=fresh();s=Objec
  if(!Array.isArray(s.exp.slots))s.exp.slots=[];while(s.exp.slots.length<4)s.exp.slots.push(null);if(!Array.isArray(s.trade.reqs))s.trade.reqs=[];
  s.fam.done=s.fam.done||{};s.rec.first=s.rec.first||{};s.pat.wk=s.pat.wk||{};if(!Array.isArray(s.pat.sel))s.pat.sel=[];
  const nn=v=>Math.max(0,Math.floor(+v)||0);for(const k of['std','prem','free','chest','box'])s.inv[k]=nn(s.inv[k]);s.coins=nn(s.coins);s.dust=nn(s.dust);
+ /* r6: números e listas vindos de código colado ou da nuvem */s.xp=nn(s.xp);s.level=Math.max(1,nn(s.level));s.days=Math.max(1,nn(s.days));if(!Array.isArray(s.wish))s.wish=[];s.wish=s.wish.filter(x=>typeof x==='string'&&CI[x]);if(!Array.isArray(s.show))s.show=[];if(!s.ach||typeof s.ach!=='object'||Array.isArray(s.ach))s.ach={};if(!s.inv.cor||typeof s.inv.cor!=='object'||Array.isArray(s.inv.cor))s.inv.cor={};for(const k in s.inv.cor)s.inv.cor[k]=nn(s.inv.cor[k]);
  if(raw&&raw.freeT==null)s.freeT=Date.now();s.freeT=safeT(s.freeT);
  if(!Array.isArray(s.evt.cl))s.evt.cl=[];if(!s.evt.stamps||typeof s.evt.stamps!=='object')s.evt.stamps={};s.evt.n=nn(s.evt.n);if(typeof s.evt.wk!=='string')s.evt.wk='';
  if(!Array.isArray(s.feed))s.feed=[];s.feed=s.feed.filter(x=>x&&typeof x==='object').slice(0,30);if(typeof s.frame!=='string')s.frame=null;
@@ -1164,7 +1170,8 @@ const freeEta=()=>S.inv.free>=FREE_CAP?'':'Próximo pacote grátis em '+durTxt(f
 let S=null;
 function loadLocal(){try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null}catch(e){return null}}
 let dbRef=null,dbReady=false,dbTimer=0;
-function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+let saveWarn=false,impAsk='',impAt=0;
+function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){/* r6: avisa uma vez quando o aparelho não deixa salvar */if(!saveWarn){saveWarn=true;try{toast('Não consegui salvar neste aparelho','Para não perder nada, use Perfil › Copiar progresso.')}catch(er){}}}
  if(dbReady&&dbRef){clearTimeout(dbTimer);dbTimer=setTimeout(()=>{dbRef.set({state:JSON.parse(JSON.stringify(S))}).catch(()=>{})},1500)}}
 
 /* ---------- utilidades de jogo ---------- */
@@ -1441,7 +1448,7 @@ function tick(){const t=today();
  if(!Array.isArray(S.mis.extra))S.mis.extra=[];
  /* fix2: relógio que volta (ajuste manual, fuso) não conta dia novo nem zera o diário; quando a data volta ao normal, segue como o mesmo dia */
  const back=/^\d{4}-\d\d-\d\d$/.test(S.lastDay||'')&&t<S.lastDay;
- if(S.lastDay!==t&&!back){const gap=Math.max(1,daysBetween(S.lastDay,t));S.inv.chest=Math.min(2,S.inv.chest+gap);S.days++;S.lastDay=t;
+ if(S.lastDay!==t&&!back){const gap=/^\d{4}-\d\d-\d\d$/.test(S.lastDay||'')?Math.max(1,daysBetween(S.lastDay,t)||1):1;S.inv.chest=Math.min(2,S.inv.chest+gap);S.days++;S.lastDay=t;
   /* fix1: feitas e não pegas entram sozinhas (como o evento); em andamento ficam guardadas, até 3 e sem tipo repetido */
   const got=[],carry=[],ck=new Set(),keepX=S.mis.extra.filter(mready);
   for(const m of S.mis.list){const d=MIS.find(x=>x.id===m.id);if(d&&!m.cl&&m.p>=d.g){m.cl=true;if(S.week)S.week.daily++;got.push(grant({c:d.c,x:d.x,d:d.d}))}}
@@ -1666,7 +1673,9 @@ const NEUT='#ffd77a';
 /* r5: toda carta 10, e a 9 quando é Rara ou melhor, recebe o mesmo pré-brilho e a mesma carga neutra: o pacote comum não se entrega antes do toque */
 const chg=(pk,i)=>{const id=pk&&pk.ids[i];if(!id||!CI[id])return false;const n=pk.ids.length,r=CI[id].r;return tier(r)>=1||(!pk.gold&&(i===n-1||(i===n-2&&RANK[r]>=RANK.R)))};
 /* r5: as 3 últimas viram com "segure para carregar, solte para revelar" (o toque do iPhone cai no soltar) */
-const holdI=()=>!!OP&&OP.ph==='one'&&!RM&&OP.i>=OP.pk.ids.length-3;
+/* bugs: o slot só segura e carrega se a tabela dele pode dar Rara Dupla ou melhor (no Padrão a carta 8 é C/U/R e vira num toque) */
+const slotHit=(pk,i)=>{if(!pk||pk.gold||OP.hits)return true;const P=PACK[pk.type];if(!P)return true;const s=Array.isArray(pk.slot)&&Number.isInteger(pk.slot[i])?pk.slot[i]:i,t=SLOTS(P)[s];return !t||Object.keys(t).some(r=>RANK[r]>=RANK.DR)};
+const holdI=()=>!!OP&&OP.ph==='one'&&!RM&&OP.i>=OP.pk.ids.length-3&&slotHit(OP.pk,OP.i);
 const chT0=tr=>tr>=3?950+rnd(450):tr>=2?650+rnd(450):tr>=1?450+rnd(400):350+rnd(250);
 /* r4: carga em etapas. Começa neutra e igual em DR, IR, UR, SIR e HR (de 450 a 1.400 ms, faixas que se cruzam);
    a cor real entra nos últimos 260 ms e o escurecimento só no último meio segundo da Especial ou Hiper */
@@ -2035,7 +2044,7 @@ function openCard(id){
  ${(()=>{const s=seaCur();return n&&s&&!s.done&&s.ids.includes(id)&&!s.got[id]?`<button class="btn sm" data-seap="${S.sea.cur}" data-seaid="${id}" ${S.dust>=seaCost(id)?'':'disabled'}>Colar no Álbum de Temporada · ${fmt(seaCost(id))} Pó</button>`:''})()}
  ${!n&&S.level<4?'<span class="mut small">Criar com Pó e lista de desejos liberam no nível 4.</span>':!n&&!ul?'<span class="mut small">Criar com Pó e lista de desejos liberam quando a coleção for liberada.</span>':''}
  </div></div>`;
- $('#mdbg').hidden=false;tilt($('#mdc'));shrHookMd(id);
+ if($('#mdbg').hidden)mdPrev=document.activeElement;$('#mdbg').hidden=false;tilt($('#mdc'));shrHookMd(id);try{$('#mdx')?.focus({preventScroll:true})}catch(e){}
  const bind=(sel,fn)=>{const b=$(sel);if(b)b.onclick=fn};
  bind('#mdx',closeMd);
  bind('#fav',()=>{if(inShow)S.show=S.show.filter(x=>x!==id);else{S.show.push(id);const fv=S.mis.fav||(S.mis.fav=[]);if(!fv.includes(id))fv.push(id);if(!S.seen.includes(id)){S.seen.push(id);ev('fav',1)}}checkAll();openCard(id);render()});
@@ -2043,14 +2052,15 @@ function openCard(id){
  bind('#wish',()=>{S.wish=wish?S.wish.filter(x=>x!==id):[...S.wish,id];save();openCard(id);render()});
  bind('#craft',()=>{if(S.dust<CRAFT[c.r]||!unlocked(sid))return;S.dust-=CRAFT[c.r];S.col[sid].cards[id]=1;S.wish=S.wish.filter(x=>x!==id);S.st.crafted++;seaGot([id]);ev('craft',1);addXP(10);toast('Carta criada',(c.name||'Carta')+' entrou no álbum.');checkAll();openCard(id);render()});
  bind('#polish',()=>{if(!polish(id,1))return;openCard(id);render()});
- bind('#usecor',()=>{S.inv.cor[sid]--;S.col[sid].cards[id]=1;seaGot([id]);S.wish=S.wish.filter(x=>x!==id);toast('Ficha Coringa usada',(c.name||'Carta')+' entrou no álbum.');checkAll();openCard(id);render()});
+ bind('#usecor',()=>{if(!(S.inv.cor[sid]>0)||owned(sid,id))return;S.inv.cor[sid]--;S.col[sid].cards[id]=1;seaGot([id]);S.wish=S.wish.filter(x=>x!==id);toast('Ficha Coringa usada',(c.name||'Carta')+' entrou no álbum.');checkAll();openCard(id);render()});
 }
 /* r4: com a coleção 100%, dá para polir a única cópia pelo dobro do Pó */
 const polNeed=(id,one)=>{const c=CI[id];const n=owned(c.s,id);return n>=2?polCost(c.r):one&&n>=1&&pct(c.s)>=100?polCost(c.r)*2:0};
 function polish(id,one){const c=CI[id];if(!c)return false;const col=S.col[c.s],n=owned(c.s,id),pc=polNeed(id,one);
  if(S.level<SHINY_L||col.shiny[id]||!pc||S.dust<pc)return false;
  S.dust-=pc;if(n>=2)col.cards[id]--;col.shiny[id]=Date.now();S.st.polished++;ev('shiny',1);addXP(15);toast('Carta polida',(c.name||'Carta')+' agora é Brilhante.');checkAll();return true}
-function closeMd(){$('#mdbg').hidden=true;$('#md').innerHTML=''}
+let mdPrev=null;
+function closeMd(){$('#mdbg').hidden=true;$('#md').innerHTML='';const p=mdPrev;mdPrev=null;try{if(p&&p.isConnected&&p.focus)p.focus({preventScroll:true})}catch(e){}}
 function oddsModal(){
  const sid=S.sel,t=setOf(sid);
  const tbl=(title,o)=>`<h3 style="font-size:18px;margin-top:8px">${title}</h3><table class="odds"><thead><tr><th>Raridade</th><th>Chance</th></tr></thead><tbody>${Object.entries(o).map(([r,w])=>`<tr><td>${rtag(avail(sid,r))}</td><td>${String(w).replace('.',',')}%</td></tr>`).join('')}</tbody></table>`;
@@ -2750,7 +2760,11 @@ document.addEventListener('click',e=>{
  if(t.closest('#snd')){setSound(!sound);render();return}
  if(t.closest('#exp')){const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));const ta=$('#impt');ta.value=code;ta.select();
   navigator.clipboard?.writeText(code).then(()=>toast('Copiado','Seu código de progresso foi copiado.'),()=>toast('Código pronto','Selecione o texto na caixa e copie.'));return}
- if(t.closest('#imp')){try{const v=$('#impt').value.trim();const s=JSON.parse(decodeURIComponent(escape(atob(v))));if(!s||!s.col)throw 0;S=norm(s);tick();save();toast('Progresso carregado','Tudo certo.');render();newsR2();newsR2b();newsR3b()}catch(err){toast('Código inválido','Confira se colou o código inteiro.')}return}
+ if(t.closest('#imp')){try{const v=$('#impt').value.trim();const s=JSON.parse(decodeURIComponent(escape(atob(v))));if(!s||!s.col)throw 0;
+  /* r6: pede um segundo toque e guarda uma cópia do progresso atual antes de trocar */
+  if(impAsk!==v||Date.now()-impAt>2e4){impAsk=v;impAt=Date.now();toast('Toque de novo em Carregar','Isso troca seu nível '+S.level+' pelo nível '+(Math.max(1,Math.floor(+s.level)||1))+' do código.');return}
+  impAsk='';try{localStorage.setItem(KEY+'_bak',JSON.stringify(S))}catch(er){}
+  S=norm(s);tick();save();toast('Progresso carregado','Tudo certo. O anterior ficou guardado neste aparelho.');render();newsR2();newsR2b();newsR3b()}catch(err){toast('Código inválido','Confira se colou o código inteiro.')}return}
 });
 $('#mdbg').addEventListener('click',e=>{if(e.target.id==='mdbg')closeMd()});
 document.addEventListener('toggle',e=>{if(e.target?.id==='gline')gOpen=!!e.target.open;else if(e.target?.classList?.contains?.('arings'))alb.det=!!e.target.open},true);
@@ -2767,8 +2781,11 @@ addEventListener('resize',()=>{p3dirty=true;p3kick()});
 let actMs=0,actT=Date.now(),reminded=false;
 const actAdd=()=>{const now=Date.now(),dt=now-actT;actT=now;if(dt>0&&dt<=90e3)actMs+=dt};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)actAdd();else actT=Date.now()});
+/* r6: ao sair do app, manda o progresso para a nuvem na hora */
+function dbFlush(){if(!dbTimer||!dbReady||!dbRef||!S)return;clearTimeout(dbTimer);dbTimer=0;try{dbRef.set({state:JSON.parse(JSON.stringify(S))}).catch(()=>{})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)dbFlush()});addEventListener('pagehide',dbFlush);
 setInterval(()=>{if(document.hidden)actT=Date.now();else actAdd();if(!reminded&&actMs>30*60e3){reminded=true;toast('Já faz 30 minutos','Que tal uma pausa? Seu progresso fica salvo.')}
- if(S&&S.lastDay!==today()&&!(today()<S.lastDay)){tick();save();render()}/* fix2: relógio atrasado não redesenha a cada 30 s */
+ if(S&&S.lastDay!==today()&&!(today()<S.lastDay)&&$('#ov').hidden){tick();save();render()}/* r6: com pacote aberto, a virada espera ele fechar *//* fix2: relógio atrasado não redesenha a cada 30 s */
  if(S){const add=freeTick();if(add){save();toast('Pacote grátis chegou',add>1?`${add} pacotes grátis esperando.`:'Tem 1 pacote grátis esperando.');if(tab==='open'&&$('#ov').hidden)render();else renderTop()}else if(tab==='open'&&$('#ov').hidden){renderFree();renderGoals()}}
  if(S){const n=expReadyN();if(n!==lastReady){lastReady=n;renderTop();if(tab==='open')renderGoals();else if(tab==='vale'&&vale.v==='home')render()}}},30e3);
 let lastReady=-1;
