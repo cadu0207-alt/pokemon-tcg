@@ -3338,7 +3338,8 @@ function cdTxt(ms){const r=Math.max(0,ms-Date.now()),d=Math.floor(r/864e5),h=Mat
 function lchState(sid){let L=S.lch;if(!L||typeof L!=='object'||Array.isArray(L))L=S.lch={};if(!L[sid]||typeof L[sid]!=='object')L[sid]={gift:0,cl:[]};if(!Array.isArray(L[sid].cl))L[sid].cl=[];return L[sid]}
 function lchRw(sid,i){const t=setOf(sid),r={...LCH_ST[i][1]};if(r.pio){r.title='Pioneiro de '+(t?t.name:'Temporada');delete r.pio}return r}
 function lchClaim(sid,i){const c=lchSet();if(!c||c.id!==sid||!unlocked(sid))return;const L=lchState(sid);if(L.cl.includes(i)||uniq(sid)<LCH_ST[i][0])return;L.cl.push(i);toast('Lançamento: '+LCH_ST[i][0]+' cartas',grant(lchRw(sid,i)));save();render()}
-function lchGift(sid){const c=lchSet();if(!c||c.id!==sid||!unlocked(sid))return;const L=lchState(sid);if(L.gift)return;L.gift=1;S.sel=sid;toast('Presente de lançamento',grant({prem:2,c:200}));save();render()}
+function lchGift(sid){const c=lchSet();if(!c||c.id!==sid||!unlocked(sid))return;const L=lchState(sid);if(L.gift)return;L.gift=1;S.sel=sid;toast('Presente de lançamento',grant({prem:2,c:200}));save();render();selScroll(sid)}
+function selScroll(s){const p=document.querySelector(`[data-sel="${s}"]`);if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})}
 /* fim do lançamento: o que foi alcançado e não pego entra sozinho; o resto acaba */
 function lchSync(){if(!S||!S.lch||typeof S.lch!=='object')return;for(const t of SETS){if(!t.season||!S.lch[t.id])continue;if(today()<addD(t.from,LCH_DAYS))continue;const L=lchState(t.id);if(L.done)continue;L.done=1;const got=[];
   LCH_ST.forEach((s,i)=>{if(!L.cl.includes(i)&&unlocked(t.id)&&uniq(t.id)>=s[0]){L.cl.push(i);got.push(grant(lchRw(t.id,i)))}});
@@ -3370,7 +3371,7 @@ function hookHTML(){if(!S)return '';const out=[];const c=lchSet();
  if(n&&!c){const d=daysBetween(today(),n.from);if(d>0)out.push(`<p class="hknext">${ic('flag')}Próxima coleção nova${n.name?': '+esc(n.name):''} prevista para ${brD(n.from)} (em ${d} dia${d>1?'s':''}). Uma nova a cada 5 semanas.</p>`)}
  return out.join('')}
 document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;const b=t.closest('[data-hk]');if(!b)return;const [a,s,i]=b.dataset.hk.split(':');
- if(a==='lc')lchClaim(s,+i);else if(a==='gift')lchGift(s);else if(a==='sel'){if(unlocked(s)){S.sel=s;save();if(tab!=='open')goTab('open');render();const p=document.querySelector(`[data-sel="${s}"]`);if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})}}});
+ if(a==='lc')lchClaim(s,+i);else if(a==='gift')lchGift(s);else if(a==='sel'){if(unlocked(s)){S.sel=s;save();if(tab!=='open')goTab('open');render();selScroll(s)}}});
 setInterval(()=>{document.querySelectorAll('.hkcd[data-cd]').forEach(el=>{el.textContent='acaba em '+cdTxt(+el.dataset.cd)})},30000);
 /* ===== fim Temporadas ===== */
 
