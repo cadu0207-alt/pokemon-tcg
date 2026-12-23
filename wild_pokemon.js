@@ -53,6 +53,10 @@
 
 (function () {
   'use strict';
+  // 23/12/2026 (celular): o jogo agora também carrega nas páginas separadas (wild_paginas.js). Se o arquivo entrar
+  // duas vezes na mesma página, não monta um segundo botão nem um segundo relógio de aparição.
+  if (window.__wpBooted) return;
+  window.__wpBooted = true;
 
   const WP_TEST_MODE = false; // modo real — cadência de verdade (~3.75min de intervalo médio, ver WP_DAILY_TARGETS)
   const WP_STORAGE_CATCHES = 'wp_wild_catches_v2';
@@ -66,6 +70,13 @@
   // sumia com o seletor aberto e o clique na bola não fazia nada). O teto desde a aparição existe porque o servidor
   // só aceita o arremesso por 60 s (c_ttl em wild_spawn).
   const WP_LIFETIME_MS = 13000;     // quanto tempo o Pokémon fica visível se ninguém mexer
+  // 23/12/2026 (celular): no celular (tela estreita ou toque) fica 20 s. O teto do servidor (60 s) segue valendo:
+  // WP_MAX_VISIBLE_MS limita a soma com as pausas.
+  const WP_LIFETIME_MOBILE_MS = 20000;
+  function wpLifetimeMs() {
+    try { if (window.matchMedia('(max-width: 900px), (hover: none) and (pointer: coarse)').matches) return WP_LIFETIME_MOBILE_MS; } catch (e) {}
+    return WP_LIFETIME_MS;
+  }
   const WP_PICK_MS = 20000;         // tempo com o seletor de bola (ou uma janela do jogo) aberto
   const WP_MAX_VISIBLE_MS = 50000;  // teto desde a aparição, somando as pausas
   const WP_MIN_RESUME_MS = 3000;    // ao fechar o seletor, volta com pelo menos isto
@@ -1570,9 +1581,12 @@
   let wpSpawnPending = false;
   // 18/12/2026: com a tela de login/criação de conta aberta, o jogo não aparece (nem Pokémon, nem apresentação)
   function wpAuthOpen() { const ov = document.getElementById('auth-overlay'); return !!(ov && ov.style.display && ov.style.display !== 'none'); }
+  // 23/12/2026 (celular): janela própria das páginas separadas (folha, zoom) aberta. Mesmo seletor de wild_paginas.js.
+  function wpPageOverlayOpen() { return !!document.querySelector('.fn-overlay:not([hidden]), #fn-zoom, #sl-zoom, .dk-pr-zoom'); }
   async function wpSpawn(chance) {
     if (!wpEnabled) return; // minigame desligado pelo usuário
     if (wpAuthOpen()) return; // tela de login aberta
+    if (wpPageOverlayOpen()) return; // folha/zoom aberto no Fichário, Sleeves, Moedas ou Decks
     if (wpActiveEl || wpSpawnPending) return; // só 1 por vez na tela
     // 15/10/2026: aba em segundo plano (PC com o site aberto em outra aba)
     // — antes o Pokémon nascia e sumia em 8s sem ninguém ver. Guarda o
@@ -1631,7 +1645,7 @@
 
     wpSpawnedAt = Date.now();
     wpTimeLeftMs = null;
-    wpArmDespawn(el, WP_LIFETIME_MS);
+    wpArmDespawn(el, wpLifetimeMs());
     wpSyncClock(); // se uma janela do jogo está aberta por cima, o relógio já nasce parado
     wpMaybeShowIntro();
 
@@ -2271,7 +2285,7 @@
       <h4>Capturar</h4>
       <ul>
         <li>Com o site aberto, um Pokémon de Kanto espia de um canto de vez em quando.</li>
-        <li>Você tem ${secs(WP_LIFETIME_MS)} segundos pra clicar nele e mais ${secs(WP_PICK_MS)} pra escolher a bola.</li>
+        <li>Você tem ${secs(wpLifetimeMs())} segundos pra clicar nele e mais ${secs(WP_PICK_MS)} pra escolher a bola.</li>
         <li>Depois da bola, um anel encolhe em volta do Pokémon: toque (ou aperte Espaço) com ele no centro para um Ótimo! (chance 25% maior) ou na faixa do meio para um Bom (12% maior). Não vale para a Master Ball.</li>
         <li>A bola é gasta acertando ou não.</li>
       </ul>
@@ -3254,6 +3268,7 @@
     const jitter = 0.5 + Math.random(); // 0.5x–1.5x pra não ficar num ritmo mecânico
     // 17/10/2026 (pacote D): durante um evento de aparição o intervalo cai pra ~90 s
     const intervalMs = firstDelayMs != null ? firstDelayMs : (wpEventCurrent() ? WP_EVENT_INTERVAL_MS : WP_AVG_INTERVAL_MS) * jitter;
+    try { localStorage.setItem(WP_STORAGE_NEXT_SPAWN, String(Date.now() + intervalMs)); } catch (e) {}
     wpBaseTimer = setTimeout(() => {
       wpSpawn(1);
       if (!wpEventCurrent()) wpMaybeGrantBallFromUsage(WP_TEST_MODE ? 0.03 : 0.40); // 23/12/2026 (R2): 6% → 40%. No evento o intervalo é curto: sem chance extra de bola
@@ -3261,6 +3276,22 @@
     }, intervalMs);
   }
   function wpRescheduleBase(delayMs) { wpScheduleBase(delayMs); }
+
+  // 23/12/2026 (celular): Fichário, Sleeves, Moedas e Decks são páginas separadas, e cada troca recarrega o jogo.
+  // Sem isto o relógio da próxima aparição recomeçava do zero a cada página e quem navegava entre elas quase nunca
+  // via um Pokémon. Guarda a hora marcada no aparelho e, ao abrir outra página, continua de onde parou. Se a hora
+  // passou há pouco (a pessoa estava trocando de página), aparece logo depois que a conta carrega; se passou há
+  // muito (site fechado), segue a cadência normal. O servidor continua limitando o ritmo (wild_spawn).
+  const WP_STORAGE_NEXT_SPAWN = 'wp_next_spawn_v1';
+  function wpResumeDelayMs() {
+    let at = NaN;
+    try { at = Number(localStorage.getItem(WP_STORAGE_NEXT_SPAWN)); } catch (e) {}
+    if (!isFinite(at) || at <= 0) return null;
+    const left = at - Date.now();
+    if (left > 0) return left <= WP_AVG_INTERVAL_MS * 1.6 ? left : null; // mais longe que o normal: valor estranho, sorteia de novo
+    if (-left <= 10 * 60 * 1000) return 8000 + Math.random() * 7000; // dá tempo do login carregar antes da aparição
+    return null;
+  }
 
   // ── Hook em window.go (troca de aba) — mesmo padrão de xp_system.js ──
   // Chance extra (bônus por interação), independente da cadência base acima.
@@ -3284,7 +3315,7 @@
   function wpInit() {
     wpBuildBadge();
     wpBuildArenaButton();
-    wpScheduleBase();
+    wpScheduleBase(wpResumeDelayMs());
     // 17/10/2026 (pacote D): banner/cadência dos eventos de aparição — consulta no boot, a cada 60 s e ao voltar pra aba
     setTimeout(wpEventRefresh, 1200);
     setInterval(() => { if (!document.hidden) wpEventRefresh(); }, 60000);
