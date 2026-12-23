@@ -1871,7 +1871,7 @@
         <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. A luta é automática.</li>
-        <li>Cada Pokémon ataca com o melhor dos seus tipos: contra quem é fraco a ele o golpe vale 25% a mais, e contra quem resiste, 20% a menos (mesma tabela do modo solo).</li>
+        <li>Cada Pokémon ataca com o melhor dos seus tipos: contra quem é fraco a ele o golpe vale 50% a mais, e contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
         <li>Mais Agilidade ataca primeiro. O dano é o Ataque menos metade da Defesa do outro. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance, igual no modo solo). A vida é o HP vezes 3.</li>
         <li>Até 60 batalhas por dia. Vitória dá 25 XP, nas 10 primeiras vitórias do dia; derrota não dá XP.</li>
       </ul>

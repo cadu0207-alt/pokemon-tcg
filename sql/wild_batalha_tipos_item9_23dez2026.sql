@@ -1,8 +1,8 @@
 -- 23/12/2026 — Item 9: tipos na batalha entre treinadores (mesma tabela do modo solo, wild_solo.js)
 -- Rodar DEPOIS de correcoes_minigame_23dez2026.sql (itens 1 a 8). Numa transação; pode rodar de novo.
 --
--- Cada Pokémon ataca com o melhor dos seus tipos contra o rival: o golpe vale 1,25× quando o rival é fraco a ele
--- e 0,8× quando o rival resiste (ex.: Fogo contra Planta, Inseto e Gelo bate mais forte; Água contra Fogo também).
+-- Cada Pokémon ataca com o melhor dos seus tipos contra o rival: o golpe vale 1,5× quando o rival é fraco a ele
+-- e 0,67× quando o rival resiste (escolha do Eduardo, 23/12; o modo solo segue com 1,25× e 0,8×) (ex.: Fogo contra Planta, Inseto e Gelo bate mais forte; Água contra Fogo também).
 -- O resto da fórmula fica igual: dano = (Ataque − metade da Defesa) × tipo, crítico ×1,5 com chance Crítico ÷ 250.
 -- Tipos com uma letra, como em wild_solo.js: n Normal, f Fogo, w Água, e Elétrico, g Planta, i Gelo, l Lutador,
 -- p Veneno, t Terra, v Voador, y Psíquico, b Inseto, r Pedra, h Fantasma, d Dragão.
@@ -29,7 +29,7 @@ returns numeric
 language sql stable
 set search_path = public
 as $$
-  select case when sc > 0 then 1.25 when sc < 0 then 0.8 else 1.0 end
+  select case when sc > 0 then 1.5 when sc < 0 then 0.67 else 1.0 end
   from (
     select coalesce(sum((position(t in c.strong) > 0)::int - (position(t in c.weak) > 0)::int), 0) as sc
     from public.wild_type_chart c, regexp_split_to_table(coalesce(p_target, ''), '') t
