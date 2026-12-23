@@ -413,13 +413,16 @@
     if (first) screen('Modo solo', '<p class="ws-note">Carregando seu progresso…</p>');
     try {
       st = await rpc('solo_state');
-      const old = legacySave();
-      if (st && !(st.progress && st.progress.imported) && old && !localStorage.getItem(LEGACY_DONE)) {
+      const old = legacySave(), flag = `${LEGACY_DONE}:${uid()}`;
+      let seen = false;
+      try { seen = !!localStorage.getItem(flag); } catch (e) { }
+      if (st && !(st.progress && st.progress.imported) && old && !seen) {
         st = await rpc('solo_import_local', { p_starter: old.starter, p_done: old.done });
-        try { localStorage.setItem(LEGACY_DONE, '1'); } catch (e) { }
-        if (!loadPrefs()) prefs.slots = old.slots;
+        try { localStorage.setItem(flag, '1'); } catch (e) { }
+        if (!loadPrefs()) { prefs = { team: ['starter'], slots: old.slots || {} }; writePrefs(); }
       }
     } catch (e) { st = null; showError(e); return; }
+    prefs = { team: ['starter'], slots: {} };
     const saved = loadPrefs();
     if (saved) prefs = { team: saved.team || ['starter'], slots: saved.slots || {} };
     else if (st.progress && Array.isArray(st.progress.last_team) && st.progress.last_team.length) {
@@ -433,7 +436,7 @@
   const cityWon = city => { const list = stagesOf(city); return list.length > 0 && list.every(s => s.won); };
 
   function showMap() {
-    const badges = CITIES.map((c, i) => i).filter(i => cityWon(i + 1));
+    const badges = CITIES.map((c, i) => i).filter(i => i < 8 && cityWon(i + 1)); // a Liga (9ª) não é insígnia
     const opens = CITIES.map((c, i) => i).filter(i => cityOpen(i + 1));
     const next = opens.filter(i => !badges.includes(i)).pop();
     const target = next != null ? next : 0;
