@@ -328,6 +328,10 @@ begin
         wp_species_stat(v_sp.s_crit,((random() + random()) / 2)::numeric, v_bonus, v_mult)
       )
       returning * into v_bp;';
+  -- a linha de comentário do item 12 existe em alguns bancos e não em outros: aceita as duas formas
+  if position(a in src) = 0 then
+    a := replace(a, '        -- 23/12/2026 (item 12): base da espécie × qualidade sorteada, depois o bônus da raridade' || chr(10), '');
+  end if;
   if position(a in src) = 0 then raise exception 'âncora catch 3 (insert na mochila) não encontrada'; end if;
   b := 'insert into wild_backpack (user_id, pokemon_slug, dex, rarity, hp, atk, def, spd, crit, luck, luck_rolls, luck_estimated)
       values (
