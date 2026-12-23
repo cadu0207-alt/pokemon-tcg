@@ -46,7 +46,8 @@
 //   🔊/🔇  liga/desliga o som
 //
 // ── Debug no console ─────────────────────────────────────────
-//   wpForceSpawn()              → força um Pokémon aparecer agora
+//   wpForceSpawn()              → força um Pokémon aparecer agora (só modo teste ou administrador;
+//                                 o servidor continua exigindo o intervalo entre aparições)
 //   wpToggle()                  → liga/desliga o minigame (mesmo botão do badge)
 //   wpStatus()                  → mostra progresso + inventário
 // ================================================================
@@ -1564,10 +1565,28 @@
 
   // 17/10/2026 (pacote C): pra quem está logado, o Pokémon que aparece é sorteado PELO SERVIDOR (wild_spawn) e vem
   // com um id de uso único — a captura só é aceita pra esse id (ver catch_wild_pokemon). O servidor também limita a
-  // cadência (mín. 20 s entre aparições, 450/dia); se ele disser "não" ou falhar, simplesmente não aparece nada.
+  // cadência (avaliação 23/12/2026: mín. 90 s entre aparições, 200/dia; 30 s e +100 durante evento; 20 s para quem
+  // ainda não capturou nenhum). "Muito cedo" guarda a aparição para depois (wpDeferSpawn); outro "não" ou falha: nada.
   // Visitante (sem login) continua com o sorteio local, que é só decoração (não grava nada).
   let wpActiveSpawnId = null;
   let wpSpawnPending = false;
+  // Aparição guardada porque o servidor disse "muito cedo" (só uma de cada vez). Se na hora ainda houver um Pokémon na
+  // tela, espera mais 15 s (até 4 vezes) em vez de perder.
+  let wpDeferredTimer = null;
+  let wpDeferredTries = 0;
+  function wpDeferSpawn(sec) {
+    if (wpDeferredTimer) return;
+    wpDeferredTries = 0;
+    const fire = () => {
+      wpDeferredTimer = null;
+      if (wpActiveEl || wpSpawnPending) {
+        if (++wpDeferredTries <= 4) wpDeferredTimer = setTimeout(fire, 15000);
+        return;
+      }
+      wpSpawn(1);
+    };
+    wpDeferredTimer = setTimeout(fire, Math.min(Math.max(1, Number(sec) || 1), 120) * 1000 + 500);
+  }
   // 18/12/2026: com a tela de login/criação de conta aberta, o jogo não aparece (nem Pokémon, nem apresentação)
   function wpAuthOpen() { const ov = document.getElementById('auth-overlay'); return !!(ov && ov.style.display && ov.style.display !== 'none'); }
   async function wpSpawn(chance) {
@@ -1586,6 +1605,9 @@
       wpSpawnPending = true;
       try {
         const { data, error } = await sbClient.rpc('wild_spawn');
+        // avaliação 23/12/2026: o servidor exige 90 s entre aparições. Se uma troca de aba pedir antes disso, a aparição
+        // não se perde: fica guardada e sai quando o servidor deixar (retry_in). Teto do dia ou erro: não aparece.
+        if (!error && data && !data.ok && data.reason === 'muito_cedo' && data.retry_in) { wpDeferSpawn(data.retry_in); return; }
         if (error || !data || !data.ok) return;
         if (data.event_gift) wpReceiveEventGift(data.event_gift); // vale mesmo se o Pokémon não chegar a ser mostrado
         if (data.spare_ball) wpReceiveSpareBall(data.spare_ball); // 23/12/2026 (R2): estava sem nenhuma bola
@@ -3347,7 +3369,12 @@
   };
 
   // ── Debug (console) ─────────────────────────────────────────
-  window.wpForceSpawn = () => wpSpawn(1);
+  // avaliação 23/12/2026: forçar aparição só no modo teste ou para o administrador (o servidor limita do mesmo jeito)
+  window.wpForceSpawn = () => {
+    if (!(WP_TEST_MODE || wpEventIsAdmin())) return 'Disponível só no modo teste.';
+    wpSpawn(1);
+    return 'ok';
+  };
   // (window.wpReset removido no pacote B — mexia em saldo local e no banco; wpGrantBall também saiu)
   window.wpStatus = () => {
     const balls = WP_BALL_ORDER.map(t => `${WP_BALL_META[t].emoji}${wpBalls[t] || 0}`).join(' ');
