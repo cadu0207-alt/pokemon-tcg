@@ -2322,8 +2322,8 @@
         <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. Você vê a equipe do rival antes e, no 3x3, escolhe a ordem da sua.</li>
-        <li>A luta é por turnos: a cada rodada escolha golpe fraco, médio ou forte (o forte gasta 3 de energia), defender (metade do dano e +1 energia) ou trocar de Pokémon. Quem derruba um rival recupera 20% da vida.</li>
-        <li>Cada Pokémon ataca com o melhor dos seus tipos: contra quem é fraco a ele o golpe vale 50% a mais, e contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
+        <li>A luta é por turnos. Cada Pokémon começa com 1 de energia (até 5) e ganha 1 por rodada. A cada rodada escolha: golpe fraco (poder 20, não gasta energia), médio (poder 32, gasta 1) ou forte (poder 55, gasta 3); defender (leva metade do dano e ganha 2 de energia na rodada, em vez de 1); ou trocar de Pokémon (gasta a rodada). Quem derruba um rival recupera 20% da vida.</li>
+        <li>Os golpes fraco e forte são do 1º tipo do Pokémon, e o médio é do 2º tipo (ou do 1º, se ele só tem um). Contra quem é fraco ao tipo do golpe, ele vale 50% a mais; contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
         <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 100 + 0,8 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance).</li>
         <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá 25 XP de batalha e derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar não dá XP de batalha.</li>
         <li>Ranks da Arena: Iniciante, Treinador (250 XP), Veterano (1.000), Ás (2.500) e Mestre (6.000). Quem já batalhava começou com 25 XP por vitória e 5 por derrota do histórico.</li>
@@ -2849,7 +2849,7 @@
       <div class="wp-tb-log" aria-live="polite">${ctx.lastLog || (v.rounds ? '' : 'Sua vez: escolha um golpe.')}</div>
       ${done ? '' : `<div class="wp-tb-moves">${moves.map(m => `<button class="wp-bp-btn wp-tb-move" data-k="${m.k}" ${you.energy < WP_TB_COST[m.k] ? 'disabled' : ''}>
           <b>${esc(m.name)}</b><small>${WP_TYPE_NAMES[m.t] || ''} · poder ${WP_TB_POWER[m.k]} · energia ${WP_TB_COST[m.k]}</small></button>`).join('')}
-        <button class="wp-bp-btn wp-tb-defend"><b>Defender</b><small>metade do dano · +1 energia</small></button>
+        <button class="wp-bp-btn wp-tb-defend"><b>Defender</b><small>metade do dano · +1 de energia extra</small></button>
         ${alive.length ? `<div class="wp-tb-switch"><span class="wp-sub">Trocar por:</span>${alive.map(x => `<button class="wp-bp-btn wp-tb-sw" data-i="${x.i}">${esc(x.f.name || x.f.species)}</button>`).join('')}</div>` : ''}
       </div>`}
       <div class="wp-sub wp-tb-note">${done ? '' : 'Trocar gasta a rodada. Fechar no meio conta como derrota.'}</div>

@@ -116,3 +116,50 @@ create trigger wp_throw_log_spawn_used
 --    group by user_id having count(*) >= 50 order by pct_otimo desc;
 -- (Janela de Ótimo ~260 ms em 1,4 s: quem joga de verdade fica perto de 20–40%; acima de 60% merece olhar.)
 
+-- ── PARTE 3: missões (itens 8 e 13) ────────────────────────────────────
+-- 3a. "Jogue N batalhas até o fim": só fim natural (mesma regra de v_natural em wp_tb_finish)
+do $do$
+declare src text;
+begin
+  src := pg_get_functiondef('public.wp_mission_on_battle_done()'::regprocedure);
+  if position('v_natural' in src) > 0 then raise notice 'wp_mission_on_battle_done: já aplicado'; return; end if;
+  if position('  if coalesce((new.state->>''rounds'')::int, 0) >= 1 then perform wp_mission_bump(new.user_id, ''battle_play'', 1); end if;' in src) = 0 then
+    raise exception 'wp_mission_on_battle_done: âncora (rounds >= 1) não encontrada';
+  end if;
+  src := replace(src, '  if coalesce((new.state->>''rounds'')::int, 0) >= 1 then perform wp_mission_bump(new.user_id, ''battle_play'', 1); end if;',
+'  -- avaliação 23/12/2026: desistir, fechar ou deixar o tempo acabar não conta como batalha até o fim
+  if new.winner = ''p'' or coalesce((new.state->>''rounds'')::int, 0) >= 60
+     or not exists (select 1 from jsonb_array_elements(coalesce(new.state->''team'', ''[]''::jsonb)) t where (t->>''hp'')::int > 0) then
+    perform wp_mission_bump(new.user_id, ''battle_play'', 1); -- v_natural
+  end if;');
+  execute src;
+  raise notice 'wp_mission_on_battle_done: aplicado';
+end $do$;
+
+-- 3b. bonus_ultraball -> bonus_greatball (o valor sempre foi Great Ball). Mudar o nome de uma coluna de retorno exige
+-- apagar e recriar a função; quem a usa (wild_missions e wild_mission_claim) é trocado na mesma transação.
+do $do$
+declare src text; fn text;
+begin
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'wp_mission_counts' and 'bonus_greatball' = any (p.proargnames)) then
+    raise notice 'wp_mission_counts: já aplicado';
+  else
+    drop function public.wp_mission_counts();
+    create function public.wp_mission_counts() returns table (daily int, weekly int, bonus_greatball int)
+      language sql immutable set search_path = public as $f$ select 3, 2, 1 $f$;
+    revoke all on function public.wp_mission_counts() from public, anon, authenticated;
+    raise notice 'wp_mission_counts: recriada com bonus_greatball';
+  end if;
+
+  foreach fn in array array['public.wild_missions()', 'public.wild_mission_claim(text)'] loop
+    src := pg_get_functiondef(fn::regprocedure);
+    if position('bonus_ultraball' in src) = 0 then raise notice '%: já usa bonus_greatball', fn; continue; end if;
+    if position('(select bonus_ultraball from wp_mission_counts())' in src) = 0 then raise exception '%: âncora bonus_ultraball não encontrada', fn; end if;
+    src := replace(src, '(select bonus_ultraball from wp_mission_counts())', '(select bonus_greatball from wp_mission_counts())');
+    if position('bonus_ultraball' in src) > 0 then raise exception '%: sobrou bonus_ultraball fora da âncora', fn; end if;
+    execute src;
+    raise notice '%: atualizada', fn;
+  end loop;
+end $do$;
+
