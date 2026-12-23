@@ -2055,3 +2055,36 @@ body.fn-table-focus .fn-fab {
 /* 23/12/2026 · filtro por origem */
 .fn-origin-sel select{max-width:220px}
 .fn-origin-sel.is-on select{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+
+/* 23/12/2026 · barra de filtros organizada no celular */
+@media (max-width:640px){
+  .fn-bar{display:flex;flex-direction:column;gap:10px}
+  .fn-bar-top,.fn-bar-bottom,.fn-bar-left-tools,.fn-bar-right{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;align-items:end}
+  .fn-bar-top>.fn-search,.fn-bar-top>.fn-grp{grid-column:1/-1}
+  .fn-bar-top>.fn-grp>.fn-lbl,.fn-bar-left-tools .fn-lbl{display:none}
+  .fn-bar-top .fn-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:6px;width:100%}
+  .fn-bar-top .fn-chips .fn-chip{justify-content:center;width:100%}
+  .fn-bar-top>.fn-sel,.fn-bar-right>.fn-sel{flex-direction:column;align-items:stretch;gap:4px;min-width:0}
+  .fn-bar-top>.fn-sel>span,.fn-bar-right>.fn-sel>span{display:block!important;font-size:10.5px}
+  .fn-bar-top>.fn-sel select,.fn-bar-right>.fn-sel select{width:100%;max-width:none;min-width:0}
+  .fn-bar-top>.fn-sel:only-of-type{grid-column:1/-1}
+  .fn-bar-left-tools{grid-column:1/-1;grid-template-columns:1fr}
+  .fn-bar-left-tools>.fn-grp{width:100%}
+  .fn-bar-left-tools .fn-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%}
+  .fn-bar-left-tools .fn-seg button{padding-left:4px;padding-right:4px;text-align:center}
+  .fn-bar-bottom{grid-template-columns:1fr}
+  .fn-bar-right{grid-template-columns:minmax(0,1fr) auto auto;align-items:end}
+  .fn-bar-right>.fn-grp{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  .fn-bar-right>.fn-grp>.fn-lbl{display:block;font-size:10.5px}
+  .fn-bar-right>.fn-gear{align-self:end}
+}
+@media (max-width:640px){
+  .sl-bar .fn-bar-right{grid-template-columns:1fr 1fr}
+  .sl-bar .fn-bar-right>.fn-grp,.sl-bar .fn-bar-right>.fn-gear{grid-column:auto}
+  .sl-bar .fn-bar-right>.fn-gear{justify-self:end}
+  .sl-bar .fn-bar-left-tools>.fn-chip{width:100%;justify-content:center}
+}
+@media (max-width:640px){
+  .sl-bar .fn-bar-right>.fn-sel:not([id]){grid-column:1/-1}
+  .sl-bar .fn-bar-right>.fn-gear{grid-column:2;align-self:end}
+}

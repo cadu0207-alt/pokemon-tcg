@@ -483,6 +483,11 @@ else {
     return parts.join('');
   }
 
+  // 23/12/2026: no celular a grade tem no máximo 5 cartas por linha (mais que isso fica ilegível)
+  function maxCols() { return innerWidth < 420 ? 4 : innerWidth < 640 ? 5 : 10; }
+  function effCols() { return Math.max(2, Math.min(st.cols, maxCols())); }
+  addEventListener('resize', function () { try { document.documentElement.style.setProperty('--cols', effCols()); var v = $('#fn-cols-val'); if (v) v.textContent = effCols(); } catch (e) { } });
+
   // ── estado ─────────────────────────────────────────────────
   var defCols = innerWidth < 480 ? 3 : innerWidth < 800 ? 4 : innerWidth < 1200 ? 6 : 7;
   var st = {
@@ -4652,9 +4657,9 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
     else st.artist = '';
     fillOrigins();
     applyFocus();
-    $('#fn-cols-val').textContent = st.cols;
+    $('#fn-cols-val').textContent = effCols();
     $('#fn-cols-grp').style.display = st.view === 'grid' ? '' : 'none';
-    document.documentElement.style.setProperty('--cols', st.cols);
+    document.documentElement.style.setProperty('--cols', effCols());
   }
   function applyFocus() {
     var canBinder = st.view === 'binder' && innerWidth >= 700;
@@ -6986,8 +6991,8 @@ function openBlocks() {
     $$('#fn-lang button').forEach(function (b) { b.addEventListener('click', function () { setLang(b.dataset.lang); }); });
     $('#fn-sort').addEventListener('change', function (e) { st.sort = e.target.value; renderBody(); });
     $$('#fn-view button').forEach(function (b) { b.addEventListener('click', function () { st.view = b.dataset.view; LS.set('view', st.view); renderControls(); renderBody(); }); });
-    $('#fn-cols-minus').addEventListener('click', function () { st.cols = Math.max(2, st.cols - 1); LS.set('cols', st.cols); renderControls(); });
-    $('#fn-cols-plus').addEventListener('click', function () { st.cols = Math.min(10, st.cols + 1); LS.set('cols', st.cols); renderControls(); });
+    $('#fn-cols-minus').addEventListener('click', function () { st.cols = Math.max(2, effCols() - 1); LS.set('cols', st.cols); renderControls(); });
+    $('#fn-cols-plus').addEventListener('click', function () { st.cols = Math.min(maxCols(), effCols() + 1); LS.set('cols', st.cols); renderControls(); });
     $('#fn-setbtn').addEventListener('click', openDrawer);
     $('#fn-more').addEventListener('click', openActions);
     $('#fn-focus').addEventListener('click', function () {
