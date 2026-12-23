@@ -596,6 +596,7 @@
     wpBackpack = wpBackpack.filter(b => b.id !== id);
     if (typeof data.candies === 'number') wpCandies = data.candies;
     wpUpdateBadge();
+    wpMissionsAfterAction();
     return data;
   }
 
@@ -606,6 +607,112 @@
     const rec = wpBackpack.find(b => b.id === id);
     if (rec) rec.nickname = (nickname || '').trim() || null;
     return !!data;
+  }
+
+  // ── Missões diárias e semanais (item 14, 23/12/2026) ────────────
+  // O servidor conta o progresso sozinho (gatilhos nas capturas, batalhas, liberações e treinos — ver
+  // sql/wild_missoes_item14_23dez2026.sql). Aqui só lemos (wild_missions) e resgatamos (wild_mission_claim).
+  let wpMissions = null;          // última resposta de wild_missions()
+  let wpMissionsTimer = null;
+  async function wpFetchMissions() {
+    if (!wpHasClient() || !wpUid()) { wpMissions = null; return null; }
+    try {
+      const { data, error } = await sbClient.rpc('wild_missions');
+      if (error) { console.warn('[wp] missões:', error.message); return null; }
+      wpMissions = data || null;
+    } catch (e) { console.warn('[wp] missões — falha de conexão:', e); return null; }
+    return wpMissions;
+  }
+  function wpMissionList(m) { return m ? [...(m.daily || []), ...(m.weekly || [])] : []; }
+  // Depois de capturar, batalhar, liberar ou treinar: relê as missões e avisa as que acabaram de ser concluídas.
+  function wpMissionsAfterAction() {
+    if (!wpHasClient() || !wpUid()) return;
+    clearTimeout(wpMissionsTimer);
+    wpMissionsTimer = setTimeout(async () => {
+      const before = new Set(wpMissionList(wpMissions).filter(x => x.completed).map(x => x.code));
+      const hadBefore = !!wpMissions;
+      const now = await wpFetchMissions();
+      if (!now) return;
+      if (hadBefore) {
+        wpMissionList(now).filter(x => x.completed && !x.claimed && !before.has(x.code)).forEach((x, i) =>
+          setTimeout(() => wpToastRaw('target', `Missão concluída: ${esc(x.title)}. Resgate na aba Missões.`, true), 3600 + i * 3600));
+      }
+      document.querySelectorAll('.wp-modal-backdrop .wp-panel-missoes').forEach(p => { if (p.style.display !== 'none') wpRenderMissions(p, true); });
+    }, 1500);
+  }
+  function wpMissionRewardText(r) {
+    return WP_BALL_ORDER.filter(t => r && r[t] > 0).map(t => `+${r[t]} ${WP_BALL_META[t].label}${r[t] > 1 ? 's' : ''}`).join(' e ');
+  }
+  function wpMissionResetText(iso) {
+    const ms = new Date(iso).getTime() - Date.now();
+    if (!(ms > 0)) return 'renova agora';
+    const h = Math.floor(ms / 3600000), min = Math.floor((ms % 3600000) / 60000);
+    if (h >= 36) return `renova em ${Math.round(ms / 86400000)} dias`;
+    if (h >= 1) return `renova em ${h} h ${String(min).padStart(2, '0')} min`;
+    return `renova em ${Math.max(1, min)} min`;
+  }
+  function wpMissionRowHtml(x) {
+    const pct = Math.round(100 * Math.min(x.progress, x.target) / x.target);
+    const btn = x.claimed
+      ? `<button type="button" class="wp-bp-btn wp-ms-btn" disabled>${wpIco('check', 14)} Resgatado</button>`
+      : `<button type="button" class="wp-bp-btn wp-ms-btn ${x.completed ? 'wp-ms-ready' : ''}" data-code="${esc(x.code)}" ${x.completed ? '' : 'disabled'}>Resgatar</button>`;
+    return `<div class="wp-ms-row ${x.claimed ? 'wp-ms-claimed' : ''}">
+      <div class="wp-ms-main">
+        <div class="wp-ms-title">${esc(x.title)}</div>
+        <div class="wp-ms-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${x.target}" aria-valuenow="${Math.min(x.progress, x.target)}"><span style="width:${pct}%"></span></div>
+        <div class="wp-ms-meta">${Math.min(x.progress, x.target)}/${x.target} · ${wpMissionRewardText(x.reward)}</div>
+      </div>
+      ${btn}
+    </div>`;
+  }
+  async function wpRenderMissions(container, quiet) {
+    if (!wpHasClient() || !wpUid()) {
+      container.innerHTML = `<div class="wp-bp-empty">As missões precisam de uma conta: faça login para ganhar bolas com missões diárias e semanais.</div>`;
+      return;
+    }
+    if (!quiet || !wpMissions) {
+      if (!wpMissions) container.innerHTML = `<div class="wp-bp-empty">Carregando…</div>`;
+      await wpFetchMissions();
+    }
+    const m = wpMissions;
+    if (!m) { container.innerHTML = `<div class="wp-bp-empty">Não deu pra carregar as missões agora. Tente de novo daqui a pouco.</div>`; return; }
+    const b = m.bonus || {};
+    const bonusBtn = b.claimed
+      ? `<button type="button" class="wp-bp-btn wp-ms-btn" disabled>${wpIco('check', 14)} Resgatado</button>`
+      : `<button type="button" class="wp-bp-btn wp-ms-btn ${b.need && b.done >= b.need ? 'wp-ms-ready' : ''}" data-code="__bonus" ${b.need && b.done >= b.need ? '' : 'disabled'}>Resgatar</button>`;
+    container.innerHTML = `
+      <div class="wp-ms-head"><h4>${wpIco('target', 16)} Diárias</h4><span class="wp-ms-reset">${wpMissionResetText(m.day_ends_at)}</span></div>
+      ${(m.daily || []).map(wpMissionRowHtml).join('')}
+      <div class="wp-ms-row wp-ms-bonus ${b.claimed ? 'wp-ms-claimed' : ''}">
+        <div class="wp-ms-main">
+          <div class="wp-ms-title">${wpIco('gift', 14)} Bônus: conclua as ${b.need || 3} diárias</div>
+          <div class="wp-ms-meta">${b.done || 0}/${b.need || 3} · ${wpMissionRewardText(b.reward)}</div>
+        </div>
+        ${bonusBtn}
+      </div>
+      <div class="wp-ms-head"><h4>${wpIco('star', 16)} Semanais</h4><span class="wp-ms-reset">${wpMissionResetText(m.week_ends_at)}</span></div>
+      ${(m.weekly || []).map(wpMissionRowHtml).join('')}
+      <div class="wp-sub" style="margin-top:10px">O progresso conta sozinho. Resgate antes de renovar: missão não resgatada some na virada (meia-noite de Brasília; as semanais, na segunda-feira).</div>`;
+    container.querySelectorAll('.wp-ms-btn[data-code]').forEach(btn => btn.addEventListener('click', () => wpClaimMission(btn.dataset.code, btn, container)));
+  }
+  async function wpClaimMission(code, btn, container) {
+    if (!wpHasClient() || !wpUid() || btn.disabled) return;
+    btn.disabled = true; btn.textContent = 'Resgatando…';
+    try {
+      const { data, error } = await sbClient.rpc('wild_mission_claim', { p_code: code });
+      if (error || !data || !data.ok) {
+        wpToastRaw('alert', (error && error.message) || 'Não deu pra resgatar agora, tente de novo.', false);
+        await wpFetchMissions();
+      } else {
+        if (data.balls) { wpBalls = data.balls; wpSaveBalls(); wpUpdateBadge(); }
+        if (data.missions) wpMissions = data.missions;
+        wpToastRaw('gift', `Missão resgatada: ${wpMissionRewardText(data.reward)}`, true);
+        document.querySelectorAll('.wp-modal-backdrop .wp-stat-balls b').forEach(el => { el.textContent = WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0); });
+      }
+    } catch (e) {
+      wpToastRaw('alert', 'Não deu pra resgatar agora, tente de novo.', false);
+    }
+    wpRenderMissions(container, true);
   }
 
   function wpBackpackDisplayName(entry) {
@@ -1115,6 +1222,21 @@
     .wp-candy-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
     button.wp-bp-btn { font-family: inherit; }
     .wp-bp-cell-tags { position: absolute; top: 2px; left: 4px; font-size: 11px; display: flex; gap: 2px; }
+    /* Missões (item 14, 23/12/2026) */
+    .wp-ms-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 0 6px; }
+    .wp-ms-head h4 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--wp-tx); }
+    .wp-ms-reset { font-size: 11px; color: var(--wp-mu); font-variant-numeric: tabular-nums; }
+    .wp-ms-row { display: flex; align-items: center; gap: 12px; background: var(--wp-s1); border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+    .wp-ms-main { flex: 1; min-width: 0; }
+    .wp-ms-title { font-size: 13px; font-weight: 600; color: var(--wp-tx); display: flex; align-items: center; gap: 6px; }
+    .wp-ms-meta { font-size: 11px; color: var(--wp-mu); margin-top: 4px; }
+    .wp-ms-bar { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--wp-tx) 10%, transparent); overflow: hidden; margin-top: 6px; }
+    .wp-ms-bar span { display: block; height: 100%; background: var(--wp-ok); border-radius: 99px; transition: width .3s; }
+    .wp-ms-btn { flex: 0 0 auto; padding: 8px 14px; }
+    .wp-ms-btn[disabled] { opacity: .45; cursor: not-allowed; }
+    .wp-ms-btn.wp-ms-ready { border-color: var(--wp-gold); color: var(--wp-gold); }
+    .wp-ms-claimed { opacity: .65; }
+    .wp-ms-bonus { border-style: dashed; }
 
     /* ── Arena (batalhas) ─────────────────────────────────────── */
     .wp-arena-btn {
@@ -1638,6 +1760,7 @@
       if (typeof result.backpack_cap === 'number') wpBackpackCap = result.backpack_cap;
       if (typeof result.candies === 'number') wpCandies = result.candies;
       wpCandyGainedToast(result.candy_gained || 0);
+      wpMissionsAfterAction();
       wpUpdateBadge();
 
       // 17/10/2026: média mínima pessoal — o indivíduo que ficou ABAIXO do mínimo não fica na mochila: é liberado já.
@@ -1903,7 +2026,7 @@
     const rows = WP_BALL_ORDER.map(tier => `<tr><th scope="row">${wpBallIconHtml(tier, 18)} ${WP_BALL_META[tier].label}</th>${rarities.map(r => `<td>${Math.round(WP_CATCH_RATES[tier][r] * 100)}%</td>`).join('')}</tr>`).join('');
     const guest = !(wpHasClient() && wpUid());
     return `<div class="wp-help">
-      ${guest ? `<div class="wp-bp-full-banner">Sem conta, as capturas ficam só neste aparelho.${wpDeviceNeverSynced() ? ' Ao criar sua conta aqui, até 10 Pokémon comuns vão junto.' : ''} Mochila e batalha precisam de login.</div>` : ''}
+      ${guest ? `<div class="wp-bp-full-banner">Sem conta, as capturas ficam só neste aparelho.${wpDeviceNeverSynced() ? ' Ao criar sua conta aqui, até 10 Pokémon comuns vão junto.' : ''} Mochila, batalha e missões precisam de login.</div>` : ''}
       <h4>Capturar</h4>
       <ul>
         <li>Com o site aberto, um Pokémon de Kanto espia de um canto de vez em quando.</li>
@@ -1922,6 +2045,7 @@
         <li>Com conta: 10, 25, 50, 75, 100 e 125 espécies, a primeira ultra-rara e a primeira vitória dão bolas.</li>
         <li>Com conta: em cada evento, 2 Great Balls na sua primeira aparição.</li>
         <li>Algumas conquistas de coleção e master set também dão bolas.</li>
+        <li>Com conta: missões na aba Missões. 3 diárias (2 Poké Balls cada, e 1 Ultra Ball ao fazer as 3) e 2 semanais (1 Great Ball e 3 Poké Balls cada).</li>
       </ul>
       <h4>Mochila e batalha</h4>
       <ul>
@@ -2022,7 +2146,7 @@
       <div class="wp-sub">Flagre os Pokémon que aparecem espiando pelo site e monte sua Pokédex de Kanto.</div>
       <div class="wp-stats">
         <div class="wp-stat"><b>${totalCaught}<small>/${WP_KANTO151.length}</small></b><span>capturados</span></div>
-        <div class="wp-stat"><b>${WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0)}</b><span>pokébolas</span></div>
+        <div class="wp-stat wp-stat-balls"><b>${WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0)}</b><span>pokébolas</span></div>
         ${wpBackpackLoaded ? `<div class="wp-stat"><b>${wpBackpack.length}<small>/${wpBackpackCap}</small></b><span>na mochila</span></div>` : ''}
       </div>
       <div class="wp-actions">
@@ -2036,6 +2160,7 @@
         <div class="wp-tab" data-tab="dex">Pokédex</div>
         <div class="wp-tab" data-tab="mochila">Mochila</div>
         <div class="wp-tab" data-tab="inv">Inventário</div>
+        <div class="wp-tab" data-tab="missoes">Missões</div>
         <div class="wp-tab" data-tab="help" role="button" tabindex="0" data-wp-kb="1">Como jogar</div>
         ${wpEventIsAdmin() ? '<div class="wp-tab" data-tab="ev">Eventos</div>' : ''}
       </div>
@@ -2043,6 +2168,7 @@
       <div class="wp-panel-dex wp-grid" style="display:${tab === 'dex' ? 'flex' : 'none'}">${dexHtml}</div>
       <div class="wp-panel-mochila" style="display:${tab === 'mochila' ? 'block' : 'none'}"></div>
       <div class="wp-panel-inv" style="display:${tab === 'inv' ? 'block' : 'none'}">${invHtml}<div class="wp-sub" style="margin-top:12px">Poké Ball: use o site (até 10 por dia) · Great Ball: primeiro acesso do dia · Great, Ultra e Master Ball também vêm de conquistas (coleção, master set e minigame).</div></div>
+      <div class="wp-panel-missoes" style="display:${tab === 'missoes' ? 'block' : 'none'}"></div>
       <div class="wp-panel-help" style="display:${tab === 'help' ? 'block' : 'none'}">${wpHelpHtml()}</div>
     </div>`;
 
@@ -2064,12 +2190,15 @@
         backdrop.querySelector('.wp-panel-inv').style.display = t.dataset.tab === 'inv' ? 'block' : 'none';
         backdrop.querySelector('.wp-panel-help').style.display = t.dataset.tab === 'help' ? 'block' : 'none';
         backdrop.querySelector('.wp-panel-ev').style.display = t.dataset.tab === 'ev' ? 'block' : 'none';
+        backdrop.querySelector('.wp-panel-missoes').style.display = t.dataset.tab === 'missoes' ? 'block' : 'none';
         if (t.dataset.tab === 'mochila') wpRenderMochilaGrid(mochilaPanel);
+        if (t.dataset.tab === 'missoes') wpRenderMissions(backdrop.querySelector('.wp-panel-missoes'));
         if (t.dataset.tab === 'ev') wpRenderEventAdmin(backdrop.querySelector('.wp-panel-ev'));
       });
     });
 
     if (tab === 'mochila') wpRenderMochilaGrid(mochilaPanel);
+    if (tab === 'missoes') wpRenderMissions(backdrop.querySelector('.wp-panel-missoes'));
     if (tab === 'ev') wpRenderEventAdmin(backdrop.querySelector('.wp-panel-ev'));
     wpEventTickUI();
   }
@@ -2249,6 +2378,7 @@
         const rec = wpBackpack.find(b => b.id === entry.id);
         if (rec && rec !== entry) Object.assign(rec, data.entry);
         wpToastRaw('candy', `+${data.gain} em ${WP_STAT_LABELS[k]}! ${esc(wpBackpackDisplayName(entry))} agora tem ${entry[k]}.`, true);
+        wpMissionsAfterAction();
       }
       wpRenderBackpackDetail(container, entry);
     }));
@@ -2500,6 +2630,7 @@
       ${wpBattleXpLine(res, won)}`;
     if (res.my_record) { wpLoadout.wins = res.my_record.wins; wpLoadout.losses = res.my_record.losses; wpUpdateArenaButton(); }
     if (won) wpSoundVictory(); else wpSoundDefeat();
+    wpMissionsAfterAction();
     if (typeof xpFetchAll === 'function') {
       xpFetchAll().then(() => { if (typeof xpRenderBadge === 'function' && typeof currentUser !== 'undefined') xpRenderBadge(currentUser); });
     }
@@ -2633,6 +2764,7 @@
       ${wpBattleXpLine(result, won)}
     `;
     if (won) wpSoundVictory(); else wpSoundDefeat();
+    wpMissionsAfterAction();
     if (typeof xpFetchAll === 'function') {
       xpFetchAll().then(() => {
         if (typeof xpRenderBadge === 'function' && typeof currentUser !== 'undefined') xpRenderBadge(currentUser);
@@ -2886,6 +3018,7 @@
     wpCheckDailyLoginBonus();
     wpFetchBackpack(); // não bloqueia o boot — só pra badge/mochila já vir preenchida
     wpFetchLoadout();  // idem, pro botão de Batalhar já vir com o rótulo certo
+    wpFetchMissions(); // item 14: base pra avisar quando uma missão for concluída
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', function () {
