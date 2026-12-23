@@ -2052,3 +2052,6 @@ body.fn-table-focus .fn-fab {
   .fn-top .fn-setbtn-menu{display:grid;place-items:center;color:var(--text)}
 }
 @media (max-width:700px){.fn-top .fn-pages{margin:0 auto}}
+/* 23/12/2026 · filtro por origem */
+.fn-origin-sel select{max-width:220px}
+.fn-origin-sel.is-on select{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}

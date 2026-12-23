@@ -278,17 +278,30 @@
     return list.slice().sort(function (a, b) { var ra = a.id in rank ? rank[a.id] : 1e9, rb = b.id in rank ? rank[b.id] : 1e9; return ra - rb || byYear(a, b); });
   }
   function hasCustom() { var k = viewKind(), m = curSeries(); return k === 'binder' || k === 'share' || !!(m && orders[m.name]); }
-  function filtered() { return !!(st.q || st.status !== 'all' || st.cond || st.region || st.cat || st.year); }
+  function filtered() { return !!(st.q || st.status !== 'all' || st.cond || st.region || st.cat || st.year || st.orig); }
+  // 23/12/2026: origem (de onde veio) — só da própria coleção; no link compartilhado a origem não aparece
+  function origsOf(id) {
+    if (SHARE_TOK || !mineOwned[id]) return [];
+    var m = mineMeta[id]; if (!m) return [];
+    var out = []; [m.o].concat((m.lots || []).map(function (l) { return l.o; })).forEach(function (o) { o = String(o || '').trim(); if (o && out.indexOf(o) < 0) out.push(o); });
+    return out;
+  }
+  function hasOrig(id, o) {
+    if (SHARE_TOK || !mineOwned[id]) return false;
+    var l = origsOf(id); if (o === '__none') return !l.length;
+    o = o.toLowerCase(); return l.some(function (x) { return x.toLowerCase() === o; });
+  }
   function viewList() {
     var words = norm(st.q).split(/\s+/).filter(Boolean);
     var list = baseList().filter(function (s) {
       if (st.status === 'have' && !owned[s.id]) return false;
       if (st.status === 'miss' && owned[s.id]) return false;
       if (st.cond && condsOf(s.id).indexOf(st.cond) < 0) return false;
+      if (st.orig && !hasOrig(s.id, st.orig)) return false;
       if (st.region && s.region !== st.region) return false;
       if (st.cat && s.category !== st.cat) return false;
       if (st.year && String(s.year) !== st.year) return false;
-      if (words.length) { var t = norm(s.name + ' ' + s.series + ' ' + pokesOf(s).join(' ') + ' ' + tagsOf(s).join(' ')); for (var i = 0; i < words.length; i++) if (t.indexOf(words[i]) < 0) return false; }
+      if (words.length) { var t = norm(s.name + ' ' + s.series + ' ' + pokesOf(s).join(' ') + ' ' + tagsOf(s).join(' ') + ' ' + origsOf(s.id).join(' ')); for (var i = 0; i < words.length; i++) if (t.indexOf(words[i]) < 0) return false; }
       return true;
     });
     if (st.sort === 'custom') return customSort(list);
@@ -299,7 +312,7 @@
   // ── navegação ──
   function hashOf(view) { return view === 'home' ? '' : '#' + (view === 'all' ? 'todas' : view.slice(0, 1) + '=' + encodeURIComponent(view.slice(2))); }
   function go(view) {
-    st.view = view; st.q = ''; st.status = 'all'; st.cond = ''; st.region = ''; st.cat = ''; st.year = ''; st.bpage = 0; st.limit = STEP;
+    st.view = view; st.q = ''; st.status = 'all'; st.cond = ''; st.orig = ''; st.region = ''; st.cat = ''; st.year = ''; st.bpage = 0; st.limit = STEP;
     st.organize = false; st.picked = null; endOrderDrag();
     st.sort = hasCustom() ? 'custom' : 'new';
     $('#sl-q').value = '';
@@ -504,6 +517,23 @@
   function opts(sel, vals, label, cur) {
     $(sel).innerHTML = '<option value="">' + label + '</option>' + vals.map(function (v) { return '<option value="' + esc(v) + '"' + (String(v) === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
   }
+  function fillOrig(base) {
+    var w = $('#sl-orig-w'), sel = $('#sl-orig'); if (!w || !sel) return;
+    var cnt = {}, names = {}, none = 0;
+    if (!SHARE_TOK) base.forEach(function (s) {
+      if (!mineOwned[s.id]) return;
+      var l = origsOf(s.id); if (!l.length) { none++; return; }
+      var seen = {}; l.forEach(function (o) { var k = o.toLowerCase(); if (seen[k]) return; seen[k] = 1; cnt[k] = (cnt[k] || 0) + 1; if (!names[k]) names[k] = o; });
+    });
+    var keys = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || names[a].localeCompare(names[b], 'pt'); });
+    w.hidden = !keys.length;
+    if (!keys.length) { st.orig = ''; return; }
+    if (st.orig && st.orig !== '__none' && !cnt[st.orig.toLowerCase()]) st.orig = '';
+    if (st.orig === '__none' && !none) st.orig = '';
+    sel.innerHTML = '<option value="">Todas</option>' + keys.map(function (k) { return '<option value="' + esc(names[k]) + '">' + esc(names[k]) + ' (' + cnt[k] + ')</option>'; }).join('') + (none ? '<option value="__none">Sem origem anotada (' + none + ')</option>' : '');
+    sel.value = st.orig ? (st.orig === '__none' ? '__none' : names[st.orig.toLowerCase()]) : '';
+    w.classList.toggle('is-on', !!st.orig);
+  }
   function renderControls() {
     var k = viewKind(), bar = $('#sl-bar');
     bar.hidden = k === 'home';
@@ -514,6 +544,7 @@
     opts('#sl-region', regs, 'Todas', st.region); $('#sl-region-w').hidden = regs.length < 2;
     opts('#sl-cat', cats, 'Todas', st.cat); $('#sl-cat-w').hidden = cats.length < 2;
     opts('#sl-year', years, 'Todos', st.year); $('#sl-year-w').hidden = years.length < 2;
+    fillOrig(base);
     var so = [['new', 'Ano (mais novas)'], ['old', 'Ano (mais antigas)'], ['name', 'Nome']];
     if (hasCustom() || st.organize) so.unshift(['custom', 'Personalizada']);
     $('#sl-sort').innerHTML = so.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === st.sort ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
@@ -876,9 +907,9 @@
   }
   // a lista inteira da tela (sem busca nem filtros), na ordem escolhida
   function sortedBase() {
-    var keep = { q: st.q, status: st.status, cond: st.cond, region: st.region, cat: st.cat, year: st.year };
-    st.q = ''; st.status = 'all'; st.cond = ''; st.region = ''; st.cat = ''; st.year = '';
-    try { return viewList(); } finally { st.q = keep.q; st.status = keep.status; st.cond = keep.cond; st.region = keep.region; st.cat = keep.cat; st.year = keep.year; }
+    var keep = { q: st.q, status: st.status, cond: st.cond, orig: st.orig, region: st.region, cat: st.cat, year: st.year };
+    st.q = ''; st.status = 'all'; st.cond = ''; st.orig = ''; st.region = ''; st.cat = ''; st.year = '';
+    try { return viewList(); } finally { st.q = keep.q; st.status = keep.status; st.cond = keep.cond; st.orig = keep.orig; st.region = keep.region; st.cat = keep.cat; st.year = keep.year; }
   }
   function listWithStatus(status) { var keep = st.status; st.status = status; try { return viewList(); } finally { st.status = keep; } }
   function statusSel(id, cur) {
@@ -1352,7 +1383,7 @@
       if (st.mode !== 'binder') { st.mode = 'binder'; LS.set('mode', 'binder'); }
       if (innerWidth >= 700 && !st.focus) { st.focus = true; LS.set('focus', true); }
       // organizar sempre com tudo, sem filtros
-      st.q = ''; st.status = 'all'; st.region = ''; st.cat = ''; st.year = ''; $('#sl-q').value = ''; st.sort = 'custom';
+      st.q = ''; st.status = 'all'; st.orig = ''; st.region = ''; st.cat = ''; st.year = ''; $('#sl-q').value = ''; st.sort = 'custom';
       toast('Arraste uma moeda até outra para trocar de lugar, ou toque nas duas.');
     }
     closeSheet(); renderControls(); renderBody(); armarVoltar();
@@ -1886,7 +1917,7 @@
       if (e.target.id === 'sl-home-sort') { st.homeSort = e.target.value; LS.set('homeSort', st.homeSort); renderBody(); }
     });
     var qT; $('#sl-q').addEventListener('input', function (e) { clearTimeout(qT); qT = setTimeout(function () { st.q = e.target.value; st.limit = STEP; st.bpage = 0; renderBody(); }, 200); });
-    [['region', '#sl-region'], ['cat', '#sl-cat'], ['year', '#sl-year'], ['sort', '#sl-sort']].forEach(function (p) {
+    [['orig', '#sl-orig'], ['region', '#sl-region'], ['cat', '#sl-cat'], ['year', '#sl-year'], ['sort', '#sl-sort']].forEach(function (p) {
       $(p[1]).addEventListener('change', function (e) { st[p[0]] = e.target.value; st.limit = STEP; st.bpage = 0; renderBody(); });
     });
     $('#sl-cols-minus').addEventListener('click', function () { st.cols = Math.max(2, st.cols - 1); LS.set('cols', st.cols); renderControls(); renderBody(); });
@@ -1919,7 +1950,7 @@
 
   async function bootShare() {
     document.body.classList.add('fn-share', 'sl-shared');
-    st.view = 'share'; st.q = ''; st.status = 'all'; st.cond = ''; st.quick = false; st.focus = false; st.organize = false;
+    st.view = 'share'; st.q = ''; st.status = 'all'; st.cond = ''; st.orig = ''; st.quick = false; st.focus = false; st.organize = false;
     renderAll();
     var r = await sbClient.rpc('coin_share_get', { p_token: SHARE_TOK });
     loaded = true; mineLoaded = true;

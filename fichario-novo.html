@@ -53,7 +53,7 @@
     <!-- Linha 1: Busca comprida à esquerda + Status e Foco/Importantes à direita -->
     <div class="fn-bar-top">
       <div class="fn-search">
-        <input id="fn-q" type="search" placeholder="Buscar por nome ou número…" autocomplete="off" aria-label="Buscar carta">
+        <input id="fn-q" type="search" placeholder="Buscar por nome, número ou origem…" autocomplete="off" aria-label="Buscar carta">
       </div>
       <div class="fn-grp"><span class="fn-lbl">Mostrar</span>
       <div class="fn-chips" role="group" aria-label="Mostrar">
@@ -65,6 +65,9 @@
       </div>
       <label class="fn-sel" id="fn-artist-wrap" hidden><span>Artista</span>
         <select id="fn-artist" aria-label="Filtrar por artista"><option value="">Todos</option></select>
+      </label>
+      <label class="fn-sel fn-origin-sel" id="fn-origin-wrap" hidden><span>Origem</span>
+        <select id="fn-origin" aria-label="Filtrar por origem"><option value="">Todas</option></select>
       </label>
     </div>
 
