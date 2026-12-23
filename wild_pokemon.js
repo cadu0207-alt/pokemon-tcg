@@ -418,6 +418,9 @@
   // à mochila, sem cache local — sempre busca fresco do Supabase.
   let wpLoadout = { principal_id: null, team_ids: [] };
   let wpLoadoutLoaded = false;
+  // 23/12/2026 (item 17): rank de batalha — mesmas faixas do wp_battle_rank_info (SQL)
+  const WP_BATTLE_RANKS = [{ n: 'Iniciante', min: 0 }, { n: 'Treinador', min: 250 }, { n: 'Veterano', min: 1000 }, { n: 'Ás', min: 2500 }, { n: 'Mestre', min: 6000 }];
+  let wpBattleRank = null; // { battle_xp, wins, losses } — null enquanto não carregou (ou a tabela ainda não existe)
   let wpBattleBusy = false;
 
   // ── Sync com Supabase (conta do usuário) ────────────────────────
@@ -767,6 +770,7 @@
     wpLoadout = data || { principal_id: null, team_ids: [] };
     wpLoadoutLoaded = true;
     wpUpdateArenaButton();
+    wpFetchBattleRank(); // item 17: rank de batalha (sem esperar)
   }
 
   function wpLoadoutReady() {
@@ -970,24 +974,67 @@
     .wp-tb-pos { position: absolute; top: -6px; left: -6px; z-index: 1; background: var(--wp-gold); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 12px; font-weight: 700; }
     .wp-tb-type { display: inline-block; margin: 2px 4px 0 0; padding: 0 6px; border-radius: 8px; font-size: 11px; background: var(--wp-s2); color: var(--wp-tx); }
     .wp-tb-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
-    .wp-tb-arena { display: flex; gap: 10px; margin: 8px 0; }
+    /* 23/12/2026 (item 16): cenário simples só com CSS — céu, chão e uma plataforma clara sob cada Pokémon.
+       As cores vêm do tema (--wp-*), então funciona no claro e no escuro. O horizonte fica a 64px do topo,
+       na altura dos pés dos Pokémon; nome, vida e energia ficam sobre o "chão". */
+    .wp-tb-arena {
+      display: flex; gap: 10px; margin: 8px 0; padding: 12px 8px 10px; border-radius: 14px;
+      border: 1px solid var(--wp-bd); overflow: hidden;
+      background: linear-gradient(180deg,
+        color-mix(in srgb, var(--wp-blue) 22%, var(--wp-bg)) 0,
+        color-mix(in srgb, var(--wp-blue) 8%, var(--wp-bg)) 64px,
+        color-mix(in srgb, var(--wp-ok) 20%, var(--wp-bg)) 64px,
+        color-mix(in srgb, var(--wp-ok) 9%, var(--wp-bg)) 100%);
+    }
     .wp-tb-fighter { flex: 1; text-align: center; min-width: 0; }
-    .wp-tb-fighter img { width: 72px; height: 72px; object-fit: contain; }
-    .wp-tb-fighter img.wp-tb-mine { transform: scaleX(-1); } /* virado para o rival */
+    .wp-tb-spot { position: relative; display: block; width: 100%; height: 80px; }
+    .wp-tb-spot::before {
+      content: ''; position: absolute; left: 50%; bottom: 0; width: 104px; max-width: 92%; height: 22px; transform: translateX(-50%);
+      border-radius: 50%; background: color-mix(in srgb, var(--wp-bg) 68%, #fff 32%);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--wp-tx) 10%, transparent), 0 3px 6px color-mix(in srgb, var(--wp-tx) 12%, transparent);
+    }
+    .wp-tb-spot img { position: relative; display: block; margin: 0 auto; width: 72px; height: 72px; object-fit: contain; }
+    /* A arte oficial olha para a esquerda. Você fica à esquerda, espelhado, olhando para o rival à direita.
+       O espelho fica só na <img>: qualquer animação futura deve ir no .wp-tb-spot, para não apagar o scaleX. */
+    .wp-tb-spot img.wp-tb-mine { transform: scaleX(-1); }
+    .wp-tb-fighter .wp-n { font-size: 13px; line-height: 1.25; margin-top: 4px; overflow-wrap: anywhere; }
     .wp-tb-hp { font-size: 12px; color: var(--wp-mu); margin-top: 2px; }
     .wp-tb-energy { display: flex; justify-content: center; gap: 3px; margin-top: 4px; }
     .wp-tb-energy i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--wp-gold); }
     .wp-tb-energy i.on { background: var(--wp-gold); }
     .wp-tb-bench { display: flex; gap: 4px; justify-content: center; }
+    .wp-tb-bench[data-side="f"] { justify-content: flex-end; padding-right: 8px; }  /* reservas do rival em cima, do lado dele */
+    .wp-tb-bench[data-side="p"] { justify-content: flex-start; padding-left: 8px; }  /* as suas embaixo, do seu lado */
     .wp-tb-bench img { width: 26px; height: 26px; object-fit: contain; opacity: .8; }
     .wp-tb-bench img.out { opacity: .25; filter: grayscale(1); }
     .wp-tb-bench img.cur { opacity: 1; outline: 2px solid var(--wp-gold); border-radius: 50%; }
     .wp-tb-log { min-height: 40px; font-size: 13px; line-height: 1.4; margin: 6px 0; padding: 8px; border-radius: 8px; background: var(--wp-s1); }
     .wp-tb-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .wp-tb-moves .wp-bp-btn { display: flex; flex-direction: column; align-items: flex-start; min-height: 44px; text-align: left; }
-    .wp-tb-moves .wp-bp-btn small { font-size: 11px; color: var(--wp-mu); font-weight: 400; }
+    .wp-tb-moves .wp-bp-btn small { font-size: 12px; color: var(--wp-mu); font-weight: 400; }
     .wp-tb-switch { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    .wp-tb-switch .wp-bp-btn { min-height: 44px; }
+    .wp-tb-switch .wp-bp-btn { min-height: 44px; min-width: 44px; }
+    /* 23/12/2026 (item 16): todo botão da batalha com área de toque de 44 px e texto de 12 px ou mais */
+    .wp-tb-modal .wp-tb-actions .wp-bp-btn, .wp-tb-end .wp-bp-btn { min-height: 44px; min-width: 44px; font-size: 13px; }
+    .wp-tb-end { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .wp-tb-end .wp-bp-btn { flex: 1 1 140px; }
+    @media (max-width: 900px) {
+      .wp-tb-modal .wp-close { width: 44px; height: 44px; top: 10px; right: 10px; }
+      .wp-tb-modal .wp-bp-btn { min-height: 44px; font-size: 13px; }
+      .wp-tb-modal .wp-tb-pickable { min-height: 44px; }
+      .wp-tb-type, .wp-tb-card-txt small, .wp-battle-type { font-size: 12px; }
+      .wp-tb-hp, .wp-battle-format, .wp-battle-record { font-size: 12.5px; }
+    }
+    /* 23/12/2026 (item 17): rank de batalha (separado do nível de colecionador) */
+    .wp-stat-rank b { font-size: 18px; }
+    .wp-rank-box { margin: 10px auto 0; max-width: 340px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--wp-bd); background: var(--wp-s1); font-size: 13px; color: var(--wp-tx2); }
+    .wp-rank-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .wp-rank-head b { color: var(--wp-tx); font-size: 15px; }
+    .wp-rank-gain { color: var(--wp-ok); font-weight: 700; }
+    .wp-rank-up { margin: 0 0 6px; color: var(--wp-gold); font-weight: 700; font-size: 15px; }
+    .wp-rank-track { height: 8px; border-radius: 4px; background: var(--wp-s2); overflow: hidden; margin: 6px 0 4px; }
+    .wp-rank-fill { height: 100%; background: var(--wp-gold); }
+    .wp-rank-note { font-size: 12px; color: var(--wp-mu); line-height: 1.35; }
     .wp-battle-type.wp-type-up { color: var(--wp-ok); font-weight: 700; }
     .wp-battle-type.wp-type-down { color: var(--wp-acc); }
     /* 23/12/2026 (R3): nome e chance de captura no seletor */
@@ -1384,6 +1431,7 @@
       .wp-stats { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
       .wp-stat { padding: 8px 10px; }
       .wp-stat b { font-size: 19px; }
+      .wp-stat-rank b { font-size: 16px; }
       .wp-act { flex: 1 1 auto; justify-content: center; }
     }
 `;
@@ -2059,7 +2107,8 @@
         <li>A luta é por turnos: a cada rodada escolha golpe fraco, médio ou forte (o forte gasta 3 de energia), defender (metade do dano e +1 energia) ou trocar de Pokémon. Quem derruba um rival recupera 20% da vida.</li>
         <li>Cada Pokémon ataca com o melhor dos seus tipos: contra quem é fraco a ele o golpe vale 50% a mais, e contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
         <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 100 + 0,8 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance).</li>
-        <li>Até 60 batalhas por dia. Vitória dá 25 XP, nas 10 primeiras vitórias do dia; derrota não dá XP.</li>
+        <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá 25 XP de batalha e derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar não dá XP de batalha.</li>
+        <li>Ranks da Arena: Iniciante, Treinador (250 XP), Veterano (1.000), Ás (2.500) e Mestre (6.000). Quem já batalhava começou com 25 XP por vitória e 5 por derrota do histórico.</li>
       </ul>
       <h4>Ranking e eventos</h4>
       <ul>
@@ -2148,6 +2197,7 @@
         <div class="wp-stat"><b>${totalCaught}<small>/${WP_KANTO151.length}</small></b><span>capturados</span></div>
         <div class="wp-stat wp-stat-balls"><b>${WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0)}</b><span>pokébolas</span></div>
         ${wpBackpackLoaded ? `<div class="wp-stat"><b>${wpBackpack.length}<small>/${wpBackpackCap}</small></b><span>na mochila</span></div>` : ''}
+        ${wpHasClient() && wpUid() ? '<div class="wp-stat wp-stat-rank" style="display:none"></div>' : ''}
       </div>
       <div class="wp-actions">
         <button type="button" class="wp-act wp-act-battle"></button>
@@ -2174,6 +2224,7 @@
 
     document.body.appendChild(backdrop);
     wpSyncClock();
+    wpSyncRankTiles();
     const mochilaPanel = backdrop.querySelector('.wp-panel-mochila');
 
     backdrop.querySelector('.wp-close').addEventListener('click', () => wpCloseModal(backdrop));
@@ -2493,7 +2544,7 @@
     const pct = Math.max(0, Math.round(f.hp / f.max * 100));
     const pips = Array.from({ length: 5 }, (_, i) => `<i class="${i < f.energy ? 'on' : ''}"></i>`).join('');
     return `<div class="wp-tb-fighter" data-side="${side}">
-      <img src="${wpSpriteUrl(f.dex)}" alt="" class="${side === 'p' ? 'wp-tb-mine' : ''}">
+      <div class="wp-tb-spot"><img src="${wpSpriteUrl(f.dex)}" alt="" class="${side === 'p' ? 'wp-tb-mine' : ''}"></div>
       <div class="wp-n">${side === 'p' ? 'Você' : 'Rival'} — ${esc(f.name || f.species)}</div>
       <div>${wpTbTypesHtml(f.types)}</div>
       <div class="wp-battle-hpbar-track"><div class="wp-battle-hpbar-fill ${pct < 30 ? 'wp-battle-low' : ''}" style="width:${pct}%"></div></div>
@@ -2501,9 +2552,9 @@
       <div class="wp-tb-energy" aria-label="Energia ${f.energy} de 5">${pips}</div>
     </div>`;
   }
-  function wpTbBench(list, cur) {
+  function wpTbBench(list, cur, side) {
     if (list.length < 2) return '';
-    return `<div class="wp-tb-bench">${list.map((f, i) => `<img src="${wpSpriteUrl(f.dex)}" alt="" title="${esc(f.name || f.species)}" class="${f.hp <= 0 ? 'out' : ''} ${i === cur ? 'cur' : ''}">`).join('')}</div>`;
+    return `<div class="wp-tb-bench" data-side="${side}">${list.map((f, i) => `<img src="${wpSpriteUrl(f.dex)}" alt="" title="${esc(f.name || f.species)}" class="${f.hp <= 0 ? 'out' : ''} ${i === cur ? 'cur' : ''}">`).join('')}</div>`;
   }
 
   function wpTbOpen(view) {
@@ -2574,9 +2625,9 @@
     const moves = (v.moves && you) ? you.slots.map((t, k) => ({ t, k, name: (v.moves[t] || [])[k] || WP_TB_LABEL[k] })) : [];
     const alive = v.team.map((f, i) => ({ f, i })).filter(x => x.f.hp > 0 && x.i !== v.p);
     body.innerHTML = `
-      ${wpTbBench(v.foes, v.f)}
-      <div class="wp-tb-arena">${wpTbFighterHtml(foe, 'f')}${wpTbFighterHtml(you, 'p')}</div>
-      ${wpTbBench(v.team, v.p)}
+      ${wpTbBench(v.foes, v.f, 'f')}
+      <div class="wp-tb-arena">${wpTbFighterHtml(you, 'p')}${wpTbFighterHtml(foe, 'f')}</div>
+      ${wpTbBench(v.team, v.p, 'p')}
       <div class="wp-tb-log" aria-live="polite">${ctx.lastLog || (v.rounds ? '' : 'Sua vez: escolha um golpe.')}</div>
       ${done ? '' : `<div class="wp-tb-moves">${moves.map(m => `<button class="wp-bp-btn wp-tb-move" data-k="${m.k}" ${you.energy < WP_TB_COST[m.k] ? 'disabled' : ''}>
           <b>${esc(m.name)}</b><small>${WP_TYPE_NAMES[m.t] || ''} · poder ${WP_TB_POWER[m.k]} · energia ${WP_TB_COST[m.k]}</small></button>`).join('')}
@@ -2627,8 +2678,15 @@
     el.innerHTML = `
       <div class="wp-battle-banner ${won ? 'wp-win' : 'wp-lose'}">${won ? 'VITÓRIA!' : 'DERROTA'}</div>
       ${res.my_record ? `<div class="wp-battle-record">Seu retrospecto: ${res.my_record.wins}V - ${res.my_record.losses}D</div>` : ''}
-      ${wpBattleXpLine(res, won)}`;
+      ${res.battle ? wpBattleRankHtml(res.battle, won) : wpBattleXpLine(res, won)}
+      <div class="wp-tb-end">
+        <button type="button" class="wp-bp-btn wp-tb-again">${wpIco('swords', 16)} Nova batalha</button>
+        <button type="button" class="wp-bp-btn wp-tb-done">Fechar</button>
+      </div>`;
+    el.querySelector('.wp-tb-done').addEventListener('click', () => wpCloseModal(ctx.backdrop));
+    el.querySelector('.wp-tb-again').addEventListener('click', () => { wpCloseModal(ctx.backdrop); wpStartBattle(); });
     if (res.my_record) { wpLoadout.wins = res.my_record.wins; wpLoadout.losses = res.my_record.losses; wpUpdateArenaButton(); }
+    if (res.battle) { wpBattleRank = { battle_xp: res.battle.xp, wins: res.battle.wins, losses: res.battle.losses }; wpSyncRankTiles(); }
     if (won) wpSoundVictory(); else wpSoundDefeat();
     wpMissionsAfterAction();
     if (typeof xpFetchAll === 'function') {
@@ -2743,7 +2801,51 @@
     playStep();
   }
 
+  // ── Rank de batalha (23/12/2026, item 17) ────────────────────────
+  // Separado do nível/título de colecionador do topo do site. Mesmas faixas do wp_battle_rank_info (SQL).
+  function wpBattleRankInfo(xp) {
+    xp = Math.max(0, Number(xp) || 0);
+    let i = 0;
+    while (i + 1 < WP_BATTLE_RANKS.length && xp >= WP_BATTLE_RANKS[i + 1].min) i++;
+    const cur = WP_BATTLE_RANKS[i], nxt = WP_BATTLE_RANKS[i + 1] || null;
+    return { xp, level: i + 1, name: cur.n, floor: cur.min, next_name: nxt ? nxt.n : null, next_at: nxt ? nxt.min : null };
+  }
+  function wpNum(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+  async function wpFetchBattleRank() {
+    if (!wpHasClient() || !wpUid()) { wpBattleRank = null; return; }
+    const { data, error } = await sbClient.from('wild_battle_rank').select('battle_xp,wins,losses').eq('user_id', wpUid()).maybeSingle();
+    if (error) { wpBattleRank = null; return; } // servidor ainda sem o item 17: só não mostra o rank
+    wpBattleRank = data || { battle_xp: 0, wins: 0, losses: 0 };
+    wpSyncRankTiles();
+  }
+  // preenche o quadrinho "rank de batalha" da janela do jogo, se estiver aberta
+  function wpSyncRankTiles() {
+    document.querySelectorAll('.wp-stat-rank').forEach(el => {
+      if (!wpBattleRank) { el.style.display = 'none'; return; }
+      const info = wpBattleRankInfo(wpBattleRank.battle_xp);
+      el.style.display = '';
+      el.title = info.next_name ? `Faltam ${wpNum(info.next_at - info.xp)} XP de batalha para ${info.next_name}` : 'Rank máximo da Arena';
+      el.innerHTML = `<b>${esc(info.name)}</b><span>rank de batalha · ${wpNum(info.xp)} XP</span>`;
+    });
+  }
+  function wpBattleRankHtml(b, won) {
+    const info = wpBattleRankInfo(b.xp);
+    const gained = Number(b.gained) || 0;
+    const gainTxt = gained > 0 ? `<span class="wp-rank-gain">+${gained} XP de batalha</span>`
+      : `<span>${won ? 'Sem XP de batalha nesta vitória.' : 'Desistência ou tempo esgotado não dá XP de batalha.'}</span>`;
+    const span = info.next_at ? info.next_at - info.floor : 1;
+    const pct = info.next_at ? Math.max(0, Math.min(100, Math.round((info.xp - info.floor) / span * 100))) : 100;
+    return `<div class="wp-rank-box">
+      ${b.rank_up ? `<div class="wp-rank-up">${wpIco('star', 16)} Subiu para ${esc(info.name)}!</div>` : ''}
+      <div class="wp-rank-head"><span>Rank de batalha: <b>${esc(info.name)}</b></span>${gainTxt}</div>
+      <div class="wp-rank-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progresso do rank de batalha"><div class="wp-rank-fill" style="width:${pct}%"></div></div>
+      <div class="wp-rank-note">${info.next_name ? `${wpNum(info.xp)} XP · faltam ${wpNum(info.next_at - info.xp)} para ${esc(info.next_name)}` : `${wpNum(info.xp)} XP · rank máximo`}.
+        O XP de batalha vale só para a Arena: não muda seu nível de colecionador.</div>
+    </div>`;
+  }
+
   // 23/12/2026 (item 2): XP só na vitória, até 10 vitórias com XP por dia (servidor devolve xp e paid_wins_left)
+  // (item 17: só aparece se o servidor ainda não tiver o rank de batalha)
   function wpBattleXpLine(result, won) {
     if (typeof result.xp !== 'number') return '';
     const left = typeof result.paid_wins_left === 'number' ? result.paid_wins_left : null;
