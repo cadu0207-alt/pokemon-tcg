@@ -61,7 +61,7 @@
   const WP_STORAGE_ENABLED = 'wp_enabled_v1';
   const WP_STORAGE_DAILY_BALLS = 'wp_daily_balls_v1'; // { date, count } — teto de Poké Ball ganha só por ficar com o site aberto
   const WP_STORAGE_DAILY_BONUS = 'wp_daily_bonus_v1'; // 'YYYY-MM-DD' do último dia em que já deu a Great Ball de primeiro acesso
-  const WP_DAILY_BALL_CAP = 5; // máximo de Poké Ball/dia só pelo ganho passivo (uso do site) — não limita ganhos manuais/por ação real
+  const WP_DAILY_BALL_CAP = 10; // 23/12/2026: 5 → 10 (R2). Máximo de Poké Ball/dia só pelo ganho passivo (uso do site) — não limita ganhos manuais/por ação real
   // 27/11/2026: tempo pra capturar. O relógio PARA enquanto a pessoa escolhe a bola (antes corria junto: o Pokémon
   // sumia com o seletor aberto e o clique na bola não fazia nada). O teto desde a aparição existe porque o servidor
   // só aceita o arremesso por 60 s (c_ttl em wild_spawn).
@@ -824,6 +824,11 @@
     }
     .wp-ball-btn:hover:not(.wp-ball-disabled) { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); transform: translateY(-2px); }
     .wp-ball-btn .wp-ball-qty { font-family: 'DM Sans', system-ui, sans-serif; color: var(--wp-mu); }
+    /* 23/12/2026 (R3): nome e chance de captura no seletor */
+    .wp-ball-btn { min-width: 64px; }
+    .wp-ball-btn .wp-ball-name { font-size: 10px; line-height: 1.1; white-space: nowrap; color: var(--wp-tx); }
+    .wp-ball-btn .wp-ball-pct { font-size: 14px; font-weight: 700; line-height: 1.1; color: var(--wp-gold); }
+    @media (max-width: 420px) { .wp-ballpicker { gap: 5px; padding: 8px; } .wp-ball-btn { min-width: 56px; padding: 6px 6px; } .wp-ball-btn .wp-ball-name { font-size: 9px; } }
     .wp-ball-disabled { opacity: .3; cursor: not-allowed; }
     .wp-ball-icon { object-fit: contain; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
     .wp-badge .wp-ball-icon { vertical-align: -3px; }
@@ -1224,14 +1229,18 @@
   const WP_DAY_MS = 24 * 60 * 60 * 1000;
   const WP_TEST_DAY_COMPRESS_MS = 20 * 60 * 1000; // no modo teste, "1 dia" cabe em 20min pra validar rápido
 
+  // 23/12/2026 (R1): sorteia primeiro a RARIDADE pela meta do dia e depois uma espécie dela, com chance igual.
+  // Antes a meta virava peso de cada espécie: com 70 comuns e 6 ultra-raras, a ultra-rara saía em 0,65% das
+  // aparições em vez de 6,25%. Mesmo conserto no servidor (wild_spawn, wild_equilibrio_raridade_bolas_23dez2026.sql).
   function wpPickMon() {
-    const totalWeight = WP_KANTO151.reduce((sum, m) => sum + WP_DAILY_TARGETS[m.r], 0);
-    let roll = Math.random() * totalWeight;
-    for (const m of WP_KANTO151) {
-      roll -= WP_DAILY_TARGETS[m.r];
-      if (roll <= 0) return m;
+    let roll = Math.random() * WP_DAILY_TOTAL;
+    let rarity = 'comum';
+    for (const [r, w] of Object.entries(WP_DAILY_TARGETS)) {
+      if (roll < w) { rarity = r; break; }
+      roll -= w;
     }
-    return WP_KANTO151[0];
+    const pool = WP_KANTO151.filter(m => m.r === rarity);
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : WP_KANTO151[0];
   }
 
   // Aura visual por raridade — comum não tem nada (fica "normal" mesmo),
@@ -1280,6 +1289,7 @@
         const { data, error } = await sbClient.rpc('wild_spawn');
         if (error || !data || !data.ok) return;
         if (data.event_gift) wpReceiveEventGift(data.event_gift); // vale mesmo se o Pokémon não chegar a ser mostrado
+        if (data.spare_ball) wpReceiveSpareBall(data.spare_ball); // 23/12/2026 (R2): estava sem nenhuma bola
         mon = WP_KANTO151.find(m => m.s === data.slug);
         spawnId = data.spawn_id;
       } catch (e) { return; }
@@ -1287,6 +1297,12 @@
       if (!mon || !wpEnabled || wpActiveEl || document.hidden) return; // a tela mudou enquanto esperava: o spawn vence sozinho
     } else {
       mon = wpPickMon();
+      // 23/12/2026 (R2): visitante sem nenhuma bola ganha 1 Poké Ball junto com a aparição (mesmo teto diário)
+      const total = WP_BALL_ORDER.reduce((s, t) => s + (wpBalls[t] || 0), 0);
+      if (total === 0 && wpDailyBallsCount() < WP_DAILY_BALL_CAP) {
+        wpGrantLocalBall('pokeball', 1, 'para não ficar sem bola');
+        wpDailyBallsIncrement();
+      }
     }
     wpActiveSpawnId = spawnId;
     const corner = WP_CORNERS[Math.floor(Math.random() * WP_CORNERS.length)];
@@ -1378,13 +1394,15 @@
 
     const totalBalls = WP_BALL_ORDER.reduce((s, t) => s + (wpBalls[t] || 0), 0);
     if (totalBalls === 0) {
-      wpToastRaw('bag', 'Sem pokébolas! Você ganha 1 Great Ball no primeiro acesso do dia e até 5 Poké Balls usando o site.', false);
+      wpToastRaw('bag', 'Sem pokébolas por hoje! Você ganha 1 Great Ball no primeiro acesso do dia e até 10 Poké Balls usando o site.', false);
       return;
     }
 
     const rect = el.getBoundingClientRect();
     const picker = document.createElement('div');
     picker.className = 'wp-ballpicker';
+    picker.setAttribute('role', 'group');
+    picker.setAttribute('aria-label', `Escolha a bola · Pokémon ${WP_RARITY_META[mon.r] ? WP_RARITY_META[mon.r].label.toLowerCase() : ''}`);
     const isLeft = rect.left < window.innerWidth / 2;
     picker.style.bottom = `${window.innerHeight - rect.top + 10}px`;
     if (isLeft) picker.style.left = `${Math.max(8, rect.left)}px`;
@@ -1393,9 +1411,13 @@
     picker.innerHTML = WP_BALL_ORDER.map(tier => {
       const qty = wpBalls[tier] || 0;
       const disabled = qty <= 0;
-      return `<div class="wp-ball-btn ${disabled ? 'wp-ball-disabled' : ''}" data-tier="${tier}" role="button" tabindex="${disabled ? '-1' : '0'}" data-wp-kb="1" aria-disabled="${disabled}" aria-label="${WP_BALL_META[tier].label}: ${qty}">
+      // 23/12/2026 (R3): nome e chance contra a raridade deste Pokémon (a aura já mostra a raridade)
+      const pct = Math.round(((WP_CATCH_RATES[tier] || {})[mon.r] || 0) * 100);
+      return `<div class="wp-ball-btn ${disabled ? 'wp-ball-disabled' : ''}" data-tier="${tier}" role="button" tabindex="${disabled ? '-1' : '0'}" data-wp-kb="1" aria-disabled="${disabled}" aria-label="${WP_BALL_META[tier].label}: ${pct}% de chance, você tem ${qty}">
         ${wpBallIconHtml(tier, 24)}
-        <span class="wp-ball-qty">${qty}</span>
+        <span class="wp-ball-name">${WP_BALL_META[tier].label}</span>
+        <span class="wp-ball-pct">${pct}%</span>
+        <span class="wp-ball-qty">x${qty}</span>
       </div>`;
     }).join('');
     document.body.appendChild(picker);
@@ -1627,6 +1649,13 @@
     wpToastRaw(wpBallIconHtml(gift.tier, 22), `Kit do evento: +${gift.qty} ${WP_BALL_META[gift.tier].label}`, true);
   }
 
+  // 23/12/2026 (R2): o servidor deu 1 Poké Ball porque a pessoa estava sem nenhuma bola na hora da aparição
+  function wpReceiveSpareBall(gift) {
+    if (!gift || !WP_BALL_META[gift.tier]) return;
+    if (gift.balls) { wpBalls = gift.balls; wpSaveBalls(); wpUpdateBadge(); }
+    wpToastRaw('gift', `+${gift.qty} ${WP_BALL_META[gift.tier].label} para não ficar sem bola`, true);
+  }
+
   // ── Ganho de pokébolas (uso do site) ────────────────────────
   // 17/10/2026 (pacote B): antes era window.wpGrantBall — qualquer um digitava no console e o saldo ia pro banco.
   // Agora só existe a versão LOCAL (visitante, sem login): muda a tela e o localStorage, nunca o servidor.
@@ -1642,7 +1671,7 @@
   function wpMaybeGrantBallFromUsage(baseChance) {
     if (!wpEnabled) return; // minigame desligado — não ganha bola nem spawna
     if (Math.random() >= baseChance) return;
-    if (wpHasClient() && wpUid()) { wpServerGrant('wild_grant_passive_ball', 'por usar o site'); return; } // teto de 5/dia no servidor
+    if (wpHasClient() && wpUid()) { wpServerGrant('wild_grant_passive_ball', 'por usar o site'); return; } // teto de 10/dia no servidor (wp_passive_ball_cap)
     if (wpDailyBallsCount() >= WP_DAILY_BALL_CAP) return; // visitante: teto só no aparelho
     wpGrantLocalBall('pokeball', 1, 'por usar o site');
     wpDailyBallsIncrement();
@@ -1816,7 +1845,7 @@
       <h4>Como ganhar bolas</h4>
       <ul>
         <li>1 Great Ball no primeiro acesso do dia.</li>
-        <li>Até 5 Poké Balls por dia, de vez em quando, enquanto você usa o site.</li>
+        <li>Até 10 Poké Balls por dia, de vez em quando, enquanto você usa o site. Se um Pokémon aparecer e você estiver sem nenhuma bola, ele já vem com 1 Poké Ball (conta nas 10).</li>
         <li>Com conta: 10, 25, 50, 75, 100 e 125 espécies, a primeira ultra-rara e a primeira vitória dão bolas.</li>
         <li>Com conta: em cada evento, 2 Great Balls na sua primeira aparição.</li>
         <li>Algumas conquistas de coleção e master set também dão bolas.</li>
@@ -1933,7 +1962,7 @@
       <div class="wp-panel-ev" style="display:${tab === 'ev' ? 'block' : 'none'}"></div>
       <div class="wp-panel-dex wp-grid" style="display:${tab === 'dex' ? 'flex' : 'none'}">${dexHtml}</div>
       <div class="wp-panel-mochila" style="display:${tab === 'mochila' ? 'block' : 'none'}"></div>
-      <div class="wp-panel-inv" style="display:${tab === 'inv' ? 'block' : 'none'}">${invHtml}<div class="wp-sub" style="margin-top:12px">Poké Ball: use o site (até 5 por dia) · Great Ball: primeiro acesso do dia · Great, Ultra e Master Ball também vêm de conquistas (coleção, master set e minigame).</div></div>
+      <div class="wp-panel-inv" style="display:${tab === 'inv' ? 'block' : 'none'}">${invHtml}<div class="wp-sub" style="margin-top:12px">Poké Ball: use o site (até 10 por dia) · Great Ball: primeiro acesso do dia · Great, Ultra e Master Ball também vêm de conquistas (coleção, master set e minigame).</div></div>
       <div class="wp-panel-help" style="display:${tab === 'help' ? 'block' : 'none'}">${wpHelpHtml()}</div>
     </div>`;
 
@@ -2490,7 +2519,7 @@
     const intervalMs = firstDelayMs != null ? firstDelayMs : (wpEventCurrent() ? WP_EVENT_INTERVAL_MS : WP_AVG_INTERVAL_MS) * jitter;
     wpBaseTimer = setTimeout(() => {
       wpSpawn(1);
-      if (!wpEventCurrent()) wpMaybeGrantBallFromUsage(WP_TEST_MODE ? 0.03 : 0.06); // no evento o intervalo é curto: sem chance extra de bola
+      if (!wpEventCurrent()) wpMaybeGrantBallFromUsage(WP_TEST_MODE ? 0.03 : 0.40); // 23/12/2026 (R2): 6% → 40%. No evento o intervalo é curto: sem chance extra de bola
       wpScheduleBase();
     }, intervalMs);
   }
