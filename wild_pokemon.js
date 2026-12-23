@@ -1222,6 +1222,7 @@
       padding: 22px; font-family: 'DM Sans', sans-serif; color: var(--wp-tx);
     }
     .wp-modal h3 { font-family: 'Fraunces', Georgia, serif; letter-spacing: .5px; font-size: 24px; margin: 0 0 4px; color: var(--wp-gold); }
+    .wp-modal h3:focus { outline: none; } /* o título recebe o foco ao abrir só para o leitor de tela começar por ele */
     .wp-modal .wp-sub { color: var(--wp-mu); font-size: 13px; margin-bottom: 14px; }
     .wp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
     /* Cartão de apresentação e aba "Como jogar" (27/11/2026) — o cartão fica no meio da tela pra não cobrir os cantos
@@ -2396,10 +2397,51 @@
     </div>`;
   }
 
+  // Avaliação 23/12/2026 (item 15): as janelas do jogo viram diálogos de verdade — role="dialog", aria-modal, nome pelo
+  // título, foco no título ao abrir, Tab preso dentro da janela, Esc fecha (onEsc decide: na batalha pede a mesma
+  // confirmação do X) e, ao fechar, o foco volta para onde estava.
+  let wpDialogSeq = 0;
+  const WP_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  function wpMakeDialog(backdrop, onEsc) {
+    const modal = backdrop.querySelector('.wp-modal');
+    if (!modal) return;
+    const title = modal.querySelector('h3');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    if (title) {
+      if (!title.id) title.id = 'wp-dlg-title-' + (++wpDialogSeq);
+      modal.setAttribute('aria-labelledby', title.id);
+      title.setAttribute('tabindex', '-1');
+    }
+    backdrop._wpOpener = document.activeElement;
+    backdrop._wpKey = (e) => {
+      if (!backdrop.isConnected) { document.removeEventListener('keydown', backdrop._wpKey, true); return; }
+      if (wpAim) return; // o anel da captura tem o próprio Esc
+      const all = document.querySelectorAll('.wp-modal-backdrop');
+      if (all[all.length - 1] !== backdrop) return; // só a janela de cima responde
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onEsc(); return; }
+      if (e.key !== 'Tab') return;
+      const items = [...modal.querySelectorAll(WP_FOCUSABLE)].filter(el => el.offsetParent !== null || el === document.activeElement);
+      if (!items.length) { e.preventDefault(); (title || modal).focus(); return; }
+      const first = items[0], last = items[items.length - 1], cur = document.activeElement;
+      if (!modal.contains(cur)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+      else if (e.shiftKey && (cur === first || cur === title)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', backdrop._wpKey, true);
+    requestAnimationFrame(() => { if (backdrop.isConnected) (title || modal).focus({ preventScroll: true }); });
+  }
+
   // Fecha uma janela do jogo e devolve o relógio da aparição que estiver na tela.
   function wpCloseModal(backdrop) {
+    if (backdrop._wpKey) document.removeEventListener('keydown', backdrop._wpKey, true);
+    const opener = backdrop._wpOpener;
+    const hadFocus = backdrop.contains(document.activeElement);
     backdrop.remove();
     wpSyncClock();
+    if (hadFocus && opener && opener.isConnected && typeof opener.focus === 'function') {
+      try { opener.focus({ preventScroll: true }); } catch (e) { /* sem foco para devolver */ }
+    }
   }
 
 
@@ -2502,6 +2544,7 @@
     const mochilaPanel = backdrop.querySelector('.wp-panel-mochila');
 
     backdrop.querySelector('.wp-close').addEventListener('click', () => wpCloseModal(backdrop));
+    wpMakeDialog(backdrop, () => wpCloseModal(backdrop));
     wpWireModalActions(backdrop);
     const soloBtn = backdrop.querySelector('.ws-open');
     if (soloBtn) soloBtn.addEventListener('click', () => { wpCloseModal(backdrop); window.wsSolo.open(); });
@@ -2844,6 +2887,7 @@
     wpSyncClock();
     const ctx = { backdrop, view, busy: false, closeArmed: false, order: [] };
     backdrop.querySelector('.wp-close').addEventListener('click', () => wpTbClose(ctx));
+    wpMakeDialog(backdrop, () => wpTbClose(ctx)); // Esc = X: no meio da luta, pede confirmação antes de desistir
     wpTbRender(ctx);
   }
 
@@ -2852,7 +2896,7 @@
     if (!ctx.closeArmed) {
       ctx.closeArmed = true;
       const n = ctx.backdrop.querySelector('.wp-tb-note');
-      if (n) n.textContent = 'Fechar agora conta como derrota. Toque no X de novo para desistir.';
+      if (n) n.textContent = 'Fechar agora conta como derrota. Toque no X (ou aperte Esc) de novo para desistir.';
       return;
     }
     try { await sbClient.rpc('battle_forfeit', { p_session: ctx.view.session_id }); } catch (e) {}
