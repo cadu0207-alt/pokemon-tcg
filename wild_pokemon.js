@@ -617,6 +617,7 @@
     wpBackpackLoaded = true;
     wpUpdateBadge();
     wpFetchCandies();
+    if (!wpPendingChecked) wpFetchPending(true); // 23/12/2026: reabre a escolha se um Pokémon ainda espera vaga
   }
 
   // 23/12/2026 (item 13): doces
@@ -638,10 +639,182 @@
     if (error) { console.warn('[wp] falha ao liberar:', error.message); return false; }
     if (!data || !data.ok) return false;
     wpBackpack = wpBackpack.filter(b => b.id !== id);
+    wpForgetFromLoadout(id); // 23/12/2026: o servidor também tira do Principal e da Equipe
     if (typeof data.candies === 'number') wpCandies = data.candies;
     wpUpdateBadge();
     wpMissionsAfterAction();
     return data;
+  }
+  function wpForgetFromLoadout(id) {
+    if (!id || typeof wpLoadout === 'undefined' || !wpLoadout) return;
+    if (wpLoadout.principal_id === id) wpLoadout.principal_id = null;
+    wpLoadout.team_ids = (wpLoadout.team_ids || []).filter(x => x !== id);
+    if (typeof wpUpdateArenaButton === 'function') wpUpdateArenaButton();
+  }
+
+  // ── Mochila cheia: vaga pendente (avaliação 9.1 item 1, 23/12/2026) ───────────────────────────────
+  // Com 20/20, o Pokémon capturado espera 10 min numa vaga no servidor (wild_backpack_pending) com os atributos já
+  // sorteados lá. Aqui o jogador só escolhe: liberar alguém para ele entrar, abrir mão dele ou decidir depois.
+  // Quem decide e grava é wild_backpack_pending_resolve; o navegador manda só a ação e o id de quem sai.
+  let wpPending = null;           // { pokemon_slug, dex, rarity, hp..crit, exceptional, expires_at, seconds_left }
+  let wpPendingChecked = false;   // já perguntou ao servidor nesta sessão
+  function wpPendingAlive() {
+    if (!wpPending) return false;
+    if (wpPending._until && Date.now() > wpPending._until) { wpPending = null; return false; }
+    return true;
+  }
+  function wpSetPending(p) {
+    wpPending = p || null;
+    if (wpPending) wpPending._until = Date.now() + Math.max(0, (wpPending.seconds_left || 0)) * 1000;
+  }
+  function wpPendingName(p) {
+    const mon = WP_KANTO151.find(m => m.s === p.pokemon_slug);
+    return mon ? mon.n : p.pokemon_slug;
+  }
+  async function wpFetchPending(openIfAny) {
+    if (!wpHasClient() || !wpUid()) return null;
+    wpPendingChecked = true;
+    try {
+      const { data, error } = await sbClient.rpc('wild_backpack_pending_get');
+      if (error) { if (error.code !== 'PGRST202') console.warn('[wp] vaga pendente:', error.message); return null; }
+      if (typeof data.candies === 'number') wpCandies = data.candies;
+      if (data.expired) wpToastRaw('bag', `O tempo para escolher quem saía da mochila acabou: o Pokémon que esperava voltou pra natureza.${data.candy_gained ? ` Você ganhou 1 doce (agora tem ${wpCandies}).` : ''}`, false);
+      wpSetPending(data.pending);
+      if (wpPending && openIfAny) wpOpenPendingChooser();
+      return wpPending;
+    } catch (e) { console.warn('[wp] vaga pendente — falha de conexão:', e); return null; }
+  }
+  // "Abrir mão" automático quando o novo fica abaixo da média mínima pessoal (a mesma regra de quem cabe na mochila)
+  async function wpPendingAutoDiscard(name, avg) {
+    const r = await wpResolvePending('discard');
+    if (r && r.ok) wpToastRaw('sliders', `${esc(name)} (média ${avg}) ficou abaixo do seu mínimo de ${wpMinAvg()} — voltou pra natureza. Conta na Pokédex e deu XP.${r.candy_gained ? ` Você ganhou 1 doce (agora tem ${wpCandies}).` : ''}`, true);
+  }
+  async function wpResolvePending(action, releaseId) {
+    try {
+      const args = { p_action: action };
+      if (releaseId) args.p_release_id = releaseId;
+      const { data, error } = await sbClient.rpc('wild_backpack_pending_resolve', args);
+      if (error) { wpToastRaw('alert', esc(error.message), false); return null; }
+      if (typeof data.candies === 'number') wpCandies = data.candies;
+      if (!data.ok) {
+        wpPending = null;
+        if (data.reason === 'expired') wpToastRaw('bag', `${esc(data.message)}${data.candy_gained ? ` Você ganhou 1 doce (agora tem ${wpCandies}).` : ''}`, false);
+        else wpToastRaw('alert', esc(data.message || 'Não há Pokémon esperando vaga.'), false);
+        wpUpdateBadge();
+        return data;
+      }
+      wpPending = null;
+      if (data.released_id) wpBackpack = wpBackpack.filter(b => b.id !== data.released_id);
+      if (data.loadout) { wpLoadout.principal_id = data.loadout.principal_id; wpLoadout.team_ids = data.loadout.team_ids || []; wpUpdateArenaButton(); }
+      if (data.entry) { wpBackpack.unshift(data.entry); wpBackpackLoaded = true; }
+      if (typeof data.backpack_cap === 'number') wpBackpackCap = data.backpack_cap;
+      wpUpdateBadge();
+      wpMissionsAfterAction();
+      return data;
+    } catch (e) {
+      console.warn('[wp] vaga pendente — falha de conexão:', e);
+      wpToastRaw('alert', 'Sem conexão agora. O Pokémon continua esperando a vaga por alguns minutos.', false);
+      return null;
+    }
+  }
+  function wpMiniStats(e) {
+    return WP_STAT_ORDER.map(k => `${WP_STAT_LABELS[k].slice(0, 3)} ${e[k]}`).join(' · ');
+  }
+  let wpPendingOpening = false;
+  async function wpOpenPendingChooser() {
+    if (!wpPendingAlive() || wpPendingOpening || document.querySelector('.wp-pend-modal')) return;
+    wpPendingOpening = true;
+    try {
+      if (!wpBackpackLoaded) { wpPendingChecked = true; await wpFetchBackpack(); }
+      if (!wpLoadoutLoaded) await wpFetchLoadout();
+    } finally { wpPendingOpening = false; }
+    if (!wpPendingAlive() || document.querySelector('.wp-pend-modal')) return;
+    const p = wpPending;
+    const name = wpPendingName(p);
+    const meta = WP_RARITY_META[p.rarity] || { label: p.rarity, color: 'inherit' };
+    const backdrop = document.createElement('div');
+    backdrop.className = 'wp-modal-backdrop';
+    const close = () => { clearInterval(timer); wpCloseModal(backdrop); };
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+    const list = [...wpBackpack].sort((a, b) => wpStatAvg(a) - wpStatAvg(b));
+    const hasRoom = wpBackpack.length < wpBackpackCap;
+    backdrop.innerHTML = `<div class="wp-modal wp-pend-modal">
+      <button class="wp-close" aria-label="Decidir depois">${wpIco('x', 18)}</button>
+      <h3>Mochila cheia</h3>
+      <div class="wp-sub">${hasRoom ? 'Agora há uma vaga: guarde o novo ou escolha quem sai.' : `Escolha quem sai para ${esc(name)} entrar, ou abra mão dele.`} <span class="wp-pend-left" aria-live="off"></span></div>
+      <div class="wp-pend-new ${p.exceptional ? 'wp-bp-exceptional' : ''}">
+        <img src="${wpSpriteUrl(p.dex)}" alt="" decoding="async">
+        <div>
+          <div class="wp-pend-name">${p.exceptional ? wpIco('gem', 14) + ' ' : ''}${esc(name)} <span style="color:${meta.color}">${meta.label}</span></div>
+          <div class="wp-pend-stats">${wpMiniStats(p)} · média <b>${wpStatAvg(p)}</b>${p.exceptional ? ' · Espécime Perfeito' : ''}</div>
+        </div>
+      </div>
+      ${hasRoom ? '' : `<div class="wp-pend-label">Quem sai? (mais fracos primeiro)</div>
+      <div class="wp-pend-list" role="radiogroup" aria-label="Quem sai da mochila">${list.map(e => {
+        const m = WP_RARITY_META[e.rarity] || { label: e.rarity, color: 'inherit' };
+        const inTeam = wpLoadout.principal_id === e.id || (wpLoadout.team_ids || []).includes(e.id);
+        const tr = wpTrainedTotal(e);
+        return `<button type="button" class="wp-pend-item ${e.exceptional ? 'wp-bp-exceptional' : ''}" role="radio" aria-checked="false" data-id="${e.id}">
+          <img src="${wpSpriteUrl(e.dex)}" alt="" loading="lazy" decoding="async">
+          <span class="wp-pend-iname">${e.exceptional ? wpIco('gem', 11) + ' ' : ''}${esc(wpBackpackDisplayName(e))}</span>
+          <span class="wp-pend-imeta"><span style="color:${m.color}">${m.label}</span> · média ${wpStatAvg(e)}${tr ? ` · treino +${tr}` : ''}${inTeam ? ` · ${wpIco('shield', 10)} no time` : ''}</span>
+        </button>`;
+      }).join('')}</div>`}
+      <div class="wp-bp-actions wp-pend-actions">
+        ${hasRoom ? `<button type="button" class="wp-bp-btn" data-act="keep">Guardar ${esc(name)}</button>` : `<button type="button" class="wp-bp-btn" data-act="swap" disabled>Escolha quem sai</button>`}
+        <button type="button" class="wp-bp-btn wp-bp-btn-danger" data-act="discard">Abrir mão de ${esc(name)}</button>
+        <button type="button" class="wp-bp-btn wp-bp-btn-back" data-act="later">Depois</button>
+      </div>
+      <div class="wp-sub wp-pend-note">Quem sai volta pra natureza (o treino dele se perde) e pode render 1 doce, como ao liberar. Se abrir mão do novo, a chance de doce é a da raridade dele. ${esc(name)} já está na sua Pokédex.</div>
+    </div>`;
+    document.body.appendChild(backdrop);
+    wpMakeDialog(backdrop, close);
+    wpSyncClock();
+
+    const leftEl = backdrop.querySelector('.wp-pend-left');
+    const tick = () => {
+      const ms = (p._until || 0) - Date.now();
+      if (ms <= 0) { leftEl.textContent = 'O tempo acabou.'; clearInterval(timer); return; }
+      const s = Math.ceil(ms / 1000);
+      leftEl.textContent = `Tempo para escolher: ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`;
+    };
+    const timer = setInterval(tick, 1000); tick();
+
+    let chosen = null, busy = false;
+    const swapBtn = backdrop.querySelector('[data-act="swap"]');
+    backdrop.querySelectorAll('.wp-pend-item').forEach(btn => btn.addEventListener('click', () => {
+      backdrop.querySelectorAll('.wp-pend-item').forEach(b => { b.classList.toggle('wp-pend-on', b === btn); b.setAttribute('aria-checked', b === btn ? 'true' : 'false'); });
+      chosen = wpEntryById(btn.dataset.id);
+      if (swapBtn && chosen) {
+        swapBtn.disabled = false;
+        const tr = wpTrainedTotal(chosen);
+        const inTeam = wpLoadout.principal_id === chosen.id || (wpLoadout.team_ids || []).includes(chosen.id);
+        swapBtn.textContent = `Liberar ${wpBackpackDisplayName(chosen)} e guardar ${name}${inTeam ? ' (sai do time)' : ''}${tr ? ` · treino +${tr} se perde` : ''}`;
+      }
+    }));
+    const finish = (r, action) => {
+      busy = false;
+      if (!r) { backdrop.querySelectorAll('.wp-pend-actions button').forEach(b => { b.disabled = false; }); if (swapBtn && !chosen) swapBtn.disabled = true; return; }
+      close();
+      if (r.ok && action === 'swap') wpToastRaw('bag', `${esc(wpBackpackDisplayName(chosen))} voltou pra natureza e ${esc(name)} entrou na mochila.${r.candy_gained ? ` Você ganhou 1 doce (agora tem ${wpCandies}).` : ''}`, true);
+      else if (r.ok && action === 'keep') wpToastRaw('bag', `${esc(name)} entrou na mochila.`, true);
+      else if (r.ok) wpToastRaw('wind', `${esc(name)} voltou pra natureza (continua na sua Pokédex).${r.candy_gained ? ` Você ganhou 1 doce (agora tem ${wpCandies}).` : ''}`, true);
+      if (r.ok && r.entry && r.entry.exceptional) setTimeout(() => wpToastRaw('gem', `Espécime PERFEITO na mochila: ${esc(name)}!`, true), 1400);
+      const panel = document.querySelector('.wp-panel-mochila');
+      if (panel && panel.offsetParent !== null) wpRenderMochilaGrid(panel);
+    };
+    backdrop.querySelector('[data-act="later"]').addEventListener('click', close);
+    backdrop.querySelector('.wp-close').addEventListener('click', close);
+    backdrop.querySelectorAll('[data-act="swap"],[data-act="keep"],[data-act="discard"]').forEach(btn => btn.addEventListener('click', async () => {
+      const action = btn.dataset.act;
+      if (busy || (action === 'swap' && !chosen)) return;
+      if (action === 'discard' && !btn.classList.contains('wp-bp-confirm')) {
+        btn.classList.add('wp-bp-confirm'); btn.textContent = `Confirmar? ${name} vai embora`; return;
+      }
+      busy = true;
+      backdrop.querySelectorAll('.wp-pend-actions button').forEach(b => { b.disabled = true; });
+      finish(await wpResolvePending(action, action === 'swap' ? chosen.id : null), action);
+    }));
   }
 
   async function wpRenameBackpack(id, nickname) {
@@ -991,6 +1164,26 @@
       padding: 10px; display: flex; gap: 8px;
       box-shadow: var(--wp-shadow);
     }
+    .wp-ballpicker-note { flex-wrap: wrap; max-width: min(92vw, 360px); }
+    .wp-ball-note { flex: 1 1 100%; display: flex; gap: 6px; align-items: center; font-size: 12px; line-height: 1.3; color: var(--wp-gold); padding: 2px 2px 4px; }
+    .wp-pend-new { display: flex; gap: 12px; align-items: center; text-align: left; padding: 10px 12px; border: 1px solid var(--wp-bd); border-radius: 12px; margin-bottom: 12px; }
+    .wp-pend-new img { width: 72px; height: 72px; object-fit: contain; }
+    .wp-pend-name { font-weight: 700; font-size: 15px; }
+    .wp-pend-stats { font-size: 12px; color: var(--wp-mu); margin-top: 2px; }
+    .wp-pend-label { font-size: 12px; font-weight: 700; text-align: left; margin-bottom: 6px; }
+    .wp-pend-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; max-height: 42vh; overflow-y: auto; }
+    .wp-pend-item { display: grid; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left; min-height: 44px; padding: 6px 8px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--wp-tx) 10%, transparent); background: var(--wp-s1); color: var(--wp-tx); font: inherit; cursor: pointer; }
+    .wp-pend-item img { grid-row: 1 / 3; width: 36px; height: 36px; object-fit: contain; }
+    .wp-pend-iname { font-size: 12.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wp-pend-imeta { font-size: 10.5px; color: var(--wp-mu); }
+    .wp-pend-item.wp-pend-on { border-color: var(--wp-acc); box-shadow: 0 0 0 2px color-mix(in srgb, var(--wp-acc) 35%, transparent); }
+    .wp-pend-actions { flex-wrap: wrap; }
+    .wp-pend-actions .wp-bp-btn { min-height: 44px; flex: 1 1 160px; }
+    .wp-pend-actions .wp-bp-btn[disabled] { opacity: .55; cursor: default; }
+    .wp-pend-actions .wp-bp-btn-back { flex: 0 0 auto; }
+    .wp-pend-note { font-size: 11.5px; margin-top: 10px; }
+    .wp-pend-banner { align-items: center; flex-wrap: wrap; }
+    .wp-pend-banner .wp-bp-btn { flex: 0 0 auto; padding: 6px 12px; }
     .wp-ball-btn {
       display: flex; flex-direction: column; align-items: center; gap: 2px;
       background: var(--wp-bg); border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); border-radius: 10px;
@@ -1758,7 +1951,11 @@
     if (isLeft) picker.style.left = `${Math.max(8, rect.left)}px`;
     else picker.style.right = `${Math.max(8, window.innerWidth - rect.right)}px`;
 
-    picker.innerHTML = WP_BALL_ORDER.map(tier => {
+    // 23/12/2026 (avaliação 9.1 item 1): com 20/20, avisa antes do arremesso numa rara ou melhor
+    const fullNote = (wpHasClient() && wpUid() && wpBackpackLoaded && wpBackpack.length >= wpBackpackCap && mon.r !== 'comum')
+      ? `<div class="wp-ball-note" role="note">${wpIco('bag', 14)} Sua mochila está cheia. Se capturar, escolha quem sai.</div>` : '';
+    if (fullNote) picker.classList.add('wp-ballpicker-note');
+    picker.innerHTML = fullNote + WP_BALL_ORDER.map(tier => {
       const qty = wpBalls[tier] || 0;
       const disabled = qty <= 0;
       // 23/12/2026 (R3): nome e chance contra a raridade deste Pokémon (a aura já mostra a raridade)
@@ -2117,13 +2314,19 @@
       if (wpBelowNow) {
         wpToastRaw('sliders', `${mon.n} (média ${wpStatAvg(wpBelowNow)}) ficou abaixo do seu mínimo de ${wpMinAvg()} — voltou pra natureza. Conta na Pokédex e deu XP.`, true);
       } else if (result.backpack_entry && result.backpack_entry.exceptional) {
-        wpToastRaw('gem', `Espécime PERFEITO! ${mon.n} nasceu com stats muito altos — abra a mochila pra ver.`, true);
+        wpToastRaw('gem', `Espécime PERFEITO! ${mon.n} nasceu com sorte rara (5% melhores) — abra a mochila pra ver.`, true);
       } else {
         wpToastCatch(mon, true, null, result.backpack_entry);
       }
       // 23/12/2026 (item 6): limite real de 20. Com a mochila cheia, a captura vai para a Pokédex e dá XP,
       // mas o indivíduo não fica guardado (backpack_skipped).
-      if (result.backpack_skipped) {
+      // 23/12/2026 (avaliação 9.1 item 1): mochila cheia — o novo espera numa vaga do servidor e o jogador escolhe quem sai
+      if (result.backpack_pending) {
+        wpSetPending(result.backpack_pending);
+        const pAvg = wpStatAvg(result.backpack_pending);
+        if (wpMinAvg() !== null && pAvg < wpMinAvg()) wpPendingAutoDiscard(mon.n, pAvg);
+        else setTimeout(() => wpOpenPendingChooser(), 1300);
+      } else if (result.backpack_skipped) {
         setTimeout(() => wpToastRaw('bag', `Mochila cheia (${result.backpack_count}/${result.backpack_cap}): ${mon.n} entrou na Pokédex, mas não coube na mochila. Libere algum para guardar os próximos.`, false), 1600);
       } else if (result.backpack_full && !wpBelowNow) {
         setTimeout(() => wpToastRaw('bag', `Mochila cheia (${result.backpack_count}/${result.backpack_cap}). Libere algum para guardar as próximas capturas.`, false), 1600);
@@ -2398,7 +2601,7 @@
       <ul>
         <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
-        <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais. Vale o que ele trouxe da captura, sem o treino.</li>
+        <li>Espécime Perfeito: nasceu com a sorte entre as 5% melhores nos 5 atributos, em qualquer raridade. É a sorte da captura: treino e evolução não tiram nem dão o selo.</li><li>Mochila cheia (20/20): ao capturar, você escolhe quem sai para o novo entrar, ou abre mão dele. Ele espera 10 minutos.</li>
         <li>Doces: ao liberar um Pokémon, ou capturar com a mochila cheia, às vezes vem 1 doce. A chance é de 10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro.</li>
         <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
         <li>Evolução: na mochila, um Pokémon pode evoluir para a próxima forma (Eevee escolhe entre três). Custa 2 doces para virar comum, 3 para rara, 5 para especial e 10 para ultra-rara (só Dragonite). Ele guarda a sorte da captura e o treino, nenhum atributo diminui e a forma nova entra na Pokédex.</li>
@@ -2611,8 +2814,12 @@
       return;
     }
 
+    if (!wpPendingChecked) await wpFetchPending(false);
+    const pendBanner = wpPendingAlive()
+      ? `<div class="wp-bp-full-banner wp-pend-banner">${wpIco('bag', 14)} <span>${esc(wpPendingName(wpPending))} está esperando uma vaga na mochila.</span> <button type="button" class="wp-bp-btn" id="wp-pend-open">Escolher quem sai</button></div>`
+      : '';
     const fullBanner = wpBackpack.length >= wpBackpackCap
-      ? `<div class="wp-bp-full-banner">Mochila cheia (${wpBackpack.length}/${wpBackpackCap}). As próximas capturas vão para a Pokédex, mas não ficam guardadas até você liberar espaço.</div>`
+      ? `<div class="wp-bp-full-banner">Mochila cheia (${wpBackpack.length}/${wpBackpackCap}). Na próxima captura você escolhe quem sai para o novo entrar (ou abre mão dele).</div>`
       : '';
 
     if (!wpLoadoutLoaded) await wpFetchLoadout();
@@ -2631,14 +2838,14 @@
 
     // 23/12/2026 (item 13): saldo de doces no topo da mochila
     const candyBar = `<div class="wp-sub wp-candy-bar">${wpIco('candy', 14)} Doces: <b>${wpCandies}</b> · abra um Pokémon para treinar ou evoluir</div>`;
-    container.innerHTML = fullBanner + candyBar + capBar + `<div class="wp-grid">${wpBackpack.map(entry => {
+    container.innerHTML = pendBanner + fullBanner + candyBar + capBar + `<div class="wp-grid">${wpBackpack.map(entry => {
       const meta = WP_RARITY_META[entry.rarity];
       const isPrincipal = wpLoadout.principal_id === entry.id;
       const isTeam = (wpLoadout.team_ids || []).includes(entry.id);
       const tags = (isPrincipal ? wpIco('star', 12) : '') + (isTeam ? wpIco('shield', 12) : '');
       const over = wpBelowMin(entry);
       return `<div class="wp-cell wp-bp-cell ${entry.exceptional ? 'wp-bp-exceptional' : ''} ${over ? 'wp-bp-over' : ''}" data-id="${entry.id}" ${over ? `title="Média ${wpStatAvg(entry)} — abaixo do seu mínimo de ${capNow}"` : ''}>
-        ${entry.exceptional ? `<span class="wp-bp-exceptional-tag" title="Espécime excepcional">${wpIco('gem', 12)}</span>` : ''}
+        ${entry.exceptional ? `<span class="wp-bp-exceptional-tag" title="Espécime Perfeito">${wpIco('gem', 12)}</span>` : ''}
         ${tags ? `<span class="wp-bp-cell-tags">${tags}</span>` : ''}
         <img src="${wpSpriteUrl(entry.dex)}" alt="" loading="lazy" decoding="async">
         <div class="wp-bp-nick">${esc(wpBackpackDisplayName(entry))}</div>
@@ -2648,6 +2855,8 @@
 
     const capInput = container.querySelector('#wp-cap-input');
     const applyCap = (n) => { wpSetMinAvg(n); wpRenderMochilaGrid(container); };
+    const pendBtn = container.querySelector('#wp-pend-open');
+    if (pendBtn) pendBtn.addEventListener('click', () => wpOpenPendingChooser());
     container.querySelector('#wp-cap-btn').addEventListener('click', () => {
       if (wpMinAvg() !== null) { applyCap(null); return; }
       const v = Math.round(Number(capInput.value));
@@ -2772,7 +2981,7 @@
           <div class="wp-sub" style="margin:4px 0 0"><span style="color:${meta.color}">${meta.label}</span> · capturado em ${caughtDate}</div>
         </div>
       </div>
-      ${entry.exceptional ? `<div class="wp-bp-full-banner">${wpIco('gem', 14)} Espécime Perfeito — média 80 ou mais, ou os 5 stats em 75 ou mais.</div>` : ''}
+      ${entry.exceptional ? `<div class="wp-bp-full-banner">${wpIco('gem', 14)} Espécime Perfeito — nasceu com a sorte entre as 5% melhores da espécie.</div>` : ''}
       <div class="wp-sub" style="margin:6px 0 0">Os atributos seguem a base da espécie${WP_RARITY_STAT_PCT[entry.rarity] ? `, com bônus de +${{ rara: 5, especial: 10, ultra_rara: 18 }[entry.rarity] || 0} pontos e +${WP_RARITY_STAT_PCT[entry.rarity]}% por ser ${meta.label.toLowerCase()}` : ''}.</div>
       <div class="wp-bp-avg-card">
         <span class="wp-bp-avg-label">Média Geral</span>
