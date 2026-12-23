@@ -288,13 +288,13 @@
 
   // ── Anel da captura (item 15, 23/12/2026) ─────────────────────
   // Depois de escolher a bola, um anel encolhe em volta do Pokémon e o jogador toca para lançar.
-  // Anel no centro = Ótimo (+10 pontos de chance), na faixa do meio = Bom (+5), fora = chance normal.
+  // Anel no centro = Ótimo (chance x1,25), na faixa do meio = Bom (x1,12), fora = chance normal.
   // O servidor aplica o bônus (wp_skill_chance em wild_anel_captura_item15_23dez2026.sql — se mudar aqui, mudar lá):
   // teto de 99% e nada para a Master Ball. Como o servidor não confere o tempo do toque, o bônus é pequeno de propósito.
   const WP_SKILL_META = {
     0: { label: '',       bonus: 0    },
-    1: { label: 'Bom',    bonus: 0.05 },
-    2: { label: 'Ótimo!', bonus: 0.10 },
+    1: { label: 'Bom',    bonus: 0.12 }, // chance x1,12 (proporcional, escolha do Eduardo)
+    2: { label: 'Ótimo!', bonus: 0.25 }, // chance x1,25
   };
   const WP_SKILL_CAP = 0.99;
   const WP_RING_CYCLE_MS = 1400;   // uma volta do anel (de grande a pequeno), em loop
@@ -308,7 +308,7 @@
     const base = (WP_CATCH_RATES[tier] || {})[rarity] || 0;
     if (tier === 'masterball') return base;
     const bonus = (WP_SKILL_META[skill] || WP_SKILL_META[0]).bonus;
-    return Math.min(Math.max(base, WP_SKILL_CAP), base + bonus);
+    return Math.min(Math.max(base, WP_SKILL_CAP), base * (1 + bonus));
   }
   function wpRingSkillFor(size) { return size <= WP_RING_GREAT ? 2 : size <= WP_RING_GOOD ? 1 : 0; }
   function wpReducedMotion() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
@@ -1756,7 +1756,7 @@
     card.className = 'wp-aim';
     card.setAttribute('role', 'dialog');
     card.setAttribute('tabindex', '0');
-    card.setAttribute('aria-label', `Mira da ${WP_BALL_META[tier].label}. O anel encolhe: pressione Espaço ou Enter para lançar. No centro, Ótimo (+10% de chance); na faixa do meio, Bom (+5%). Esc desiste sem gastar a bola.`);
+    card.setAttribute('aria-label', `Mira da ${WP_BALL_META[tier].label}. O anel encolhe: pressione Espaço ou Enter para lançar. No centro, Ótimo (chance 25% maior); na faixa do meio, Bom (12% maior). Esc desiste sem gastar a bola.`);
     card.innerHTML = `
       <button type="button" class="wp-aim-x" aria-label="Desistir sem gastar a bola">${wpIco('x', 16)}</button>
       <div class="wp-aim-stage" aria-hidden="true">
@@ -2272,7 +2272,7 @@
       <ul>
         <li>Com o site aberto, um Pokémon de Kanto espia de um canto de vez em quando.</li>
         <li>Você tem ${secs(WP_LIFETIME_MS)} segundos pra clicar nele e mais ${secs(WP_PICK_MS)} pra escolher a bola.</li>
-        <li>Depois da bola, um anel encolhe em volta do Pokémon: toque (ou aperte Espaço) com ele no centro para um Ótimo! (+10% de chance) ou na faixa do meio para um Bom (+5%). Não vale para a Master Ball.</li>
+        <li>Depois da bola, um anel encolhe em volta do Pokémon: toque (ou aperte Espaço) com ele no centro para um Ótimo! (chance 25% maior) ou na faixa do meio para um Bom (12% maior). Não vale para a Master Ball.</li>
         <li>A bola é gasta acertando ou não.</li>
       </ul>
       <h4>Chance de captura</h4>
@@ -2287,7 +2287,7 @@
         <li>Com conta: 10, 25, 50, 75, 100 e 125 espécies, a primeira ultra-rara e a primeira vitória dão bolas.</li>
         <li>Com conta: em cada evento, 2 Great Balls na sua primeira aparição.</li>
         <li>Algumas conquistas de coleção e master set também dão bolas.</li>
-        <li>Com conta: missões na aba Missões. 3 diárias (2 Poké Balls cada, e 1 Ultra Ball ao fazer as 3) e 2 semanais (1 Great Ball e 3 Poké Balls cada).</li>
+        <li>Com conta: missões na aba Missões. 3 diárias (2 Poké Balls cada, e 1 Great Ball ao fazer as 3) e 2 semanais (1 Great Ball e 3 Poké Balls cada).</li>
       </ul>
       <h4>Mochila e batalha</h4>
       <ul>

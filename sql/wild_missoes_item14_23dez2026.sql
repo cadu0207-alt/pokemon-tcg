@@ -7,7 +7,7 @@
 --   * Só conta o que o próprio jogador logado fez (auth.uid() = dono da linha); importação do visitante,
 --     correções feitas no SQL Editor e exclusão de conta não contam.
 --   * Recompensa (padrão, ajustável na tabela wild_mission_defs): diária 2 Poké Balls; semanal 1 Great Ball + 3 Poké Balls;
---     bônus de 1 Ultra Ball ao concluir as 3 diárias do dia. Resgate por botão, uma vez, só no período da missão.
+--     bônus de 1 Great Ball ao concluir as 3 diárias do dia (escolha do Eduardo: Great Ball, não Ultra Ball). Resgate por botão, uma vez, só no período da missão.
 -- Rodar em 3 partes no SQL Editor (1: tabelas e missões; 2: funções; 3: gatilhos). Pode rodar de novo sem problema.
 -- Publicar o SQL ANTES do wild_pokemon.js novo (o site novo chama wild_missions / wild_mission_claim).
 -- =====================================================================
@@ -198,7 +198,7 @@ begin
     'daily',  (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements(v_list) x where x->>'period' = 'day'),
     'weekly', (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements(v_list) x where x->>'period' = 'week'),
     'bonus',  jsonb_build_object('done', v_done, 'need', v_need, 'claimed', v_bonus_claimed,
-                                 'reward', jsonb_build_object('pokeball', 0, 'greatball', 0, 'ultraball', (select bonus_ultraball from wp_mission_counts()))));
+                                 'reward', jsonb_build_object('pokeball', 0, 'greatball', (select bonus_ultraball from wp_mission_counts()), 'ultraball', 0)));
 end; $$;
 revoke execute on function public.wild_missions() from public, anon;
 grant execute on function public.wild_missions() to authenticated;
@@ -228,7 +228,7 @@ begin
     values (v_uid, 'day', v_day, '__bonus', v_need, v_need, now(), now())
     on conflict do nothing;
     if not found then raise exception 'Você já resgatou o bônus de hoje.'; end if;
-    v_ub := (select bonus_ultraball from wp_mission_counts());
+    v_gb := (select bonus_ultraball from wp_mission_counts()); -- coluna mantém o nome; o bônus é 1 Great Ball
   else
     select * into m from wp_missions_active() a where a.code = p_code;
     if not found then raise exception 'Essa missão já acabou. Veja as missões de agora.'; end if;

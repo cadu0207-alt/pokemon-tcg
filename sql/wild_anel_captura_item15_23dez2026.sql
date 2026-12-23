@@ -21,7 +21,7 @@ language sql immutable set search_path = public as $$
     when p_tier = 'masterball' then public.wp_catch_rate(p_tier, p_rarity)
     else least(
       greatest(public.wp_catch_rate(p_tier, p_rarity), 0.99),   -- o que já é 0,99 ou mais não muda
-      public.wp_catch_rate(p_tier, p_rarity) + case coalesce(p_skill, 0) when 2 then 0.10 when 1 then 0.05 else 0 end
+      public.wp_catch_rate(p_tier, p_rarity) * case coalesce(p_skill, 0) when 2 then 1.25 when 1 then 1.12 else 1 end  -- escolha do Eduardo: proporcional
     )
   end::numeric;
 $$;
@@ -53,7 +53,7 @@ begin
 
   if position('v_chance  := wp_catch_rate(p_tier, v_sp.rarity);' in src) = 0 then raise exception 'âncora 2 (chance) não encontrada'; end if;
   src := replace(src, 'v_chance  := wp_catch_rate(p_tier, v_sp.rarity);',
-    'v_chance  := wp_skill_chance(p_tier, v_sp.rarity, p_skill); -- item 15: anel (Bom +5, Ótimo +10, teto 99%, Master Ball fora)');
+    'v_chance  := wp_skill_chance(p_tier, v_sp.rarity, p_skill); -- item 15: anel (Bom x1,12, Ótimo x1,25, teto 99%, Master Ball fora)');
 
   if position('update wild_spawns set used_at = now() where id = v_spawn.id;' in src) = 0 then raise exception 'âncora 3 (spawn usado) não encontrada'; end if;
   src := replace(src, 'update wild_spawns set used_at = now() where id = v_spawn.id;',
