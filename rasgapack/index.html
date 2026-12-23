@@ -924,6 +924,13 @@ details.pmore{margin-top:14px}
 .zsrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--pan2);text-align:left;width:100%}
 .zsrow>span:first-child{display:grid}
 .zsrow.off{opacity:.6}
+/* r6: Desafio do Dia */
+.ddc{background:linear-gradient(120deg,color-mix(in srgb,var(--ok) 14%,transparent),transparent 60%),var(--pan)}
+.ddsq{font-size:30px;letter-spacing:4px;margin:6px 0 0;line-height:1.2}
+.ddrev{display:grid;gap:6px;margin-top:10px;text-align:left}
+.ddr{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--pan2);font-size:15px}
+.ddr span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;color:#fff;flex:none;background:var(--red)}
+.ddr.ok span{background:var(--ok)}
 </style>
 </head>
 <body>
@@ -2483,6 +2490,7 @@ function aucView(){const head=`<div class="vh">${ic('auc')}<h3>Leilão do Seu Z�
 let vale={v:'home'};
 function valeHTML(){
  if((vale.v==='mem'||vale.v==='rar'||vale.v==='who')&&G&&G.k===vale.v)return G.done?gameEnd():vale.v==='mem'?memView():vale.v==='who'?whoView():rarView();
+ if(vale.v==='dd'&&S&&S.level>=MEM_L)return ddView();
  if(vale.v==='pick'&&xsel.slot>=0&&xsel.slot<expSlots()&&!S.exp.slots[xsel.slot])return pickView();
  vale.v='home';
  return `<div class="h2row vhd"><div><h2>Vale</h2><span class="mut small">Tudo aqui é sem gastar moedas</span></div>${fan3(bestOwned(3))}</div>
@@ -3009,7 +3017,7 @@ function valeHome(){const P=[[4,'barraca',barracaView,()=>S.trade.reqs.some(q=>t
   [EXP_L,'exp',expView,()=>expReadyN()?5:[...Array(expSlots()).keys()].some(i=>!S.exp.slots[i])&&S.exp.sent<EXP_DAY?4:1],[COS_L,'cos',cosView,()=>0]];
  const on=P.filter(p=>S.level>=p[0]).map((p,i)=>({h:p[2](),s:p[3](),i})).sort((a,b)=>b.s-a.s||a.i-b.i),off=P.filter(p=>S.level<p[0]).sort((a,b)=>a[0]-b[0]);
  const soon=off.length?`<div class="panel vsec vsoon"><div class="vh">${ic('lock')}<h3>${on.length?'Em breve no Vale':'O Vale abre no nível '+off[0][0]}</h3></div><ul class="soonl">${off.map(p=>`<li><b>Nível ${p[0]}</b> · ${VSOON[p[1]][0]}: <span class="mut">${VSOON[p[1]][1]}</span></li>`).join('')}</ul></div>`:'';
- return on.map(x=>x.h).join('')+soon}
+ return ddCard()+on.map(x=>x.h).join('')+soon}
 
 /* ---------- início ---------- */
 /* aviso único ao abrir a versão com 440 cartas e pacotes de 10 */
@@ -3178,6 +3186,67 @@ document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element
  if(b=t.closest('[data-zsread]')){zsRead(b.dataset.zsread)}});
 setInterval(()=>{if(S)zsNext()},2e4);
 setTimeout(()=>{if(S)zsNext()},2500);
+
+/* ---------- r6: Desafio do Dia — 5 perguntas iguais para todo mundo no mesmo dia, resultado em quadradinhos para mandar aos amigos ----------
+   S.dd={day,a:[1/0],done,n,perf} é opcional; sem perda se faltar um dia (não há sequência que zera) */
+const DD_N=5,DD_0='2026-12-23',DD_RW={c:40,d:10},DD_PERF={d:15};
+let DDV=null;
+function ddState(){if(!S)return null;let d=S.dd;if(!d||typeof d!=='object'||Array.isArray(d))d=S.dd={day:'',a:[],done:false,n:0,perf:0};
+ if(!Array.isArray(d.a))d.a=[];d.a=d.a.filter(x=>x===0||x===1).slice(0,DD_N);d.n=Math.max(0,Math.floor(+d.n)||0);d.perf=Math.max(0,Math.floor(+d.perf)||0);
+ if(d.day!==today()){d.day=today();d.a=[];d.done=false}return d}
+const ddNo=()=>Math.max(1,daysBetween(DD_0,today())+1);
+/* as perguntas saem só da data: mesma ordem, mesmas cartas e mesmas opções em todo aparelho */
+function ddQs(day){const r=srng(hashS('dd'+day)),all=CARDS.filter(c=>c.name&&CI[c.id]).slice().sort((a,b)=>a.id<b.id?-1:1),used=new Set(),qs=[];
+ for(let i=0;i<DD_N;i++){
+  if(i%2===0){const P=all.filter(c=>c.k==='P'&&!used.has(c.name)),c=P[Math.floor(r()*P.length)]||all[0];used.add(c.name);
+   const names=[...new Set(all.filter(x=>x.k===c.k&&x.name!==c.name).map(x=>x.name))].sort();
+   const opts=shuffleR([c.name,...shuffleR(names,r).slice(0,3)],r);
+   qs.push({k:'who',id:c.id,ans:c.name,opts,ox:30+Math.floor(r()*41),oy:25+Math.floor(r()*16),zs:(2.2+r()*.6).toFixed(2)})}
+  else{const rs=[...new Set(all.map(c=>c.r))].sort((a,b)=>RANK[a]-RANK[b]);
+   const a=Math.floor(r()*(rs.length-1)),gap=1+Math.floor(r()*Math.min(3,rs.length-1-a)),pick=x=>{const L=all.filter(c=>c.r===x);return L[Math.floor(r()*L.length)].id};
+   qs.push({k:'rar',pair:shuffleR([pick(rs[a]),pick(rs[a+gap])],r)})}}
+ return qs}
+const ddWin=q=>RANK[CI[q.pair[0]].r]>RANK[CI[q.pair[1]].r]?0:1;
+const ddSq=a=>a.map(x=>x?'🟩':'🟥').join('');
+function ddText(){const d=ddState(),ok=d.a.filter(Boolean).length;let t=`Rasga Pacote · Desafio do Dia #${ddNo()}\n${ddSq(d.a)} ${ok}/${DD_N}`;
+ try{if(!window.claude&&/^https:/.test(location.href))t+='\n'+location.origin+location.pathname}catch(e){}return t}
+function ddCard(){if(!S||S.level<MEM_L)return '';const d=ddState(),ok=d.a.filter(Boolean).length,i=d.a.length;
+ return `<div class="panel vsec ddc"><div class="vh">${ic('flag')}<h3>Desafio do Dia #${ddNo()}</h3></div>
+ <p class="small" style="margin:4px 0 10px">${d.done?`Hoje: <b>${ddSq(d.a)} ${ok}/${DD_N}</b>. Amanhã tem outro, igual para todo mundo.`:`5 perguntas rápidas, as mesmas para todo mundo hoje. Depois é só mandar o resultado para os amigos.`}</p>
+ <div class="acts">${d.done?`<button class="btn pri" data-ddshare="1">Mandar resultado</button><button class="btn" data-ddgo="1">Ver respostas</button>`:`<button class="btn pri" data-ddgo="1">${i?`Continuar (${i}/${DD_N})`:'Jogar'}</button>`}</div>
+ <p class="mut small" style="margin:8px 0 0">Prêmio de hoje: ${fmt(DD_RW.c)} moedas e ${DD_RW.d} de Pó, mais ${DD_PERF.d} de Pó se acertar tudo. Faltar um dia não tira nada.${d.n?` Você já jogou ${d.n} desafio${d.n>1?'s':''}.`:''}</p></div>`}
+function ddView(){const d=ddState(),qs=ddQs(d.day),top=`<div class="gtop"><button class="btn sm" data-vale="home">${ic('back')}Voltar</button><h2>Desafio do Dia #${ddNo()}</h2></div>`;
+ if(d.done&&!DDV){const ok=d.a.filter(Boolean).length;
+  return top+`<div class="panel gend"><h2>${ok===DD_N?'Acertou tudo!':ok>=3?'Mandou bem!':'Amanhã tem revanche!'}</h2><p class="ddsq" aria-label="${ok} de ${DD_N} acertos">${ddSq(d.a)}</p><p style="font-weight:800;margin:6px 0">${ok} de ${DD_N} acertos</p>
+  <div class="ddrev">${qs.map((q,i)=>`<div class="ddr ${d.a[i]?'ok':'no'}"><span>${i+1}</span>${q.k==='who'?`Quem é? <b>${esc(q.ans)}</b>`:`Mais rara: <b>${esc(CI[q.pair[ddWin(q)]].name||'Carta')}</b> (${esc(RN[CI[q.pair[ddWin(q)]].r]||'')})`}</div>`).join('')}</div>
+  <div class="acts" style="justify-content:center;margin-top:12px"><button class="btn pri" data-ddshare="1">Mandar resultado</button><button class="btn" data-vale="home">Voltar ao Vale</button></div>
+  <p class="mut small" id="ddmsg" style="margin-top:8px">O resultado vai como texto com quadradinhos, sem mostrar as respostas.</p></div>`}
+ const i=DDV?DDV.i:d.a.length,q=qs[i];if(!q){DDV=null;return ddView()}
+ const pk=DDV?DDV.pick:-1,info=`<p class="mut small" style="text-align:center;margin:4px 0">Pergunta <b>${i+1}</b> de ${DD_N} · ${ddSq(d.a.slice(0,DDV?i+1:i))||'…'}</p>`;
+ const foot=pk<0?'':`<div style="text-align:center;margin-top:12px"><p class="rmsg ${d.a[i]?'ok':'no'}">${d.a[i]?'Acertou!':'Não foi dessa vez'}</p><button class="btn pri" id="ddNext">${i+1>=DD_N?'Ver resultado':'Próxima'}</button></div>`;
+ if(q.k==='who'){const c=CI[q.id];
+  return top+info+`<p style="text-align:center;font-weight:800;margin:2px 0">Quem é?</p><div class="whoc ${pk>=0?'rev':''}" style="--ox:${q.ox}%;--oy:${q.oy}%;--zs:${q.zs}"><img src="${img(q.id)}" alt="${pk>=0?esc(c.name):'Pedaço da arte de uma carta'}" decoding="async" onerror="${IMG_ERR}"></div>
+  <div class="whoo">${q.opts.map((n,j)=>`<button class="btn ${pk<0?'':n===q.ans?'win':j===pk?'lose':''}" data-ddp="${j}" ${pk>=0?'aria-disabled="true"':''}>${esc(n)}</button>`).join('')}</div>${foot}`}
+ const w=ddWin(q);
+ return top+info+`<p style="text-align:center;font-weight:800;margin:2px 0">Qual é mais rara?</p><div class="rar2">${q.pair.map((id,j)=>`<button class="rpk ${pk<0?'':j===w?'win':j===pk?'lose':''}" data-ddp="${j}" ${pk>=0?'aria-disabled="true"':''}>${gimg(id,pk>=0?{cls:holoCls(CI[id].r),rc:RC[CI[id].r]}:{})}<span class="rres">${pk<0?'Esta':rtag(CI[id].r)}</span></button>`).join('')}</div>${foot}`}
+function ddGo(){const d=ddState();if(!d||S.level<MEM_L)return;DDV=null;vale.v='dd';G=null;render();scrollTo(0,0)}
+/* a resposta fica gravada no toque: recarregar a página não deixa responder de novo */
+function ddPick(j){const d=ddState();if(!d||d.done||DDV)return;const i=d.a.length,q=ddQs(d.day)[i];if(!q)return;j=+j;
+ const ok=q.k==='who'?q.opts[j]===q.ans:j===ddWin(q);if(q.k==='who'&&!q.opts[j])return;if(q.k==='rar'&&j!==0&&j!==1)return;
+ d.a.push(ok?1:0);DDV={i,pick:j};try{haptic&&haptic(ok?12:30)}catch(e){}
+ if(d.a.length>=DD_N){d.done=true;d.n++;const all=d.a.every(Boolean);if(all)d.perf++;let g=grant(DD_RW);if(all)g+=', '+grant(DD_PERF);S.st.dd=(S.st.dd||0)+1;
+  setTimeout(()=>toast('Desafio do Dia feito','Prêmio: '+g+'.'),400)}
+ save();render()}
+function ddNext(){DDV=null;render();scrollTo(0,0)}
+function ddShare(){const t=ddText(),msg=m=>{const el=$('#ddmsg');if(el)el.textContent=m;else toast('Desafio do Dia',m)};
+ const copy=()=>{try{navigator.clipboard.writeText(t).then(()=>msg('Resultado copiado. É só colar no WhatsApp.'),()=>msg(t))}catch(e){msg(t)}};
+ if(!window.claude&&navigator.share){try{navigator.share({text:t}).catch(er=>{if(!er||er.name!=='AbortError')copy()});return}catch(e){}}
+ copy()}
+document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;let b;
+ if(t.closest('[data-ddgo]')){ddGo();return}
+ if(b=t.closest('[data-ddp]')){if(b.getAttribute('aria-disabled')!=='true')ddPick(b.dataset.ddp);return}
+ if(t.closest('#ddNext')){ddNext();return}
+ if(t.closest('[data-ddshare]')){ddShare();return}});
 
 const h=window.claude?.hot;
 if(h?.ready)h.ready(d=>start(d));else start(h?.data??null);
