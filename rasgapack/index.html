@@ -886,6 +886,16 @@ details.pmore{margin-top:14px}
 .vsoon .soonl{margin:0;padding:0;list-style:none;display:grid;gap:8px}
 .vsoon .soonl li{padding:10px 12px;border-radius:12px;background:var(--pan2);font-size:15px}
 .sumline.minor{color:#cfe3ff;font-size:14px}
+/* Compartilhar carta rara */
+.shrp{position:fixed;inset:0;z-index:95;background:#000000d0;display:flex;align-items:center;justify-content:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:calc(16px + env(safe-area-inset-bottom));animation:fade .2s}
+.shrp[hidden]{display:none}
+.shrb{width:min(420px,100%);max-height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;color:#fff}
+.shri{width:100%;display:flex;justify-content:center;min-height:120px}
+.shri img{max-width:100%;max-height:62vh;border-radius:14px;box-shadow:0 10px 30px #000a;-webkit-touch-callout:default;user-select:auto}
+.shrb .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.shrb a.btn{text-decoration:none}
+.shrbtn{flex-basis:100%;max-width:220px;margin:4px auto 0}
+.acts .shrbtn{flex-basis:auto;margin:0}
 </style>
 </head>
 <body>
@@ -1795,6 +1805,7 @@ function summary(boxRes){
   <p class="sumline minor" id="sumMinor" style="--d:${end+90}ms" hidden></p>
   <div class="sumb" style="--d:${end+120}ms">${again}<button class="btn" id="closeOv">Fechar</button></div></div>`;
  spScan($('#stage'));$('#hint').textContent='';
+ shrHookSum(best);
  checkAll();
  /* r5: conquistas, famílias, recordes e marcos deste pacote saem numa linha só do resumo, sem aviso separado */
  {const mq=MQ.splice(0),el=$('#sumMinor');if(el&&mq.length){el.textContent=mq.slice(0,3).map(x=>x.title).join(' · ')+(mq.length>3?` · e mais ${mq.length-3}`:'');el.hidden=false}}
@@ -2024,7 +2035,7 @@ function openCard(id){
  ${(()=>{const s=seaCur();return n&&s&&!s.done&&s.ids.includes(id)&&!s.got[id]?`<button class="btn sm" data-seap="${S.sea.cur}" data-seaid="${id}" ${S.dust>=seaCost(id)?'':'disabled'}>Colar no Álbum de Temporada · ${fmt(seaCost(id))} Pó</button>`:''})()}
  ${!n&&S.level<4?'<span class="mut small">Criar com Pó e lista de desejos liberam no nível 4.</span>':!n&&!ul?'<span class="mut small">Criar com Pó e lista de desejos liberam quando a coleção for liberada.</span>':''}
  </div></div>`;
- $('#mdbg').hidden=false;tilt($('#mdc'));
+ $('#mdbg').hidden=false;tilt($('#mdc'));shrHookMd(id);
  const bind=(sel,fn)=>{const b=$(sel);if(b)b.onclick=fn};
  bind('#mdx',closeMd);
  bind('#fav',()=>{if(inShow)S.show=S.show.filter(x=>x!==id);else{S.show.push(id);const fv=S.mis.fav||(S.mis.fav=[]);if(!fv.includes(id))fv.push(id);if(!S.seen.includes(id)){S.seen.push(id);ev('fav',1)}}checkAll();openCard(id);render()});
@@ -2994,6 +3005,76 @@ async function connectDb(){try{if(!window.claude?.use)return;const [db,user]=awa
  const remoteT=snap.exists?(snap.data()?.state?.t||0):0;
  if(S.st.packs>0&&(S.t||0)>remoteT&&!(snap.metadata?.fromCache&&!snap.exists))dbRef.set({state:JSON.parse(JSON.stringify(S))}).catch(()=>{});
 }catch(e){}}
+/* ===== Compartilhar carta rara: imagem 1080×1920 feita no aparelho, só com imagens locais (mesma origem) ===== */
+const XSSHW=1080,XSSHH=1920,XSSHF='"Lilita One","Lilita Fb","Arial Black",Arial,sans-serif',XSSHB='Nunito,"Nunito Fb",Arial,sans-serif';
+const XSSHIM=new Map(),XSSHC=new Map();let XSSHR=null,XSSHDL=null;
+/* dentro do Claude o compartilhar do navegador é bloqueado; o salvar do Claude (downloads) abre a folha do aparelho no app */
+try{const u=window.claude&&window.claude.use&&window.claude.use('downloads');if(u&&u.then)u.then(d=>{XSSHDL=d||null}).catch(()=>{})}catch(e){}
+/* carta que vale compartilhar: Rara Dupla para cima ou Brilhante */
+const shrRare=(id,sh)=>!!CI[id]&&(sh||RANK[CI[id].r]>=RANK.DR);
+function shrImg(src){if(XSSHIM.has(src))return XSSHIM.get(src);const p=new Promise(r=>{if(typeof Image==='undefined')return r(null);try{const im=new Image();im.decoding='async';im.onload=()=>r(im);im.onerror=()=>r(null);im.src=src}catch(e){r(null)}});XSSHIM.set(src,p);if(XSSHIM.size>20)XSSHIM.delete(XSSHIM.keys().next().value);return p}
+function shrRR(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
+function shrFit(x,t,size,font,maxW,w=''){let s=size;do{x.font=`${w}${s}px ${font}`;if(!maxW||x.measureText(t).width<=maxW)break;s-=2}while(s>18);return s}
+function shrPill(x,t,cx,cy,col,size=38){x.font=`900 ${size}px ${XSSHB}`;const w=x.measureText(t).width+size*1.4,h=size*1.6;x.save();shrRR(x,cx-w/2,cy-h/2,w,h,h/2);x.fillStyle=col;x.fill();x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.fillText(t,cx,cy+1);x.restore()}
+async function shrDraw(id,sh){const c=CI[id];if(!c)return null;let cv;try{cv=document.createElement('canvas')}catch(e){return null}
+ if(!cv||typeof cv.getContext!=='function')return null;cv.width=XSSHW;cv.height=XSSHH;const x=cv.getContext('2d');if(!x)return null;
+ const col=sh?'#e58cff':(RC[c.r]||'#3f86e0'),im=await shrImg(img(id));
+ try{if(document.fonts&&document.fonts.ready)await document.fonts.ready}catch(e){}
+ x.fillStyle='#0b0c11';x.fillRect(0,0,XSSHW,XSSHH);
+ {const g=x.createRadialGradient(540,800,60,540,800,1100);g.addColorStop(0,col+'99');g.addColorStop(.55,col+'26');g.addColorStop(1,'#0b0c1100');x.fillStyle=g;x.fillRect(0,0,XSSHW,XSSHH)}
+ x.textAlign='center';x.textBaseline='alphabetic';
+ x.fillStyle='#ffc83d';x.font=`84px ${XSSHF}`;x.fillText('Rasga Pacote',540,130);
+ x.fillStyle='#ffffffd8';x.font=`800 34px ${XSSHB}`;x.fillText('Olha a carta que eu tirei!',540,184);
+ /* carta 600×838 em escala */
+ const W=740,H=Math.round(W*838/600),X=(XSSHW-W)/2,Y=240,R=W*.045;
+ x.save();x.shadowColor=col;x.shadowBlur=W*.14;shrRR(x,X,Y,W,H,R);x.fillStyle='#1b1d24';x.fill();x.restore();
+ x.save();shrRR(x,X,Y,W,H,R);x.clip();
+ if(im)x.drawImage(im,X,Y,W,H);else{x.fillStyle=RC[c.r]||'#333';x.fillRect(X,Y,W,H);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';shrFit(x,c.name||'Carta',72,XSSHB,W*.9,'800 ');x.fillText(c.name||'Carta',X+W/2,Y+H/2)}
+ if(sh){const g=x.createLinearGradient(X,Y,X+W,Y+H);g.addColorStop(0,'#ff8cf04d');g.addColorStop(.5,'#ffffff00');g.addColorStop(1,'#7cf2ff4d');x.fillStyle=g;x.fillRect(X,Y,W,H)}
+ x.restore();
+ x.save();shrRR(x,X,Y,W,H,R);x.lineWidth=10;x.strokeStyle=col;x.stroke();x.restore();
+ x.textAlign='center';x.textBaseline='alphabetic';
+ const y0=Y+H;
+ shrPill(x,(RN[c.r]||'Carta')+(sh?' · ✦ Brilhante':''),540,y0+82,col);
+ x.fillStyle='#fff';shrFit(x,c.name||'Carta '+c.n,68,XSSHF,980);x.fillText(c.name||'Carta '+c.n,540,y0+196);
+ x.fillStyle='#ffffffde';shrFit(x,`${setOf(c.s)?.name||''} · Nº ${c.n}`,36,XSSHB,980,'800 ');x.fillText(`${setOf(c.s)?.name||''} · Nº ${c.n}`,540,y0+254);
+ const lv=`Nível ${S&&S.level||1}${S&&S.title?' · '+S.title:''}`;
+ shrPill(x,lv,540,y0+330,'#ffffff26',32);
+ x.fillStyle='#ffc83d';x.font=`900 32px ${XSSHB}`;x.fillText('Rasga Pacote · sem dinheiro de verdade',540,XSSHH-70);
+ return cv}
+function shrBlob(cv){return new Promise(r=>{try{if(cv&&cv.toBlob)cv.toBlob(b=>r(b||null),'image/png');else r(null)}catch(e){r(null)}})}
+const shrKey=(id,sh)=>id+':'+(sh?1:0)+':'+(S?S.level:0)+':'+(S?S.title:'');
+/* gera antes do toque: na hora do toque o share é chamado direto (o Safari não perde o gesto) */
+function shrPre(id,sh){if(!CI[id])return null;const k=shrKey(id,sh);if(XSSHC.has(k))return XSSHC.get(k);
+ const e={k,id,sh:!!sh,blob:null,url:'',done:false,p:null};
+ e.p=shrDraw(id,sh).then(async cv=>{if(cv){e.blob=await shrBlob(cv);if(e.blob)try{e.url=URL.createObjectURL(e.blob)}catch(er){}if(!e.url)try{e.url=cv.toDataURL('image/png')}catch(er){}}e.done=true;if(XSSHR===e)shrFill();return e}).catch(()=>{e.done=true;if(XSSHR===e)shrFill();return e});
+ XSSHC.set(k,e);while(XSSHC.size>4){const o=XSSHC.get(XSSHC.keys().next().value);if(o&&o.url&&o.url.startsWith('blob:'))try{URL.revokeObjectURL(o.url)}catch(er){}XSSHC.delete(o.k)}return e}
+const shrName=e=>'rasga-pacote-'+String(e.id).replace(/[^a-z0-9-]/gi,'')+'.png';
+function shrFile(e){try{if(e&&e.blob&&typeof File==='function')return new File([e.blob],shrName(e),{type:'image/png'})}catch(er){}return null}
+/* só abre a folha de compartilhar do aparelho; quem escolhe o app e envia é a pessoa */
+function shrGo(id,sh){const e=shrPre(id,sh);if(!e)return '';const f=shrFile(e);
+ if(!XSSHDL&&f&&navigator.share&&(!navigator.canShare||navigator.canShare({files:[f]}))){try{navigator.share({files:[f],title:'Rasga Pacote'}).catch(err=>{if(!err||err.name!=='AbortError')shrOpen(e)});return 'share'}catch(er){}}
+ shrOpen(e);return 'sheet'}
+function shrEl(){let el=document.getElementById('shrp');if(!el){el=document.createElement('div');el.id='shrp';el.className='shrp';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');
+ el.addEventListener('click',ev=>{const t=ev.target;ev.stopPropagation();if(t===el||t.closest('#shrX'))shrOff();else if(t.closest('#shrDL')&&XSSHR&&XSSHDL&&XSSHR.blob){const t2=document.getElementById('shrt');XSSHDL.save({filename:shrName(XSSHR),data:XSSHR.blob}).then(()=>{if(t2)t2.textContent='Pronto! Agora é só mandar no WhatsApp.'}).catch(er=>{if(t2)t2.textContent=er&&er.code==='declined'?'Tudo bem, nada foi salvo.':'Não deu para salvar aqui. Toque e segure a imagem para salvar.'})}
+ else if(t.closest('#shrS')&&XSSHR){const e=XSSHR,f=shrFile(e);if(f&&navigator.share)try{navigator.share({files:[f],title:'Rasga Pacote'}).catch(()=>{})}catch(er){}}});
+ document.body.appendChild(el)}return el}
+function shrOpen(e){XSSHR=e;const el=shrEl();
+ el.innerHTML=`<div class="shrb"><div class="shri" id="shri"></div><p id="shrt"></p><p class="small" style="opacity:.75">A imagem é feita no seu aparelho. Nada é enviado sozinho.</p><div class="acts" id="shra"></div></div>`;
+ el.hidden=false;shrFill()}
+function shrFill(){const e=XSSHR;if(!e)return;const b=document.getElementById('shri'),t=document.getElementById('shrt'),a=document.getElementById('shra');if(!b||!t||!a)return;
+ if(e.url){b.innerHTML=`<img id="shrImg" src="${esc(e.url)}" alt="Imagem da carta para salvar ou mandar">`;t.textContent='Baixe a imagem ou toque e segure para salvar. Depois é só mandar no WhatsApp.';
+  a.innerHTML=(XSSHDL&&e.blob?'<button class="btn pri" id="shrDL">Salvar ou mandar</button>':`<a class="btn pri" id="shrD" href="${esc(e.url)}" download="${esc(shrName(e))}">Baixar imagem</a>${navigator.share&&shrFile(e)?'<button class="btn" id="shrS">Compartilhar</button>':''}`)+'<button class="btn" id="shrX">Fechar</button>'}
+ else{b.innerHTML='';t.textContent=e.done?'Não deu para montar a imagem agora.':'Preparando a imagem…';a.innerHTML='<button class="btn" id="shrX">Fechar</button>'}}
+function shrOff(){XSSHR=null;const el=document.getElementById('shrp');if(el){el.hidden=true;el.innerHTML=''}}
+function shrBtn(id,sh){const b=document.createElement('button');b.type='button';b.className='btn sm shrbtn';b.textContent='Compartilhar';b.setAttribute('aria-label','Compartilhar imagem da carta');
+ b.addEventListener('click',ev=>{ev.stopPropagation();ev.preventDefault();shrGo(id,sh)});return b}
+/* gancho do resumo do pacote: botão embaixo da melhor carta, só se ela for rara */
+function shrHookSum(best){try{if(!best||!shrRare(best.id,best.sh))return;const m=document.querySelector('#stage .bestm');if(!m||m.querySelector('.shrbtn'))return;m.appendChild(shrBtn(best.id,!!best.sh));setTimeout(()=>shrPre(best.id,!!best.sh),600)}catch(e){}}
+/* gancho do detalhe da carta (Álbum e resumo): só para carta que a pessoa já tem */
+function shrHookMd(id){try{const c=CI[id];if(!c||!S||!owned(c.s,id))return;const sh=!!S.col[c.s].shiny[id];const a=document.querySelector('#md .acts');if(!a||a.querySelector('.shrbtn'))return;a.appendChild(shrBtn(id,sh));if(shrRare(id,sh))setTimeout(()=>{if(!$('#mdbg').hidden)shrPre(id,sh)},500)}catch(e){}}
+addEventListener('keydown',e=>{if(e.key==='Escape'){const el=document.getElementById('shrp');if(el&&!el.hidden){shrOff();e.stopImmediatePropagation();e.preventDefault()}}},true);
+/* ===== fim Compartilhar ===== */
 const h=window.claude?.hot;
 if(h?.ready)h.ready(d=>start(d));else start(h?.data??null);
 }
