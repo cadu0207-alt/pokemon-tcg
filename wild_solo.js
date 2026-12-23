@@ -11,8 +11,9 @@
 // (localStorage, protótipo) é importado uma vez: o inicial e a trilha de Pewter (sem o ginásio, que tem de ser vencido).
 // Quem não quiser ver o botão neste aparelho abre o site com ?solo=0 (?solo=1 traz de volta).
 //
-// As regras (parte de cima) também rodam no Node, para calibrar: scripts/wild_solo_calibrar.js. Mantenha-as iguais às
-// do servidor (wp_tb_damage, wp_type_mult, wp_solo_rival_choose, solo_turn).
+// As regras (parte de cima) também rodam no Node, para calibrar e simular: scripts/wild_solo_calibrar.js e
+// scripts/wild_batalha_simular.js. Mantenha-as iguais às do servidor (wp_tb_rules, wp_tb_round, wp_tb_damage,
+// wp_tb_ai, wp_tb_kill_move, wp_type_mult) — a mesma rodada serve à batalha entre treinadores e ao modo solo.
 // ================================================================
 (function () {
   'use strict';
@@ -45,13 +46,45 @@
     r: ['fivb', 'lt'], h: ['hy', 'n'], d: ['d', ''],
   };
 
-  // ── Números do combate (ajuste aqui para calibrar) ────────────
+  // ── Números do combate ────────────────────────────────────────
+  // IGUAIS aos do servidor: wp_tb_rules() guarda estes números e a tabela do rival; wp_tb_damage, wp_tb_ai e
+  // wp_tb_round fazem as mesmas contas (batalha entre treinadores e modo solo). Se mudar aqui, gere o JSON com
+  // node scripts/wild_batalha_simular.js --sql, troque no SQL e rode a simulação e scripts/wild_solo_calibrar.js.
+  // 23/12/2026 (balanço da batalha). Antes: poder 20/32/55, custo 0/1/3, energia inicial 1, defesa segura 50% (podia
+  // defender toda rodada), variação ±15%, vida 100 + 0,8 × HP, Ataque ÷ 200, Defesa ÷ 300, Agilidade ÷ 100.
   const RULES = {
-    power: [20, 32, 55], cost: [0, 1, 3], maxEnergy: 5, startEnergy: 1,
-    advantage: 1.5, disadvantage: 0.67, defend: 0.5, spread: 0.15, critMult: 1.5, // 23/12/2026 (item 18): vantagem igual à do servidor (wp_type_mult)
-    critDiv: 250, // 23/12/2026: mesma regra da batalha entre treinadores (wp_battle_duel): chance = Crítico ÷ 250 (antes ÷ 400)
-    heal: 0.2, // quem derruba um rival recupera 20% da vida
+    power: [20, 45, 72], cost: [0, 2, 3], maxEnergy: 5, startEnergy: 2, regen: 1,
+    advantage: 1.5, disadvantage: 0.67, // 23/12/2026 (item 18): vantagem igual à do servidor (wp_type_mult)
+    defend: 0.4,       // quem se defende leva 40% do dano (segura 60%)...
+    defendEnergy: 1,   // ...ganha +1 de energia além do +1 da rodada...
+    defendTwice: false, // ...e não pode se defender de novo na rodada seguinte
+    spread: 0.2, critMult: 1.5,
+    critDiv: 250, // chance de crítico = Crítico ÷ 250
+    heal: 0.2,    // quem derruba um rival recupera 20% da vida (se ainda houver rival)
+    maxRounds: 60,
+    // força: cada ponto acima de 50 vale menos que antes, para a média maior ajudar sem decidir sozinha
+    hpBase: 150, hpMult: 0.4,  // vida = 150 + 0,4 × HP
+    atkDiv: 330,  // dano × (1 + (Ataque − 50) ÷ 330)
+    defDiv: 500,  // dano recebido × (1 − (Defesa − 50) ÷ 500)
+    spdDiv: 200,  // chance de bater primeiro = 50% + (diferença de Agilidade ÷ 200), entre 10% e 90%
   };
+  // Como o rival escolhe (wp_tb_ai). Primeiro olha se derruba com um golpe (chance AI.kill = base + peso × esperteza,
+  // até 100%; considera a defesa do outro). Senão sorteia pela tabela do estado em que está.
+  // Estado = (o outro tem energia para o forte? 6 : 0) + (o outro pode se defender? 3 : 0) + (minha energia: 0 = só o
+  // fraco, 1 = dá o médio, 2 = dá o forte). Pesos [fraco, médio, forte, defender]; jogadas impossíveis valem 0.
+  // "esperteza" (0 a 1; a batalha entre treinadores usa 1): mistura a tabela "sem pensar" (bate com o que tiver, nunca
+  // se defende) com a tabela treinada (scripts/wild_batalha_ia_treinar.js), que é a mais difícil de explorar.
+  const AI = {
+    kill: [0.3, 0.6],
+    naive: [1, 2, 4, 0],
+    table: [
+      [0, 33, 33, 33], [12, 16, 36, 36], [0, 0, 72, 28],
+      [25, 25, 25, 26], [0, 44, 40, 15], [25, 0, 33, 42],
+      [0, 33, 33, 33], [12, 16, 36, 36], [0, 0, 72, 28],
+      [0, 33, 33, 33], [38, 0, 29, 34], [0, 44, 56, 0],
+    ],
+  };
+
   const STARTERS = [1, 4, 7];
   const STARTER_STAT = 60; // igual para todos (o servidor soma +2 por insígnia: wp_solo_starter_stat)
 
@@ -77,78 +110,128 @@
   }
   const flatStats = v => ({ hp: v, atk: v, def: v, spd: v, crit: v });
   function makeFighter(dex, stats, extra) {
-    const maxHp = Math.round(100 + stats.hp * 0.8);
-    return Object.assign({ dex, types: typesOf(dex), stats: { hp: stats.hp, atk: stats.atk, def: stats.def, spd: stats.spd, crit: stats.crit }, slots: defaultSlots(dex), maxHp, hp: maxHp, energy: RULES.startEnergy }, extra);
+    const maxHp = Math.round(RULES.hpBase + stats.hp * RULES.hpMult);
+    return Object.assign({ dex, types: typesOf(dex), stats: { hp: stats.hp, atk: stats.atk, def: stats.def, spd: stats.spd, crit: stats.crit }, slots: defaultSlots(dex), maxHp, hp: maxHp, energy: RULES.startEnergy, g: false }, extra);
   }
   const rivalsOf = list => list.map(r => makeFighter(r.dex, flatStats(r.level)));
 
+  // smart: esperteza do rival (modo solo: coluna smart da etapa; batalha entre treinadores: 1)
   function createBattle(team, foes, smart) {
-    return { team, foes, p: 0, f: 0, winner: null, rounds: 0, smart: smart || 0 };
+    return { team, foes, p: 0, f: 0, winner: null, rounds: 0, smart: smart == null ? 1 : smart };
   }
   const active = (b, side) => (side === 'p' ? b.team[b.p] : b.foes[b.f]);
+  const canDefend = f => RULES.defendTwice || !f.g; // g = se defendeu na rodada anterior
 
+  // dano sem sorte (sem variação nem crítico) — wp_tb_damage
+  function baseDamage(attacker, target, slot) {
+    return RULES.power[slot] * (1 + (attacker.stats.atk - 50) / RULES.atkDiv) * (1 - (target.stats.def - 50) / RULES.defDiv) *
+      multiplier(attacker.slots[slot], target.types);
+  }
   function computeDamage(attacker, target, slot, rng) {
     const type = attacker.slots[slot];
     const mult = multiplier(type, target.types);
     const crit = rng() < attacker.stats.crit / RULES.critDiv;
-    const dmg = RULES.power[slot] * (0.75 + attacker.stats.atk / 200) * (1 - (target.stats.def - 50) / 300) *
-      mult * (1 - RULES.spread + rng() * RULES.spread * 2) * (crit ? RULES.critMult : 1);
+    const dmg = baseDamage(attacker, target, slot) * (1 - RULES.spread + rng() * RULES.spread * 2) * (crit ? RULES.critMult : 1);
     return { type, mult, crit, dmg: Math.max(1, Math.round(dmg)) };
   }
+  // dano médio, com o crítico na média — wp_tb_expected
+  const expectedDamage = (attacker, target, slot) => baseDamage(attacker, target, slot) * (1 + attacker.stats.crit / RULES.critDiv * (RULES.critMult - 1));
+  // golpe mais barato que derruba mesmo na variação mais baixa (e mesmo com o outro defendendo, se ele puder) — wp_tb_kill_move
+  function killMove(me, you) {
+    for (const k of [0, 1, 2]) {
+      if (me.energy >= RULES.cost[k] && expectedDamage(me, you, k) * (1 - RULES.spread) * (canDefend(you) ? RULES.defend : 1) >= you.hp) return k;
+    }
+    return -1;
+  }
+  function aiState(me, you) {
+    return (you.energy >= RULES.cost[2] ? 6 : 0) + (canDefend(you) ? 3 : 0) + (me.energy >= RULES.cost[2] ? 2 : me.energy >= RULES.cost[1] ? 1 : 0);
+  }
+  // Escolha do rival — wp_tb_ai (mesma ordem de sorteios não importa; mesmas chances)
+  function aiChoose(me, you, smart, rng) {
+    const s = smart == null ? 1 : Number(smart);
+    if (rng() < Math.min(1, AI.kill[0] + AI.kill[1] * s)) { const k = killMove(me, you); if (k >= 0) return { type: 'move', slot: k }; }
+    const q = Math.max(0, Math.min(1, s));
+    const row = AI.table[aiState(me, you)];
+    const rowSum = row.reduce((a, b) => a + b, 0), naiveSum = AI.naive.reduce((a, b) => a + b, 0);
+    const w = [0, 1, 2, 3].map(i => (1 - q) * AI.naive[i] / naiveSum + q * row[i] / rowSum);
+    for (const k of [0, 1, 2]) if (me.energy < RULES.cost[k]) w[k] = 0;
+    if (!canDefend(me)) w[3] = 0;
+    const tot = w.reduce((a, b) => a + b, 0);
+    if (tot <= 0) return { type: 'move', slot: 0 };
+    let x = rng() * tot;
+    for (let i = 0; i < 4; i++) { x -= w[i]; if (x < 0 && w[i] > 0) return i < 3 ? { type: 'move', slot: i } : { type: 'defend' }; }
+    for (let i = 3; i >= 0; i--) if (w[i] > 0) return i < 3 ? { type: 'move', slot: i } : { type: 'defend' };
+  }
+  const rivalChoose = (b, rng) => aiChoose(active(b, 'f'), active(b, 'p'), b.smart, rng || Math.random);
 
-  // Escolha do rival: guarda energia para o golpe forte; quanto mais "esperto", mais se defende na hora certa.
-  function rivalChoose(b, rng) {
-    const me = active(b, 'f'), you = active(b, 'p');
-    if (you.energy >= RULES.cost[2] && rng() < 0.1 + b.smart * 0.25) return { type: 'defend' };
-    const can = [0, 1, 2].filter(s => me.energy >= RULES.cost[s]);
-    const value = s => RULES.power[s] * multiplier(me.slots[s], you.types);
-    if (can.includes(2) && rng() < 0.75) return { type: 'move', slot: 2 };
-    if (can.includes(1) && rng() < 0.3 + b.smart * 0.2 && value(1) > value(0)) return { type: 'move', slot: 1 };
-    return { type: 'move', slot: 0 };
+  // jogada válida? (o servidor recusa as mesmas)
+  function legal(b, action) {
+    const me = active(b, 'p');
+    if (!action) return false;
+    if (action.type === 'move') return [0, 1, 2].includes(action.slot) && me.energy >= RULES.cost[action.slot];
+    if (action.type === 'defend') return canDefend(me);
+    if (action.type === 'switch') return action.index !== b.p && !!b.team[action.index] && b.team[action.index].hp > 0;
+    return false;
   }
 
-  // Uma rodada: os dois escolhem, quem se defende levanta o escudo primeiro, a Agilidade pesa em quem bate antes.
+  // Uma rodada — wp_tb_round. Troca primeiro (quem entra leva o golpe), escudos antes dos golpes, a Agilidade pesa em
+  // quem bate antes, quem caiu não age; depois energia, a marca de quem se defendeu, a cura e quem entra.
   function playRound(b, action, rng) {
     rng = rng || Math.random;
-    if (b.winner) return [];
-    const you = active(b, 'p');
-    if (action.type === 'move' && you.energy < RULES.cost[action.slot]) return [];
-    const picks = { p: action, f: rivalChoose(b, rng) };
+    if (b.winner || !legal(b, action)) return [];
+    const pickF = rivalChoose(b, rng);
     const events = [];
-    const guard = {};
     b.rounds++;
-    for (const side of ['p', 'f']) if (picks[side].type === 'defend') { guard[side] = true; events.push({ kind: 'defend', side }); }
-    const lead = Math.max(-0.4, Math.min(0.4, (active(b, 'p').stats.spd - active(b, 'f').stats.spd) / 100));
-    const order = rng() < 0.5 + lead ? ['p', 'f'] : ['f', 'p'];
+    if (action.type === 'switch') {
+      active(b, 'p').g = false;
+      b.p = action.index; active(b, 'p').g = false;
+      events.push({ kind: 'switch', side: 'p', index: b.p });
+    }
     const fighters = { p: active(b, 'p'), f: active(b, 'f') };
+    const picks = { p: action, f: pickF };
+    const guard = { p: action.type === 'defend', f: pickF.type === 'defend' };
+    for (const side of ['p', 'f']) if (guard[side]) events.push({ kind: 'defend', side });
+    const lead = Math.max(-0.4, Math.min(0.4, (fighters.p.stats.spd - fighters.f.stats.spd) / RULES.spdDiv));
+    const order = rng() < 0.5 + lead ? ['p', 'f'] : ['f', 'p'];
     for (const side of order) {
       const pick = picks[side], other = side === 'p' ? 'f' : 'p';
       const me = fighters[side], target = fighters[other];
-      if (pick.type !== 'move' || me.hp <= 0 || target.hp <= 0 || b.winner) continue; // quem caiu não age
+      if (pick.type !== 'move' || me.hp <= 0 || target.hp <= 0) continue; // quem caiu não age
       me.energy -= RULES.cost[pick.slot];
       const hit = computeDamage(me, target, pick.slot, rng);
       if (guard[other]) hit.dmg = Math.max(1, Math.round(hit.dmg * RULES.defend));
       target.hp = Math.max(0, target.hp - hit.dmg);
       events.push({ kind: 'move', side, slot: pick.slot, name: TYPES[hit.type].moves[pick.slot], type: hit.type, mult: hit.mult, crit: hit.crit, dmg: hit.dmg, guarded: !!guard[other], hp: target.hp, fainted: target.hp === 0 });
     }
-    // energia: +1 por rodada, +1 para quem se defendeu
-    for (const side of ['p', 'f']) fighters[side].energy = Math.min(RULES.maxEnergy, fighters[side].energy + 1 + (guard[side] ? 1 : 0));
-    const you2 = fighters.p;
-    if (fighters.f.hp === 0 && you2.hp > 0 && b.f + 1 < b.foes.length) {
-      const before = you2.hp;
-      you2.hp = Math.min(you2.maxHp, you2.hp + Math.round(you2.maxHp * RULES.heal));
-      if (you2.hp > before) events.push({ kind: 'heal', side: 'p', hp: you2.hp, amount: you2.hp - before });
-    }
+    // energia: +1 por rodada, +1 para quem se defendeu; g marca quem se defendeu (não pode repetir na próxima)
     for (const side of ['p', 'f']) {
-      if (fighters[side].hp > 0) continue;
-      const list = side === 'p' ? b.team : b.foes;
-      if (b[side] + 1 < list.length) { b[side]++; events.push({ kind: 'enter', side, index: b[side] }); }
-      else if (!b.winner) { b.winner = side === 'p' ? 'f' : 'p'; events.push({ kind: 'end', winner: b.winner }); }
+      fighters[side].energy = Math.min(RULES.maxEnergy, fighters[side].energy + RULES.regen + (guard[side] ? RULES.defendEnergy : 0));
+      fighters[side].g = guard[side];
     }
+    const you = fighters.p, foe = fighters.f;
+    if (foe.hp === 0 && you.hp > 0 && b.f + 1 < b.foes.length) {
+      const before = you.hp;
+      you.hp = Math.min(you.maxHp, you.hp + Math.round(you.maxHp * RULES.heal));
+      if (you.hp > before) events.push({ kind: 'heal', side: 'p', hp: you.hp, amount: you.hp - before });
+    }
+    if (foe.hp === 0) {
+      const k = b.foes.findIndex(x => x.hp > 0);
+      if (k < 0) b.winner = 'p'; else { b.f = k; b.foes[k].g = false; events.push({ kind: 'enter', side: 'f', index: k }); }
+    }
+    if (you.hp === 0 && !b.winner) {
+      const k = b.team.findIndex(x => x.hp > 0);
+      if (k < 0) b.winner = 'f'; else { b.p = k; b.team[k].g = false; events.push({ kind: 'enter', side: 'p', index: k }); }
+    }
+    // salvaguarda: luta longa demais termina por vida restante (%)
+    if (!b.winner && b.rounds >= RULES.maxRounds) {
+      const pct = list => list.reduce((n, x) => n + x.hp / x.maxHp, 0);
+      b.winner = pct(b.team) >= pct(b.foes) ? 'p' : 'f';
+    }
+    if (b.winner) events.push({ kind: 'end', winner: b.winner });
     return events;
   }
 
-  const LOGIC = { TYPES, MON_TYPES, CHART, RULES, STARTERS, STARTER_STAT, CITIES, typesOf, multiplier, defaultSlots, flatStats, makeFighter, rivalsOf, createBattle, computeDamage, rivalChoose, playRound, active };
+  const LOGIC = { TYPES, MON_TYPES, CHART, RULES, AI, STARTERS, STARTER_STAT, CITIES, typesOf, multiplier, defaultSlots, flatStats, makeFighter, rivalsOf, createBattle, canDefend, baseDamage, computeDamage, expectedDamage, killMove, aiState, aiChoose, rivalChoose, legal, playRound, active };
   if (typeof module !== 'undefined' && module.exports) { module.exports = LOGIC; return; }
 
   // ================================================================
@@ -603,7 +686,7 @@
     const nameOf = (s, f) => esc(f.name || species(f.dex).n) + (s === 'f' ? ' rival' : '');
     function drawSide(s) {
       const f = act(s), list = s === 'p' ? cur.team : cur.foes, left = list.filter(x => x.hp > 0).length;
-      const info = `<div class="ws-info"><b>${nameOf(s, f)}</b> ${typesArr(f).map(typeTag).join(' ')}<div class="ws-hp"><i style="width:${100 * f.hp / f.max}%" class="${f.hp / f.max < .3 ? 'ws-low' : ''}"></i></div><span class="ws-hptext">${f.hp}/${f.max}</span> <span class="ws-energy">${'●'.repeat(f.energy)}${'○'.repeat(Math.max(0, RULES.maxEnergy - f.energy))}</span> <span class="ws-avg" title="Pokémon de pé no time">×${left}</span></div>`;
+      const info = `<div class="ws-info"><b>${nameOf(s, f)}</b> ${typesArr(f).map(typeTag).join(' ')}<div class="ws-hp"><i style="width:${100 * f.hp / f.max}%" class="${f.hp / f.max < .3 ? 'ws-low' : ''}"></i></div><span class="ws-hptext">${f.hp}/${f.max}</span> <span class="ws-energy">${'●'.repeat(f.energy)}${'○'.repeat(Math.max(0, RULES.maxEnergy - f.energy))}</span> <span class="ws-avg" title="Pokémon de pé no time">×${left}</span>${f.g && !RULES.defendTwice ? ` <span class="ws-avg" title="Defendeu na rodada passada: não pode defender agora">${ico.shield}</span>` : ''}</div>`;
       const img = `<img src="${sprite(f.dex)}" alt="${nameOf(s, f)}">`;
       sideEl(s).innerHTML = s === 'p' ? img + info : info + img;
     }
@@ -621,7 +704,10 @@
       box.innerHTML = [0, 1, 2].map(s => {
         const t = me.slots[s], m = multiplier(t, typesArr(foe));
         return `<button type="button" class="ws-btn" data-slot="${s}" ${locked || me.energy < RULES.cost[s] ? 'disabled' : ''} style="border-left:4px solid ${TYPES[t].color}">${esc(moveName(t, s))}<small><span class="${m > 1 ? 'ws-good' : m < 1 ? 'ws-bad' : ''}">${m > 1 ? '▲ vantagem' : m < 1 ? '▼ pouco efeito' : TYPES[t].name}</span><span>${RULES.cost[s] ? `${RULES.cost[s]} ${ico.bolt}` : 'livre'}</span></small></button>`;
-      }).join('') + `<button type="button" class="ws-btn" data-defend="1" ${locked ? 'disabled' : ''}>${ico.shield} Defender<small><span>metade do dano</span><span>+1 ${ico.bolt}</span></small></button>`;
+      }).join('') + (() => {
+        const tired = me.g && !RULES.defendTwice; // defendeu na rodada passada: não pode repetir
+        return `<button type="button" class="ws-btn" data-defend="1" ${locked || tired ? 'disabled' : ''} ${tired ? 'title="Você se defendeu na rodada passada"' : ''}>${ico.shield} Defender<small><span>${tired ? 'só na próxima rodada' : `segura ${Math.round(100 - RULES.defend * 100)}%`}</span><span>+${RULES.defendEnergy} ${ico.bolt}</span></small></button>`;
+      })();
       box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => turn(b.dataset.defend ? { type: 'defend' } : { type: 'move', slot: Number(b.dataset.slot) })));
       const sw = body.querySelector('.ws-switch');
       const others = cur.team.map((f, i) => ({ f, i })).filter(x => x.i !== cur.p && x.f.hp > 0);
@@ -659,7 +745,7 @@
           victim.classList.add('ws-shake');
           sideEl(other).insertAdjacentHTML('beforeend', `<span class="ws-float">-${ev.dmg}</span>`);
           setHp(other, f, ev.hp);
-          const extra = [ev.crit ? 'Golpe crítico!' : '', ev.mult > 1 ? 'Vantagem de tipo!' : ev.mult < 1 ? 'Pouco efeito.' : '', ev.guarded ? 'O escudo segurou metade.' : ''].filter(Boolean).join(' ');
+          const extra = [ev.crit ? 'Golpe crítico!' : '', ev.mult > 1 ? 'Vantagem de tipo!' : ev.mult < 1 ? 'Pouco efeito.' : '', ev.guarded ? `O escudo segurou ${Math.round(100 - RULES.defend * 100)}%.` : ''].filter(Boolean).join(' ');
           if (extra) log.insertAdjacentHTML('beforeend', `<br>${extra}`);
           await wait(520);
           if (!alive()) return;
@@ -702,7 +788,7 @@
       <h4>${won ? (r.champion ? 'Campeão de Kanto!' : r.badge ? 'Ginásio vencido!' : 'Você venceu!') : 'Não foi dessa vez'}</h4>
       ${won && r.badge ? `${badgeSvg(r.badge)}<p><b>Insígnia de ${esc(CITIES[r.badge - 1].name)}</b> conquistada. Seu inicial ficou mais forte (+2 em tudo).</p>` : ''}
       ${prize ? `<p class="ws-reward" style="font-size:14px;justify-content:center">${ico.gift} ${esc(prize)} na sua conta</p>` : ''}
-      <p class="ws-note">${won ? (r.badge && r.badge < 8 ? `${esc(CITIES[r.badge].name)} está aberta no mapa.` : r.badge === 8 ? 'A Liga de Kanto está aberta no mapa.' : stage.kind === 'trail' && r.first ? 'O próximo combate está liberado.' : '') : 'Dicas: veja o tipo dos rivais, leve quem tem vantagem e guarde energia para o golpe forte. Pokémon com média maior, capturados e treinados no minigame, batem mais forte.'}</p>
+      <p class="ws-note">${won ? (r.badge && r.badge < 8 ? `${esc(CITIES[r.badge].name)} está aberta no mapa.` : r.badge === 8 ? 'A Liga de Kanto está aberta no mapa.' : stage.kind === 'trail' && r.first ? 'O próximo combate está liberado.' : '') : 'Dicas: veja o tipo dos rivais e leve quem tem vantagem. Quando o rival tem 3 de energia, o forte dele ameaça: defender na hora certa segura 60% do dano. Quem acabou de se defender não pode repetir — é a hora do seu forte. Pokémon com média maior, capturados e treinados no minigame, batem mais forte.'}</p>
       <button type="button" class="ws-btn ws-primary" data-go="next">${won ? 'Continuar' : 'Mudar o time e tentar de novo'}</button></div>`);
     const btn = body.querySelector('[data-go="next"]');
     btn.disabled = true;

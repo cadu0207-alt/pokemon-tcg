@@ -45,22 +45,36 @@ const LEAGUE = [
   { name: 'Campeão de Kanto', foes: G([[18, 84], [65, 85], [112, 86], ['ace', 88]]), reward: { greatball: 2, ultraball: 1 } },
 ];
 
+// Balanço da batalha (23/12/2026): deslocamento de nível de cada etapa ("cidade.etapa") para as regras novas, achado
+// por node scripts/wild_solo_calibrar.js --ajustar (mesma curva de dificuldade do item 18). Somado a todos os rivais.
+const AJUSTE = {
+  '1.9': -8, '2.5': -6, '3.4': -2, '3.5': -1, '3.6': -5, '3.7': -4, '4.5': -3, '4.6': 2,
+  '4.7': 3, '5.4': -8, '5.5': -6, '5.7': -5, '6.4': -6, '6.5': -5, '6.6': -5, '7.5': 2,
+  '7.6': 4, '8.5': 6, '9.1': 6, '9.2': -1, '9.3': 6, '9.5': 4,
+};
+
 // Esperteza do rival (0 = ataca sem pensar; 1 = ginásio; acima de 1 = Liga).
 // Pewter mantém o protótipo (combate i: i/20). Demais trilhas: 0,3 a 0,55. Ginásios 1; Liga 1,1; campeão 1,25.
 function stages() {
   const out = [];
+  const shift = (city, stage, foes) => foes.map(f => Object.assign({}, f, { level: Math.max(1, f.level + (AJUSTE[`${city}.${stage}`] || 0)) }));
   for (const c of CITIES) {
-    c.trail.forEach((foes, i) => out.push({ city: c.city, stage: i + 1, kind: 'trail', name: `Combate ${i + 1}`, foes,
+    c.trail.forEach((foes, i) => out.push({ city: c.city, stage: i + 1, kind: 'trail', name: `Combate ${i + 1}`, foes: shift(c.city, i + 1, foes),
       smart: Math.round((c.city === 1 ? i / 20 : 0.3 + i * 0.05) * 100) / 100, reward: {} }));
-    out.push({ city: c.city, stage: c.trail.length + 1, kind: 'gym', name: c.leader, foes: c.boss, smart: 1, reward: c.reward || {} });
+    out.push({ city: c.city, stage: c.trail.length + 1, kind: 'gym', name: c.leader, foes: shift(c.city, c.trail.length + 1, c.boss), smart: 1, reward: c.reward || {} });
   }
   LEAGUE.forEach((l, i) => out.push({ city: 9, stage: i + 1, kind: i === LEAGUE.length - 1 ? 'champion' : 'elite', name: l.name,
-    foes: l.foes, smart: i === LEAGUE.length - 1 ? 1.25 : 1.1, reward: l.reward || {} }));
+    foes: shift(9, i + 1, l.foes), smart: i === LEAGUE.length - 1 ? 1.25 : 1.1, reward: l.reward || {} }));
   return out;
 }
 
-module.exports = { CITIES, LEAGUE, stages };
+module.exports = { CITIES, LEAGUE, AJUSTE, stages };
 
+if (require.main === module && process.argv.includes('--sql-update')) {
+  // só a coluna foes (níveis), para o SQL do balanço: não mexe em nome, esperteza nem prêmio
+  const q = s => `'${String(s).replace(/'/g, "''")}'`;
+  console.log(stages().map(s => `update public.wild_solo_stages set foes = ${q(JSON.stringify(s.foes))}::jsonb where city = ${s.city} and stage = ${s.stage};`).join('\n'));
+}
 if (require.main === module && process.argv.includes('--sql')) {
   const q = s => `'${String(s).replace(/'/g, "''")}'`;
   const rows = stages().map(s => `  (${s.city}, ${s.stage}, ${q(s.kind)}, ${q(s.name)}, ${q(JSON.stringify(s.foes))}::jsonb, ${s.smart}, ${q(JSON.stringify(s.reward))}::jsonb)`);
