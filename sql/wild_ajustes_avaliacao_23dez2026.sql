@@ -163,3 +163,48 @@ begin
   end loop;
 end $do$;
 
+-- ── PARTE 4: permissões e search_path (item 14) ────────────────────────
+-- O site só lê as tabelas wild_* (select com RLS do dono) e grava por RPC (security definer). Escrita direta fica fechada
+-- mesmo que alguém crie uma policy permissiva por engano. service_role e postgres não mudam.
+do $do$
+declare r record; n int := 0;
+begin
+  for r in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
+            where s.nspname = 'public' and c.relkind in ('r', 'p') and c.relname like 'wild\_%' loop
+    execute format('revoke insert, update, delete, truncate on public.%I from anon, authenticated', r.relname);
+    n := n + 1;
+  end loop;
+  raise notice 'escrita direta revogada em % tabelas wild_*', n;
+
+  n := 0;
+  for r in select p.oid::regprocedure as f from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+            where s.nspname = 'public' and p.proname like 'wp\_%' and p.prokind = 'f'
+              and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search_path=%') loop
+    execute format('alter function %s set search_path = public', r.f);
+    n := n + 1;
+  end loop;
+  raise notice 'search_path fixado em % funções wp_*', n;
+end $do$;
+
+-- ── Conferência ────────────────────────────────────────────────────────
+select 'wild_spawn com 90 s' as item, position('c_event_gap' in pg_get_functiondef('public.wild_spawn()'::regprocedure)) > 0 as ok
+union all select 'gatilho do registro do anel', exists (select 1 from pg_trigger where tgname = 'wp_throw_log_spawn_used')
+union all select 'missão até o fim sem desistência', position('v_natural' in pg_get_functiondef('public.wp_mission_on_battle_done()'::regprocedure)) > 0
+union all select 'bonus_greatball', position('bonus_ultraball' in pg_get_functiondef('public.wild_mission_claim(text)'::regprocedure)
+                                              || pg_get_functiondef('public.wild_missions()'::regprocedure)) = 0
+union all select 'sem escrita direta em wild_*', not exists (select 1 from information_schema.role_table_grants
+                   where table_schema = 'public' and table_name like 'wild\_%' and grantee in ('anon', 'authenticated')
+                     and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'))
+union all select 'search_path em todas as wp_*', not exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+                   where s.nspname = 'public' and p.proname like 'wp\_%' and p.prokind = 'f'
+                     and not exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search_path=%'));
+
+-- ── Código morto no banco (só listado; NÃO apagar sem o dono confirmar) ──
+--   wp_battle_duel(jsonb, jsonb)          duelo automático antigo; nada chama
+--   battle_random_opponent()              só lança erro ("atualize a página")
+--   release_wild_pokemon(uuid)            v1; o site usa release_wild_pokemon_v2
+--   wp_roll_stat(int), wp_roll_stat_pct(int, numeric)   rolagem antiga (antes do item 12)
+--   wp_tb_finish: c_paid_wins / v_xp      sempre 0
+--   catch_wild_pokemon: p_release_id (o site não manda; esse caminho não tira o Pokémon da equipe) e
+--                       p_pokemon_slug / p_dex / p_rarity (ignorados; vale a aparição)
+--   tabela wild_backpack_stats_antes_item12   backup dos atributos antes do item 12
