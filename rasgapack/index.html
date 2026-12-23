@@ -901,6 +901,29 @@ details.pmore{margin-top:14px}
 .shrb a.btn{text-decoration:none}
 .shrbtn{flex-basis:100%;max-width:220px;margin:4px auto 0}
 .acts .shrbtn{flex-basis:auto;margin:0}
+/* história: painel do Seu Zé no alto da tela */
+.zsp{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:58;width:min(94vw,460px);background:var(--pan);color:var(--ink);border-radius:20px;padding:12px 14px 10px;box-shadow:0 18px 40px -12px #000a,inset 0 0 0 2px #d7263d55;animation:zsin .35s cubic-bezier(.3,1.4,.5,1);cursor:pointer;-webkit-user-select:none;user-select:none}
+@keyframes zsin{from{opacity:0;transform:translate(-50%,-16px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){.zsp{animation:none}}
+.zsin{display:flex;gap:12px;align-items:flex-start}
+.zsin .ze,.zsbtn .ze{width:56px;height:56px;flex:none}
+.zstx{min-width:0}
+.zslab{display:block;font-size:12px;font-weight:800;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.zstx b{font-family:"Lilita One","Lilita Fb","Arial Black",system-ui,sans-serif;font-weight:400;font-size:19px;display:block;line-height:1.15}
+.zstx p{margin:4px 0 0;font-size:16px;line-height:1.35;font-weight:600}
+.zstx .zsgift{font-size:14px;font-weight:800;color:#b97a0c}
+.zsbar{display:flex;align-items:center;gap:8px;margin-top:10px}
+.zsbar .btn{min-height:40px;padding:6px 14px;font-size:15px}
+.zsdots{display:flex;gap:5px;margin-right:auto}
+.zsdots i{width:8px;height:8px;border-radius:50%;background:var(--pan2)}
+.zsdots i.on{background:#d7263d}
+.zsbtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 14px;padding:10px 14px;cursor:pointer}
+.zsbtn>span:nth-of-type(1){display:grid;flex:1}
+.zsgo{font-weight:900;color:#d7263d}
+.zsrows{display:grid;gap:8px;margin-top:10px}
+.zsrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--pan2);text-align:left;width:100%}
+.zsrow>span:first-child{display:grid}
+.zsrow.off{opacity:.6}
 </style>
 </head>
 <body>
@@ -1840,7 +1863,7 @@ function brokeSum(){const a=altList().slice(0,3),eta=freeEta();
  return `${a.length?'<p class="sumline">Sem moedas agora. Dá para seguir assim:</p>':'<p class="sumline">Tudo feito por agora.</p>'}${a.map((x,i)=>altBtn(x,i,1)).join('')}${eta?`<p class="sumline">${eta}</p>`:''}`}
 function brokeBox(){const a=altList().filter(x=>x.open!=='dstd').slice(0,3),eta=freeEta();
  return `<div class="broke" id="brokeBox"><b>Sem moedas agora. Enquanto isso:</b>${a.length?`<div class="acts">${a.map((x,i)=>altBtn(x,S.level>=DUST_L&&S.dust>=dustCost('std')?1:i,0)).join('')}</div>`:''}${eta?`<span class="mut small">${eta}</span>`:''}</div>`}
-function closeOv(){clearFx();dim(0);$('#ov').dataset.mode='';$('#ov').hidden=true;document.body.style.overflow='';OP=null;render();flush();introNext()}
+function closeOv(){clearFx();dim(0);$('#ov').dataset.mode='';$('#ov').hidden=true;document.body.style.overflow='';OP=null;render();flush();introNext();zsNext()}
 function openBox(sid){
  autoSound();const col=S.col[sid],p0=[col.pDR,col.pSIR],pks=[];for(let i=0;i<10;i++)pks.push(genPack(sid,'std'));
  const top=()=>pks.flatMap(p=>p.ids);
@@ -2060,7 +2083,7 @@ function polish(id,one){const c=CI[id];if(!c)return false;const col=S.col[c.s],n
  if(S.level<SHINY_L||col.shiny[id]||!pc||S.dust<pc)return false;
  S.dust-=pc;if(n>=2)col.cards[id]--;col.shiny[id]=Date.now();S.st.polished++;ev('shiny',1);addXP(15);toast('Carta polida',(c.name||'Carta')+' agora é Brilhante.');checkAll();return true}
 let mdPrev=null;
-function closeMd(){$('#mdbg').hidden=true;$('#md').innerHTML='';const p=mdPrev;mdPrev=null;try{if(p&&p.isConnected&&p.focus)p.focus({preventScroll:true})}catch(e){}}
+function closeMd(){$('#mdbg').hidden=true;$('#md').innerHTML='';setTimeout(zsNext,800);const p=mdPrev;mdPrev=null;try{if(p&&p.isConnected&&p.focus)p.focus({preventScroll:true})}catch(e){}}
 function oddsModal(){
  const sid=S.sel,t=setOf(sid);
  const tbl=(title,o)=>`<h3 style="font-size:18px;margin-top:8px">${title}</h3><table class="odds"><thead><tr><th>Raridade</th><th>Chance</th></tr></thead><tbody>${Object.entries(o).map(([r,w])=>`<tr><td>${rtag(avail(sid,r))}</td><td>${String(w).replace('.',',')}%</td></tr>`).join('')}</tbody></table>`;
@@ -2133,7 +2156,7 @@ function renderProf(){if(!PTABS.some(x=>x[0]===profTab))profTab='res';
   <div><h2 style="font-size:26px">${esc(S.title)}</h2><div class="mut small" style="font-weight:800">${fmt(S.xp)} de ${fmt(n)} XP para o nível ${S.level+1}</div>
   <div class="chips" style="margin-top:8px">${S.titles.map(t=>`<button class="chip" data-title="${esc(t)}" aria-pressed="${t===S.title}">${esc(t)}</button>`).join('')}</div></div></div>
  <div class="chips ptabs" role="tablist">${PTABS.map(([k,l])=>`<button class="chip" role="tab" data-ptab="${k}" aria-selected="${profTab===k}" aria-pressed="${profTab===k}">${l}</button>`).join('')}</div>`;
- setHTML($('#t-prof'),head+(profTab==='ach'?profAch():profTab==='rec'?profRec():profRes()))}
+ setHTML($('#t-prof'),head+(profTab==='res'?zsBtn():'')+(profTab==='ach'?profAch():profTab==='rec'?profRec():profRes()))}
 function profRes(){
  const pp=patPts(),nx=SELOS.find(s=>!S.pat.sel.includes(s[0])),frs=frames(),frm=S.frame!=null&&(S.frame===''||frs.includes(S.frame))?S.frame:frs[frs.length-1]||'';
  return `<div class="h2row"><h2>Vitrine</h2><span class="mut small">${S.show.length}/${showMax()} espaços</span></div>
@@ -2604,7 +2627,7 @@ function renderGoals(){const el=$('#goals');if(!el)return;const gs=goals(),dup=n
  <div class="h2row"><h2>Próximos objetivos</h2></div><div class="goals">${gs.map(g=>`<div class="goal" style="--ac:${g.ac}"><span class="gic">${ic(g.ic)}</span><div class="gtx"><span class="glab">${g.lab}</span><b>${esc(g.t)}</b><span class="mut small">${esc(g.sub)}</span><div class="prog k"><i style="width:${clamp(g.p||0,0,100).toFixed(0)}%"></i></div></div><button class="btn sm ${g.lab==='Agora'?'pri':''}" data-goal="${esc(g.act)}">${esc(g.btn)}</button></div>`).join('')}</div></details>`)}
 const TABS=['open','album','vale','mis','prof'];
 function goTab(t){if(!TABS.includes(t))return;tab=t;document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.t===t));
- for(const k of TABS)$('#t-'+k).hidden=k!==tab;render();scrollTo(0,0);introNext()}
+ for(const k of TABS)$('#t-'+k).hidden=k!==tab;render();scrollTo(0,0);introNext();zsNext()}
 function openChest(){if(!S.inv.chest)return;S.inv.chest--;toast('Baú aberto',grant({c:CHEST_C}));checkAll();render()}
 function doGoal(a){if(!$('#ov').hidden)closeOv();const [k,arg]=String(a).split(':');
  if(k==='free'){if(!unlocked(S.sel))S.sel=SETS[0].id;if(tab!=='open')goTab('open');startOpen('free');return}
@@ -3092,6 +3115,70 @@ function shrHookSum(best){try{if(!best||!shrRare(best.id,best.sh))return;const m
 function shrHookMd(id){try{const c=CI[id];if(!c||!S||!owned(c.s,id))return;const sh=!!S.col[c.s].shiny[id];const a=document.querySelector('#md .acts');if(!a||a.querySelector('.shrbtn'))return;a.appendChild(shrBtn(id,sh));if(shrRare(id,sh))setTimeout(()=>{if(!$('#mdbg').hidden)shrPre(id,sh)},500)}catch(e){}}
 addEventListener('keydown',e=>{if(e.key==='Escape'){const el=document.getElementById('shrp');if(el&&!el.hidden){shrOff();e.stopImmediatePropagation();e.preventDefault()}}},true);
 /* ===== fim Compartilhar ===== */
+/* ---------- história: causos do Seu Zé (abertura, 25/50/75/100% de cada coleção e final) ----------
+   S.zs={got:{id:ts},seen:[ids],rw:[ids]} é opcional; save antigo ganha as cenas já alcançadas como pendentes, uma por vez */
+const ZS_MS=[25,50,75,100],ZS_RW={25:{c:100},50:{d:40},75:{c:150},100:{d:80}};
+const ZS_SET=[
+ {25:['O primeiro pedaço',['Olha só, um quarto desta coleção! Ela era do meu avô, o Zé Grande, que montou a primeira barraca da praça.','Ele dizia que carta é igual feijão: a gente cuida e ela cresce. Feijão virar carta eu nunca vi, mas respeito.','Continua assim, que o fichário já está até mais gordinho.']],
+  50:['Metade, sô!',['Metade! Isso pede um pastel. Eu pago, você come e eu fico olhando.','Quando o Ventão passou, esta coleção foi parar no lago. O Juca pescou três cartas e uma bota.','A bota eu não guardei. As cartas, sim. Uma delas está no seu álbum agora, viu?']],
+  75:['A notícia corre',['Três quartos! A Dona Cida já está espalhando na feira que tem gente boa no Vale.','Ela fala rápido. Daqui a pouco o Vale inteiro sabe. Até as galinhas.','Falta pouco. Sobrou repetida? Passa na barraca que a gente dá um jeito.']],
+  100:['A coleção do avô',['Completa! A coleção do Zé Grande, inteirinha, depois de tanto tempo…','Dá licença que entrou um cisco no meu olho. Dois ciscos. Um caminhão de cisco.','Pronto, passou. Vou pendurar uma bandeirinha nova na barraca em sua homenagem.','E ainda tem folha vazia nas outras coleções. Bora?']]},
+ {25:['Lanternas na praça',['Esta é a coleção das noites de lanterna. Antigamente a feira ia até de madrugada.','As cartas brilhavam tanto que a gente economizava vela. O prefeito adorava.','Com um quarto dela de volta, acendi a primeira lanterna. Repara ali no poste!']],
+  50:['O causo do fantasma',['Tem gente que jura que a barraca é assombrada: barulho de papel rasgando de madrugada…','Era eu. Sem sono. Rasgando pacote. Mistério resolvido.','Metade desta coleção! As lanternas já estão fazendo fila para acender.']],
+  75:['Festa à vista',['Três quartos! O Juca quer fazer a Festa das Lanternas. Ele queria até fogos.','Eu disse: Juca, fogos assustam os cachorros. Ele topou fazer só bolo. Bolo pode.','Falta um tantinho para a praça ficar iluminada de novo.']],
+  100:['Praça acesa',['Todas as lanternas acesas! Fazia anos que a praça não ficava assim.','A Dona Cida trouxe chá de gengibre quentinho para todo mundo. Até para a criançada.','Obrigado, freguês. Você devolveu as noites do Vale.']]},
+ {25:['A bagunça do Ventão',['Esta foi a coleção que mais voou no Ventão. Achei carta dentro de bolo, de bota e de casinha de cachorro.','Por isso ela é bagunçada assim: cada pacote é uma surpresa.','Um quarto já está no lugar. A bagunça está perdendo, viu?']],
+  50:['Segura a lona!',['Ontem ventou de novo e eu segurei a barraca com as duas mãos e um pé.','Desta vez nenhuma carta voou. Está tudo guardadinho no seu álbum.','Metade da coleção mais bagunceira do Vale. Respeito!']],
+  75:['Arrumando a casa',['Três quartos! A Dona Cida chegou com uma vassoura e disse que agora é organização.','Ela organizou até as minhas meias. Por número. Não pergunta.','Falta pouco para esta coleção ficar em ordem pela primeira vez na história.']],
+  100:['Fim da ventania',['Completa! A coleção que o vento levou voltou todinha, uma por uma.','Vou escrever no caderno: hoje o Vale venceu o Ventão. Com letra caprichada.','Se ventar de novo, eu já sei quem chamar.']]}];
+const ZS=[{id:'abre',t:'Freguês novo na praça',lab:'Abertura',rw:{c:100},ok:()=>true,h:'começar a jogar',L:['Ô, freguês novo! Chega mais, que o café está passado. Eu sou o Seu Zé, da barraca listrada.','Isto aqui é o Vale. Já teve a maior feira de cartas do mundo… bom, do mundo do Vale.','Um dia bateu um ventão danado e espalhou o Fichário Grande do Vale por tudo quanto é canto. Voou carta até no telhado da padaria.','Desde então eu guardo pacote. Cada carta que volta para o álbum é um pedacinho do Vale voltando para casa.','Bora rasgar? Com carinho, mas com vontade!']},
+ ...SETS.slice(0,ZS_SET.length).flatMap((t,i)=>ZS_MS.map(m=>({id:'s'+i+'_'+m,t:ZS_SET[i][m][0],lab:t.name+' · '+m+'%',rw:ZS_RW[m],sid:t.id,m,h:t.name+' com '+m+'%',ok:()=>unlocked(t.id)&&pct(t.id)>=m,L:ZS_SET[i][m][1]}))),
+ {id:'fim',t:'O Fichário Grande',lab:'Final',rw:{c:500,d:200,title:'Sócio da Barraca'},h:'completar todas as coleções',ok:()=>SETS.length>0&&SETS.every(t=>pct(t.id)>=100),L:['Freguês… senta aqui. Todas as coleções completas. O Fichário Grande do Vale está inteiro de novo.','Quarenta anos guardando pacote, e eu achando que ia ficar só guardando mesmo.','Agora a feira volta, as lanternas ficam acesas e o Juca pode fazer o bolo dele.','Toma este avental listrado. Não é só um avental: é sócio da barraca. Café de graça para sempre!','E se chegar coleção nova, a gente rasga junto. Combinado?']}];
+const ZSI=Object.fromEntries(ZS.map(c=>[c.id,c]));
+let ZV=null,zsT=0;
+function zsState(){if(!S)return null;let z=S.zs;
+ if(!z||typeof z!=='object'||Array.isArray(z)){z=S.zs={got:{},seen:[],rw:[]};}
+ if(!z.got||typeof z.got!=='object'||Array.isArray(z.got))z.got={};
+ for(const k of['seen','rw'])z[k]=Array.isArray(z[k])?z[k].filter(x=>typeof x==='string'&&ZSI[x]):[];
+ return z}
+/* marca as cenas alcançadas; não mostra nada */
+function zsSync(){const z=zsState();if(!z)return 0;let n=0;
+ for(const c of ZS){if(z.got[c.id])continue;let ok=false;try{ok=c.ok()}catch(e){}if(ok){z.got[c.id]=Date.now()+n;n++}}
+ if(n)save();return n}
+const zsPend=()=>{const z=zsState();return z?ZS.filter(c=>z.got[c.id]&&!z.seen.includes(c.id)).sort((a,b)=>z.got[a.id]-z.got[b.id]||ZS.indexOf(a)-ZS.indexOf(b)):[]};
+/* mostra a próxima cena pendente, só numa tela calma, uma de cada vez, com 30 s entre elas */
+function zsNext(){if(!S||ZV||!$('#ov').hidden||!$('#mdbg').hidden||document.hidden)return false;if(Date.now()-zsT<3e4)return false;
+ zsSync();const c=zsPend()[0];if(!c)return false;ZV={id:c.id,i:0,re:false};zsShow();return true}
+function zsRewTxt(c){const r=c.rw;if(!r)return '';return [r.c&&fmt(r.c)+' moedas',r.d&&fmt(r.d)+' de Pó',r.title&&'título “'+r.title+'”'].filter(Boolean).join(', ')}
+function zsShow(){const v=ZV,c=v&&ZSI[v.id];let el=$('#zsP');if(!c){if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='zsP';el.className='zsp';el.setAttribute('role','dialog');el.setAttribute('aria-label','Causo do Seu Zé');document.body.append(el);
+  el.addEventListener('click',e=>{e.stopPropagation();if(e.target.closest('[data-zsskip]'))zsEnd(true);else zsAdv()})}
+ const i=Math.max(0,Math.min(v.i,c.L.length-1)),last=i>=c.L.length-1,z=zsState(),paid=!v.re&&!z.rw.includes(c.id)&&c.rw;
+ el.innerHTML=`<div class="zsin">${ZE_SVG}<div class="zstx"><span class="zslab">${esc(c.lab)}${v.re?' · revendo':''}</span><b>${esc(c.t)}</b><p aria-live="polite">${esc(c.L[i])}</p>
+  ${last&&paid?`<p class="zsgift">Presente do Seu Zé: ${esc(zsRewTxt(c))}</p>`:''}</div></div>
+  <div class="zsbar"><span class="zsdots" aria-hidden="true">${c.L.map((_,j)=>`<i class="${j<=i?'on':''}"></i>`).join('')}</span>
+  ${last?'':'<button class="btn sm" data-zsskip="1">Pular</button>'}<button class="btn sm pri" data-zsgo="1">${last?(paid?'Pegar e fechar':'Fechar'):'Continuar'}</button></div>`}
+function zsAdv(){const v=ZV,c=v&&ZSI[v.id];if(!c){zsEnd(false);return}if(v.i<c.L.length-1){v.i++;zsShow()}else zsEnd(false)}
+/* fechar ou pular conta como lida; o presente sai uma vez só */
+function zsEnd(skip){const v=ZV;ZV=null;const el=$('#zsP');if(el)el.remove();zsT=Date.now();if(!v||!S)return;const c=ZSI[v.id],z=zsState();if(!c||!z)return;
+ if(!z.seen.includes(c.id))z.seen.push(c.id);
+ if(!v.re&&c.rw&&!z.rw.includes(c.id)){z.rw.push(c.id);const g=grant(c.rw);toast(skip?'Causo guardado':'Causo do Seu Zé',(g?'Presente: '+g+'. ':'')+'Dá para rever no Perfil › Causos do Seu Zé.');}
+ save();renderTop();if(tab==='prof')renderProf()}
+function zsRead(id){const z=zsState();if(!z||!z.got[id]||!ZSI[id])return false;closeMd();if(ZV){const el=$('#zsP');if(el)el.remove()}ZV={id,i:0,re:z.seen.includes(id)};zsShow();return true}
+/* Perfil: botão e lista das cenas liberadas */
+function zsBtn(){const z=zsState();if(!z)return '';zsSync();const n=ZS.filter(c=>z.got[c.id]).length,p=zsPend().length;
+ return `<button class="panel zsbtn" data-zslist="1">${ZE_SVG}<span><b>Causos do Seu Zé</b><span class="mut small">${n} de ${ZS.length} liberados${p?` · ${p} novo${p>1?'s':''}`:''}</span></span><span class="zsgo">Ver</span></button>`}
+function zsList(){const z=zsState();if(!z)return;
+ const row=c=>z.got[c.id]?`<button class="zsrow" data-zsread="${c.id}"><span><span class="mut small">${esc(c.lab)}</span><b>${esc(c.t)}</b></span><span class="mut small">${z.seen.includes(c.id)?'Rever':'Novo!'}</span></button>`
+  :`<div class="zsrow off"><span><span class="mut small">${esc(c.lab)}</span><b>Ainda guardado</b></span><span class="mut small">${esc(c.h)}</span></div>`;
+ $('#md').innerHTML=`<button class="x" id="mdx" aria-label="Fechar">×</button><h2>Causos do Seu Zé</h2><p class="mut small">A história do Vale, contada na barraca. Um causo novo a cada 25% de cada coleção. Cada um dá um presentinho uma vez só.</p><div class="zsrows">${ZS.map(row).join('')}</div>`;
+ $('#mdbg').hidden=false;$('#mdx').onclick=closeMd}
+document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;let b;
+ if(t.closest('[data-zslist]')){zsList();return}
+ if(b=t.closest('[data-zsread]')){zsRead(b.dataset.zsread)}});
+setInterval(()=>{if(S)zsNext()},2e4);
+setTimeout(()=>{if(S)zsNext()},2500);
+
 const h=window.claude?.hot;
 if(h?.ready)h.ready(d=>start(d));else start(h?.data??null);
 }
