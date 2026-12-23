@@ -286,6 +286,33 @@
     masterball: { comum: 1,   rara: 1,   especial: 1,   ultra_rara: 1   },
   };
 
+  // ── Anel da captura (item 15, 23/12/2026) ─────────────────────
+  // Depois de escolher a bola, um anel encolhe em volta do Pokémon e o jogador toca para lançar.
+  // Anel no centro = Ótimo (+10 pontos de chance), na faixa do meio = Bom (+5), fora = chance normal.
+  // O servidor aplica o bônus (wp_skill_chance em wild_anel_captura_item15_23dez2026.sql — se mudar aqui, mudar lá):
+  // teto de 99% e nada para a Master Ball. Como o servidor não confere o tempo do toque, o bônus é pequeno de propósito.
+  const WP_SKILL_META = {
+    0: { label: '',       bonus: 0    },
+    1: { label: 'Bom',    bonus: 0.05 },
+    2: { label: 'Ótimo!', bonus: 0.10 },
+  };
+  const WP_SKILL_CAP = 0.99;
+  const WP_RING_CYCLE_MS = 1400;   // uma volta do anel (de grande a pequeno), em loop
+  const WP_RING_MIN = 0.2;         // o anel encolhe até 20% do tamanho e recomeça
+  const WP_RING_GREAT = 0.35;      // até 35% do tamanho = Ótimo (~260 ms por volta)
+  const WP_RING_GOOD = 0.6;        // até 60% = Bom (~440 ms por volta); maior que isso = normal
+  const WP_AIM_MS = 8000;          // tempo com o anel na tela; sem toque, o Pokémon vai embora e a bola não é gasta
+  const WP_AIM_SAFE_MS = 55000;    // o anel nunca passa disto desde a aparição (o servidor aceita até 60 s)
+  const WP_RING_REDUCED_SKILL = 0; // com "reduzir movimento" ligado no aparelho: sem anel, lança com esta habilidade
+  function wpSkillChance(tier, rarity, skill) {
+    const base = (WP_CATCH_RATES[tier] || {})[rarity] || 0;
+    if (tier === 'masterball') return base;
+    const bonus = (WP_SKILL_META[skill] || WP_SKILL_META[0]).bonus;
+    return Math.min(Math.max(base, WP_SKILL_CAP), base + bonus);
+  }
+  function wpRingSkillFor(size) { return size <= WP_RING_GREAT ? 2 : size <= WP_RING_GOOD ? 1 : 0; }
+  function wpReducedMotion() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+
   // ── Mochila: stats individuais (01/09/2026) ─────────────────────
   // Cada captura bem-sucedida também vira 1 indivíduo em wild_backpack,
   // com 5 stats rolados no servidor (catch_wild_pokemon, ver
@@ -896,6 +923,40 @@
       transition: left .4s cubic-bezier(.3,.6,.4,1), top .4s cubic-bezier(.3,.6,.4,1);
     }
     .wp-thrown-ball.wp-wobble { animation: wpWobble .35s ease-in-out; }
+    /* 23/12/2026 (item 15): anel da captura */
+    .wp-aim-catch { position: fixed; inset: 0; z-index: 9999; background: transparent; cursor: crosshair; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    .wp-aim {
+      position: fixed; z-index: 10000; width: 172px; box-sizing: border-box;
+      background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 14px;
+      padding: 10px 10px 8px; box-shadow: var(--wp-shadow); color: var(--wp-tx);
+      font-family: 'DM Sans', sans-serif; cursor: crosshair; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent; outline: none;
+    }
+    .wp-aim:focus-visible { box-shadow: var(--wp-shadow), 0 0 0 2px var(--wp-gold); }
+    .wp-aim-stage { position: relative; width: 132px; height: 132px; margin: 0 auto; }
+    .wp-aim-stage > * { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none; }
+    .wp-aim-z1 { width: 60%; height: 60%; background: color-mix(in srgb, var(--wp-gold) 16%, transparent); border: 1px dashed color-mix(in srgb, var(--wp-gold) 60%, transparent); }
+    .wp-aim-z2 { width: 35%; height: 35%; background: color-mix(in srgb, var(--wp-ok) 28%, transparent); border: 1px solid color-mix(in srgb, var(--wp-ok) 75%, transparent); }
+    .wp-aim-stage img { width: 64px; height: 64px; object-fit: contain; border-radius: 0; z-index: 2; }
+    .wp-aim-ring { left: 0; top: 0; width: 100%; height: 100%; box-sizing: border-box; border: 3px solid var(--wp-tx); transform: scale(1); transform-origin: 50% 50%; z-index: 3; will-change: transform; }
+    .wp-aim-ring[data-zone="1"] { border-color: var(--wp-gold); }
+    .wp-aim-ring[data-zone="2"] { border-color: var(--wp-ok); }
+    .wp-aim-hint { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; font-size: 12px; color: var(--wp-mu); text-align: center; }
+    .wp-aim-x {
+      position: absolute; top: 0; right: 0; width: 44px; height: 44px; z-index: 4;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: 0; border-radius: 12px; color: var(--wp-mu); cursor: pointer;
+    }
+    .wp-aim-x:focus-visible { outline: 2px solid var(--wp-gold); outline-offset: -4px; }
+    .wp-skill-pop {
+      position: fixed; z-index: 10001; width: 100px; text-align: center; pointer-events: none;
+      font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.5);
+      animation: wpSkillPop 1.1s ease-out forwards;
+    }
+    .wp-skill-pop.wp-skill-1 { color: var(--wp-gold); }
+    .wp-skill-pop.wp-skill-2 { color: var(--wp-ok); font-size: 18px; }
+    @keyframes wpSkillPop { 0% { transform: translateY(6px) scale(.8); opacity: 0; } 20% { transform: translateY(0) scale(1.08); opacity: 1; } 100% { transform: translateY(-18px) scale(1); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .wp-skill-pop { animation: none; } }
     @keyframes wpWobble {
       0%, 100% { transform: rotate(0deg); }
       25% { transform: rotate(-18deg); }
@@ -920,7 +981,7 @@
     .wp-toast.wp-show { opacity: 1; transform: translateX(-50%) translateY(0); }
     /* 18/12/2026: aviso no rodapé (não cobre os botões da Início); no celular fica acima da barra de baixo */
     @media (max-width: 900px) { .wp-toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 96px); } }
-    body:has(#auth-overlay[style*="block"]) :is(.wp-intro, .wp-spawn, .wp-ballpicker, .wp-launcher, .wp-toast, .wp-thrown-ball) { display: none !important; }
+    body:has(#auth-overlay[style*="block"]) :is(.wp-intro, .wp-spawn, .wp-ballpicker, .wp-aim, .wp-aim-catch, .wp-launcher, .wp-toast, .wp-thrown-ball) { display: none !important; }
     .wp-toast img { width: 34px; height: 34px; object-fit: contain; }
     .wp-toast b { font-family: 'Fraunces', Georgia, serif; letter-spacing: .5px; }
     .wp-toast.wp-fail { border-color: color-mix(in srgb, var(--wp-acc) 40%, transparent); }
@@ -1283,6 +1344,7 @@
   let wpDeadline = 0;        // quando o relógio atual vence
   let wpTimeLeftMs = null;   // quanto faltava quando o relógio parou (null = correndo normal)
   let wpPicker = null;       // { box, onDoc } do seletor de bola aberto
+  let wpAim = null;          // anel da captura aberto (item 15): { catcher, card, raf, timer, onKey, ... }
   const WP_CORNERS = ['wp-bl', 'wp-br', 'wp-tl'];
 
   // ── Cadência por dia (pedido do Eduardo, 18/08) ────────────────
@@ -1421,6 +1483,7 @@
   function wpSyncClock() {
     const el = wpActiveEl;
     if (!el) return;
+    if (wpAim) return; // item 15: com o anel na tela o relógio normal fica parado (o anel tem o próprio prazo)
     const busy = !!(wpPicker || document.querySelector('.wp-modal-backdrop'));
     if (busy && wpTimeLeftMs === null) {
       wpTimeLeftMs = wpDeadline - Date.now();
@@ -1434,12 +1497,13 @@
 
   function wpDespawn(el) {
     if (!el || el !== wpActiveEl) return;
-    const choosing = !!wpPicker;
+    const choosing = !!(wpPicker || wpAim);
     clearTimeout(wpActiveTimeoutId);
     el.classList.remove('wp-in', 'wp-peek', 'wp-shy');
     setTimeout(() => { el.remove(); }, 400);
     wpActiveEl = null;
     wpActiveMon = null;
+    wpCloseAim();
     wpClosePicker();
     // só avisa quem estava escolhendo a bola — quem ignorou o Pokémon não é incomodado
     if (choosing) wpToastRaw('wind', 'O Pokémon foi embora antes da bola. Sua bola não foi gasta.', false);
@@ -1498,10 +1562,130 @@
     picker.querySelectorAll('.wp-ball-btn:not(.wp-ball-disabled)').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        wpClosePicker();
-        wpThrowBall(btn.dataset.tier, mon, el);
+        wpStartAim(btn.dataset.tier, mon, el);
       });
     });
+  }
+
+  // ── Anel da captura (item 15) ───────────────────────────────
+  // O cartão do anel abre no lugar do seletor, com uma cópia do Pokémon no meio. Tocar em qualquer lugar da tela
+  // (ou Espaço/Enter) lança; o X (ou Esc) desiste sem gastar a bola. O tempo do toque é medido pelo relógio
+  // (performance.now), não pela animação, então um quadro atrasado não muda o resultado.
+  function wpStartAim(tier, mon, el) {
+    if (el !== wpActiveEl || mon !== wpActiveMon || wpAim) return;
+    if (tier === 'masterball' || wpReducedMotion()) {
+      wpClosePicker();
+      wpThrowBall(tier, mon, el, tier === 'masterball' ? 0 : WP_RING_REDUCED_SKILL);
+      return;
+    }
+    const pos = wpPicker ? { bottom: wpPicker.box.style.bottom, left: wpPicker.box.style.left, right: wpPicker.box.style.right } : null;
+
+    const catcher = document.createElement('div');
+    catcher.className = 'wp-aim-catch';
+    const card = document.createElement('div');
+    card.className = 'wp-aim';
+    card.setAttribute('role', 'dialog');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', `Mira da ${WP_BALL_META[tier].label}. O anel encolhe: pressione Espaço ou Enter para lançar. No centro, Ótimo (+10% de chance); na faixa do meio, Bom (+5%). Esc desiste sem gastar a bola.`);
+    card.innerHTML = `
+      <button type="button" class="wp-aim-x" aria-label="Desistir sem gastar a bola">${wpIco('x', 16)}</button>
+      <div class="wp-aim-stage" aria-hidden="true">
+        <span class="wp-aim-z1"></span><span class="wp-aim-z2"></span>
+        <img src="${wpSpriteUrl(mon.d)}" alt="" decoding="async">
+        <span class="wp-aim-ring"></span>
+      </div>
+      <div class="wp-aim-hint">${wpBallIconHtml(tier, 16)} Toque com o anel no centro</div>`;
+    if (pos) {
+      card.style.bottom = pos.bottom;
+      if (pos.left) card.style.left = pos.left; else card.style.right = pos.right;
+    } else {
+      const rect = el.getBoundingClientRect();
+      card.style.bottom = `${window.innerHeight - rect.top + 10}px`;
+      card.style.left = `${Math.max(8, rect.left)}px`;
+    }
+    document.body.appendChild(catcher);
+    document.body.appendChild(card);
+
+    const ring = card.querySelector('.wp-aim-ring');
+    const t0 = performance.now();
+    const sizeAt = (now) => 1 - (((now - t0) % WP_RING_CYCLE_MS) / WP_RING_CYCLE_MS) * (1 - WP_RING_MIN);
+    const draw = () => {
+      if (!wpAim || wpAim.card !== card) return;
+      const size = sizeAt(performance.now());
+      ring.style.transform = `scale(${size.toFixed(3)})`;
+      ring.dataset.zone = String(wpRingSkillFor(size));
+      wpAim.raf = requestAnimationFrame(draw);
+    };
+
+    const release = (e) => {
+      if (!wpAim || wpAim.card !== card || wpAim.done) return;
+      if (e && e.target && e.target.closest && e.target.closest('.wp-aim-x')) return;
+      if (e && typeof e.button === 'number' && e.type === 'pointerdown' && e.button !== 0) return; // só o botão principal
+      if (e && e.preventDefault) e.preventDefault();
+      const now = performance.now();
+      if (now - t0 < 200) return; // o mesmo toque/tecla que escolheu a bola não conta
+      const skill = wpRingSkillFor(sizeAt(now));
+      wpAim.done = true;
+      wpCloseAim();
+      wpSkillPop(el, skill);
+      wpThrowBall(tier, mon, el, skill);
+    };
+    const cancel = () => {
+      if (!wpAim || wpAim.card !== card || wpAim.done) return;
+      wpCloseAim();
+      wpSyncClock(); // volta o relógio normal do Pokémon (com o que faltava)
+    };
+    const onKey = (e) => {
+      if (!wpAim || wpAim.card !== card) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); return; }
+      if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.wp-aim-x')) return; // Enter no X = desistir
+      e.preventDefault(); e.stopPropagation();
+      if (!e.repeat) release(e);
+    };
+    catcher.addEventListener('pointerdown', release);
+    card.addEventListener('pointerdown', release);
+    card.querySelector('.wp-aim-x').addEventListener('click', (e) => { e.stopPropagation(); cancel(); });
+    document.addEventListener('keydown', onKey, true);
+
+    // o anel tem prazo próprio: sem toque, o Pokémon vai embora e a bola não é gasta (nunca passa do prazo do servidor)
+    clearTimeout(wpActiveTimeoutId);
+    const aimMs = Math.max(3000, Math.min(WP_AIM_MS, wpSpawnedAt + WP_AIM_SAFE_MS - Date.now()));
+    const timer = setTimeout(() => { if (wpAim && wpAim.card === card && !wpAim.done) wpDespawn(el); }, aimMs);
+
+    wpAim = { catcher, card, raf: 0, timer, onKey, done: false };
+    wpClosePicker(); // com wpAim já marcado, o relógio segue parado
+    el.classList.remove('wp-peek', 'wp-shy');
+    wpAim.raf = requestAnimationFrame(draw);
+    try { card.focus({ preventScroll: true }); } catch (e) { /* foco é só para o teclado */ }
+  }
+
+  function wpCloseAim() {
+    if (!wpAim) return;
+    const a = wpAim;
+    wpAim = null;
+    cancelAnimationFrame(a.raf);
+    clearTimeout(a.timer);
+    document.removeEventListener('keydown', a.onKey, true);
+    a.card.remove();
+    // a camada que pega o toque fica mais um instante: o "click" que vem depois do toque não cai no site embaixo
+    a.catcher.style.pointerEvents = 'auto';
+    a.catcher.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); }, true);
+    setTimeout(() => a.catcher.remove(), 400);
+  }
+
+  function wpSkillPop(el, skill) {
+    const meta = WP_SKILL_META[skill];
+    if (!meta || !meta.label) return;
+    const rect = el.getBoundingClientRect();
+    const pop = document.createElement('div');
+    pop.className = `wp-skill-pop wp-skill-${skill}`;
+    pop.setAttribute('role', 'status'); pop.setAttribute('aria-live', 'polite');
+    pop.textContent = `${meta.label} +${Math.round(meta.bonus * 100)}%`;
+    pop.style.left = `${Math.max(8, Math.min(window.innerWidth - 120, rect.left + rect.width / 2 - 50))}px`;
+    pop.style.top = `${Math.max(8, rect.top - 28)}px`;
+    document.body.appendChild(pop);
+    setTimeout(() => pop.remove(), 1100);
   }
 
   // ── Arremesso + suspense (treme e resolve) ──────────────────
@@ -1514,8 +1698,9 @@
   // animação de suspense (bola tremendo) — o resultado que ela revela
   // no fim já veio pronto do banco. A RPC também é quem debita a
   // pokébola agora (não mais escrita direta em wild_balls daqui).
-  function wpThrowBall(tier, mon, el) {
+  function wpThrowBall(tier, mon, el, skill) {
     if (el !== wpActiveEl || mon !== wpActiveMon) return; // já sumiu/mudou
+    skill = (tier !== 'masterball' && (skill === 1 || skill === 2)) ? skill : 0; // item 15: 0 normal, 1 Bom, 2 Ótimo
     clearTimeout(wpActiveTimeoutId);
     const spawnId = wpActiveSpawnId; wpActiveSpawnId = null;
     wpActiveEl = null; // trava novo spawn enquanto resolve
@@ -1545,8 +1730,15 @@
     // cai num sorteio local só decorativo — não persiste nada, não dá XP.
     let resultPromise;
     if (wpHasClient() && wpUid()) {
-      resultPromise = sbClient.rpc('catch_wild_pokemon', {
-        p_pokemon_slug: mon.s, p_dex: mon.d, p_rarity: mon.r, p_tier: tier, p_spawn_id: spawnId,
+      const args = { p_pokemon_slug: mon.s, p_dex: mon.d, p_rarity: mon.r, p_tier: tier, p_spawn_id: spawnId };
+      if (skill) args.p_skill = skill; // item 15: só manda quando há bônus
+      resultPromise = sbClient.rpc('catch_wild_pokemon', args).then(res => {
+        // banco ainda sem o item 15 (função sem p_skill): lança de novo sem o bônus em vez de perder o arremesso
+        if (skill && res.error && (res.error.code === 'PGRST202' || /p_skill/.test(res.error.message || ''))) {
+          console.warn('[wp] catch_wild_pokemon sem p_skill no servidor; lançando sem o bônus do anel');
+          return sbClient.rpc('catch_wild_pokemon', { p_pokemon_slug: mon.s, p_dex: mon.d, p_rarity: mon.r, p_tier: tier, p_spawn_id: spawnId });
+        }
+        return res;
       }).then(({ data, error }) => {
         if (error) { console.warn('[wp] catch_wild_pokemon falhou:', error.message); return { error: error.message }; }
         return data; // { success, balls, count, total_xp, level }
@@ -1555,7 +1747,7 @@
         return { error: 'conexão' };
       });
     } else {
-      const chance = WP_CATCH_RATES[tier][mon.r];
+      const chance = wpSkillChance(tier, mon.r, skill);
       resultPromise = Promise.resolve({ success: Math.random() < chance, balls: null });
     }
 
@@ -1759,6 +1951,7 @@
       wpActiveEl.remove();
       wpActiveEl = null;
       wpActiveMon = null;
+      wpCloseAim();
       wpClosePicker();
     }
     if (!wpEnabled) wpCloseIntro();
@@ -1908,6 +2101,7 @@
       <ul>
         <li>Com o site aberto, um Pokémon de Kanto espia de um canto de vez em quando.</li>
         <li>Você tem ${secs(WP_LIFETIME_MS)} segundos pra clicar nele e mais ${secs(WP_PICK_MS)} pra escolher a bola.</li>
+        <li>Depois da bola, um anel encolhe em volta do Pokémon: toque (ou aperte Espaço) com ele no centro para um Ótimo! (+10% de chance) ou na faixa do meio para um Bom (+5%). Não vale para a Master Ball.</li>
         <li>A bola é gasta acertando ou não.</li>
       </ul>
       <h4>Chance de captura</h4>
