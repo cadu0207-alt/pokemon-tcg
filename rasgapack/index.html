@@ -1031,7 +1031,20 @@ const CI={}, BY={};
 for(const c of CARDS){CI[c.id]=c;((BY[c.s]??={})[c.r]??=[]).push(c)}
 const setOf=id=>SETS.find(s=>s.id===id);
 const setCards=sid=>CARDS.filter(c=>c.s===sid);
-const img=id=>`img-hd/${id}.webp`;
+/* r8: coleções de temporada guardam o HD em folhas grandes (img-hd/hds-<coleção>-<n>.webp, 4×3 cartas de 600×838), para caber no limite de arquivos;
+   cada carta é recortada num canvas na primeira vez e vira um endereço blob; até lá, o endereço normal (que falha e mostra o nome) */
+const HDU={},HDQ={};
+const hdsOf=c=>{const t=c&&SETS.find(s=>s.id===c.s);return t&&+t.hds>0?+t.hds:0};
+function hdLoad(sid,sh){const k=sid+'-'+sh;if(HDQ[k]||typeof Image!=='function'||typeof document==='undefined')return;HDQ[k]=1;const im=new Image();
+ im.onload=()=>{const n=hdsOf({s:sid})||12,cv=document.createElement('canvas');cv.width=600;cv.height=838;const g=cv.getContext('2d');
+  const list=CARDS.filter(c=>c.s===sid).slice((sh-1)*n,sh*n);
+  (function nx(i){if(i>=list.length)return;const c=list[i];g.drawImage(im,(i%4)*600,Math.floor(i/4)*838,600,838,0,0,600,838);
+   cv.toBlob(b=>{if(b){const u=URL.createObjectURL(b);HDU[c.id]=u;const o=`img-hd/${c.id}.webp`;document.querySelectorAll('img').forEach(e=>{if(e.getAttribute('src')===o){e.src=u;if(e.parentNode&&e.parentNode.classList)e.parentNode.classList.remove('noimg')}})}nx(i+1)},'image/webp',.86)})(0)};
+ im.onerror=()=>{HDQ[k]=0};im.src=`img-hd/hds-${sid}-${sh}.webp`}
+const img=id=>{if(HDU[id])return HDU[id];const c=CI[id],n=hdsOf(c);if(n){const i=CARDS.filter(x=>x.s===c.s).indexOf(c);if(i>=0)hdLoad(c.s,Math.floor(i/n)+1)}return `img-hd/${id}.webp`};
+/* pré-carrega as folhas das coleções de temporada liberadas, uma por vez, depois que o jogo abre */
+function hdWarm(){if(!S){setTimeout(hdWarm,2000);return}const q=[];for(const t of SETS)if(+t.hds>0&&unlocked(t.id)){const m=Math.ceil(setCards(t.id).length/t.hds);for(let s=1;s<=m;s++)q.push([t.id,s])}
+ (function go(){const x=q.shift();if(!x)return;hdLoad(x[0],x[1]);setTimeout(go,700)})()}
 /* se a imagem falhar, mostra o nome da carta */
 const IMG_ERR="this.parentNode.classList.add('noimg')";
 /* r5: do nível 2 ao 6 a curva é mais longa (+44% no total) e sobe sem degrau, para cada sistema novo ter o seu momento na 1ª sessão */
@@ -3372,6 +3385,7 @@ function hookHTML(){if(!S)return '';const out=[];const c=lchSet();
  return out.join('')}
 document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;const b=t.closest('[data-hk]');if(!b)return;const [a,s,i]=b.dataset.hk.split(':');
  if(a==='lc')lchClaim(s,+i);else if(a==='gift')lchGift(s);else if(a==='sel'){if(unlocked(s)){S.sel=s;save();if(tab!=='open')goTab('open');render();selScroll(s)}}});
+setTimeout(()=>{try{hdWarm()}catch(e){}},3000);
 setInterval(()=>{document.querySelectorAll('.hkcd[data-cd]').forEach(el=>{el.textContent='acaba em '+cdTxt(+el.dataset.cd)})},30000);
 /* ===== fim Temporadas ===== */
 
