@@ -920,6 +920,7 @@ details.pmore{margin-top:14px}
 .zsbtn{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:0 0 14px;padding:10px 14px;cursor:pointer}
 .zsbtn>span:nth-of-type(1){display:grid;flex:1}
 .zsgo{font-weight:900;color:#d7263d}
+.zsbtn>svg:not(.ze){width:56px;height:56px;flex:none;padding:12px;border-radius:14px;background:var(--pan2);color:var(--redt)}
 .zsrows{display:grid;gap:8px;margin-top:10px}
 .zsrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--pan2);text-align:left;width:100%}
 .zsrow>span:first-child{display:grid}
@@ -3111,7 +3112,7 @@ function shrOpen(e){XSSHR=e;const el=shrEl();
  el.innerHTML=`<div class="shrb"><div class="shri" id="shri"></div><p id="shrt"></p><p class="small" style="opacity:.75">A imagem é feita no seu aparelho. Nada é enviado sozinho.</p><div class="acts" id="shra"></div></div>`;
  el.hidden=false;shrFill()}
 function shrFill(){const e=XSSHR;if(!e)return;const b=document.getElementById('shri'),t=document.getElementById('shrt'),a=document.getElementById('shra');if(!b||!t||!a)return;
- if(e.url){b.innerHTML=`<img id="shrImg" src="${esc(e.url)}" alt="Imagem da carta para salvar ou mandar">`;t.textContent='Baixe a imagem ou toque e segure para salvar. Depois é só mandar no WhatsApp.';
+ if(e.url){b.innerHTML=`<img id="shrImg" src="${esc(e.url)}" alt="Imagem para salvar ou mandar">`;t.textContent='Baixe a imagem ou toque e segure para salvar. Depois é só mandar no WhatsApp.';
   a.innerHTML=(XSSHDL&&e.blob?'<button class="btn pri" id="shrDL">Salvar ou mandar</button>':`<a class="btn pri" id="shrD" href="${esc(e.url)}" download="${esc(shrName(e))}">Baixar imagem</a>${navigator.share&&shrFile(e)?'<button class="btn" id="shrS">Compartilhar</button>':''}`)+'<button class="btn" id="shrX">Fechar</button>'}
  else{b.innerHTML='';t.textContent=e.done?'Não deu para montar a imagem agora.':'Preparando a imagem…';a.innerHTML='<button class="btn" id="shrX">Fechar</button>'}}
 function shrOff(){XSSHR=null;const el=document.getElementById('shrp');if(el){el.hidden=true;el.innerHTML=''}}
