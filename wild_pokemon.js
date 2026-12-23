@@ -2315,6 +2315,7 @@
         <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 100 + 0,8 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance).</li>
         <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá 25 XP de batalha e derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar não dá XP de batalha.</li>
         <li>Ranks da Arena: Iniciante, Treinador (250 XP), Veterano (1.000), Ás (2.500) e Mestre (6.000). Quem já batalhava começou com 25 XP por vitória e 5 por derrota do histórico.</li>
+        <li>Temporadas: a patente vale para o mês (horário de Brasília). Na virada, a patente final fica no seu histórico e o XP do mês recomeça; quem terminou como Mestre começa o mês seguinte como Veterano, e quem terminou como Ás começa como Treinador. O XP de carreira continua somando.</li>
       </ul>
       <h4>Ranking e eventos</h4>
       <ul>
@@ -2953,7 +2954,13 @@
     el.querySelector('.wp-tb-done').addEventListener('click', () => wpCloseModal(ctx.backdrop));
     el.querySelector('.wp-tb-again').addEventListener('click', () => { wpCloseModal(ctx.backdrop); wpStartBattle(); });
     if (res.my_record) { wpLoadout.wins = res.my_record.wins; wpLoadout.losses = res.my_record.losses; wpUpdateArenaButton(); }
-    if (res.battle) { wpBattleRank = { battle_xp: res.battle.xp, wins: res.battle.wins, losses: res.battle.losses }; wpSyncRankTiles(); }
+    if (res.battle) {
+      const changed = res.battle.season && wpBattleRank && wpBattleRank.season && res.battle.season !== wpBattleRank.season;
+      wpBattleRank = Object.assign({}, wpBattleRank || {}, { battle_xp: res.battle.xp, wins: res.battle.wins, losses: res.battle.losses },
+        res.battle.season ? { season: res.battle.season, career_xp: res.battle.career_xp } : {});
+      wpSyncRankTiles();
+      if (changed) wpFetchBattleRank(); // item 20: o mês virou durante a batalha — busca a temporada anterior de novo
+    }
     if (won) wpSoundVictory(); else wpSoundDefeat();
     wpMissionsAfterAction();
     if (typeof xpFetchAll === 'function') {
@@ -3078,8 +3085,28 @@
     return { xp, level: i + 1, name: cur.n, floor: cur.min, next_name: nxt ? nxt.n : null, next_at: nxt ? nxt.min : null };
   }
   function wpNum(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+  // 23/12/2026 (item 20): temporadas mensais (fuso de Brasília). 'AAAA-MM' -> 'dez/2026'
+  const WP_MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  function wpSeasonLabel(season) {
+    const m = /^(\d{4})-(\d{2})$/.exec(season || '');
+    return m ? `${WP_MONTHS_SHORT[Number(m[2]) - 1]}/${m[1]}` : '';
+  }
+  function wpSeasonEndText(endsAt) {
+    if (!endsAt) return '';
+    const last = new Date(new Date(endsAt).getTime() - 1);
+    return last.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+  }
   async function wpFetchBattleRank() {
     if (!wpHasClient() || !wpUid()) { wpBattleRank = null; return; }
+    // item 20: o servidor vira a temporada se o mês mudou e devolve a atual e a anterior
+    const season = await sbClient.rpc('wild_battle_season_me');
+    if (!season.error && season.data) {
+      const d = season.data;
+      wpBattleRank = { battle_xp: d.xp, wins: d.wins, losses: d.losses, season: d.season, ends_at: d.ends_at,
+        career_xp: d.career_xp, previous: d.previous || null, history: d.history || [] };
+      wpSyncRankTiles();
+      return;
+    }
     const { data, error } = await sbClient.from('wild_battle_rank').select('battle_xp,wins,losses').eq('user_id', wpUid()).maybeSingle();
     if (error) { wpBattleRank = null; return; } // servidor ainda sem o item 17: só não mostra o rank
     wpBattleRank = data || { battle_xp: 0, wins: 0, losses: 0 };
@@ -3091,8 +3118,14 @@
       if (!wpBattleRank) { el.style.display = 'none'; return; }
       const info = wpBattleRankInfo(wpBattleRank.battle_xp);
       el.style.display = '';
-      el.title = info.next_name ? `Faltam ${wpNum(info.next_at - info.xp)} XP de batalha para ${info.next_name}` : 'Rank máximo da Arena';
-      el.innerHTML = `<b>${esc(info.name)}</b><span>rank de batalha · ${wpNum(info.xp)} XP</span>`;
+      const r = wpBattleRank, prev = r.previous;
+      const seasonTxt = r.season ? `temporada ${wpSeasonLabel(r.season)}` : 'rank de batalha';
+      el.title = (info.next_name ? `Faltam ${wpNum(info.next_at - info.xp)} XP de batalha para ${info.next_name}` : 'Rank máximo da Arena')
+        + (r.season ? `. A temporada termina em ${wpSeasonEndText(r.ends_at)} (horário de Brasília); a patente final fica no seu histórico.` : '')
+        + (typeof r.career_xp === 'number' ? ` XP de carreira: ${wpNum(r.career_xp)}.` : '')
+        + ((r.history || []).length ? ` Temporadas: ${r.history.map(h => `${wpSeasonLabel(h.season)} ${h.name}`).join(', ')}.` : '');
+      el.innerHTML = `<b>${esc(info.name)}</b><span>${seasonTxt} · ${wpNum(info.xp)} XP</span>`
+        + (prev ? `<span>${wpIco('star', 11)} ${wpSeasonLabel(prev.season)}: ${esc(prev.name)}</span>` : '');
     });
   }
   function wpBattleRankHtml(b, won) {
@@ -3107,7 +3140,7 @@
       <div class="wp-rank-head"><span>Rank de batalha: <b>${esc(info.name)}</b></span>${gainTxt}</div>
       <div class="wp-rank-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progresso do rank de batalha"><div class="wp-rank-fill" style="width:${pct}%"></div></div>
       <div class="wp-rank-note">${info.next_name ? `${wpNum(info.xp)} XP · faltam ${wpNum(info.next_at - info.xp)} para ${esc(info.next_name)}` : `${wpNum(info.xp)} XP · rank máximo`}.
-        O XP de batalha vale só para a Arena: não muda seu nível de colecionador.</div>
+        ${b.season ? `Temporada ${wpSeasonLabel(b.season)}${wpBattleRank && wpBattleRank.ends_at && wpBattleRank.season === b.season ? `, termina em ${wpSeasonEndText(wpBattleRank.ends_at)}` : ''}. ` : ''}O XP de batalha vale só para a Arena: não muda seu nível de colecionador.</div>
     </div>`;
   }
 
