@@ -831,6 +831,9 @@
     .wp-ball-btn:hover:not(.wp-ball-disabled) { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); transform: translateY(-2px); }
     .wp-ball-btn .wp-ball-qty { font-family: 'DM Sans', system-ui, sans-serif; color: var(--wp-mu); }
     .wp-fan-note { margin: 14px 0 0; font-size: 11px; line-height: 1.4; color: var(--wp-mu); }
+    .wp-battle-type { margin: 2px 0 0; font-size: 11px; }
+    .wp-battle-type.wp-type-up { color: var(--wp-ok); font-weight: 700; }
+    .wp-battle-type.wp-type-down { color: var(--wp-acc); }
     /* 23/12/2026 (R3): nome e chance de captura no seletor */
     .wp-ball-btn { min-width: 64px; }
     .wp-ball-btn .wp-ball-name { font-size: 10px; line-height: 1.1; white-space: nowrap; color: var(--wp-tx); }
@@ -1868,6 +1871,7 @@
         <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. A luta é automática.</li>
+        <li>Cada Pokémon ataca com o melhor dos seus tipos: contra quem é fraco a ele o golpe vale 25% a mais, e contra quem resiste, 20% a menos (mesma tabela do modo solo).</li>
         <li>Mais Agilidade ataca primeiro. O dano é o Ataque menos metade da Defesa do outro. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance, igual no modo solo). A vida é o HP vezes 3.</li>
         <li>Até 60 batalhas por dia. Vitória dá 25 XP, nas 10 primeiras vitórias do dia; derrota não dá XP.</li>
       </ul>
@@ -2264,6 +2268,16 @@
     wpPlayDuelsSequentially(backdrop, result, 0);
   }
 
+  // 23/12/2026 (item 9): tipo com que cada lado ataca e se tem vantagem (mesma tabela do modo solo)
+  const WP_TYPE_NAMES = { n: 'Normal', f: 'Fogo', w: 'Água', e: 'Elétrico', g: 'Planta', i: 'Gelo', l: 'Lutador', p: 'Veneno',
+    t: 'Terra', v: 'Voador', y: 'Psíquico', b: 'Inseto', r: 'Pedra', h: 'Fantasma', d: 'Dragão' };
+  function wpBattleTypeTag(type, mult) {
+    if (!type || !WP_TYPE_NAMES[type]) return '';
+    const m = Number(mult) || 1;
+    const note = m > 1 ? ' · forte contra o rival' : m < 1 ? ' · fraco contra o rival' : '';
+    return `<div class="wp-sub wp-battle-type ${m > 1 ? 'wp-type-up' : m < 1 ? 'wp-type-down' : ''}">Ataca com ${WP_TYPE_NAMES[type]}${note}</div>`;
+  }
+
   function wpPlayDuelsSequentially(backdrop, result, idx) {
     if (idx >= result.duels.length) {
       wpShowBattleFinal(backdrop, result);
@@ -2281,12 +2295,14 @@
         <div class="wp-battle-side" data-side="a">
           <img src="${wpSpriteUrl(duel.a.dex)}" alt="">
           <div class="wp-n">Você — ${aMonName}</div>
+          ${wpBattleTypeTag(duel.result.a_type, duel.result.a_mult)}
           <div class="wp-battle-hpbar-track"><div class="wp-battle-hpbar-fill" style="width:100%"></div></div>
         </div>
         <div class="wp-battle-vs-label">VS</div>
         <div class="wp-battle-side" data-side="b">
           <img src="${wpSpriteUrl(duel.b.dex)}" alt="">
           <div class="wp-n">Rival — ${bMonName}</div>
+          ${wpBattleTypeTag(duel.result.b_type, duel.result.b_mult)}
           <div class="wp-battle-hpbar-track"><div class="wp-battle-hpbar-fill" style="width:100%"></div></div>
         </div>
       </div>
@@ -2311,7 +2327,9 @@
       const sideEl = el.querySelector(`[data-side="${hit.side}"]`);
       sideEl.classList.add('wp-battle-hit');
       wpSoundHit(hit.crit);
-      dmgEl.textContent = `${hit.crit ? 'CRÍTICO! ' : ''}-${hit.dmg}`;
+      // 23/12/2026 (item 9): tipo na batalha — o servidor manda o multiplicador de cada golpe
+      const typeTxt = hit.mult > 1 ? ' · Vantagem de tipo!' : hit.mult < 1 ? ' · Pouco efeito' : '';
+      dmgEl.textContent = `${hit.crit ? 'CRÍTICO! ' : ''}-${hit.dmg}${typeTxt}`;
       dmgEl.classList.toggle('wp-battle-crit', !!hit.crit);
 
       if (hit.side === 'a') {
