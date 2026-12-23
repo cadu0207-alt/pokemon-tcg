@@ -252,7 +252,8 @@
     paw: '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.05Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"/>',
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
-    down: '<path d="M12 5v14M19 12l-7 7-7-7"/>'
+    down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+    candy: '<path d="M8.5 8.5a5 5 0 1 0 7 7 5 5 0 1 0-7-7"/><path d="M8.5 8.5 7 4 4 7l4.5 1.5M15.5 15.5 17 20l3-3-4.5-1.5"/>'
   };
   function wpIco(name, size) {
     const z = size || 16;
@@ -407,6 +408,7 @@
   // sempre vem fresca do Supabase, é a fonte da verdade). wpBackpackCap
   // é só o que a última resposta da RPC informou (ou o default acima
   // antes da 1ª captura/consulta).
+  let wpCandies = 0; // 23/12/2026 (item 13): saldo de doces (servidor manda)
   let wpBackpack = []; // [{ id, pokemon_slug, dex, rarity, hp, atk, def, spd, crit, exceptional, nickname, caught_at }]
   let wpBackpackCap = WP_BACKPACK_CAP_DEFAULT;
   let wpBackpackLoaded = false;
@@ -563,22 +565,38 @@
     if (!wpHasClient() || !wpUid()) { wpBackpack = []; wpBackpackLoaded = true; return; }
     const { data, error } = await sbClient
       .from('wild_backpack')
-      .select('id,pokemon_slug,dex,rarity,hp,atk,def,spd,crit,exceptional,nickname,caught_at')
+      .select('id,pokemon_slug,dex,rarity,hp,atk,def,spd,crit,t_hp,t_atk,t_def,t_spd,t_crit,exceptional,nickname,caught_at')
       .eq('user_id', wpUid())
       .order('caught_at', { ascending: false });
     if (error) { console.warn('[wp] falha ao buscar mochila:', error.message); return; }
     wpBackpack = data || [];
     wpBackpackLoaded = true;
     wpUpdateBadge();
+    wpFetchCandies();
+  }
+
+  // 23/12/2026 (item 13): doces
+  async function wpFetchCandies() {
+    if (!wpHasClient() || !wpUid()) { wpCandies = 0; return 0; }
+    const { data, error } = await sbClient.rpc('wild_candy_balance');
+    if (!error && typeof data === 'number') wpCandies = data;
+    return wpCandies;
+  }
+  function wpTrainedTotal(e) { return (e.t_hp || 0) + (e.t_atk || 0) + (e.t_def || 0) + (e.t_spd || 0) + (e.t_crit || 0); }
+  function wpCandyGainedToast(n) {
+    if (n > 0) setTimeout(() => wpToastRaw('candy', `Você ganhou 1 doce! Agora tem ${wpCandies}. Use na mochila para treinar um Pokémon.`, true), 2600);
   }
 
   async function wpReleaseBackpack(id) {
     if (!wpHasClient() || !wpUid()) return false;
-    const { data, error } = await sbClient.rpc('release_wild_pokemon', { p_backpack_id: id });
+    // 23/12/2026 (item 13): a v2 também diz se saiu doce
+    const { data, error } = await sbClient.rpc('release_wild_pokemon_v2', { p_backpack_id: id });
     if (error) { console.warn('[wp] falha ao liberar:', error.message); return false; }
-    if (data) wpBackpack = wpBackpack.filter(b => b.id !== id);
+    if (!data || !data.ok) return false;
+    wpBackpack = wpBackpack.filter(b => b.id !== id);
+    if (typeof data.candies === 'number') wpCandies = data.candies;
     wpUpdateBadge();
-    return !!data;
+    return data;
   }
 
   async function wpRenameBackpack(id, nickname) {
@@ -1088,6 +1106,14 @@
       border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); background: var(--wp-s1); color: var(--wp-mu);
     }
     .wp-bp-tag-btn.wp-bp-tag-active { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); color: var(--wp-gold); background: color-mix(in srgb, var(--wp-gold) 8%, transparent); }
+    .wp-train-box { margin: 10px 0 6px; padding: 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wp-tx) 10%, transparent); background: var(--wp-s1); }
+    .wp-train-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--wp-tx); margin-bottom: 8px; }
+    .wp-train-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .wp-train-btn { padding: 6px 10px; font-size: 12px; }
+    .wp-train-btn[disabled] { opacity: .45; cursor: not-allowed; }
+    .wp-trained { color: var(--wp-ok); font-weight: 600; }
+    .wp-candy-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+    button.wp-bp-btn { font-family: inherit; }
     .wp-bp-cell-tags { position: absolute; top: 2px; left: 4px; font-size: 11px; display: flex; gap: 2px; }
 
     /* ── Arena (batalhas) ─────────────────────────────────────── */
@@ -1610,13 +1636,15 @@
         wpBackpackLoaded = true;
       }
       if (typeof result.backpack_cap === 'number') wpBackpackCap = result.backpack_cap;
+      if (typeof result.candies === 'number') wpCandies = result.candies;
+      wpCandyGainedToast(result.candy_gained || 0);
       wpUpdateBadge();
 
       // 17/10/2026: média mínima pessoal — o indivíduo que ficou ABAIXO do mínimo não fica na mochila: é liberado já.
       // (O servidor já o gravou; o release_wild_pokemon logo abaixo o apaga. Se a liberação falhar, ele fica na
       // mochila marcado como abaixo do mínimo e dá pra liberar pelo botão da barra.)
       const wpBelowNow = (result.backpack_entry && wpMinAvg() !== null && wpBackpack[0] && wpBelowMin(wpBackpack[0])) ? wpBackpack[0] : null;
-      if (wpBelowNow) wpReleaseBackpack(wpBelowNow.id);
+      if (wpBelowNow) wpReleaseBackpack(wpBelowNow.id).then(r => { if (r) wpCandyGainedToast(r.candy_gained || 0); });
 
       el.classList.add('wp-caught');
       setTimeout(() => el.remove(), 500);
@@ -1899,7 +1927,9 @@
       <ul>
         <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
-        <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais.</li>
+        <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais. Vale o que ele trouxe da captura, sem o treino.</li>
+        <li>Doces: ao liberar um Pokémon, ou capturar com a mochila cheia, às vezes vem 1 doce. A chance é de 10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro.</li>
+        <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. Você vê a equipe do rival antes e, no 3x3, escolhe a ordem da sua.</li>
         <li>A luta é por turnos: a cada rodada escolha golpe fraco, médio ou forte (o forte gasta 3 de energia), defender (metade do dano e +1 energia) ou trocar de Pokémon. Quem derruba um rival recupera 20% da vida.</li>
@@ -2063,6 +2093,7 @@
       : '';
 
     if (!wpLoadoutLoaded) await wpFetchLoadout();
+    await wpFetchCandies();
 
     const capNow = wpMinAvg();
     const bad = wpTeamBelowMin();
@@ -2075,7 +2106,9 @@
     </div>
     ${bad.length ? `<div class="wp-bp-full-banner">${bad.length === 1 ? '1 Pokémon do seu time está' : bad.length + ' Pokémon do seu time estão'} abaixo do mínimo (${bad.map(e => `${esc(wpBackpackDisplayName(e))} ${wpStatAvg(e)}`).join(', ')}). Troque quando quiser — a batalha continua liberada.</div>` : ''}`;
 
-    container.innerHTML = fullBanner + capBar + `<div class="wp-grid">${wpBackpack.map(entry => {
+    // 23/12/2026 (item 13): saldo de doces no topo da mochila
+    const candyBar = `<div class="wp-sub wp-candy-bar">${wpIco('candy', 14)} Doces: <b>${wpCandies}</b> · abra um Pokémon para treinar</div>`;
+    container.innerHTML = fullBanner + candyBar + capBar + `<div class="wp-grid">${wpBackpack.map(entry => {
       const meta = WP_RARITY_META[entry.rarity];
       const isPrincipal = wpLoadout.principal_id === entry.id;
       const isTeam = (wpLoadout.team_ids || []).includes(entry.id);
@@ -2130,8 +2163,20 @@
     const statsHtml = WP_STAT_ORDER.map(k => `<div class="wp-statbar-row">
       <span class="wp-statbar-label">${WP_STAT_LABELS[k]}</span>
       <span class="wp-statbar-track"><span class="wp-statbar-fill" style="width:${entry[k]}%"></span></span>
-      <span class="wp-statbar-val">${entry[k]}</span>
+      <span class="wp-statbar-val">${entry[k]}${entry['t_' + k] ? `<small class="wp-trained"> (+${entry['t_' + k]})</small>` : ''}</span>
     </div>`).join('');
+    // 23/12/2026 (item 13): treino com doces
+    const trained = wpTrainedTotal(entry);
+    const trainBtns = WP_STAT_ORDER.map(k => {
+      const t = entry['t_' + k] || 0;
+      const off = wpCandies < 1 || trained >= 15 || t >= 5 || entry[k] >= 100;
+      return `<button type="button" class="wp-bp-btn wp-train-btn" data-stat="${k}" ${off ? 'disabled' : ''}>${WP_STAT_LABELS[k]}${t ? ` +${t}/5` : ''}</button>`;
+    }).join('');
+    const trainHtml = `<div class="wp-train-box">
+      <div class="wp-train-head">${wpIco('candy', 15)} <b>Treinar</b> <span class="wp-sub" style="margin:0">Doces: ${wpCandies} · Treino deste Pokémon: +${trained}/15</span></div>
+      <div class="wp-train-row">${trainBtns}</div>
+      <div class="wp-sub wp-train-note" style="margin:4px 0 0">${trained >= 15 ? 'Este Pokémon chegou ao limite de treino.' : wpCandies < 1 ? 'Sem doces. Liberar um Pokémon, ou capturar com a mochila cheia, às vezes dá 1 doce.' : 'Cada doce dá de +1 a +3 no atributo escolhido. O doce usado não volta.'}</div>
+    </div>`;
     const caughtDate = new Date(entry.caught_at).toLocaleDateString('pt-BR');
     // Média geral (04/09/2026, pedido do Eduardo) — mesmo número do toast
     // de captura, mas maior/destacado aqui: um card próprio acima das 5
@@ -2153,6 +2198,7 @@
         <span class="wp-bp-avg-val">${avg}</span>
       </div>
       ${statsHtml}
+      ${trainHtml}
       ${wpBelowMin(entry) ? `<div class="wp-bp-full-banner">Média ${avg} — abaixo do seu mínimo de ${wpMinAvg()}. ${(wpLoadout.principal_id === entry.id || (wpLoadout.team_ids || []).includes(entry.id)) ? 'Ele ainda está no time; tire e libere quando quiser.' : 'Não dá pra colocar no time.'}</div>` : ''}
       <div class="wp-bp-tag-row">
         <div class="wp-bp-tag-btn ${wpLoadout.principal_id === entry.id ? 'wp-bp-tag-active' : ''}" data-act="principal">${wpIco('star', 14)} Principal (1x1)</div>
@@ -2183,17 +2229,41 @@
 
     container.querySelector('[data-act="back"]').addEventListener('click', () => wpRenderMochilaGrid(container));
 
+    container.querySelectorAll('.wp-train-btn').forEach(btn => btn.addEventListener('click', async () => {
+      const k = btn.dataset.stat;
+      if (!btn.classList.contains('wp-bp-confirm')) {
+        container.querySelectorAll('.wp-train-btn.wp-bp-confirm').forEach(b => { b.classList.remove('wp-bp-confirm'); b.textContent = WP_STAT_LABELS[b.dataset.stat] + ((entry['t_' + b.dataset.stat] || 0) ? ` +${entry['t_' + b.dataset.stat]}/5` : ''); });
+        btn.classList.add('wp-bp-confirm');
+        btn.textContent = `Usar 1 doce em ${WP_STAT_LABELS[k]}?`;
+        return;
+      }
+      container.querySelectorAll('.wp-train-btn').forEach(b => { b.disabled = true; });
+      btn.textContent = 'Treinando…';
+      const { data, error } = await sbClient.rpc('wild_train', { p_backpack_id: entry.id, p_stat: k });
+      if (error || !data) {
+        wpToastRaw('alert', (error && error.message) || 'Não deu pra treinar agora, tenta de novo.', false);
+        await wpFetchCandies();
+      } else {
+        wpCandies = data.candies;
+        Object.assign(entry, data.entry);
+        const rec = wpBackpack.find(b => b.id === entry.id);
+        if (rec && rec !== entry) Object.assign(rec, data.entry);
+        wpToastRaw('candy', `+${data.gain} em ${WP_STAT_LABELS[k]}! ${esc(wpBackpackDisplayName(entry))} agora tem ${entry[k]}.`, true);
+      }
+      wpRenderBackpackDetail(container, entry);
+    }));
+
     const releaseBtn = container.querySelector('[data-act="release"]');
     releaseBtn.addEventListener('click', () => {
       if (!releaseBtn.classList.contains('wp-bp-confirm')) {
         releaseBtn.classList.add('wp-bp-confirm');
-        releaseBtn.textContent = 'Confirmar? Não dá pra desfazer';
+        releaseBtn.textContent = trained ? `Confirmar? O treino (+${trained}) se perde` : 'Confirmar? Não dá pra desfazer';
         return;
       }
       releaseBtn.textContent = 'Liberando…';
       wpReleaseBackpack(entry.id).then((ok) => {
         if (ok) {
-          wpToastRaw('bag', `${esc(wpBackpackDisplayName(entry))} voltou pra natureza.`, true);
+          wpToastRaw('bag', `${esc(wpBackpackDisplayName(entry))} voltou pra natureza.${ok.candy_gained ? ` Você ganhou 1 doce (agora tem ${wpCandies}).` : ''}`, true);
           wpRenderMochilaGrid(container);
         } else {
           wpToastRaw('alert', 'Não deu pra liberar agora, tenta de novo.', false);
