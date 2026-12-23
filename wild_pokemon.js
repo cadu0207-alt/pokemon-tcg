@@ -265,6 +265,7 @@
     x: '<path d="M18 6 6 18M6 6l12 12"/>',
     back: '<path d="m15 18-6-6 6-6"/>',
     down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+    evolve: '<path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="m7 7 5-5 5 5"/>',
     candy: '<path d="M8.5 8.5a5 5 0 1 0 7 7 5 5 0 1 0-7-7"/><path d="M8.5 8.5 7 4 4 7l4.5 1.5M15.5 15.5 17 20l3-3-4.5-1.5"/>'
   };
   function wpIco(name, size) {
@@ -1343,6 +1344,16 @@
     .wp-train-btn[disabled] { opacity: .45; cursor: not-allowed; }
     .wp-trained { color: var(--wp-ok); font-weight: 600; }
     .wp-candy-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+    /* 23/12/2026 (item 19): evolução com doces */
+    .wp-evo-box:empty { display: none; }
+    .wp-evo-opt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); }
+    .wp-evo-opt:first-of-type { border-top: 0; }
+    .wp-evo-opt img { width: 44px; height: 44px; object-fit: contain; }
+    .wp-evo-info { flex: 1; min-width: 120px; font-size: 12px; color: var(--wp-tx2); line-height: 1.35; }
+    .wp-evo-info b { color: var(--wp-tx); font-size: 13px; }
+    .wp-evo-up { color: var(--wp-ok); font-weight: 600; }
+    .wp-evo-btn { padding: 6px 10px; font-size: 12px; }
+    .wp-evo-btn[disabled] { opacity: .45; cursor: not-allowed; }
     button.wp-bp-btn { font-family: inherit; }
     .wp-bp-cell-tags { position: absolute; top: 2px; left: 4px; font-size: 11px; display: flex; gap: 2px; }
     /* Missões (item 14, 23/12/2026) */
@@ -2391,13 +2402,15 @@
         <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais. Vale o que ele trouxe da captura, sem o treino.</li>
         <li>Doces: ao liberar um Pokémon, ou capturar com a mochila cheia, às vezes vem 1 doce. A chance é de 10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro.</li>
         <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
+        <li>Evolução: na mochila, um Pokémon pode evoluir para a próxima forma (Eevee escolhe entre três). Custa 2 doces para virar comum, 3 para rara, 5 para especial e 10 para ultra-rara (só Dragonite). Ele guarda a sorte da captura e o treino, nenhum atributo diminui e a forma nova entra na Pokédex.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. Você vê a equipe do rival antes e, no 3x3, escolhe a ordem da sua.</li>
         <li>A luta é por turnos. Cada Pokémon começa com 1 de energia (até 5) e ganha 1 por rodada. A cada rodada escolha: golpe fraco (poder 20, não gasta energia), médio (poder 32, gasta 1) ou forte (poder 55, gasta 3); defender (leva metade do dano e ganha 2 de energia na rodada, em vez de 1); ou trocar de Pokémon (gasta a rodada). Quem derruba um rival recupera 20% da vida.</li>
         <li>Os golpes fraco e forte são do 1º tipo do Pokémon, e o médio é do 2º tipo (ou do 1º, se ele só tem um). Contra quem é fraco ao tipo do golpe, ele vale 50% a mais; contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
         <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 100 + 0,8 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance).</li>
-        <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá 25 XP de batalha e derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar não dá XP de batalha.</li>
+        <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá de 15 a 40 XP de batalha, conforme a força do rival (rival do seu nível dá 25), nas 15 primeiras vitórias do dia; derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar conta como derrota e tira 10 XP da temporada, sem cair de patente.</li>
         <li>Ranks da Arena: Iniciante, Treinador (250 XP), Veterano (1.000), Ás (2.500) e Mestre (6.000). Quem já batalhava começou com 25 XP por vitória e 5 por derrota do histórico.</li>
+        <li>Temporadas: a patente vale para o mês (horário de Brasília). Na virada, a patente final fica no seu histórico e o XP do mês recomeça; quem terminou como Mestre começa o mês seguinte como Veterano, e quem terminou como Ás começa como Treinador. O XP de carreira continua somando.</li>
       </ul>
       <h4>Ranking e eventos</h4>
       <ul>
@@ -2618,7 +2631,7 @@
     ${bad.length ? `<div class="wp-bp-full-banner">${bad.length === 1 ? '1 Pokémon do seu time está' : bad.length + ' Pokémon do seu time estão'} abaixo do mínimo (${bad.map(e => `${esc(wpBackpackDisplayName(e))} ${wpStatAvg(e)}`).join(', ')}). Troque quando quiser — a batalha continua liberada.</div>` : ''}`;
 
     // 23/12/2026 (item 13): saldo de doces no topo da mochila
-    const candyBar = `<div class="wp-sub wp-candy-bar">${wpIco('candy', 14)} Doces: <b>${wpCandies}</b> · abra um Pokémon para treinar</div>`;
+    const candyBar = `<div class="wp-sub wp-candy-bar">${wpIco('candy', 14)} Doces: <b>${wpCandies}</b> · abra um Pokémon para treinar ou evoluir</div>`;
     container.innerHTML = fullBanner + candyBar + capBar + `<div class="wp-grid">${wpBackpack.map(entry => {
       const meta = WP_RARITY_META[entry.rarity];
       const isPrincipal = wpLoadout.principal_id === entry.id;
@@ -2669,6 +2682,64 @@
     });
   }
 
+  // ── Evolução com doces (23/12/2026, item 19) ───────────────────
+  // O servidor diz para onde dá para evoluir, quanto custa e como ficam os stats (wild_evolution_options);
+  // quem decide e cobra é o wild_evolve. Aqui só mostra e pede confirmação.
+  async function wpLoadEvolveBox(container, entry) {
+    const box = container.querySelector('[data-evo-box]');
+    if (!box || !wpHasClient() || !wpUid()) return;
+    const { data, error } = await sbClient.rpc('wild_evolution_options', { p_backpack_id: entry.id });
+    if (!box.isConnected) return;
+    if (error || !data) { box.innerHTML = ''; return; } // servidor ainda sem o item 19: não mostra nada
+    if (typeof data.candies === 'number') wpCandies = data.candies;
+    const opts = data.options || [];
+    if (!opts.length) {
+      box.innerHTML = `<div class="wp-sub" style="margin:0">${wpIco('evolve', 14)} Este Pokémon não tem evolução em Kanto.</div>`;
+      return;
+    }
+    const avgNow = wpStatAvg(entry);
+    box.innerHTML = `<div class="wp-train-head">${wpIco('evolve', 15)} <b>Evoluir</b> <span class="wp-sub" style="margin:0">Doces: ${wpCandies}</span></div>
+      ${opts.map(o => {
+        const meta = WP_RARITY_META[o.rarity] || WP_RARITY_META.comum;
+        const after = Object.assign({}, entry, o.stats || {});
+        const avgNew = wpStatAvg(after);
+        return `<div class="wp-evo-opt">
+          <img src="${wpSpriteUrl(o.dex)}" alt="" loading="lazy" decoding="async">
+          <div class="wp-evo-info"><b>${esc(o.name)}</b> · <span style="color:${meta.color}">${meta.label}</span><br>
+            Média ${avgNow} → <span class="${avgNew > avgNow ? 'wp-evo-up' : ''}">${avgNew}</span> · custa ${o.cost} ${o.cost === 1 ? 'doce' : 'doces'}</div>
+          <button type="button" class="wp-bp-btn wp-evo-btn" data-to="${esc(o.slug)}" data-cost="${o.cost}" ${o.can ? '' : 'disabled'}>Evoluir</button>
+        </div>`;
+      }).join('')}
+      <div class="wp-sub wp-train-note" style="margin:4px 0 0">${opts.some(o => o.can) ? 'Ele vira a nova espécie, guarda a sorte da captura e o treino, e nenhum atributo diminui. A forma nova entra na Pokédex. Não tem volta.' : `Faltam doces: a evolução custa ${Math.min(...opts.map(o => o.cost))} e você tem ${wpCandies}.`}</div>`;
+    box.querySelectorAll('.wp-evo-btn').forEach(btn => btn.addEventListener('click', async () => {
+      const to = btn.dataset.to, cost = Number(btn.dataset.cost);
+      const opt = opts.find(o => o.slug === to) || {};
+      if (!btn.classList.contains('wp-bp-confirm')) {
+        box.querySelectorAll('.wp-evo-btn.wp-bp-confirm').forEach(b => { b.classList.remove('wp-bp-confirm'); b.textContent = 'Evoluir'; });
+        btn.classList.add('wp-bp-confirm');
+        btn.textContent = `Usar ${cost} doces? Não tem volta`;
+        return;
+      }
+      box.querySelectorAll('.wp-evo-btn').forEach(b => { b.disabled = true; });
+      btn.textContent = 'Evoluindo…';
+      const oldName = wpBackpackDisplayName(entry);
+      const { data: r, error: e } = await sbClient.rpc('wild_evolve', { p_backpack_id: entry.id, p_to_slug: to });
+      if (e || !r || !r.ok) {
+        wpToastRaw('alert', (e && e.message) || 'Não deu pra evoluir agora, tenta de novo.', false);
+        await wpFetchCandies();
+      } else {
+        wpCandies = r.candies;
+        Object.assign(entry, r.entry);
+        const rec = wpBackpack.find(b => b.id === entry.id);
+        if (rec && rec !== entry) Object.assign(rec, r.entry);
+        if (r.new_in_dex && !wpCatches[r.to]) { wpCatches[r.to] = { count: 1, firstCaughtAt: Date.now() }; wpSaveCatches(); }
+        wpUpdateBadge();
+        wpToastRaw('star', `${esc(oldName)} evoluiu para ${esc(r.to_name || opt.name || to)}!${r.new_in_dex ? ' Novo na Pokédex.' : ''}`, true);
+      }
+      wpRenderBackpackDetail(container, entry);
+    }));
+  }
+
   function wpRenderBackpackDetail(container, entry) {
     const meta = WP_RARITY_META[entry.rarity];
     const statsHtml = WP_STAT_ORDER.map(k => `<div class="wp-statbar-row">
@@ -2710,6 +2781,7 @@
       </div>
       ${statsHtml}
       ${trainHtml}
+      <div class="wp-train-box wp-evo-box" data-evo-box></div>
       ${wpBelowMin(entry) ? `<div class="wp-bp-full-banner">Média ${avg} — abaixo do seu mínimo de ${wpMinAvg()}. ${(wpLoadout.principal_id === entry.id || (wpLoadout.team_ids || []).includes(entry.id)) ? 'Ele ainda está no time; tire e libere quando quiser.' : 'Não dá pra colocar no time.'}</div>` : ''}
       <div class="wp-bp-tag-row">
         <div class="wp-bp-tag-btn ${wpLoadout.principal_id === entry.id ? 'wp-bp-tag-active' : ''}" data-act="principal">${wpIco('star', 14)} Principal (1x1)</div>
@@ -2764,6 +2836,8 @@
       }
       wpRenderBackpackDetail(container, entry);
     }));
+
+    wpLoadEvolveBox(container, entry); // item 19
 
     const releaseBtn = container.querySelector('[data-act="release"]');
     releaseBtn.addEventListener('click', () => {
@@ -3018,7 +3092,13 @@
     el.querySelector('.wp-tb-done').addEventListener('click', () => wpCloseModal(ctx.backdrop));
     el.querySelector('.wp-tb-again').addEventListener('click', () => { wpCloseModal(ctx.backdrop); wpStartBattle(); });
     if (res.my_record) { wpLoadout.wins = res.my_record.wins; wpLoadout.losses = res.my_record.losses; wpUpdateArenaButton(); }
-    if (res.battle) { wpBattleRank = { battle_xp: res.battle.xp, wins: res.battle.wins, losses: res.battle.losses }; wpSyncRankTiles(); }
+    if (res.battle) {
+      const changed = res.battle.season && wpBattleRank && wpBattleRank.season && res.battle.season !== wpBattleRank.season;
+      wpBattleRank = Object.assign({}, wpBattleRank || {}, { battle_xp: res.battle.xp, wins: res.battle.wins, losses: res.battle.losses },
+        res.battle.season ? { season: res.battle.season, career_xp: res.battle.career_xp } : {});
+      wpSyncRankTiles();
+      if (changed) wpFetchBattleRank(); // item 20: o mês virou durante a batalha — busca a temporada anterior de novo
+    }
     if (won) wpSoundVictory(); else wpSoundDefeat();
     wpMissionsAfterAction();
     if (typeof xpFetchAll === 'function') {
@@ -3039,8 +3119,28 @@
     return { xp, level: i + 1, name: cur.n, floor: cur.min, next_name: nxt ? nxt.n : null, next_at: nxt ? nxt.min : null };
   }
   function wpNum(n) { return Number(n || 0).toLocaleString('pt-BR'); }
+  // 23/12/2026 (item 20): temporadas mensais (fuso de Brasília). 'AAAA-MM' -> 'dez/2026'
+  const WP_MONTHS_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  function wpSeasonLabel(season) {
+    const m = /^(\d{4})-(\d{2})$/.exec(season || '');
+    return m ? `${WP_MONTHS_SHORT[Number(m[2]) - 1]}/${m[1]}` : '';
+  }
+  function wpSeasonEndText(endsAt) {
+    if (!endsAt) return '';
+    const last = new Date(new Date(endsAt).getTime() - 1);
+    return last.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
+  }
   async function wpFetchBattleRank() {
     if (!wpHasClient() || !wpUid()) { wpBattleRank = null; return; }
+    // item 20: o servidor vira a temporada se o mês mudou e devolve a atual e a anterior
+    const season = await sbClient.rpc('wild_battle_season_me');
+    if (!season.error && season.data) {
+      const d = season.data;
+      wpBattleRank = { battle_xp: d.xp, wins: d.wins, losses: d.losses, season: d.season, ends_at: d.ends_at,
+        career_xp: d.career_xp, previous: d.previous || null, history: d.history || [] };
+      wpSyncRankTiles();
+      return;
+    }
     const { data, error } = await sbClient.from('wild_battle_rank').select('battle_xp,wins,losses').eq('user_id', wpUid()).maybeSingle();
     if (error) { wpBattleRank = null; return; } // servidor ainda sem o item 17: só não mostra o rank
     wpBattleRank = data || { battle_xp: 0, wins: 0, losses: 0 };
@@ -3052,15 +3152,23 @@
       if (!wpBattleRank) { el.style.display = 'none'; return; }
       const info = wpBattleRankInfo(wpBattleRank.battle_xp);
       el.style.display = '';
-      el.title = info.next_name ? `Faltam ${wpNum(info.next_at - info.xp)} XP de batalha para ${info.next_name}` : 'Rank máximo da Arena';
-      el.innerHTML = `<b>${esc(info.name)}</b><span>rank de batalha · ${wpNum(info.xp)} XP</span>`;
+      const r = wpBattleRank, prev = r.previous;
+      const seasonTxt = r.season ? `temporada ${wpSeasonLabel(r.season)}` : 'rank de batalha';
+      el.title = (info.next_name ? `Faltam ${wpNum(info.next_at - info.xp)} XP de batalha para ${info.next_name}` : 'Rank máximo da Arena')
+        + (r.season ? `. A temporada termina em ${wpSeasonEndText(r.ends_at)} (horário de Brasília); a patente final fica no seu histórico.` : '')
+        + (typeof r.career_xp === 'number' ? ` XP de carreira: ${wpNum(r.career_xp)}.` : '')
+        + ((r.history || []).length ? ` Temporadas: ${r.history.map(h => `${wpSeasonLabel(h.season)} ${h.name}`).join(', ')}.` : '');
+      el.innerHTML = `<b>${esc(info.name)}</b><span>${seasonTxt} · ${wpNum(info.xp)} XP</span>`
+        + (prev ? `<span>${wpIco('star', 11)} ${wpSeasonLabel(prev.season)}: ${esc(prev.name)}</span>` : '');
     });
   }
   function wpBattleRankHtml(b, won) {
     const info = wpBattleRankInfo(b.xp);
     const gained = Number(b.gained) || 0;
+    // opcional 23/12: desistência tira XP da temporada (gained < 0); vitória sem XP depois das 15 do dia
     const gainTxt = gained > 0 ? `<span class="wp-rank-gain">+${gained} XP de batalha</span>`
-      : `<span>${won ? 'Sem XP de batalha nesta vitória.' : 'Desistência ou tempo esgotado não dá XP de batalha.'}</span>`;
+      : gained < 0 ? `<span>${gained} XP de batalha (desistência ou tempo esgotado)</span>`
+      : `<span>${won ? 'Sem XP de batalha nesta vitória (só as 15 primeiras do dia dão XP).' : 'Desistência ou tempo esgotado não dá XP de batalha.'}</span>`;
     const span = info.next_at ? info.next_at - info.floor : 1;
     const pct = info.next_at ? Math.max(0, Math.min(100, Math.round((info.xp - info.floor) / span * 100))) : 100;
     return `<div class="wp-rank-box">
@@ -3068,7 +3176,7 @@
       <div class="wp-rank-head"><span>Rank de batalha: <b>${esc(info.name)}</b></span>${gainTxt}</div>
       <div class="wp-rank-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Progresso do rank de batalha"><div class="wp-rank-fill" style="width:${pct}%"></div></div>
       <div class="wp-rank-note">${info.next_name ? `${wpNum(info.xp)} XP · faltam ${wpNum(info.next_at - info.xp)} para ${esc(info.next_name)}` : `${wpNum(info.xp)} XP · rank máximo`}.
-        O XP de batalha vale só para a Arena: não muda seu nível de colecionador.</div>
+        ${b.season ? `Temporada ${wpSeasonLabel(b.season)}${wpBattleRank && wpBattleRank.ends_at && wpBattleRank.season === b.season ? `, termina em ${wpSeasonEndText(wpBattleRank.ends_at)}` : ''}. ` : ''}O XP de batalha vale só para a Arena: não muda seu nível de colecionador.</div>
     </div>`;
   }
 
