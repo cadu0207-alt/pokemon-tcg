@@ -1897,7 +1897,7 @@
       </ul>
       <h4>Mochila e batalha</h4>
       <ul>
-        <li>Cada captura vira um Pokémon seu, com 5 atributos sorteados. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
+        <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
         <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
@@ -2147,7 +2147,7 @@
         </div>
       </div>
       ${entry.exceptional ? `<div class="wp-bp-full-banner">${wpIco('gem', 14)} Espécime Perfeito — média 80 ou mais, ou os 5 stats em 75 ou mais.</div>` : ''}
-      ${WP_RARITY_STAT_PCT[entry.rarity] ? `<div class="wp-sub" style="margin:6px 0 0">Pokémon ${meta.label.toLowerCase()} nasce com bônus de +${{ rara: 5, especial: 10, ultra_rara: 18 }[entry.rarity] || 0} pontos e +${WP_RARITY_STAT_PCT[entry.rarity]}% em cada stat</div>` : ''}
+      <div class="wp-sub" style="margin:6px 0 0">Os atributos seguem a base da espécie${WP_RARITY_STAT_PCT[entry.rarity] ? `, com bônus de +${{ rara: 5, especial: 10, ultra_rara: 18 }[entry.rarity] || 0} pontos e +${WP_RARITY_STAT_PCT[entry.rarity]}% por ser ${meta.label.toLowerCase()}` : ''}.</div>
       <div class="wp-bp-avg-card">
         <span class="wp-bp-avg-label">Média Geral</span>
         <span class="wp-bp-avg-val">${avg}</span>
