@@ -2403,10 +2403,11 @@
         <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
         <li>Evolução: na mochila, um Pokémon pode evoluir para a próxima forma (Eevee escolhe entre três). Custa 2 doces para virar comum, 3 para rara, 5 para especial e 10 para ultra-rara (só Dragonite). Ele guarda a sorte da captura e o treino, nenhum atributo diminui e a forma nova entra na Pokédex.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
-        <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. Você vê a equipe do rival antes e, no 3x3, escolhe a ordem da sua.</li>
-        <li>A luta é por turnos. Cada Pokémon começa com 1 de energia (até 5) e ganha 1 por rodada. A cada rodada escolha: golpe fraco (poder 20, não gasta energia), médio (poder 32, gasta 1) ou forte (poder 55, gasta 3); defender (leva metade do dano e ganha 2 de energia na rodada, em vez de 1); ou trocar de Pokémon (gasta a rodada). Quem derruba um rival recupera 20% da vida.</li>
+        <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. Você vê a equipe do rival antes: no 1x1, escolhe quem entra (o Principal ou um da Equipe); no 3x3, a ordem da sua equipe.</li>
+        <li>A luta é por turnos. Cada Pokémon começa com 2 de energia (até 5) e ganha 1 por rodada. A cada rodada escolha: golpe fraco (poder 20, não gasta energia), médio (poder 45, gasta 2) ou forte (poder 72, gasta 3); defender (leva só 40% do dano e ganha 1 de energia extra, mas não dá para defender duas rodadas seguidas); ou trocar de Pokémon (gasta a rodada). Quem derruba um rival recupera 20% da vida.</li>
+        <li>Dica: o rival vê a sua energia e você vê a dele. Com 3 de energia, o forte ameaça — e quem se defende na hora certa leva pouco. Quem acabou de se defender não pode se defender de novo: é a hora do forte.</li>
         <li>Os golpes fraco e forte são do 1º tipo do Pokémon, e o médio é do 2º tipo (ou do 1º, se ele só tem um). Contra quem é fraco ao tipo do golpe, ele vale 50% a mais; contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
-        <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 100 + 0,8 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance).</li>
+        <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 150 + 0,4 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance). Atributo maior ajuda, mas não decide sozinho: a escolha de cada rodada pesa.</li>
         <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá de 15 a 40 XP de batalha, conforme a força do rival (rival do seu nível dá 25), nas 15 primeiras vitórias do dia; derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar conta como derrota e tira 10 XP da temporada, sem cair de patente.</li>
         <li>Ranks da Arena: Iniciante, Treinador (250 XP), Veterano (1.000), Ás (2.500) e Mestre (6.000). Quem já batalhava começou com 25 XP por vitória e 5 por derrota do histórico.</li>
         <li>Temporadas: a patente vale para o mês (horário de Brasília). Na virada, a patente final fica no seu histórico e o XP do mês recomeça; quem terminou como Mestre começa o mês seguinte como Veterano, e quem terminou como Ás começa como Treinador. O XP de carreira continua somando.</li>
@@ -2929,9 +2930,18 @@
   }
 
   // ── Batalha por turnos (23/12/2026, itens 10 e 11) ──────────────────────────────────────
-  const WP_TB_POWER = [20, 32, 55];
-  const WP_TB_COST = [0, 1, 3];
+  // balanço 23/12/2026: os números vêm do servidor (view.rules, de wp_tb_rules); estes só valem se ele não mandar
+  let WP_TB_POWER = [20, 45, 72];
+  let WP_TB_COST = [0, 2, 3];
+  let WP_TB_GUARD = { pct: 60, energy: 1, twice: false };
   const WP_TB_LABEL = ['Fraco', 'Médio', 'Forte'];
+  function wpTbRules(view) {
+    const r = view && view.rules;
+    if (!r) return;
+    if (Array.isArray(r.power) && r.power.length === 3) WP_TB_POWER = r.power.map(Number);
+    if (Array.isArray(r.cost) && r.cost.length === 3) WP_TB_COST = r.cost.map(Number);
+    if (r.guard != null) WP_TB_GUARD = { pct: Math.round(100 - Number(r.guard) * 100), energy: Number(r.guard_energy) || 0, twice: !!r.guard_twice };
+  }
   function wpTbTypesHtml(types) {
     return String(types || '').split('').filter(t => WP_TYPE_NAMES[t]).map(t => `<span class="wp-tb-type">${WP_TYPE_NAMES[t]}</span>`).join('');
   }
@@ -2954,6 +2964,7 @@
       <div class="wp-battle-hpbar-track"><div class="wp-battle-hpbar-fill ${pct < 30 ? 'wp-battle-low' : ''}" style="width:${pct}%"></div></div>
       <div class="wp-tb-hp">${f.hp}/${f.max}</div>
       <div class="wp-tb-energy" aria-label="Energia ${f.energy} de 5">${pips}</div>
+      ${f.g && !WP_TB_GUARD.twice ? `<div class="wp-sub wp-tb-guarded">defendeu: não pode defender agora</div>` : ''}
     </div>`;
   }
   function wpTbBench(list, cur, side) {
@@ -2993,6 +3004,25 @@
 
   function wpTbRender(ctx) {
     const v = ctx.view, body = ctx.backdrop.querySelector('.wp-tb-body');
+    wpTbRules(v);
+    if (v.status === 'order' && v.format === '1x1') {
+      // balanço 23/12/2026: no 1x1 escolhe quem entra contra o rival (Principal ou um da Equipe)
+      body.innerHTML = `
+        <div class="wp-sub">Seu rival:</div>
+        <div class="wp-tb-row">${v.foes.map(f => wpTbCard(f)).join('')}</div>
+        <div class="wp-sub" style="margin-top:12px">Escolha quem entra (toque no Pokémon):</div>
+        <div class="wp-tb-row wp-tb-pick">${v.team.map((f, i) => `<div role="button" tabindex="0" data-wp-kb="1" data-i="${i}" class="wp-tb-pickable" aria-label="${esc(f.name || f.species)}${i === 0 ? ', Principal' : ''}">${i === 0 ? '<span class="wp-tb-pos">Principal</span>' : ''}${wpTbCard(f)}</div>`).join('')}</div>
+        <div class="wp-sub wp-tb-note">Leia os tipos: quem tem vantagem bate 50% mais forte.</div>`;
+      body.querySelectorAll('.wp-tb-pickable').forEach(el => el.addEventListener('click', async () => {
+        if (ctx.busy) return; ctx.busy = true;
+        const { data, error } = await sbClient.rpc('battle_set_order', { p_session: v.session_id, p_order: [+el.dataset.i] });
+        ctx.busy = false;
+        if (error) { wpToastRaw('alert', esc(error.message), false); return; }
+        ctx.view = Object.assign(data, { rival_name: v.rival_name });
+        wpTbRender(ctx);
+      }));
+      return;
+    }
     if (v.status === 'order') {
       body.innerHTML = `
         <div class="wp-sub">Equipe do rival, na ordem em que entra:</div>
@@ -3036,10 +3066,10 @@
       <div class="wp-tb-log" aria-live="polite">${ctx.lastLog || (v.rounds ? '' : 'Sua vez: escolha um golpe.')}</div>
       ${done ? '' : `<div class="wp-tb-moves">${moves.map(m => `<button class="wp-bp-btn wp-tb-move" data-k="${m.k}" ${you.energy < WP_TB_COST[m.k] ? 'disabled' : ''}>
           <b>${esc(m.name)}</b><small>${WP_TYPE_NAMES[m.t] || ''} · poder ${WP_TB_POWER[m.k]} · energia ${WP_TB_COST[m.k]}</small></button>`).join('')}
-        <button class="wp-bp-btn wp-tb-defend"><b>Defender</b><small>metade do dano · +1 de energia extra</small></button>
+        <button class="wp-bp-btn wp-tb-defend" ${you.g && !WP_TB_GUARD.twice ? 'disabled title="Você se defendeu na rodada passada"' : ''}><b>Defender</b><small>${you.g && !WP_TB_GUARD.twice ? 'só na próxima rodada' : `segura ${WP_TB_GUARD.pct}% do dano · +${WP_TB_GUARD.energy} de energia`}</small></button>
         ${alive.length ? `<div class="wp-tb-switch"><span class="wp-sub">Trocar por:</span>${alive.map(x => `<button class="wp-bp-btn wp-tb-sw" data-i="${x.i}">${esc(x.f.name || x.f.species)}</button>`).join('')}</div>` : ''}
       </div>`}
-      <div class="wp-sub wp-tb-note">${done ? '' : 'Trocar gasta a rodada. Fechar no meio conta como derrota.'}</div>
+      <div class="wp-sub wp-tb-note">${done ? '' : 'Não dá para defender duas rodadas seguidas. Trocar gasta a rodada. Fechar no meio conta como derrota.'}</div>
       <div class="wp-battle-final" style="display:${done ? 'block' : 'none'}"></div>`;
     if (done) { wpTbShowFinal(ctx); return; }
     body.querySelectorAll('.wp-tb-move').forEach(b => b.addEventListener('click', () => wpTbPlay(ctx, { type: 'move', slot: +b.dataset.k })));
@@ -3062,7 +3092,7 @@
       else if (e.kind === 'defend') lines.push(e.side === 'p' ? 'Você se defendeu.' : 'O rival se defendeu.');
       else if (e.kind === 'move') {
         const who = e.side === 'p' ? nameOf('p', pIdx) : 'Rival ' + nameOf('f', fIdx);
-        const extra = [e.crit ? 'Crítico!' : '', e.mult > 1 ? 'Vantagem de tipo!' : e.mult < 1 ? 'Pouco efeito.' : '', e.guarded ? 'A defesa segurou metade.' : ''].filter(Boolean).join(' ');
+        const extra = [e.crit ? 'Crítico!' : '', e.mult > 1 ? 'Vantagem de tipo!' : e.mult < 1 ? 'Pouco efeito.' : '', e.guarded ? `A defesa segurou ${WP_TB_GUARD.pct}%.` : ''].filter(Boolean).join(' ');
         lines.push(`${who} usou ${esc(e.name || '')}: -${e.dmg}. ${extra}${e.fainted ? ' Caiu!' : ''}`);
         if (typeof wpSoundHit === 'function') wpSoundHit(!!e.crit);
       }
