@@ -304,7 +304,9 @@
   const WP_RING_GOOD = 0.6;        // até 60% = Bom (~440 ms por volta); maior que isso = normal
   const WP_AIM_MS = 8000;          // tempo com o anel na tela; sem toque, o Pokémon vai embora e a bola não é gasta
   const WP_AIM_SAFE_MS = 55000;    // o anel nunca passa disto desde a aparição (o servidor aceita até 60 s)
-  const WP_RING_REDUCED_SKILL = 0; // com "reduzir movimento" ligado no aparelho: sem anel, lança com esta habilidade
+  // com "reduzir movimento" ligado no aparelho: sem anel, lança com esta habilidade. Avaliação 23/12/2026: era 0 (sem
+  // bônus nenhum, 12 a 25% a menos de chance para quem precisa do ajuste); agora Bom fixo.
+  const WP_RING_REDUCED_SKILL = 1;
   function wpSkillChance(tier, rarity, skill) {
     const base = (WP_CATCH_RATES[tier] || {})[rarity] || 0;
     if (tier === 'masterball') return base;
@@ -2294,7 +2296,7 @@
       <ul>
         <li>Com o site aberto, um Pokémon de Kanto espia de um canto de vez em quando.</li>
         <li>Você tem ${secs(WP_LIFETIME_MS)} segundos pra clicar nele e mais ${secs(WP_PICK_MS)} pra escolher a bola.</li>
-        <li>Depois da bola, um anel encolhe em volta do Pokémon: toque (ou aperte Espaço) com ele no centro para um Ótimo! (chance 25% maior) ou na faixa do meio para um Bom (12% maior). Não vale para a Master Ball.</li>
+        <li>Depois da bola, um anel encolhe em volta do Pokémon: toque (ou aperte Espaço) com ele no centro para um Ótimo! (chance 25% maior) ou na faixa do meio para um Bom (12% maior). Não vale para a Master Ball. Com "reduzir movimento" ligado no aparelho, não há anel e todo arremesso sai como Bom.</li>
         <li>A bola é gasta acertando ou não.</li>
       </ul>
       <h4>Chance de captura</h4>

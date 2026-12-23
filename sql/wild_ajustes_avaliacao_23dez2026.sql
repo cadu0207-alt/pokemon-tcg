@@ -76,3 +76,43 @@ begin
   raise notice 'wild_spawn: aplicado';
 end $do$;
 
+-- ── PARTE 2: registro dos arremessos para auditar o anel (item 6) ───────
+-- Uma linha por arremesso (acertando ou não). Não é apagada: ~1 linha por tentativa, teto de 500 por pessoa por dia.
+create table if not exists public.wild_throw_log (
+  id        bigserial primary key,
+  user_id   uuid not null references auth.users(id) on delete cascade,
+  spawn_id  uuid not null unique,      -- a aparição (wild_spawns.id); unique = um registro por arremesso
+  slug      text,
+  rarity    text,
+  skill     smallint not null,         -- 0 normal, 1 Bom, 2 Ótimo (o que o navegador declarou)
+  thrown_at timestamptz not null default now()
+);
+create index if not exists wild_throw_log_user_time_idx on public.wild_throw_log (user_id, thrown_at);
+alter table public.wild_throw_log enable row level security;  -- sem policy: só o SQL Editor / funções do servidor leem
+revoke all on public.wild_throw_log from anon, authenticated;
+revoke all on sequence public.wild_throw_log_id_seq from anon, authenticated;
+
+create or replace function public.wp_throw_log_on_spawn_used() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.wild_throw_log (user_id, spawn_id, slug, rarity, skill, thrown_at)
+  select new.user_id, new.id, new.slug, s.rarity, coalesce(new.skill, 0), coalesce(new.used_at, now())
+    from (select 1) x left join public.wild_species s on s.slug = new.slug
+  on conflict (spawn_id) do nothing;
+  return null;
+end; $$;
+revoke all on function public.wp_throw_log_on_spawn_used() from public, anon, authenticated;
+
+drop trigger if exists wp_throw_log_spawn_used on public.wild_spawns;
+create trigger wp_throw_log_spawn_used
+  after update of used_at on public.wild_spawns
+  for each row when (old.used_at is null and new.used_at is not null and new.user_id is not null)
+  execute function public.wp_throw_log_on_spawn_used();
+
+-- Para conferir (SQL Editor): quem declara "Ótimo" demais em 50+ arremessos nos últimos 30 dias.
+--   select user_id, count(*) arremessos, round(100.0 * count(*) filter (where skill = 2) / count(*), 1) pct_otimo,
+--          round(100.0 * count(*) filter (where skill = 1) / count(*), 1) pct_bom
+--     from public.wild_throw_log where thrown_at > now() - interval '30 days'
+--    group by user_id having count(*) >= 50 order by pct_otimo desc;
+-- (Janela de Ótimo ~260 ms em 1,4 s: quem joga de verdade fica perto de 20–40%; acima de 60% merece olhar.)
+
