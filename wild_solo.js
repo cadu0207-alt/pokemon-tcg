@@ -46,6 +46,7 @@
   const RULES = {
     power: [20, 32, 55], cost: [0, 1, 3], maxEnergy: 5, startEnergy: 1,
     advantage: 1.25, disadvantage: 0.8, defend: 0.5, spread: 0.15, critMult: 1.5,
+    critDiv: 250, // 23/12/2026: mesma regra da batalha entre treinadores (wp_battle_duel): chance = Crítico ÷ 250 (antes ÷ 400)
     heal: 0.2, // quem derruba um rival recupera 20% da vida
   };
   const STARTERS = [1, 4, 7];
@@ -94,7 +95,7 @@
   function computeDamage(attacker, target, slot, rng) {
     const type = attacker.slots[slot];
     const mult = multiplier(type, target.types);
-    const crit = rng() < attacker.stats.crit / 400;
+    const crit = rng() < attacker.stats.crit / RULES.critDiv;
     const dmg = RULES.power[slot] * (0.75 + attacker.stats.atk / 200) * (1 - (target.stats.def - 50) / 300) *
       mult * (1 - RULES.spread + rng() * RULES.spread * 2) * (crit ? RULES.critMult : 1);
     return { type, mult, crit, dmg: Math.max(1, Math.round(dmg)) };

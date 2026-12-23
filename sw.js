@@ -50,6 +50,20 @@ self.addEventListener('fetch', e => {
     return;
   }
 
+  // 23/12/2026: sprites do minigame (assets/wild/) nunca mudam: cache-first, sem revalidar a cada abertura
+  // (a Pokédex fazia até 151 consultas). Ficam no mesmo CACHE, então um bump de versão também os renova.
+  if (url.origin === location.origin && url.pathname.includes('/assets/wild/')) {
+    e.respondWith(
+      caches.match(e.request).then(hit => hit ||
+        fetch(e.request).then(r => {
+          if (r.ok) { const cl = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cl)); }
+          return r;
+        })
+      )
+    );
+    return;
+  }
+
   if (url.origin === location.origin) {
     e.respondWith(
       // 03/10/2026: 'no-store' -> 'no-cache'. no-store ignorava o cache do navegador de vez: toda visita

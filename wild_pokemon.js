@@ -302,10 +302,8 @@
     return Math.round(sum / WP_STAT_ORDER.length);
   }
 
-  // Desenha a pokébola em CSS (sem depender de imagem externa) — metade
-  // colorida por tier + tarja preta + botão central, igual ao formato
-  // real de cada bola (Great Ball com friso vermelho, Ultra com dourado,
-  // Master roxa com botão rosa).
+  // Pokébolas: PNG de pixel art 30×30 em assets/wild/ball-*.png (o desenho em CSS de antes saiu).
+  // 23/12/2026: .wp-ball-icon usa image-rendering: pixelated para ficar nítida em 13–28 px.
   // 17/10/2026: sprites servidos pelo próprio site (assets/wild/, gerados por scripts/build_wild_sprites.py): WebP de
   // 160 px (~7 KB) em vez do artwork de 475 px (~118 KB) do raw.githubusercontent.com — que alguns provedores bloqueiam.
   // Se o arquivo local falhar, o listener de erro abaixo cai no PokeAPI (raw -> jsDelivr -> pokemondb) como antes.
@@ -344,8 +342,14 @@
     } else if (src.startsWith(WP_JSD_PREFIX) && !img.dataset.wpFb2) {
       const m = src.match(/official-artwork\/(\d+)\.png$/);
       if (m) { img.dataset.wpFb2 = '1'; img.src = `https://img.pokemondb.net/sprites/home/normal/${(WP_KANTO151.find(x => x.d === +m[1]) || {}).s || m[1]}.png`; }
+    } else if (src.startsWith('https://img.pokemondb.net/sprites/home/') && !img.dataset.wpSil) {
+      // 23/12/2026: as 3 reservas falharam: silhueta no lugar da imagem quebrada
+      img.dataset.wpSil = '1'; img.classList.add('wp-sprite-fallback'); img.src = WP_SILHOUETTE_SRC;
     }
   }, true);
+  const WP_SILHOUETTE_SRC = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="#8a8f98" fill-opacity=".55" d="M32 6c-9 0-15 7-15 15 0 4 1 7 3 10-6 3-10 9-10 16 0 6 5 11 11 11h22c6 0 11-5 11-11 0-7-4-13-10-16 2-3 3-6 3-10 0-8-6-15-15-15zM14 12l5 9-7-3zm36 0l2 6-7 3z"/><text x="32" y="47" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#fff" fill-opacity=".85">?</text></svg>');
+  // 23/12/2026: aviso de projeto de fã (reduz o risco de marca; ver termos-de-uso.html)
+  const WP_FAN_NOTE = 'Minigame feito por fã. Pokémon e os nomes e imagens dos personagens pertencem à Nintendo, Game Freak e The Pokémon Company. O MyDeck não tem ligação com elas.';
 
   // ── Persistência local (teste — sem Supabase ainda) ────────────
   function wpLoadJSON(key, fallback) {
@@ -824,13 +828,14 @@
     }
     .wp-ball-btn:hover:not(.wp-ball-disabled) { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); transform: translateY(-2px); }
     .wp-ball-btn .wp-ball-qty { font-family: 'DM Sans', system-ui, sans-serif; color: var(--wp-mu); }
+    .wp-fan-note { margin: 14px 0 0; font-size: 11px; line-height: 1.4; color: var(--wp-mu); }
     /* 23/12/2026 (R3): nome e chance de captura no seletor */
     .wp-ball-btn { min-width: 64px; }
     .wp-ball-btn .wp-ball-name { font-size: 10px; line-height: 1.1; white-space: nowrap; color: var(--wp-tx); }
     .wp-ball-btn .wp-ball-pct { font-size: 14px; font-weight: 700; line-height: 1.1; color: var(--wp-gold); }
     @media (max-width: 420px) { .wp-ballpicker { gap: 5px; padding: 8px; } .wp-ball-btn { min-width: 56px; padding: 6px 6px; } .wp-ball-btn .wp-ball-name { font-size: 9px; } }
     .wp-ball-disabled { opacity: .3; cursor: not-allowed; }
-    .wp-ball-icon { object-fit: contain; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+    .wp-ball-icon { object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
     .wp-badge .wp-ball-icon { vertical-align: -3px; }
     .wp-thrown-ball {
       position: fixed; z-index: 9999; pointer-events: none;
@@ -1022,7 +1027,7 @@
     /* Eventos de aparição (pacote D, 17/10/2026) */
     .wp-ev-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 14px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wp-gold) 33%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--wp-gold) 13%, transparent), color-mix(in srgb, var(--wp-acc) 13%, transparent)); color: var(--wp-tx); font-size: 13px; line-height: 1.4; }
     .wp-ev-banner b { font-size: 14px; }
-    .wp-ev-banner img { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
+    .wp-ev-banner img { width: 48px; height: 48px; flex: none; } /* 23/12/2026: sem pixelated (é arte pintada, ficava serrilhada) */
     .wp-ev-ic { font-size: 26px; flex: none; }
     .wp-ev-sub { color: var(--wp-tx2); font-size: 12px; margin-top: 2px; }
     .wp-ev-live { border-color: var(--wp-gold); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wp-gold) 20%, transparent), 0 0 18px color-mix(in srgb, var(--wp-gold) 20%, transparent); }
@@ -1231,7 +1236,7 @@
 
   // 23/12/2026 (R1): sorteia primeiro a RARIDADE pela meta do dia e depois uma espécie dela, com chance igual.
   // Antes a meta virava peso de cada espécie: com 70 comuns e 6 ultra-raras, a ultra-rara saía em 0,65% das
-  // aparições em vez de 6,25%. Mesmo conserto no servidor (wild_spawn, wild_equilibrio_raridade_bolas_23dez2026.sql).
+  // aparições em vez de 6,25%. Mesmo conserto no servidor (wild_spawn, wild_correcoes_itens_1a8_23dez2026.sql).
   function wpPickMon() {
     let roll = Math.random() * WP_DAILY_TOTAL;
     let rarity = 'comum';
@@ -1583,12 +1588,16 @@
       if (wpBelowNow) {
         wpToastRaw('sliders', `${mon.n} (média ${wpStatAvg(wpBelowNow)}) ficou abaixo do seu mínimo de ${wpMinAvg()} — voltou pra natureza. Conta na Pokédex e deu XP.`, true);
       } else if (result.backpack_entry && result.backpack_entry.exceptional) {
-        wpToastRaw('gem', `Espécime PERFEITO! ${mon.n} rolou os 5 stats altos — abra a mochila pra ver.`, true);
+        wpToastRaw('gem', `Espécime PERFEITO! ${mon.n} nasceu com stats muito altos — abra a mochila pra ver.`, true);
       } else {
         wpToastCatch(mon, true, null, result.backpack_entry);
       }
-      if (result.backpack_full && !wpBelowNow) {
-        setTimeout(() => wpToastRaw('bag', `Mochila cheia (${result.backpack_count}/${result.backpack_cap}) — abra e libere algum Pokémon quando quiser.`, false), 1600);
+      // 23/12/2026 (item 6): limite real de 20. Com a mochila cheia, a captura vai para a Pokédex e dá XP,
+      // mas o indivíduo não fica guardado (backpack_skipped).
+      if (result.backpack_skipped) {
+        setTimeout(() => wpToastRaw('bag', `Mochila cheia (${result.backpack_count}/${result.backpack_cap}): ${mon.n} entrou na Pokédex, mas não coube na mochila. Libere algum para guardar os próximos.`, false), 1600);
+      } else if (result.backpack_full && !wpBelowNow) {
+        setTimeout(() => wpToastRaw('bag', `Mochila cheia (${result.backpack_count}/${result.backpack_cap}). Libere algum para guardar as próximas capturas.`, false), 1600);
       }
 
       // Reflete XP/nível/conquistas novas no painel do Dashboard e no
@@ -1852,20 +1861,22 @@
       </ul>
       <h4>Mochila e batalha</h4>
       <ul>
-        <li>Cada captura vira um Pokémon seu, com 5 atributos sorteados.</li>
+        <li>Cada captura vira um Pokémon seu, com 5 atributos sorteados. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
+        <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. A luta é automática.</li>
-        <li>Mais Agilidade ataca primeiro. O dano é o Ataque menos metade da Defesa do outro. Crítico dá chance de bater 50% mais forte. A vida é o HP vezes 3.</li>
-        <li>Até 60 batalhas por dia: vitória dá 25 XP, derrota dá 10.</li>
+        <li>Mais Agilidade ataca primeiro. O dano é o Ataque menos metade da Defesa do outro. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance, igual no modo solo). A vida é o HP vezes 3.</li>
+        <li>Até 60 batalhas por dia. Vitória dá 25 XP, nas 10 primeiras vitórias do dia; derrota não dá XP.</li>
       </ul>
       <h4>Ranking e eventos</h4>
       <ul>
         <li>O ranking é por % de vitórias, com mínimo de 3 batalhas no dia, 10 na semana, 15 no mês e 30 no total.</li>
-        <li>Batalhas em que outra pessoa enfrenta o seu time também contam.</li>
+        <li>Só contam as batalhas que você começa. Quando outra pessoa enfrenta o seu time, não muda o seu retrospecto.</li>
         <li>Nos eventos, com hora marcada e banner na Início, certos Pokémon aparecem bem mais.</li>
       </ul>
       <h4>Não quer jogar agora?</h4>
       <ul><li>O botão de videogame no canto inferior direito abre esta janela. Aqui no topo, “Minigame ligado” esconde os Pokémon que aparecem pelo site, e tocar de novo traz eles de volta.</li></ul>
+      <p class="wp-fan-note">${WP_FAN_NOTE}</p>
     </div>`;
   }
 
@@ -2008,8 +2019,8 @@
       return;
     }
 
-    const fullBanner = wpBackpack.length > wpBackpackCap
-      ? `<div class="wp-bp-full-banner">Mochila cheia (${wpBackpack.length}/${wpBackpackCap}). Clique em algum pra liberar espaço.</div>`
+    const fullBanner = wpBackpack.length >= wpBackpackCap
+      ? `<div class="wp-bp-full-banner">Mochila cheia (${wpBackpack.length}/${wpBackpackCap}). As próximas capturas vão para a Pokédex, mas não ficam guardadas até você liberar espaço.</div>`
       : '';
 
     if (!wpLoadoutLoaded) await wpFetchLoadout();
@@ -2315,6 +2326,17 @@
     playStep();
   }
 
+  // 23/12/2026 (item 2): XP só na vitória, até 10 vitórias com XP por dia (servidor devolve xp e paid_wins_left)
+  function wpBattleXpLine(result, won) {
+    if (typeof result.xp !== 'number') return '';
+    const left = typeof result.paid_wins_left === 'number' ? result.paid_wins_left : null;
+    let txt;
+    if (won && result.xp > 0) txt = `+${result.xp} XP` + (left !== null ? ` · ${left === 0 ? 'última vitória com XP hoje' : `mais ${left} ${left === 1 ? 'vitória' : 'vitórias'} com XP hoje`}` : '');
+    else if (won) txt = 'Você já ganhou o XP das 10 vitórias de hoje. A vitória conta no ranking.';
+    else txt = 'Derrota não dá XP.' + (left !== null && left > 0 ? ` Ainda dá para ganhar XP em ${left} ${left === 1 ? 'vitória' : 'vitórias'} hoje.` : '');
+    return `<div class="wp-battle-record">${txt}</div>`;
+  }
+
   function wpShowBattleFinal(backdrop, result) {
     const won = result.overall === 'a';
     const finalEl = backdrop.querySelector('.wp-battle-final');
@@ -2322,6 +2344,7 @@
     finalEl.innerHTML = `
       <div class="wp-battle-banner ${won ? 'wp-win' : 'wp-lose'}">${won ? 'VITÓRIA!' : 'DERROTA'}</div>
       <div class="wp-battle-record">Seu retrospecto: ${result.my_record.wins}V - ${result.my_record.losses}D</div>
+      ${wpBattleXpLine(result, won)}
     `;
     if (won) wpSoundVictory(); else wpSoundDefeat();
     if (typeof xpFetchAll === 'function') {
