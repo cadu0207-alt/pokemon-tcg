@@ -2313,7 +2313,7 @@
         <li>A luta é por turnos: a cada rodada escolha golpe fraco, médio ou forte (o forte gasta 3 de energia), defender (metade do dano e +1 energia) ou trocar de Pokémon. Quem derruba um rival recupera 20% da vida.</li>
         <li>Cada Pokémon ataca com o melhor dos seus tipos: contra quem é fraco a ele o golpe vale 50% a mais, e contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
         <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 100 + 0,8 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance).</li>
-        <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá 25 XP de batalha e derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar não dá XP de batalha.</li>
+        <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá de 15 a 40 XP de batalha, conforme a força do rival (rival do seu nível dá 25), nas 15 primeiras vitórias do dia; derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar conta como derrota e tira 10 XP da temporada, sem cair de patente.</li>
         <li>Ranks da Arena: Iniciante, Treinador (250 XP), Veterano (1.000), Ás (2.500) e Mestre (6.000). Quem já batalhava começou com 25 XP por vitória e 5 por derrota do histórico.</li>
         <li>Temporadas: a patente vale para o mês (horário de Brasília). Na virada, a patente final fica no seu histórico e o XP do mês recomeça; quem terminou como Mestre começa o mês seguinte como Veterano, e quem terminou como Ás começa como Treinador. O XP de carreira continua somando.</li>
       </ul>
@@ -3131,8 +3131,10 @@
   function wpBattleRankHtml(b, won) {
     const info = wpBattleRankInfo(b.xp);
     const gained = Number(b.gained) || 0;
+    // opcional 23/12: desistência tira XP da temporada (gained < 0); vitória sem XP depois das 15 do dia
     const gainTxt = gained > 0 ? `<span class="wp-rank-gain">+${gained} XP de batalha</span>`
-      : `<span>${won ? 'Sem XP de batalha nesta vitória.' : 'Desistência ou tempo esgotado não dá XP de batalha.'}</span>`;
+      : gained < 0 ? `<span>${gained} XP de batalha (desistência ou tempo esgotado)</span>`
+      : `<span>${won ? 'Sem XP de batalha nesta vitória (só as 15 primeiras do dia dão XP).' : 'Desistência ou tempo esgotado não dá XP de batalha.'}</span>`;
     const span = info.next_at ? info.next_at - info.floor : 1;
     const pct = info.next_at ? Math.max(0, Math.min(100, Math.round((info.xp - info.floor) / span * 100))) : 100;
     return `<div class="wp-rank-box">
