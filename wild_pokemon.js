@@ -3138,6 +3138,10 @@
     wpTbOpen(data);
   }
 
+  // nomes dos tipos (mesma tabela do modo solo). 23/12/2026: voltou aqui depois que a limpeza do duelo antigo levou junto
+  const WP_TYPE_NAMES = { n: 'Normal', f: 'Fogo', w: 'Água', e: 'Elétrico', g: 'Planta', i: 'Gelo', l: 'Lutador', p: 'Veneno',
+    t: 'Terra', v: 'Voador', y: 'Psíquico', b: 'Inseto', r: 'Pedra', h: 'Fantasma', d: 'Dragão' };
+
   // ── Batalha por turnos (23/12/2026, itens 10 e 11) ──────────────────────────────────────
   // balanço 23/12/2026: os números vêm do servidor (view.rules, de wp_tb_rules); estes só valem se ele não mandar
   let WP_TB_POWER = [20, 45, 72];
