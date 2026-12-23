@@ -932,6 +932,19 @@ details.pmore{margin-top:14px}
 .ddr{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--pan2);font-size:15px}
 .ddr span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;color:#fff;flex:none;background:var(--red)}
 .ddr.ok span{background:var(--ok)}
+#hookbar{display:grid;gap:8px;margin:0 0 10px}#hookbar:empty{display:none}
+.hk{display:grid;gap:4px;text-align:left;width:100%;font:inherit;color:inherit;background:linear-gradient(110deg,color-mix(in srgb,var(--hc,var(--gold2)) 18%,transparent),transparent 75%),var(--pan);border:1px solid var(--line);border-radius:16px;padding:10px 12px;box-shadow:0 8px 18px -14px var(--shc)}
+.hk .hkt{display:flex;align-items:center;gap:8px;font-weight:900}.hk .hkt svg{width:20px;height:20px;flex:none}
+.hk.lch{--hc:var(--vio);border-color:color-mix(in srgb,var(--hc) 45%,transparent)}
+.hkh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hkcd{font-weight:900;font-size:13px;padding:3px 9px;border-radius:999px;background:var(--red);color:#fff;white-space:nowrap}
+.lst{display:grid;gap:4px;margin-top:4px}.lsi{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:8px;font-size:14px;min-height:36px}
+.lsi b{font-size:16px;text-align:center}.lsi em{font-style:normal;font-weight:800;color:var(--mut);font-size:13px}.lsi.ok{opacity:.65}
+.hk .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.hk.stk{--hc:var(--red);grid-template-columns:auto 1fr;align-items:center;column-gap:10px}
+.hk.near{--hc:var(--teal);cursor:pointer}
+.hknext{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);margin:0}.hknext svg{width:18px;height:18px;flex:none}
+@media (max-width:420px){.hk.stk{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -945,6 +958,7 @@ details.pmore{margin-top:14px}
 
 <main>
   <section id="t-open">
+    <div id="hookbar"></div>
     <div class="h2row orow"><h2>Escolha um pacote</h2><button class="linkbtn" id="oddsBtn">Ver chances</button></div>
     <div class="packs" id="packs"></div>
     <div class="pdots" id="pdots"></div>
@@ -1009,6 +1023,10 @@ const GOLD={IR:55,UR:22,SIR:15,HR:8}, GOLD_P=.4;
 /* fix2: chance de Especial ou Hiper contando o Pacote Dourado, que sai em 0,4% dos Padrão */
 const spPerG=t=>{const s=spPer(t);if(t!=='std')return s;const g=GOLD_P/100,tot=Object.values(GOLD).reduce((a,b)=>a+b,0),q=((GOLD.SIR||0)+(GOLD.HR||0))/tot;return (1-g)*s+g*(1-Math.pow(1-q,PACK_N))};
 const nPk=(n,w)=>n+(n===1?' pacote ':' pacotes ')+w;
+/* r8 temporadas: coleção com data "from" no futuro fica guardada até o dia (vira a prévia da próxima) */
+const SEA_NEXT=[];{const d=new Date(),t0=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ for(let i=SETS.length-1;i>=0;i--)if(SETS[i].from&&SETS[i].from>t0)SEA_NEXT.unshift(SETS.splice(i,1)[0]);
+ const ok=new Set(SETS.map(s=>s.id));for(let i=CARDS.length-1;i>=0;i--)if(!ok.has(CARDS[i].s))CARDS.splice(i,1)}
 const CI={}, BY={};
 for(const c of CARDS){CI[c.id]=c;((BY[c.s]??={})[c.r]??=[]).push(c)}
 const setOf=id=>SETS.find(s=>s.id===id);
@@ -1210,7 +1228,7 @@ const owned=(sid,id)=>S.col[sid].cards[id]||0;
 const uniq=sid=>Object.keys(S.col[sid].cards).filter(id=>S.col[sid].cards[id]>0).length;
 const pct=sid=>{const n=setCards(sid).length;return n?uniq(sid)/n*100:0};
 const missingAll=()=>SETS.filter(s=>unlocked(s.id)).reduce((a,s)=>a+setCards(s.id).length-uniq(s.id),0);
-function unlocked(sid){const i=SETS.findIndex(s=>s.id===sid);if(i<=0)return true;if(S.ach['un_'+sid])return true;return S.level>=SETS[i].lvl||(pct(SETS[i-1].id)>=85&&S.level>=setMin(i))}
+function unlocked(sid){const i=SETS.findIndex(s=>s.id===sid);if(i<=0)return true;if(S.ach['un_'+sid])return true;if(SETS[i].season)return S.level>=SETS[i].lvl;return S.level>=SETS[i].lvl||(pct(SETS[i-1].id)>=85&&S.level>=setMin(i))}
 /* r4: pelos 85% a coleção seguinte só abre a partir de um nível mínimo (6 e 12), para a novidade chegar no ritmo */
 const setMin=i=>+SETS[i]?.minL||[0,6,12][i]||Math.max(1,Math.round((SETS[i]?.lvl||1)*.65));
 const unlockedIds=()=>SETS.filter(s=>unlocked(s.id)).map(s=>s.id);
@@ -1432,7 +1450,7 @@ function addXP(x){S.xp+=x;while(S.xp>=need(S.level)){S.xp-=need(S.level);S.level
  if(L%5===0){S.inv.prem++;const t=lvTitle(L);addTitle(t);/* fix2: equipa o título novo se o jogador ainda usa o inicial ou o do nível anterior (nunca troca um título escolhido) */if(S.title==='Novato'||(L>5&&S.title===lvTitle(L-5)))S.title=t;extra=`, 1 Premium e o título “${t}”`}
  note(`Nível ${L}!`,`Você ganhou ${c} moedas${L%LV_STD===0?', 1 pacote Padrão':''}${extra}.${UNL[L]?' Liberado: '+unlTxt(L)+'.':''}`,1)}}
 function checkAll(){
- seaSync();alcSync();seaCheck();alcLatch();
+ lchSync();seaSync();alcSync();seaCheck();alcLatch();
  for(const [id,name,desc,ok,rw] of ACH){if(!S.ach[id]&&ok()){S.ach[id]=Date.now();note('Conquista: '+name,grant(rw),'m')}}
  /* fix2: marcos, pastas, brilho e mestre só pagam em coleção liberada (os de uma bloqueada esperam a liberação) */
  for(const t of SETS){if(!unlocked(t.id))continue;const c=S.col[t.id],p=pct(t.id);
@@ -1479,7 +1497,7 @@ function tick(){const t=today();
  if(!Array.isArray(S.mis.extra))S.mis.extra=[];
  /* fix2: relógio que volta (ajuste manual, fuso) não conta dia novo nem zera o diário; quando a data volta ao normal, segue como o mesmo dia */
  const back=/^\d{4}-\d\d-\d\d$/.test(S.lastDay||'')&&t<S.lastDay;
- if(S.lastDay!==t&&!back){const gap=/^\d{4}-\d\d-\d\d$/.test(S.lastDay||'')?Math.max(1,daysBetween(S.lastDay,t)||1):1;S.inv.chest=Math.min(2,S.inv.chest+gap);S.days++;S.lastDay=t;
+ if(S.lastDay!==t&&!back){const gap=/^\d{4}-\d\d-\d\d$/.test(S.lastDay||'')?Math.max(1,daysBetween(S.lastDay,t)||1):1;S.inv.chest=Math.min(2,S.inv.chest+gap);S.days++;const pd0=S.lastDay;S.lastDay=t;stkDay(pd0,t);
   /* fix1: feitas e não pegas entram sozinhas (como o evento); em andamento ficam guardadas, até 3 e sem tipo repetido */
   const got=[],carry=[],ck=new Set(),keepX=S.mis.extra.filter(mready);
   for(const m of S.mis.list){const d=MIS.find(x=>x.id===m.id);if(d&&!m.cl&&m.p>=d.g){m.cl=true;if(S.week)S.week.daily++;got.push(grant({c:d.c,x:d.x,d:d.d}))}}
@@ -1538,13 +1556,14 @@ function renderOpen(){
  const corN=Object.values(S.inv.cor||{}).reduce((a,b)=>a+(+b>0?+b:0),0),fr=S.inv.free+S.inv.std,dc=dustCost('std'),dp=dustCost('prem'),broke=!fr&&S.coins<PACK.std.cost,k5=K5.filter(can5);
  const t=setOf(S.sel)||SETS[0],c=S.col[t.id],u=unlocked(t.id),p=Math.round(pct(t.id));
  const pkChanged=setHTML($('#packs'),SETS.map((t,i)=>{const u=unlocked(t.id);
-  const req=i?`Nível ${t.lvl} ou 85% de ${SETS[i-1].name} (nível ${setMin(i)}+)`:'';
+  const req=!i?'':t.season?`Nível ${t.lvl}`:`Nível ${t.lvl} ou 85% de ${SETS[i-1].name} (nível ${setMin(i)}+)`;
   return `<div class="slot"><div class="pwrap" style="--i:${i}"><button class="pk3 ${u?'':'locked'} ${S.sel===t.id?'sel':''}" data-sel="${t.id}" data-th="${th3(t.id)}" style="${cvars(t)}" aria-label="${esc(t.name)}${u&&S.sel===t.id?'. Toque para abrir':''}" aria-pressed="${S.sel===t.id}">
    ${pack3d(t)}${u?'':`<span class="lock">${LOCK_SVG}<span>Bloqueada<br>${esc(req)}</span></span>`}</button></div>
    <div class="meta"><h3>${esc(t.name)} <small>${uniq(t.id)}/${setCards(t.id).length}</small></h3>${u&&S.sel===t.id?`<span class="spinh">${SPIN_SVG}Toque para abrir · segure para girar</span>`:''}</div></div>`}).join(''));
  if(pkChanged){p3home();pdots()}
  setHTML($('#cta'),ctaHTML(t,u));
  renderGoals();
+ setHTML($('#hookbar'),hookHTML());
  setHTML($('#daily'),`${welChip()}<span class="dchip" id="freeP" title="${FREE_INFO}">${freePanel()}</span>${S.inv.chest?`<button class="dchip ch" id="chest">${ic('chest')}<b>+${CHEST_C}</b><span>baú${S.inv.chest>1?' ×'+S.inv.chest:''}</span></button>`:''}${S.inv.box?`<button class="dchip bx" data-open="box" ${u?'':'disabled'}>${ic('pack')}<b>${S.inv.box}</b><span>Booster Box</span></button>`:''}`);
  setHTML($('#buyBox'),`<div class="panel obuy">
   <details class="more" ${broke&&u&&S.dust>=dc?'open':''}><summary>Outras formas de abrir · ${S.level>=DUST_L?'Pó e garantias':'garantias'}</summary>
@@ -1563,7 +1582,7 @@ function renderOpen(){
    <button class="btn" data-open="dprem" ${u&&S.dust>=dp?'':'disabled'}>Premium por ${fmt(dp)} Pó<small>Máquina de Pó</small></button></div>${corN?`<p class="note">Fichas Coringa: ${corN} · use no álbum, numa carta que falta</p>`:''}`:`<p class="note">No nível ${DUST_L} abre a Máquina de Pó: troque o Pó das repetidas por pacotes.</p>`}
    ${u&&k5.length?`<div class="five"><span class="small" style="font-weight:900">Abrir 5 de uma vez</span><div class="acts">${k5.map(k=>`<button class="btn sm ${k==='free'?'pri':''}" data-open5="${k}">${F5[k]()}</button>`).join('')}</div></div>`:''}</details>
   ${broke&&u?brokeBox():''}
-  ${u?'':`<p class="note">Esta coleção libera no nível ${t.lvl}, ou com 85% da anterior a partir do nível ${setMin(SETS.indexOf(t))}.</p>`}</div>`);
+  ${u?'':`<p class="note">Esta coleção libera no nível ${t.lvl}${t.season?'':`, ou com 85% da anterior a partir do nível ${setMin(SETS.indexOf(t))}`}.</p>`}</div>`);
 }
 
 /* ---------- abertura ---------- */
@@ -2619,7 +2638,7 @@ function goals(){const fr=S.inv.free+S.inv.std,used=new Set(),broke=S.coins<PACK
  if(L){const cur=cumXP(S.level)+S.xp,pu=Math.max(1,...Object.keys(UNL).map(Number).filter(l=>l<=S.level)),c0=cumXP(pu),c1=cumXP(L);
   lg.push({key:'unl'+L,ic:'flag',t:`Nível ${L}: ${unlTxt(L)}`,sub:`Faltam ${fmt(c1-cur)} XP`,p:(cur-c0)/(c1-c0)*100,btn:'Ver',act:'prof'})}
  {const s=seaCur();if(s&&!s.done){const c=seaCnt(s),th=seaTh(s.th);lg.push({key:'sea',ic:'album',t:`Temporada ${th.t}`,sub:`${c} de ${s.ids.length} cartas · completa dá título e selo`,p:c/s.ids.length*100,btn:'Ver',act:'album:sea'})}}
- SETS.forEach((t,i)=>{if(i&&!unlocked(t.id))lg.push({key:'set'+t.id,ic:'pack',t:`Liberar ${t.name}`,sub:`Nível ${t.lvl}, ou 85% de ${SETS[i-1].name} a partir do nível ${setMin(i)}`,p:Math.min(100,Math.max(S.level/t.lvl,Math.min(pct(SETS[i-1].id)/85,S.level/setMin(i)))*100),btn:'Ver',act:'album'})});
+ SETS.forEach((t,i)=>{if(i&&!unlocked(t.id))lg.push({key:'set'+t.id,ic:'pack',t:`Liberar ${t.name}`,sub:t.season?`Coleção nova da temporada · nível ${t.lvl}`:`Nível ${t.lvl}, ou 85% de ${SETS[i-1].name} a partir do nível ${setMin(i)}`,p:t.season?Math.min(100,S.level/t.lvl*100):Math.min(100,Math.max(S.level/t.lvl,Math.min(pct(SETS[i-1].id)/85,S.level/setMin(i)))*100),btn:'Ver',act:'album'})});
  const low=unlockedIds().map(id=>[id,pct(id)]).filter(x=>x[1]<100).sort((a,b)=>a[1]-b[1])[0];
  if(low)lg.push({key:'col'+low[0],ic:'album',t:`Completar ${setOf(low[0]).name}`,sub:`${Math.round(low[1])}% do álbum`,p:low[1],btn:'Álbum',act:'album:'+low[0]});
  if(S.level>=SHINY_L){const ls=unlockedIds().map(id=>[id,shPct(id)]).filter(x=>x[1]<100).sort((a,b)=>a[1]-b[1])[0];if(ls)lg.push({key:'shn'+ls[0],ic:'dust',t:`Brilhante ${setOf(ls[0]).name}`,sub:`${Math.round(ls[1])}% das cartas em versão Brilhante`,p:ls[1],btn:'Álbum',act:'album:'+ls[0]})}
@@ -3139,7 +3158,11 @@ const ZS_SET=[
  {25:['A bagunça do Ventão',['Esta foi a coleção que mais voou no Ventão. Achei carta dentro de bolo, de bota e de casinha de cachorro.','Por isso ela é bagunçada assim: cada pacote é uma surpresa.','Um quarto já está no lugar. A bagunça está perdendo, viu?']],
   50:['Segura a lona!',['Ontem ventou de novo e eu segurei a barraca com as duas mãos e um pé.','Desta vez nenhuma carta voou. Está tudo guardadinho no seu álbum.','Metade da coleção mais bagunceira do Vale. Respeito!']],
   75:['Arrumando a casa',['Três quartos! A Dona Cida chegou com uma vassoura e disse que agora é organização.','Ela organizou até as minhas meias. Por número. Não pergunta.','Falta pouco para esta coleção ficar em ordem pela primeira vez na história.']],
-  100:['Fim da ventania',['Completa! A coleção que o vento levou voltou todinha, uma por uma.','Vou escrever no caderno: hoje o Vale venceu o Ventão. Com letra caprichada.','Se ventar de novo, eu já sei quem chamar.']]}];
+  100:['Fim da ventania',['Completa! A coleção que o vento levou voltou todinha, uma por uma.','Vou escrever no caderno: hoje o Vale venceu o Ventão. Com letra caprichada.','Se ventar de novo, eu já sei quem chamar.']]},
+ {25:['A torre da cidade-luz',['Chegou caixa nova na barraca! Veio de Lumiose, a cidade da torre que acende de noite.','O carteiro disse que a coleção se chama Equilíbrio Perfeito. Eu equilibro é pastel com café, mas tudo bem.','Um quarto já está no seu fichário. A torre do cartaz até piscou, juro.']],
+  50:['O Zygarde da caixa',['Metade! Lá no fundo da caixa tinha um bilhete: quem juntar estas cartas deixa o Vale em equilíbrio.','A Dona Cida leu e falou que equilíbrio mesmo é ela carregando três sacolas da feira.','Não discuti. Mas que esta coleção tem uma energia diferente, tem.']],
+  75:['A galette da Dona Cida',['Três quartos! A Dona Cida tentou fazer a galette de Lumiose da carta. Saiu meio pastel, meio bolo.','O Juca comeu quatro e pediu a receita. Ela disse que é segredo de família. Da família de ontem.','Falta pouquinho para a coleção nova ficar inteira.']],
+  100:['O Vale em equilíbrio',['Completa! A primeira coleção nova da temporada, inteirinha no seu fichário.','Pendurei uma lanterna roxa na barraca, igual às da torre. O prefeito achou chique.','E fica de olho, freguês: daqui a umas semanas chega caixa nova. O carteiro já avisou.']]}];
 /* r7: segundo ato, "O Brilho do Vale": causos para depois do álbum (Brilhantes, reversas, temporadas, Desafio do Dia, 100 dias) */
 const ZS2=[
  {id:'b1',t:'O brilho escondido',lab:'Segundo ato · Brilhante',rw:{d:40},h:'conseguir a 1ª carta Brilhante',ok:()=>shTot()>=1,L:['Freguês, chega mais perto. Essa carta aí está brilhando diferente, não está?','Meu avô dizia que toda carta guarda um brilho escondido. Só aparece para quem cuida dela de verdade.','Eu achava que era história de vô. Pelo jeito não era. Vamos ver quantas mais acordam?']},
@@ -3300,6 +3323,57 @@ document.addEventListener('click',e=>{const t=e.target;if(t instanceof Element&&
 for(const k of TABS){const el=document.getElementById('t-'+k);if(el){el.setAttribute('role','tabpanel');el.setAttribute('aria-labelledby','tab-'+k)}}
 document.querySelector('nav.tabs')?.addEventListener('keydown',e=>{const keys={ArrowRight:1,ArrowLeft:-1,Home:'f',End:'l'};if(!(e.key in keys))return;e.preventDefault();
  const i=TABS.indexOf(tab),d=keys[e.key],n=d==='f'?0:d==='l'?TABS.length-1:(i+d+TABS.length)%TABS.length;goTab(TABS[n]);document.getElementById('tab-'+TABS[n])?.focus()});
+/* ===== Temporadas, lançamento, sequência e "quase lá" (r8) ===== */
+const SEA_EVERY=35,LCH_DAYS=14;
+const LCH_ST=[[10,{prem:1}],[30,{prem:2,d:200}],[60,{d:500,x:300,pio:1}]];
+const STK_RW=[{c:60},{c:90},{d:60},{c:150},{prem:1},{d:150},{prem:2,x:100}];
+const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return dstr(d)};
+const brD=s=>s.slice(8,10)+'/'+s.slice(5,7);
+/* coleção da temporada mais recente (já lançada) e a próxima prevista */
+function ssCur(){let c=null;for(const t of SETS)if(t.season&&t.from&&(!c||t.from>c.from))c=t;return c}
+function seaNextInfo(){if(SEA_NEXT.length)return {name:SEA_NEXT[0].name,from:SEA_NEXT[0].from};const c=ssCur();return c?{name:null,from:addD(c.from,SEA_EVERY)}:null}
+function lchSet(){const c=ssCur();if(!c)return null;const t=today();if(t<c.from||t>=addD(c.from,LCH_DAYS))return null;return c}
+function lchEndMs(c){const d=new Date(addD(c.from,LCH_DAYS)+'T00:00:00');return d.getTime()}
+function cdTxt(ms){const r=Math.max(0,ms-Date.now()),d=Math.floor(r/864e5),h=Math.floor(r%864e5/36e5),m=Math.floor(r%36e5/6e4);return d?`${d}d ${h}h`:h?`${h}h ${m}min`:`${m}min`}
+function lchState(sid){let L=S.lch;if(!L||typeof L!=='object'||Array.isArray(L))L=S.lch={};if(!L[sid]||typeof L[sid]!=='object')L[sid]={gift:0,cl:[]};if(!Array.isArray(L[sid].cl))L[sid].cl=[];return L[sid]}
+function lchRw(sid,i){const t=setOf(sid),r={...LCH_ST[i][1]};if(r.pio){r.title='Pioneiro de '+(t?t.name:'Temporada');delete r.pio}return r}
+function lchClaim(sid,i){const c=lchSet();if(!c||c.id!==sid||!unlocked(sid))return;const L=lchState(sid);if(L.cl.includes(i)||uniq(sid)<LCH_ST[i][0])return;L.cl.push(i);toast('Lançamento: '+LCH_ST[i][0]+' cartas',grant(lchRw(sid,i)));save();render()}
+function lchGift(sid){const c=lchSet();if(!c||c.id!==sid||!unlocked(sid))return;const L=lchState(sid);if(L.gift)return;L.gift=1;S.sel=sid;toast('Presente de lançamento',grant({prem:2,c:200}));save();render()}
+/* fim do lançamento: o que foi alcançado e não pego entra sozinho; o resto acaba */
+function lchSync(){if(!S||!S.lch||typeof S.lch!=='object')return;for(const t of SETS){if(!t.season||!S.lch[t.id])continue;if(today()<addD(t.from,LCH_DAYS))continue;const L=lchState(t.id);if(L.done)continue;L.done=1;const got=[];
+  LCH_ST.forEach((s,i)=>{if(!L.cl.includes(i)&&unlocked(t.id)&&uniq(t.id)>=s[0]){L.cl.push(i);got.push(grant(lchRw(t.id,i)))}});
+  if(got.length)note('Lançamento encerrado',`${t.name}: prêmios alcançados entraram sozinhos: ${got.join('; ')}.`)}}
+/* sequência: dias seguidos; se faltar um dia, volta ao 1 (nada que você tem é tirado) */
+function stkFix(){let k=S.stk;if(!k||typeof k!=='object'||Array.isArray(k)||!Number.isFinite(+k.n))k=S.stk={n:1,last:S.lastDay||today(),best:1};k.n=Math.max(1,Math.floor(+k.n)||1);k.best=Math.max(k.n,Math.floor(+k.best)||1);return k}
+function stkDay(prev,t){const k=stkFix();const ok=/^\d{4}-\d\d-\d\d$/.test(prev||'')&&daysBetween(prev,t)===1;const was=k.n;k.n=ok?k.n+1:1;k.last=t;k.best=Math.max(k.best,k.n);
+  const g=grant(STK_RW[(k.n-1)%STK_RW.length]);
+  if(!ok&&was>=3)note('A sequência recomeçou',`Seus ${was} dias seguidos zeraram. Hoje é o dia 1 de novo: ${g}. Seu recorde é ${k.best}.`);
+  else note(`${k.n} ${k.n>1?'dias seguidos':'dia de sequência'}`,`Prêmio de hoje: ${g}. Volte amanhã para ${grantTxt(STK_RW[k.n%STK_RW.length])}.`)}
+function grantTxt(rw){const p=[];if(rw.c)p.push(fmt(rw.c)+' moedas');if(rw.d)p.push(fmt(rw.d)+' de Pó');if(rw.prem)p.push(nPk(rw.prem,'Premium').trim());if(rw.x)p.push(fmt(rw.x)+' XP');return p.join(' e ')}
+/* meta mais perto: faltam N cartas para o próximo marco de alguma coleção liberada */
+function nearGoal(){let best=null;for(const t of SETS){if(!unlocked(t.id))continue;const tot=setCards(t.id).length,u=uniq(t.id),c=S.col[t.id]||{ms:[]};
+  for(const [m] of MS){if((c.ms||[]).includes(m))continue;const need=Math.ceil(tot*m/100)-u;if(need>0&&(!best||need<best.n))best={t,m,n:need};break}}
+ return best}
+function hookHTML(){if(!S)return '';const out=[];const c=lchSet();
+ if(c){const L=lchState(c.id),u=unlocked(c.id),q=uniq(c.id),tot=setCards(c.id).length;
+  out.push(`<div class="hk lch" style="--hc:${c.color||'var(--vio)'}"><div class="hkh"><span class="hkt">${ic('pack')}Coleção nova: ${esc(c.name)}</span><span class="hkcd" data-cd="${lchEndMs(c)}">acaba em ${cdTxt(lchEndMs(c))}</span></div>
+  ${u?`<p class="small">Lançamento por tempo limitado. Junte cartas diferentes dela antes do prazo e ganhe prêmios que não voltam depois.</p>
+  <div class="lst">${LCH_ST.map((s,i)=>{const done=L.cl.includes(i),ok=q>=s[0];return `<div class="lsi ${done?'ok':''}"><b>${s[0]}</b><span>${esc(grantTxt(lchRw(c.id,i)))}${lchRw(c.id,i).title?' e título':''}</span>${done?'<em>pego</em>':ok?`<button class="btn sm pri" data-hk="lc:${c.id}:${i}">Pegar</button>`:`<em>${q}/${s[0]}</em>`}</div>`}).join('')}</div>
+  <div class="prog" style="margin:8px 0"><i style="width:${Math.min(100,q/60*100)}%"></i></div>
+  <div class="acts">${L.gift?'':`<button class="btn sm gold" data-hk="gift:${c.id}">${ic('gift')}Presente: 2 Premium</button>`}${S.sel===c.id?'':`<button class="btn sm" data-hk="sel:${c.id}">Abrir esta coleção</button>`}<span class="small">${q}/${tot} cartas</span></div>`
+  :`<p class="small">Libera no nível ${c.lvl}. Você está no nível ${S.level}.</p>`}</div>`)}
+ const k=stkFix(),nx=STK_RW[k.n%STK_RW.length];
+ out.push(`<div class="hk stk"><span class="hkt">${ic('cal')}<b>${k.n} ${k.n>1?'dias seguidos':'dia de sequência'}</b></span><span class="small">Amanhã: ${esc(grantTxt(nx))}. Se faltar um dia, volta ao 1.${k.best>k.n?' Recorde: '+k.best+'.':''}</span></div>`);
+ const g=nearGoal();
+ if(g&&g.n<=15){const zs=[25,50,75,100].includes(g.m);out.push(`<button class="hk near" data-hk="sel:${g.t.id}"><span class="hkt">${ic('album')}Faltam <b>${g.n} carta${g.n>1?'s':''}</b> para ${g.m}% de ${esc(g.t.name)}</span><span class="small">${zs?'Tem causo novo do Seu Zé e prêmio':'Tem prêmio'} esperando. Toque para escolher este pacote.</span></button>`)}
+ const n=seaNextInfo();
+ if(n&&!c){const d=daysBetween(today(),n.from);if(d>0)out.push(`<p class="hknext">${ic('flag')}Próxima coleção nova${n.name?': '+esc(n.name):''} prevista para ${brD(n.from)} (em ${d} dia${d>1?'s':''}). Uma nova a cada 5 semanas.</p>`)}
+ return out.join('')}
+document.addEventListener('click',e=>{const t=e.target;if(!(t instanceof Element))return;const b=t.closest('[data-hk]');if(!b)return;const [a,s,i]=b.dataset.hk.split(':');
+ if(a==='lc')lchClaim(s,+i);else if(a==='gift')lchGift(s);else if(a==='sel'){if(unlocked(s)){S.sel=s;save();if(tab!=='open')goTab('open');render();const p=document.querySelector(`[data-sel="${s}"]`);if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})}}});
+setInterval(()=>{document.querySelectorAll('.hkcd[data-cd]').forEach(el=>{el.textContent='acaba em '+cdTxt(+el.dataset.cd)})},30000);
+/* ===== fim Temporadas ===== */
+
 const h=window.claude?.hot;
 if(h?.ready)h.ready(d=>start(d));else start(h?.data??null);
 }
