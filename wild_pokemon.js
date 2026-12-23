@@ -260,7 +260,7 @@
   }
 
   // 23/12/2026: bônus em % que a raridade dá em cada stat na captura (espelha wp_rarity_stat_mult no SQL)
-  const WP_RARITY_STAT_PCT = { comum: 0, rara: 10, especial: 20, ultra_rara: 35 };
+  const WP_RARITY_STAT_PCT = { comum: 0, rara: 5, especial: 10, ultra_rara: 20 }; // por cima dos pontos (+0/+5/+10/+18)
   const WP_RARITY_META = {
     comum:      { label: 'Comum',      color: 'var(--wp-r-comum)', glow: 'none' },
     rara:       { label: 'Rara',       color: 'var(--wp-r-rara)', glow: '0 0 14px #06d6a066' },
@@ -1864,7 +1864,7 @@
       <h4>Mochila e batalha</h4>
       <ul>
         <li>Cada captura vira um Pokémon seu, com 5 atributos sorteados. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
-        <li>A raridade dá um bônus em cada atributo: rara +10%, especial +20%, ultra-rara +35% (até 100).</li>
+        <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
         <li>Espécime Perfeito: média dos 5 atributos de 80 ou mais, ou os 5 em 75 ou mais.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. A luta é automática.</li>
@@ -2111,7 +2111,7 @@
         </div>
       </div>
       ${entry.exceptional ? `<div class="wp-bp-full-banner">${wpIco('gem', 14)} Espécime Perfeito — média 80 ou mais, ou os 5 stats em 75 ou mais.</div>` : ''}
-      ${WP_RARITY_STAT_PCT[entry.rarity] ? `<div class="wp-sub" style="margin:6px 0 0">Pokémon ${meta.label.toLowerCase()} nasce com +${WP_RARITY_STAT_PCT[entry.rarity]}% em cada stat</div>` : ''}
+      ${WP_RARITY_STAT_PCT[entry.rarity] ? `<div class="wp-sub" style="margin:6px 0 0">Pokémon ${meta.label.toLowerCase()} nasce com bônus de +${{ rara: 5, especial: 10, ultra_rara: 18 }[entry.rarity] || 0} pontos e +${WP_RARITY_STAT_PCT[entry.rarity]}% em cada stat</div>` : ''}
       <div class="wp-bp-avg-card">
         <span class="wp-bp-avg-label">Média Geral</span>
         <span class="wp-bp-avg-val">${avg}</span>
