@@ -136,11 +136,12 @@
   function cleanMeta(m) {
     if (!m || typeof m !== 'object' || Array.isArray(m)) return null;
     var out = { c: condOk(m.c), o: cleanOrig(m.o), cap: !!m.cap, lots: [] };
+    var v = Math.round((Number(m.v) || 0) * 100) / 100; if (v > 0 && v <= 999999) out.v = v; // 24/12/2026: valor que a pessoa deu à moeda (por unidade)
     (Array.isArray(m.lots) ? m.lots : []).slice(0, 20).forEach(function (l) {
       var q = Math.max(0, Math.min(999, parseInt(l && l.q, 10) || 0)); if (!q) return;
       out.lots.push({ q: q, c: condOk(l.c), o: cleanOrig(l.o), cap: !!l.cap });
     });
-    return out.c || out.o || out.cap || out.lots.length ? out : null;
+    return out.c || out.o || out.cap || out.lots.length || out.v ? out : null;
   }
   function metaOf(id) { return mineMeta[id] || (mineMeta[id] = { c: '', o: '', cap: false, lots: [] }); }
   function lotsSum(m) { return (m && m.lots || []).reduce(function (a, l) { return a + l.q; }, 0); }
@@ -804,11 +805,42 @@
   var swX = null, swY = null;
   document.addEventListener('touchstart', function (e) { var ov = $('#sl-overlay'); if (!ov || ov.hidden || !detailId || !e.target.closest('.fn-detail-top')) { swX = null; return; } swX = e.touches[0].clientX; swY = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', function (e) { if (swX == null) return; var t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; swX = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) detGo(dx < 0 ? 1 : -1); }, { passive: true });
-  // 24/12/2026: preço de referência pela faixa do tipo de moeda (coin_prices.js); o mesmo valor entra no Dashboard
+  // 24/12/2026: preço da moeda. Estimativa pela faixa do tipo (coin_prices.js), igual para todas do tipo; quem tem a
+  // moeda pode trocar pelo próprio valor (meta.v, por unidade), que passa a valer no lugar da estimativa no Dashboard.
+  function brl(v) { return 'R$' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function coinPriceLine(s) {
     var t = typeof window.mdCoinTier === 'function' ? window.mdCoinTier(s) : null; if (!t) return '';
-    return '<br>Referência: <b>R$' + t.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '</b> <small class="sl-ref" title="Estimativa igual para todas as moedas deste tipo, tirada de anúncios">(' + esc(t.label) + ')</small>';
+    var m = !SHARE_TOK && mineOwned[s.id] ? mineMeta[s.id] : null, mine = m && m.v > 0;
+    return '<br>' + (mine ? 'Seu valor: <b>' + brl(m.v) + '</b> <small class="sl-ref">(estimativa ' + brl(t.price) + ')</small>'
+      : 'Estimativa: <b>' + brl(t.price) + '</b> <small class="sl-ref" title="Valor aproximado, igual para todas as moedas deste tipo, tirado de anúncios">(' + esc(t.label) + ')</small>');
   }
+  function coinValueBox(id) {
+    if (SHARE_TOK || !mineOwned[id] || !loggedIn()) return '';
+    var s = byId[id], t = typeof window.mdCoinTier === 'function' ? window.mdCoinTier(s) : null; if (!t) return '';
+    var m = mineMeta[id], v = m && m.v > 0 ? m.v : '';
+    return '<div class="fn-vb-sub sl-valbox"><div class="fn-cond-t">Valor da sua moeda</div>' +
+      '<small class="fn-cond-hint">A estimativa é ' + brl(t.price) + ' (' + esc(t.label) + '). Se você sabe quanto a sua vale, troque aqui: esse valor entra no Dashboard no lugar da estimativa.</small>' +
+      '<div class="fn-row" style="margin-top:6px;gap:6px;align-items:center"><label style="display:flex;align-items:center;gap:4px">R$ <input type="number" inputmode="decimal" min="0" step="0.01" class="origem-field" style="width:110px" data-cval="' + esc(id) + '" value="' + esc(v) + '" placeholder="' + t.price + '" aria-label="Valor da sua moeda em reais, por unidade"></label>' +
+      '<button type="button" class="fn-btn is-alt" data-cvalsave="' + esc(id) + '">Salvar valor</button>' +
+      (v ? '<button type="button" class="fn-chip" data-cvalclear="' + esc(id) + '">Usar a estimativa</button>' : '') + '</div></div>';
+  }
+  function setCoinValue(id, v) {
+    if (SHARE_TOK || !mineOwned[id]) return;
+    var m = metaOf(id); v = Math.round((Number(String(v).replace(',', '.')) || 0) * 100) / 100;
+    if (v > 0 && v <= 999999) m.v = v; else delete m.v;
+    openDetail(id); saveCoin(id); toast(m.v ? 'Valor salvo: ' + brl(m.v) + ' por unidade.' : 'Voltou a usar a estimativa.');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cvalsave],[data-cvalclear]'); if (!b) return;
+    e.preventDefault();
+    if (b.hasAttribute('data-cvalclear')) { setCoinValue(b.getAttribute('data-cvalclear'), 0); return; }
+    var id = b.getAttribute('data-cvalsave'), inp = document.querySelector('[data-cval="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+    setCoinValue(id, inp ? inp.value : 0);
+  });
+  document.addEventListener('keydown', function (e) {
+    var inp = e.target && e.target.closest && e.target.closest('[data-cval]'); if (!inp || e.key !== 'Enter') return;
+    e.preventDefault(); setCoinValue(inp.getAttribute('data-cval'), inp.value);
+  });
   function openDetail(id) {
     var s = byId[id]; if (!s) return;
     if (SHARE_TOK) { openShareDetail(id); return; }
@@ -825,7 +857,7 @@
       (inCur ? '<br>Fichário: <b>' + esc(cb.name) + '</b>' : '') + '</p></div></div>' +
       '<div class="fn-vblocks"><div class="fn-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n"><b>' + (on ? '✓' : '—') + '</b>' + (inB ? (on ? 'Marcada neste fichário' : 'Não marcada neste fichário') : (on ? 'Na sua coleção' : 'Você ainda não tem')) + '</span>' +
       '<span class="fn-q"><button type="button" data-qty="-1" aria-label="Menos uma unidade"' + (on ? '' : ' disabled') + '>−</button><output aria-live="polite">' + qty + '</output><button type="button" data-qty="1" aria-label="Mais uma unidade">+</button></span></div>' +
-      (mineOwned[id] && !SHARE_TOK && (on || viewKind() !== 'binder') ? copyBlocks(id) : '') + '</div></div>';
+      (mineOwned[id] && !SHARE_TOK && (on || viewKind() !== 'binder') ? copyBlocks(id) + coinValueBox(id) : '') + '</div></div>';
     if (loggedIn()) {
       html += '<div class="fn-dexact">' +
         '<button type="button" class="fn-btn is-alt sl-favbtn' + (isFv ? ' is-on' : '') + '" data-act="fav" aria-pressed="' + isFv + '">' + I('star', 14) + ' ' + (isFv ? 'Nos Favoritos' : 'Favoritar') + '</button>' +
