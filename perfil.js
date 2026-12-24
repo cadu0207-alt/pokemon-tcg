@@ -107,7 +107,8 @@
     }).sort(byProg);
     if (L.ficharios) R.ficharios = L.ficharios.map(b => {
       const t = b.tipo || 'manual', base = { kind: 'cb', ref: b.id, nome: plain(b.nome), ico: cbIcoHtml(Object.assign({}, b, { tipo: t })), cor: b.cor, cor2: b.cor2, fav: b.fav, tipo: t };
-      if (t === 'masterdex' || t === 'formasdex') return Object.assign(base, { tag: 'Pokédex', marcadas: b.dex_tem }, prog((b.cartas || []).length, Math.min(b.dex_tem || 0, (b.cartas || []).length)));
+      // 23/12/2026: Pokédex conta sobre todas as espécies da faixa (espaços sem carta escolhida também faltam)
+      if (t === 'masterdex' || t === 'formasdex') { const tot = Math.max(Number(b.dex_total) || 0, (b.cartas || []).length); return Object.assign(base, { tag: 'Pokédex', marcadas: b.dex_tem, unid: t === 'formasdex' ? 'formas' : 'espécies' }, prog(tot, Math.min(b.dex_tem || 0, tot))); }
       if (t === 'pokemon') return Object.assign(base, { tag: 'Pokémon', marcadas: (b.tem || []).length }, prog(0, 0));
       const has = new Set(b.tem || []), hasArr = b.tem || [];
       let tot = 0, col = 0;
@@ -162,7 +163,7 @@
     const style = c1 || c2 ? ` style="${c1 ? '--pf-c1:' + c1 + ';' : ''}${c2 ? '--pf-c2:' + c2 : ''}"` : '';
     let sub, bar = '', pc = '';
     if (x.kind === 'deck') sub = `${n0(x.total)} carta${x.total == 1 ? '' : 's'} · ${x.formato === 'expanded' ? 'Expanded' : 'Standard'}`;
-    else if (x.tot) { sub = `${n0(x.col)}/${n0(x.tot)}`; pc = `<span class="pf-pc${x.pct ? '' : ' z'}">${x.pct}%</span>`; bar = `<div class="pf-bar"><i style="width:${Math.min(100, x.pct)}%"></i></div>`; }
+    else if (x.tot) { sub = `${n0(x.col)}/${n0(x.tot)}${x.unid ? ' ' + x.unid : ''}`; pc = `<span class="pf-pc${x.pct ? '' : ' z'}">${x.pct}%</span>`; bar = `<div class="pf-bar"><i style="width:${Math.min(100, x.pct)}%"></i></div>`; }
     else sub = `${n0(x.marcadas || 0)} marcada${x.marcadas == 1 ? '' : 's'}`;
     const badge = x.done ? `<span class="pf-done">${ico('check', 12)} ${x.kind === 'cb' || x.kind === 'sb' ? 'Completo' : 'Completa'}</span>` : '';
     const cls = `pf-it${x.done ? ' is-done' : ''}${c1 || c2 ? ' has-c' : ''}`;

@@ -1,0 +1,6 @@
+-- 23/12/2026 · Perfil público e Pokédex
+-- perfil_listas: Pokédex conta as espécies cuja carta escolhida está marcada (dex_tem) e informa dex_total
+--   (tamanho da faixa, 1–1025 por padrão), para o perfil não mostrar "Completo" com espaços sem carta escolhida.
+-- profile_open: fichários do tipo masterdex/formasdex também abrem pelo perfil (link somente leitura, com os
+--   espaços vazios da faixa e os dados da Pokédex, no mesmo formato do compartilhamento feito no fichário).
+-- Aplicado pelo MCP como perfil_pokedex_abrir_contar_23dez2026 e perfil_pokedex_contagem_escolhidas_23dez2026.
