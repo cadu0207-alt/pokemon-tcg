@@ -804,6 +804,11 @@
   var swX = null, swY = null;
   document.addEventListener('touchstart', function (e) { var ov = $('#sl-overlay'); if (!ov || ov.hidden || !detailId || !e.target.closest('.fn-detail-top')) { swX = null; return; } swX = e.touches[0].clientX; swY = e.touches[0].clientY; }, { passive: true });
   document.addEventListener('touchend', function (e) { if (swX == null) return; var t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; swX = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) detGo(dx < 0 ? 1 : -1); }, { passive: true });
+  // 24/12/2026: preço de referência pela faixa do tipo de moeda (coin_prices.js); o mesmo valor entra no Dashboard
+  function coinPriceLine(s) {
+    var t = typeof window.mdCoinTier === 'function' ? window.mdCoinTier(s) : null; if (!t) return '';
+    return '<br>Referência: <b>R$' + t.price.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '</b> <small class="sl-ref" title="Estimativa igual para todas as moedas deste tipo, tirada de anúncios">(' + esc(t.label) + ')</small>';
+  }
   function openDetail(id) {
     var s = byId[id]; if (!s) return;
     if (SHARE_TOK) { openShareDetail(id); return; }
@@ -814,6 +819,7 @@
     var html = '<div class="fn-detail">' +
       '<div class="fn-detail-top"><button type="button" class="fn-detail-img sl-detail-img" data-bigimg="' + esc(id) + '" aria-label="Ampliar a moeda">' + img(s, s.name) + '</button>' +
       '<div class="fn-detail-info"><h4>' + esc(s.name) + '</h4><p>' + esc(s.category) + ' · ' + esc(s.region) + (s.year ? ' · ' + s.year : '') + '<br>Série: <a href="#" data-go="s:' + esc(s.series) + '"><b>' + esc(s.series) + '</b></a>' +
+      coinPriceLine(s) +
       (pokesOf(s).length ? '<br>Pokémon: ' + pokesOf(s).map(function (pn) { return '<a href="#" class="sl-pk" data-go="p:' + esc(pn) + '">' + esc(pn) + '</a>'; }).join(' ') : '') +
       (tagsOf(s).length ? '<br>' + tagsOf(s).map(function (t) { return '<span class="sl-tag">#' + esc(t) + '</span>'; }).join('') : '') +
       (inCur ? '<br>Fichário: <b>' + esc(cb.name) + '</b>' : '') + '</p></div></div>' +

@@ -26,13 +26,19 @@
         sbClient.from('binder_progress').select('binder_id,kind,name,got,tot,pct,extra,val,falta,items,updated_at').order('val', { ascending: false }).limit(80),
         sbClient.rpc('dash_colecoes_extra'),
         sbClient.from('user_decks').select('id,name,format,cards,updated_at').order('updated_at', { ascending: false }).limit(12),
-        sbClient.from('custom_binders').select('id').eq('user_id', uid())
+        sbClient.from('custom_binders').select('id').eq('user_id', uid()),
+        sbClient.from('user_coins').select('qty,coins(category,region,year,series)').eq('user_id', uid())
       ]);
       var mine = {}; ((res[3] && res[3].data) || []).forEach(function (b) { mine[b.id] = 1; });
       var binders = (res[0] && res[0].data) || [];
       renderBinders(binders);
       var ex = (res[1] && res[1].data) || {};
-      M = moneyCalc(binders, mine, ex); M.decks = null; renderMoney();
+      M = moneyCalc(binders, mine, ex); M.decks = null;
+      // 24/12/2026: moedas pelo preço de referência da faixa (coin_prices.js), cada unidade contada
+      M.moedas = 0;
+      if (typeof window.mdCoinRefPrice === 'function') ((res[4] && res[4].data) || []).forEach(function (r) { M.moedas += (Number(r.qty) || 1) * window.mdCoinRefPrice(r.coins); });
+      M.total += M.moedas;
+      renderMoney();
       var decks = (res[2] && res[2].data) || [];
       $('#dsh-extra').innerHTML = sleevesHtml('sleeves', ex.sleeves) + sleevesHtml('moedas', ex.moedas) + '<div id="dsh-decks-wrap">' + decksShell(decks) + '</div>';
       if (decks.length) renderDecks(decks); else { M.decks = { custo: 0, n: 0 }; renderMoney(); }
@@ -199,7 +205,7 @@
   function renderMoney() {
     var el = $('#dsh-money'); if (!el || !M) return;
     var tot = M.total || 0, dk = M.decks;
-    var parts = [['Coleções', M.coll, 'var(--n-accent)'], ['Só na Pokédex', M.dex, '#2f7de1'], ['Só nos personalizados', M.cb, '#d9861c']].filter(function (p) { return p[1] > 0.004; });
+    var parts = [['Coleções', M.coll, 'var(--n-accent)'], ['Só na Pokédex', M.dex, '#2f7de1'], ['Só nos personalizados', M.cb, '#d9861c'], ['Moedas', M.moedas || 0, '#7a5af8']].filter(function (p) { return p[1] > 0.004; });
     var stack = parts.length > 1 ? '<div class="dsh-m-stack" role="img" aria-label="De onde vem o valor">' + parts.map(function (p) { return '<i style="width:' + (p[1] / tot * 100).toFixed(2) + '%;background:' + p[2] + '"></i>'; }).join('') + '</div>' : '';
     var leg = parts.map(function (p) { return '<li><span class="dsh-m-dot" style="background:' + p[2] + '"></span><span>' + p[0] + '</span><b>' + money2(p[1]) + '</b></li>'; }).join('');
     var temCompras = M.nCompras > 0, saldo = tot - M.gasto, ratio = M.gasto > 0 ? Math.round(tot / M.gasto * 100) : null;
@@ -208,11 +214,11 @@
       (temCompras ? '<span>' + M.nCompras + ' compra' + (M.nCompras === 1 ? '' : 's') + ' · neste mês ' + money2(M.mes) + (acess > 0.004 ? ' · ' + money2(acess) + ' em acessórios' : '') + '</span>'
         : '<span>Você ainda não registrou compras.</span>') +
       '<div class="dsh-m-acts"><button type="button" class="dsh-btn dsh-btn-pri" onclick="openModal(\'mp\')">+ Registrar compra</button>' + (temCompras ? '<button type="button" class="dsh-btn" data-dshg aria-expanded="' + gOpen + '">' + (gOpen ? 'Fechar gastos' : 'Ver gastos') + '</button>' : '') + '</div></div>';
-    var valorBox = '<div class="dsh-m-big"><small>Sua coleção vale</small><b>' + money2(tot) + '</b><span>Estimativa pelas cartas marcadas, cada uma contada uma vez, pela qualidade.</span>' + stack + (leg ? '<ul class="dsh-m-leg">' + leg + '</ul>' : '') + '</div>';
+    var valorBox = '<div class="dsh-m-big"><small>Sua coleção vale</small><b>' + money2(tot) + '</b><span>Estimativa pelas cartas marcadas, cada uma contada uma vez, pela qualidade.' + (M.moedas > 0.004 ? ' Moedas pelo preço de referência do tipo.' : '') + '</span>' + stack + (leg ? '<ul class="dsh-m-leg">' + leg + '</ul>' : '') + '</div>';
     var saldoBox = '<div class="dsh-m-big"><small>Valor − gasto</small><b class="' + (ratio == null ? '' : saldo >= 0 ? 'dsh-ok' : 'dsh-bad') + '">' + (ratio == null ? '—' : (saldo >= 0 ? '+' : '−') + money2(Math.abs(saldo))) + '</b><span>' +
       (ratio == null ? 'Registre suas compras para saber se a coleção já vale mais do que você gastou.' : 'A coleção vale ' + ratio + '% do que você gastou.') + '</span></div>';
     var mini = '<a class="dsh-m-tile" href="decks.html"><small>Para completar seus decks</small><b>' + (dk == null ? '…' : dk.n ? money2(dk.custo) : '—') + '</b><span>' + (dk == null ? 'calculando' : dk.n ? 'cartas que faltam, pelo menor preço' : 'nenhum deck montado') + '</span></a>' +
-      '<a class="dsh-m-tile" href="sleeves.html"><small>Sleeves e moedas</small><b>' + n0(M.outros) + ' un.</b><span>ainda sem preço de referência no site</span></a>';
+      '<a class="dsh-m-tile" href="sleeves.html"><small>Sleeves e moedas</small><b>' + n0(M.outros) + ' un.</b><span>' + (M.moedas > 0.004 ? 'moedas valem ' + money2(M.moedas) + ' pela referência do tipo; sleeves ainda sem preço' : 'moedas têm preço de referência por tipo; sleeves ainda sem preço') + '</span></a>';
     el.innerHTML = '<section class="dsh-money" aria-label="Gastos e valor da coleção"><div class="dsh-m-hero">' + gastoBox + valorBox + saldoBox + '</div>' + (gOpen && temCompras ? gastosHtml() : '') + '<div class="dsh-m-tiles">' + mini + '</div></section>';
   }
   // ── Compras (a aba Gastos não tem mais menu; a lista fica aqui) ──
