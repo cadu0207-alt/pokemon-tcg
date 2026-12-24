@@ -2099,3 +2099,11 @@ body.fn-table-focus .fn-fab {
 .fn-tc .tx small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fn-tc .own{flex:none;width:20px;height:20px;border-radius:999px;display:grid;place-items:center;background:var(--teal,#14a37f);color:#fff;font-size:12px;font-weight:700}
 .fn-tc-more{font-size:11.5px;color:var(--muted);padding:4px}
+/* 24/12/2026 · tema claro: cabeçalho do fichário com cor própria mais limpo (fundo com um toque da cor do nome, nome legível) */
+:root:not([data-theme="dark"]) .fn-hero.has-custom-color{
+  background:linear-gradient(160deg,color-mix(in srgb,var(--fn-c2,var(--fn-c1,transparent)) 9%,var(--surface)),var(--surface) 60%);
+}
+:root:not([data-theme="dark"]) .fn-hero.has-custom-color h1,
+:root:not([data-theme="dark"]) .fn-hero.has-custom-color h1 .h-ico,
+:root:not([data-theme="dark"]) .fn-hero.has-custom-color.is-manual-color .fn-pct{color:var(--fn-ink-l,color-mix(in srgb,var(--fn-c2,var(--text)) 40%,var(--text)))}
+:root:not([data-theme="dark"]) .fn-hero.has-custom-color.is-manual-color .fn-progress > i{background:var(--fn-ink-l,var(--fn-c2,var(--teal)))}

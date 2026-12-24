@@ -4568,6 +4568,17 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
     if (!MOSTRAR_DATA_PRECO || typeof PRICE_UPDATED_AT === 'undefined' || !PRICE_UPDATED_AT[st.set] || typeof formatPriceUpdatedAt !== 'function') return '';
     return ' · preços de ' + formatPriceUpdatedAt(st.set);
   }
+  function hexRgb(h) { h = String(h || '').replace('#', ''); return h.length === 6 ? [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)] : null; }
+  function relLum(c) { return c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }).reduce(function (a, v, i) { return a + v * [0.2126, 0.7152, 0.0722][i]; }, 0); }
+  function inkOn(hex, bg) {
+    var c = hexRgb(hex); if (!c) return '';
+    var lb = relLum(bg);
+    for (var k = 0; k <= 20; k++) {
+      var f = 1 - k * 0.04, x = c.map(function (v) { return Math.round(v * f); });
+      var lx = relLum(x); if ((lb + 0.05) / (lx + 0.05) >= 4.5) return 'rgb(' + x.join(',') + ')';
+    }
+    return '';
+  }
   function applyHeroColors() {
     var hero = $('#fn-hero');
     if (!hero) return;
@@ -4581,6 +4592,9 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
       hero.classList.toggle('is-manual-color', hasColor);
       if (c1) hero.style.setProperty('--fn-c1', c1); else hero.style.removeProperty('--fn-c1');
       if (c2) hero.style.setProperty('--fn-c2', c2); else hero.style.removeProperty('--fn-c2');
+      // 24/12/2026: no tema claro o nome usa a cor escolhida escurecida só o necessário para ler bem (contraste 4,5:1)
+      var ink = inkOn(c2 || c1, [245, 239, 228]);
+      if (ink) hero.style.setProperty('--fn-ink-l', ink); else hero.style.removeProperty('--fn-ink-l');
     } else {
       hero.classList.remove('has-custom-color', 'is-manual-color');
       hero.style.removeProperty('--fn-c1');
