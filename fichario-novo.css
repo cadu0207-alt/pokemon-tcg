@@ -2107,3 +2107,19 @@ body.fn-table-focus .fn-fab {
 :root:not([data-theme="dark"]) .fn-hero.has-custom-color h1 .h-ico,
 :root:not([data-theme="dark"]) .fn-hero.has-custom-color.is-manual-color .fn-pct{color:var(--fn-ink-l,color-mix(in srgb,var(--fn-c2,var(--text)) 40%,var(--text)))}
 :root:not([data-theme="dark"]) .fn-hero.has-custom-color.is-manual-color .fn-progress > i{background:var(--fn-ink-l,var(--fn-c2,var(--teal)))}
+
+/* 24/12/2026 · setas para passar de carta no detalhe */
+.fn-sheet.fn-sheet-detail{position:relative}
+.fn-detnav{position:absolute;inset:0;pointer-events:none;z-index:3}
+.fn-detnav-b{pointer-events:auto;position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:999px;border:1px solid var(--border2,var(--border));background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--text);display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.18);backdrop-filter:blur(6px);transition:transform .15s,border-color .15s,opacity .15s}
+.fn-detnav-b.is-prev{left:10px}.fn-detnav-b.is-next{right:10px}
+.fn-detnav-b:hover:not(:disabled),.fn-detnav-b:focus-visible{border-color:var(--accent);outline:none;transform:translateY(-50%) scale(1.06)}
+.fn-detnav-b:disabled{opacity:.25;cursor:default}
+.fn-detnav-c{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:3px 10px;border-radius:999px;background:var(--surface2);border:1px solid var(--border);font-size:11.5px;font-weight:600;color:var(--muted)}
+@media (max-width:700px){
+  .fn-detnav{position:absolute;inset:auto 0 auto 0;top:0;height:0}
+  .fn-detnav-b{top:215px;transform:none;width:38px;height:38px}
+  .fn-detnav-b.is-prev{left:6px}.fn-detnav-b.is-next{right:6px}
+  .fn-detnav-b:hover:not(:disabled),.fn-detnav-b:focus-visible{transform:scale(1.06)}
+  .fn-detnav-c{display:none}
+}

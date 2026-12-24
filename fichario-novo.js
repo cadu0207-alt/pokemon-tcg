@@ -6678,6 +6678,33 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
     z.remove();
     if (voltaFoco) { var b = $('#fn-overlay [data-act="zoomcard"]'); if (b) b.focus({ preventScroll: true }); }
   }
+  // 24/12/2026: setas no detalhe para ir à carta anterior/próxima (mesma ordem e filtros da tela)
+  function detNavList() {
+    var out = [], seen = {};
+    if (!isDex(st.set) && Array.isArray(cur.view) && cur.view.length && cur.view[0] && cur.view[0].n != null) {
+      cur.view.forEach(function (c) { var k = String(ck(c)); if (!seen[k]) { seen[k] = 1; out.push(k); } });
+      return out;
+    }
+    $$('#fn-body [data-open]').forEach(function (el) { var k = String(el.dataset.open); if (k && !seen[k]) { seen[k] = 1; out.push(k); } });
+    return out;
+  }
+  function detNavHtml(kId) {
+    var l = detNavList(), i = l.indexOf(String(kId));
+    if (i < 0 || l.length < 2) return '';
+    var arrow = function (d) { return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (d < 0 ? 'M15 18l-6-6 6-6' : 'M9 18l6-6-6-6') + '"/></svg>'; };
+    return '<div class="fn-detnav"><button type="button" class="fn-detnav-b is-prev" data-detnav="' + esc(l[i - 1] || '') + '"' + (i > 0 ? '' : ' disabled') + ' aria-label="Carta anterior">' + arrow(-1) + '</button>' +
+      '<span class="fn-detnav-c">' + (i + 1) + ' de ' + l.length + '</span>' +
+      '<button type="button" class="fn-detnav-b is-next" data-detnav="' + esc(l[i + 1] || '') + '"' + (i < l.length - 1 ? '' : ' disabled') + ' aria-label="Próxima carta">' + arrow(1) + '</button></div>';
+  }
+  function placeDetNav(kId) {
+    var sh = $('#fn-overlay .fn-sheet'); if (!sh) return;
+    var old = $('.fn-detnav', sh); if (old) old.remove();
+    var h = detNavHtml(kId); if (h) sh.insertAdjacentHTML('beforeend', h);
+  }
+  function detGo(dir) {
+    var ov = $('#fn-overlay'); if (!ov || ov.hidden || !ov.dataset.detail) return;
+    var b = $('#fn-overlay .fn-detnav-b.' + (dir < 0 ? 'is-prev' : 'is-next')); if (b && !b.disabled) b.click();
+  }
   function openDetail(n, keep) {
     var c = findCard(n); if (!c) return;
     var id = st.set, kId = ck(c), info = i18n(c, id), r = rareCls(c.rare), title = info.name + ' · ' + cardNumFmt(c, id);
@@ -6728,6 +6755,7 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
         b.innerHTML = html;
         var h3 = $('#fn-overlay .fn-sheet-h h3'); if (h3) h3.textContent = title;
         var shKeep = $('#fn-overlay .fn-sheet'); if (shKeep) shKeep.classList.add('fn-sheet-detail');
+        $('#fn-overlay').dataset.detail = String(kId); placeDetNav(kId);
         return;
       }
     }
@@ -6737,6 +6765,7 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
       if (sh) sh.classList.add('fn-sheet-detail');
     });
     $('#fn-overlay').dataset.detail = String(kId);
+    placeDetNav(kId);
   }
 
   // ── quadro oficial de preço da MYP Cards (Coleção Clássica dos 30 Anos) ──
@@ -7104,6 +7133,20 @@ function openBlocks() {
     });
     window.addEventListener('resize', applyFocus);
     $('#fn-artist').addEventListener('change', function (e) { st.artist = e.target.value; st.bpage = 0; renderBody(); });
+    document.addEventListener('click', function (e) {
+      var nb = e.target.closest && e.target.closest('[data-detnav]');
+      if (nb) { e.preventDefault(); e.stopPropagation(); if (!nb.disabled && nb.dataset.detnav) { var sb = $('#fn-overlay .fn-sheet-b'); if (sb) sb.scrollTop = 0; openDetail(nb.dataset.detnav, true); } return; }
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || $('#fn-zoom')) return;
+      if (/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+      var ov = $('#fn-overlay'); if (!ov || ov.hidden || !ov.dataset.detail) return;
+      e.preventDefault(); e.stopImmediatePropagation(); detGo(e.key === 'ArrowLeft' ? -1 : 1);
+    }, true);
+    // deslizar para o lado no detalhe (celular)
+    var swX = null, swY = null;
+    document.addEventListener('touchstart', function (e) { var ov = $('#fn-overlay'); if (!ov || ov.hidden || !ov.dataset.detail || $('#fn-zoom') || !e.target.closest('.fn-detail-top')) { swX = null; return; } swX = e.touches[0].clientX; swY = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener('touchend', function (e) { if (swX == null) return; var t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; swX = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) detGo(dx < 0 ? 1 : -1); }, { passive: true });
     document.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-tcset]'); if (!b) return;
       e.preventDefault(); e.stopPropagation();

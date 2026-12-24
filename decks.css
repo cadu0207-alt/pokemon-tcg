@@ -135,3 +135,6 @@ body.dk-pr-on .fn-hero,body.dk-pr-on .dk-tools,body.dk-pr-on .dk-tabs,body.dk-pr
 /* 19/12/2026: compartilhar deck por link */
 body.dk-view .dk-tools [data-act="sharelink"] { display: none !important; }
 .dk-link { width: 100%; box-sizing: border-box; margin: 12px 0 4px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border2); background: var(--surface2); color: var(--text); font: inherit; font-size: 13px; }
+.dk-zsheet{position:relative}.dk-zsheet .fn-sheet-b{padding-left:56px;padding-right:56px}@media (max-width:700px){.dk-zsheet .fn-sheet-b{padding-left:44px;padding-right:44px}}
+@media (max-width:700px){.dk-zsheet .fn-detnav-b{top:50%;transform:translateY(-50%)}.dk-zsheet .fn-detnav-b:hover:not(:disabled){transform:translateY(-50%) scale(1.06)}}
+.dk-zsheet .fn-sheet-b{padding-bottom:44px}

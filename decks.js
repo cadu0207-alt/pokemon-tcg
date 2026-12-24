@@ -255,10 +255,28 @@
     ov.hidden = false;
   }
   function closeSheet() { $('#dk-overlay').hidden = true; }
+  var zoomScope = '';
   function zoom(id) {
-    var c = BY_ID[id];
+    var c = BY_ID[id]; if (!c) return;
     sheet(nameOf(c), '<img class="dk-big" alt="' + esc(nameOf(c)) + '" data-fallback="' + esc(nameOf(c)) + '" src="' + esc(imgOf(c, true)) + '"><div class="dk-comp">' + esc(c.en) + ' · ' + esc(c.set.name) + ' ' + esc(c.n) + (c.mark ? ' · marca ' + esc(c.mark) : '') + '</div>');
+    // 24/12/2026: setas para passar para a carta anterior/próxima do deck
+    var sh = $('#dk-overlay .fn-sheet'); if (!sh) return;
+    sh.classList.add('dk-zsheet'); sh.dataset.zid = id;
+    var seen = {}, l = [];
+    var scope = document.getElementById(zoomScope) || document;
+    Array.prototype.forEach.call(scope.querySelectorAll('[data-zoom]'), function (el) { if (el.closest('#dk-overlay')) return; var k = el.getAttribute('data-zoom'); if (k && !seen[k]) { seen[k] = 1; l.push(k); } });
+    var i = l.indexOf(String(id)); if (i < 0 || l.length < 2) return;
+    var arrow = function (d) { return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (d < 0 ? 'M15 18l-6-6 6-6' : 'M9 18l6-6-6-6') + '"/></svg>'; };
+    sh.insertAdjacentHTML('beforeend', '<div class="fn-detnav"><button type="button" class="fn-detnav-b is-prev" data-zoom="' + esc(l[i - 1] || '') + '"' + (i > 0 ? '' : ' disabled') + ' aria-label="Carta anterior">' + arrow(-1) + '</button>' +
+      '<span class="fn-detnav-c">' + (i + 1) + ' de ' + l.length + '</span>' +
+      '<button type="button" class="fn-detnav-b is-next" data-zoom="' + esc(l[i + 1] || '') + '"' + (i < l.length - 1 ? '' : ' disabled') + ' aria-label="Próxima carta">' + arrow(1) + '</button></div>');
   }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+    var ov = $('#dk-overlay'); if (!ov || ov.hidden || !$('.dk-zsheet', ov)) return;
+    var b = $('#dk-overlay .fn-detnav-b.' + (e.key === 'ArrowLeft' ? 'is-prev' : 'is-next')); if (b && !b.disabled) { e.preventDefault(); b.click(); }
+  });
 
   // ── lista no formato do Pokémon TCG Live ──
   function exportText() {
@@ -451,7 +469,7 @@
       else if (d.act) act(d.act, t);
       else if (d.add) add(d.add, 1);
       else if (d.dec) add(d.dec, -1);
-      else if (d.zoom) zoom(d.zoom);
+      else if (d.zoom) { if (!t.closest('#dk-overlay')) { var sc = t.closest('#dk-deck, #dk-results'); zoomScope = sc ? sc.id : ''; } zoom(d.zoom); }
       else if (d.open) { var s = saved.filter(function (x) { return String(x.id) === d.open; })[0]; if (s) replaceDeck(cleanDeck(s)); }
       else if (d.del) remove(d.del);
       else if (d.fmt) { deck.format = d.fmt; limit = PAGE; changed(); }

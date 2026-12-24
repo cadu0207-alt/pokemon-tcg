@@ -773,6 +773,37 @@
 
   // detalhe da moeda (mesmo formato do detalhe da carta nos Fichários)
   var detailId = null;
+  // 24/12/2026: setas no detalhe para ir à anterior/próxima (mesma ordem e filtros da tela)
+  function detNavList() {
+    var out = [], seen = {};
+    try { (st.organize ? [] : viewList()).forEach(function (s) { var k = String(s.id); if (!seen[k]) { seen[k] = 1; out.push(k); } }); } catch (e) { }
+    if (!out.length) $$('#sl-body [data-open]').forEach(function (el) { var k = String(el.dataset.open); if (k && !seen[k]) { seen[k] = 1; out.push(k); } });
+    return out;
+  }
+  function placeDetNav(id) {
+    var sh = $('#sl-overlay .fn-sheet-detail'); if (!sh) return;
+    var old = $('.fn-detnav', sh); if (old) old.remove();
+    var l = detNavList(), i = l.indexOf(String(id)); if (i < 0 || l.length < 2) return;
+    var arrow = function (d) { return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (d < 0 ? 'M15 18l-6-6 6-6' : 'M9 18l6-6-6-6') + '"/></svg>'; };
+    sh.insertAdjacentHTML('beforeend', '<div class="fn-detnav"><button type="button" class="fn-detnav-b is-prev" data-detnav="' + esc(l[i - 1] || '') + '"' + (i > 0 ? '' : ' disabled') + ' aria-label="Anterior">' + arrow(-1) + '</button>' +
+      '<span class="fn-detnav-c">' + (i + 1) + ' de ' + l.length + '</span>' +
+      '<button type="button" class="fn-detnav-b is-next" data-detnav="' + esc(l[i + 1] || '') + '"' + (i < l.length - 1 ? '' : ' disabled') + ' aria-label="Próxima">' + arrow(1) + '</button></div>');
+  }
+  function detGo(dir) { var b = $('#sl-overlay .fn-detnav-b.' + (dir < 0 ? 'is-prev' : 'is-next')); if (b && !b.disabled) b.click(); }
+  document.addEventListener('click', function (e) {
+    var nb = e.target.closest && e.target.closest('[data-detnav]'); if (!nb) return;
+    e.preventDefault(); e.stopPropagation();
+    if (!nb.disabled && nb.dataset.detnav) { var sb = $('#sl-overlay .fn-sheet-b'); if (sb) sb.scrollTop = 0; openDetail(nb.dataset.detnav); }
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || $('#sl-zoom')) return;
+    if (/INPUT|SELECT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return;
+    var ov = $('#sl-overlay'); if (!ov || ov.hidden || !$('.fn-sheet-detail', ov) || !detailId) return;
+    e.preventDefault(); e.stopImmediatePropagation(); detGo(e.key === 'ArrowLeft' ? -1 : 1);
+  }, true);
+  var swX = null, swY = null;
+  document.addEventListener('touchstart', function (e) { var ov = $('#sl-overlay'); if (!ov || ov.hidden || !detailId || !e.target.closest('.fn-detail-top')) { swX = null; return; } swX = e.touches[0].clientX; swY = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', function (e) { if (swX == null) return; var t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; swX = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) detGo(dx < 0 ? 1 : -1); }, { passive: true });
   function openDetail(id) {
     var s = byId[id]; if (!s) return;
     if (SHARE_TOK) { openShareDetail(id); return; }
@@ -797,8 +828,8 @@
         '<button type="button" class="fn-btn is-alt" data-act="member">' + I('folder', 14) + ' ' + 'Guardar em fichário…' + '</button></div>';
     }
     var ov = $('#sl-overlay');
-    if (!ov.hidden && $('.fn-sheet-detail', ov)) { $('.fn-sheet-b', ov).innerHTML = html; $('.fn-sheet-h h3', ov).textContent = s.name; detailId = id; return; }
-    sheet(s.name, html, 'fn-sheet-detail sl-dsheet'); detailId = id;
+    if (!ov.hidden && $('.fn-sheet-detail', ov)) { $('.fn-sheet-b', ov).innerHTML = html; $('.fn-sheet-h h3', ov).textContent = s.name; detailId = id; placeDetNav(id); return; }
+    sheet(s.name, html, 'fn-sheet-detail sl-dsheet'); detailId = id; placeDetNav(id);
   }
   // 19/12/2026: detalhe só para ver, no link compartilhado (sem a origem, que é pessoal)
   function openShareDetail(id) {
@@ -821,7 +852,7 @@
       (pokesOf(s).length ? '<br>Pokémon: ' + pokesOf(s).map(function (pn) { return '<span class="sl-pk">' + esc(pn) + '</span>'; }).join(' ') : '') + '</p></div></div>' +
       '<div class="fn-vblocks fn-ro"><div class="fn-vb fn-ro-vb' + (on ? ' is-on' : '') + '"><div class="fn-vb-h"><span class="fn-vb-n">' + (on ? 'Na coleção' : 'Na coleção') + '</span>' +
       '<span class="fn-ro-pill' + (on ? ' is-on' : '') + '">' + (on ? '✓ ' + qty + (qty > 1 ? ' unidades' : ' unidade') : 'Falta') + '</span></div>' + rows + '</div></div></div>';
-    sheet(s.name, html, 'fn-sheet-detail sl-dsheet'); detailId = id;
+    sheet(s.name, html, 'fn-sheet-detail sl-dsheet'); detailId = id; placeDetNav(id);
   }
   function openMember(id) {
     var s = byId[id]; if (!s) return;
