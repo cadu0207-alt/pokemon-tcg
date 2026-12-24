@@ -309,7 +309,7 @@
   function renderPublic(d) {
     lastPublic = d;
     const logged = !!myUid(), R = listas(Object.assign({}, d, { listas: d.listas || {} }));
-    (R.ficharios || []).forEach(x => { if (['manual', 'preset', 'artist'].indexOf(x.tipo) < 0) x.noOpen = true; });
+    (R.ficharios || []).forEach(x => { if (['manual', 'preset', 'artist', 'masterdex', 'formasdex'].indexOf(x.tipo) < 0) x.noOpen = true; });
     const tl = tiles(d, false, R);
     root().innerHTML = `<div class="pf-pub-tag">${ico('globe', 14)} Perfil de treinador no MyDeck</div>
       ${heroHtml(d, false)}
