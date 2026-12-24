@@ -154,6 +154,40 @@ function _authMsg(text,type){
   el.classList.toggle('is-ok',type!=='error');
 }
 
+// 24/12/2026: confirmação de e-mail — botão para reenviar e aviso claro quando o link expirou
+// (cada novo cadastro/reenvio invalida o link anterior; o Gmail agrupa os e-mails e mostra o mais antigo primeiro)
+function _authResendOffer(email,text,type){
+  _authMsg(text,type||'error');
+  const el=document.getElementById('auth-msg'); if(!el) return;
+  const wrap=document.createElement('div'); wrap.className='auth-resend';
+  const inp=document.createElement('input'); inp.type='email'; inp.placeholder='Seu email'; inp.value=email||''; inp.autocomplete='email'; inp.setAttribute('aria-label','Email para reenviar a confirmação');
+  const b=document.createElement('button'); b.type='button'; b.textContent='Reenviar email de confirmação';
+  b.onclick=async()=>{
+    const em=(inp.value||'').trim(); if(!em){inp.focus();return;}
+    b.disabled=true; b.textContent='Enviando...';
+    const{error}=await sbClient.auth.resend({type:'signup',email:em,options:{emailRedirectTo:window.location.href.split('?')[0].split('#')[0]}});
+    if(error){
+      const m=/after (\d+) seconds/.exec(error.message||'');
+      _authResendOffer(em,m?('Aguarde '+m[1]+' segundos para pedir outro email.'):'Não foi possível reenviar agora. Tente de novo em instantes.','error');
+      return;
+    }
+    _authMsg('Enviamos um novo email de confirmação para '+em+'. Use o link desse email mais recente — os anteriores deixam de valer.','success');
+  };
+  wrap.append(inp,b); el.appendChild(wrap);
+}
+function _authCheckLinkError(hash,search){
+  const h=new URLSearchParams((hash||'').replace(/^#/,'')), q=new URLSearchParams(search||'');
+  const code=h.get('error_code')||q.get('error_code'), err=h.get('error')||q.get('error');
+  if(!code&&!err) return;
+  try{history.replaceState(null,'',location.pathname);}catch(e){}
+  _showAuth(true); authSwitchTab('login');
+  if(code==='otp_expired'||/expired|invalid/i.test(h.get('error_description')||'')){
+    _authResendOffer('','Esse link de confirmação expirou ou já foi trocado por um mais novo. Se você pediu mais de um email, use o link do mais recente. Ou peça um novo aqui:','error');
+  }else{
+    _authMsg('Não foi possível concluir pelo link do email. Tente entrar de novo.','error');
+  }
+}
+
 async function doSignInEmail(){
   const email=(document.getElementById('auth-login-email')?.value||'').trim();
   const password=document.getElementById('auth-login-password')?.value||'';
@@ -163,6 +197,10 @@ async function doSignInEmail(){
   const{error}=await sbClient.auth.signInWithPassword({email,password});
   if(btn){btn.disabled=false;btn.textContent='Entrar';}
   if(error){
+    if(error.code==='email_not_confirmed'||/not confirmed/i.test(error.message||'')){
+      _authResendOffer(email,'Seu email ainda não foi confirmado. Abra o link do email de confirmação mais recente que enviamos, ou peça outro:','error');
+      return;
+    }
     _authMsg(error.message.includes('Invalid login credentials')?'Email ou senha incorretos.':error.message,'error');
     return;
   }
@@ -187,6 +225,7 @@ async function doSignUpEmail(){
   if(!terms){_authMsg('É necessário aceitar os Termos de Uso e a Política de Privacidade.','error');return;}
 
   const btn=document.querySelector('#auth-form-signup .auth-submit');
+  if(btn&&btn.disabled) return; // evita cadastro duplo (cada envio troca o link do email anterior)
   if(btn){btn.disabled=true;btn.textContent='Cadastrando...';}
   const{data,error}=await sbClient.auth.signUp({
     email,password,
@@ -206,7 +245,7 @@ async function doSignUpEmail(){
   if(data?.session){
     _authMsg('Conta criada! Entrando...','success');
   }else{
-    _authMsg('Conta criada! Confira seu email para confirmar o cadastro antes de entrar.','success');
+    _authResendOffer(email,'Conta criada! Enviamos um email de confirmação para '+email+'. Abra o link desse email para entrar (se não chegar em alguns minutos, olhe o spam ou peça outro):','success');
   }
 }
 window.doSignUpEmail=doSignUpEmail;
@@ -306,6 +345,9 @@ function _updateUserChip(user){
 // Estado da última carga de dados do usuário logado (loadAll): null = nunca rodou / saiu da conta,
 // 'loading' = em andamento, 'ok' = tudo carregado, 'partial'/'fail' = deu problema (tenta de novo no próximo evento).
 let _authLoadState=null;
+
+// Link de email com erro (ex.: confirmação expirada) volta para o site com #error_code=… — mostra o aviso
+try{ const _lh=location.hash, _ls=location.search; if(/error_code=|[#&?]error=/.test(_lh+_ls)) setTimeout(()=>_authCheckLinkError(_lh,_ls),300); }catch(e){}
 
 // Escuta mudanças de sessão (login/logout/refresh)
 if(sbClient){

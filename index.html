@@ -1425,6 +1425,10 @@
   #auth-overlay .auth-google:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.14)}
   #auth-overlay .auth-or{display:flex;align-items:center;gap:12px;margin:18px 0;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
   #auth-overlay .auth-or span{flex:1;height:1px;background:var(--border)}
+  #auth-msg .auth-resend{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #auth-msg .auth-resend input{flex:1 1 180px;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font:inherit;font-size:13px}
+  #auth-msg .auth-resend button{padding:9px 14px;border-radius:10px;border:0;background:var(--accent);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  #auth-msg .auth-resend button:disabled{opacity:.6;cursor:default}
   #auth-msg{display:none;font-size:13px;text-align:left;padding:10px 14px;border-radius:12px;margin-bottom:12px;border:1px solid}
   #auth-msg.is-error{background:rgba(var(--accent-rgb),.1);color:var(--accent);border-color:rgba(var(--accent-rgb),.35)}
   #auth-msg.is-ok{background:rgba(var(--teal-rgb),.1);color:var(--teal);border-color:rgba(var(--teal-rgb),.35)}
