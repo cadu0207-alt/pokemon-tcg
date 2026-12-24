@@ -4,7 +4,7 @@
 // Usado em moedas.js (detalhe da moeda) e dash_extra.js (Dashboard: "Sua coleção vale" e o quadro de moedas).
 (function () {
   var T = {
-    produto:        { key: 'produto',        label: 'Moeda de produto (ETB, lata, coleção)', price: 15 },
+    produto:        { key: 'produto',        label: 'Produto: ETB, lata, coleção', price: 15 },
     japao:          { key: 'japao',          label: 'Moeda de produto japonês',              price: 20 },
     capsula:        { key: 'capsula',        label: 'Máquina de cápsula',                    price: 20 },
     antiga:         { key: 'antiga',         label: 'Produto de 2003 a 2010',                price: 35 },
