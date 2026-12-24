@@ -346,6 +346,8 @@ function _updateUserChip(user){
 // 'loading' = em andamento, 'ok' = tudo carregado, 'partial'/'fail' = deu problema (tenta de novo no próximo evento).
 let _authLoadState=null;
 
+// 24/12/2026: depois de excluir a conta, a página inicial confirma
+try{ if(new URLSearchParams(location.search).get('conta')==='excluida'){ history.replaceState(null,'',location.pathname); setTimeout(()=>{ if(typeof toast==='function') toast('Sua conta e seus dados foram excluídos permanentemente.','success'); },800); } }catch(e){}
 // Link de email com erro (ex.: confirmação expirada) volta para o site com #error_code=… — mostra o aviso
 try{ const _lh=location.hash, _ls=location.search; if(/error_code=|[#&?]error=/.test(_lh+_ls)) setTimeout(()=>_authCheckLinkError(_lh,_ls),300); }catch(e){}
 

@@ -291,8 +291,48 @@
     return `<div class="pf-conta">
       ${row('senha', 'lock', 'Trocar senha', '')}
       ${row('som', 'bell', 'Sons de XP', muted ? 'Desligados — tocar para ligar' : 'Ligados — tocar para desligar')}
+      <button type="button" class="pf-row pf-row-danger" data-act="apagar"><span class="pf-row-i">${ico('trash', 17)}</span><span><b>Excluir conta</b><small>Apaga sua conta e todos os seus dados para sempre</small></span><span class="pf-row-go">›</span></button>
+      <div class="pf-del" id="pf-del" hidden>
+        <b>Excluir sua conta permanentemente?</b>
+        <p>Isso apaga, sem volta: suas cartas marcadas, fichários, Pokédex, sleeves, moedas, decks, compras registradas, perfil, XP, conquistas, Pokémon do minigame e notificações. Links que você compartilhou deixam de abrir. Não dá para desfazer nem recuperar depois.</p>
+        <label for="pf-del-in">Para confirmar, digite <code>EXCLUIR</code></label>
+        <input id="pf-del-in" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="EXCLUIR">
+        <div class="pf-del-msg" id="pf-del-msg" role="alert" hidden></div>
+        <div class="pf-del-acts"><button type="button" class="pf-btn" data-act="apagar-cancelar">Cancelar</button><button type="button" class="pf-btn pf-btn-danger" data-act="apagar-ok" disabled>Excluir minha conta</button></div>
+      </div>
       <div class="pf-legal"><a href="termos-de-uso.html">Termos de uso</a><a href="politica-privacidade.html">Política de privacidade</a></div>
     </div>`;
+  }
+
+  // 24/12/2026: exclusão permanente da conta (confirmação digitando EXCLUIR; o servidor confere de novo)
+  document.addEventListener('input', e => {
+    if (e.target && e.target.id === 'pf-del-in') {
+      const ok = e.target.value.trim().toUpperCase() === 'EXCLUIR';
+      const b = document.querySelector('[data-act="apagar-ok"]'); if (b) b.disabled = !ok;
+    }
+  });
+  async function deleteAccount() {
+    const inp = document.getElementById('pf-del-in'), msg = document.getElementById('pf-del-msg'), btn = document.querySelector('[data-act="apagar-ok"]');
+    const word = (inp && inp.value || '').trim().toUpperCase();
+    if (word !== 'EXCLUIR') return;
+    const show = t => { if (msg) { msg.textContent = t; msg.hidden = false; } };
+    if (btn) { btn.disabled = true; btn.textContent = 'Excluindo…'; }
+    try {
+      const { data, error } = await sbClient.rpc('account_delete', { p_confirm: word });
+      if (error) throw error;
+      if (!data || data.ok !== true) {
+        const m = (data && data.motivos) || [];
+        show('Não foi possível excluir pelo site porque ' + (m.length ? m.join(', ') : 'há registros ligados à sua conta') + '. Fale com a equipe pelo botão “Opinar” que fazemos a exclusão para você.');
+        if (btn) { btn.disabled = false; btn.textContent = 'Excluir minha conta'; }
+        return;
+      }
+      try { await sbClient.auth.signOut({ scope: 'local' }); } catch (e) { }
+      try { Object.keys(localStorage).forEach(k => { if (/^(mydeck|fn-|sl-|dash_|fichario|xp_|sb-)/i.test(k)) localStorage.removeItem(k); }); } catch (e) { }
+      location.replace('./?conta=excluida');
+    } catch (e) {
+      show('Não foi possível excluir agora. Tente de novo em instantes.');
+      if (btn) { btn.disabled = false; btn.textContent = 'Excluir minha conta'; }
+    }
   }
 
   let lastPublic = null;
@@ -640,6 +680,9 @@
     if (a === 'endereco') return goTo('endereco');
     if (a === 'notif') { closeEd(); if (typeof notifOpenPanel === 'function') setTimeout(notifOpenPanel, 0); return; }
     if (a === 'senha') { closeEd(); if (typeof showNewPasswordModal === 'function') showNewPasswordModal(); return; }
+    if (a === 'apagar') { const box = document.getElementById('pf-del'); if (box) { box.hidden = false; const i = document.getElementById('pf-del-in'); if (i) { i.value = ''; i.focus(); } } return; }
+    if (a === 'apagar-cancelar') { const box = document.getElementById('pf-del'); if (box) box.hidden = true; return; }
+    if (a === 'apagar-ok') { deleteAccount(); return; }
     if (a === 'som') { if (typeof xpToggleMute === 'function') xpToggleMute(); else localStorage.setItem('xp_muted', localStorage.getItem('xp_muted') === '1' ? '0' : '1'); refreshEdPanes(); return; }
   }
 

@@ -1307,3 +1307,15 @@
 @media (max-width:600px) { #dash .dsh-g-row { grid-template-columns:minmax(0,1fr) auto; } #dash .dsh-g-row > small:first-child { grid-column:1/-1; } }
 #dash .dsh-g-tx { display:flex; align-items:center; gap:10px; } #dash .dsh-g-tx > span { min-width:0; display:flex; flex-direction:column; }
 #dash .dsh-g-img { width:34px; height:46px; object-fit:contain; border-radius:4px; flex:none; background:var(--n-surface2); }
+/* 24/12/2026 · excluir conta */
+.pf-row-danger b,.pf-row-danger .pf-row-i{color:var(--n-accent)!important}
+.pf-del{margin:6px 0 10px;padding:14px;border:1px solid var(--n-accent);border-radius:14px;background:color-mix(in srgb,var(--n-accent) 7%,var(--n-surface));display:flex;flex-direction:column;gap:8px;color:var(--n-text)}
+.pf-del[hidden]{display:none}
+.pf-del p{margin:0;font-size:13px;line-height:1.5;color:var(--n-text2)}
+.pf-del label{font-size:13px;font-weight:600}
+.pf-del code{font-weight:800;color:var(--n-accent);letter-spacing:.06em}
+.pf-del input{padding:10px 12px;border-radius:10px;border:1px solid var(--n-border2);background:var(--n-surface);color:var(--n-text);font:inherit;font-size:14px;letter-spacing:.05em}
+.pf-del-msg{font-size:12.5px;color:var(--n-accent);line-height:1.45}
+.pf-del-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.pf-btn-danger{background:var(--n-accent)!important;border-color:var(--n-accent)!important;color:#fff!important}
+.pf-btn-danger:disabled{opacity:.45;cursor:not-allowed}

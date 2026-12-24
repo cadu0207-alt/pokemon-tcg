@@ -1,0 +1,7 @@
+-- 24/12/2026 · Excluir conta (Editar perfil → Conta → Excluir conta, digitando EXCLUIR)
+-- public.account_delete(p_confirm text): só a própria pessoa, palavra EXCLUIR conferida no servidor, trava por conta,
+-- tudo numa transação. Recusa (com o motivo) quando a conta é da equipe, tem loja, histórico em leilões/rifas,
+-- pedidos/ofertas/reservas ou é usada em outro serviço do mesmo login; nesses casos a exclusão é feita pela equipe.
+-- Apaga os dados pessoais sem ligação automática (collection, purchases, pulled_cards, …), tira o nome do que a pessoa
+-- escreveu para o site (feedback, links, notícias) e apaga auth.users — o resto cai junto (on delete cascade).
+-- Corpo completo: migração account_delete_24dez2026 no Supabase. Execução só para authenticated.
