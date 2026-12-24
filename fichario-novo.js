@@ -4640,6 +4640,7 @@ return '<button type="button" class="fn-topitem" data-open="' + esc(ck(x.c)) + '
   }
   function renderBody() {
     try { fillOrigins(); } catch (e) { }
+    if (homeQ) setTimeout(function () { try { applyHomeFilter(homeQ); } catch (e) { } }, 0);
     computeView();
     var html = isHome(st.set) ? renderHome() : isPk(st.set) ? renderPk() : isDex(st.set) && (st.view === 'grid' || st.view === 'binder' || st.view === 'table') ? renderDex() :
       st.view === 'table' ? renderTable() : st.view === 'binder' ? renderBinder() : st.view === 'dash' ? renderDashView() : renderGrid();
@@ -6853,7 +6854,7 @@ function openBlocks() {
     applySideCollapsed();
   }
 
-  function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar coleção ou carta…" autocomplete="off" aria-label="Buscar coleção ou carta"><div class="fn-tcards" hidden></div><div class="fn-tree">' + treeHtml() + '</div>'; }
+  function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar coleção ou carta…" autocomplete="off" aria-label="Buscar coleção ou carta"><div class="fn-tree">' + treeHtml() + '</div><div class="fn-tcards" hidden></div>'; }
   // 23/12/2026: a busca do menu também procura cartas em todas as coleções (abre a coleção já com a carta aberta)
   var tcIdx = null;
   function tcIndex() {
@@ -6892,6 +6893,25 @@ function openBlocks() {
     }).join('') + (hits.length > 12 ? '<div class="fn-tc-more">Mostrando 12. Escreva mais do nome ou o número para achar a carta.</div>' : '');
     box.hidden = false;
   }
+  // 24/12/2026: em "Meus fichários" a mesma busca filtra os cartões (personalizados, cooperando, Pokédex, artistas, coleções)
+  var homeQ = '';
+  function applyHomeFilter(q) {
+    homeQ = q = normTxt(q || '');
+    var body = $('#fn-body'); if (!body || !isHome(st.set)) return;
+    $$('.fn-home-grid', body).forEach(function (g) {
+      var any = false;
+      $$('.fn-hcard', g).forEach(function (c) {
+        var ok = !q || (!c.classList.contains('is-hint') && normTxt(c.textContent).indexOf(q) >= 0);
+        c.hidden = !ok; if (ok) any = true;
+      });
+      g.hidden = !!q && !any;
+      var h = g.previousElementSibling; if (h && (h.classList.contains('fn-home-subsec') || h.classList.contains('fn-home-h'))) h.hidden = !!q && !any;
+    });
+    var msg = $('#fn-home-nores', body);
+    var none = !!q && !$$('.fn-hcard', body).some(function (c) { return !c.hidden; });
+    if (none && !msg) { msg = document.createElement('p'); msg.id = 'fn-home-nores'; msg.className = 'fn-note'; body.insertBefore(msg, body.firstChild); }
+    if (msg) { msg.hidden = !none; if (none) msg.textContent = 'Nenhum fichário ou coleção com “' + q + '”. As cartas encontradas aparecem na busca do menu.'; }
+  }
   function openCardFromTree(sid, n) {
     pickSet(sid);
     var tries = 0;
@@ -6912,10 +6932,16 @@ function openBlocks() {
   function applyTreeFilter(root) {
     if (!root) return; var inp = $('.fn-tsearch', root); if (!inp) return; var q = inp.value.trim().toLowerCase();
     try { renderTreeCards(root, inp.value.trim()); } catch (e) { }
+    try { applyHomeFilter(q); } catch (e) { }
     $$('.fn-blk', root).forEach(function (b) {
       var any = false;
       $$('.fn-set', b).forEach(function (r) { var ok = !q || r.dataset.find.indexOf(q) >= 0; r.hidden = !ok; if (ok) any = true; });
       b.hidden = !!q && !any; if (q && any) b.classList.add('is-open');
+      $$('.fn-tree-sub', b).forEach(function (sub) {
+        var vis = false, n = sub.nextElementSibling;
+        while (n && !n.classList.contains('fn-tree-sub')) { if (n.classList.contains('fn-set') && !n.hidden) { vis = true; break; } n = n.nextElementSibling; }
+        sub.hidden = !!q && !vis;
+      });
     });
   }
   function toggleBlock(k) {
