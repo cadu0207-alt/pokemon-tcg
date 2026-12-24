@@ -75,7 +75,7 @@ const CARD_FILES = [
   'cards_sv4.js', 'cards_sv4pt5.js', 'cards_sv5.js', 'cards_sv6.js',
   'cards_sv6pt5.js', 'cards_sv7.js', 'cards_sv8.js', 'cards_sv8pt5.js',
   'cards_sv9.js', 'cards_sv10.js', 'cards_svp.js',
-  'cards_rsv10pt5.js', 'cards_zsv10pt5.js', 'cards_pgo.js',
+  'cards_rsv10pt5.js', 'cards_zsv10pt5.js', 'cards_pgo.js', 'cards_cel30.js',
   'legacy_swsh.js', 'legacy_sm.js', 'legacy_xy.js', 'legacy_bw.js',
   'legacy_hgss.js', 'legacy_dp.js', 'legacy_ex.js', 'legacy_classic.js',
 ];
@@ -101,7 +101,7 @@ const CONST_NAMES = [
   'CARDS', 'CARDS_ME03', 'CARDS_ME02', 'CARDS_MEG', 'CARDS_ME05', 'CARDS_ME06', 'CARDS_ME2PT5', 'CARDS_MEP',
   'CARDS_SV1', 'CARDS_SV2', 'CARDS_SV3', 'CARDS_SV3PT5', 'CARDS_SV4', 'CARDS_SV4PT5',
   'CARDS_SV5', 'CARDS_SV6', 'CARDS_SV6PT5', 'CARDS_SV7', 'CARDS_SV8', 'CARDS_SV8PT5',
-  'CARDS_SV9', 'CARDS_SV10', 'CARDS_SVP', 'CARDS_RSV10PT5', 'CARDS_ZSV10PT5', 'CARDS_PGO',
+  'CARDS_SV9', 'CARDS_SV10', 'CARDS_SVP', 'CARDS_RSV10PT5', 'CARDS_ZSV10PT5', 'CARDS_PGO', 'CARDS_CEL30',
 ];
 const captureExpr = '({' + CONST_NAMES.map(function (n) {
   return n + ": typeof " + n + "!=='undefined'?" + n + ':[]';
@@ -122,6 +122,7 @@ const SET_CARDS_MAP = {
   rsv10pt5: consts.CARDS_RSV10PT5,
   zsv10pt5: consts.CARDS_ZSV10PT5,
   pgo: consts.CARDS_PGO,
+  cel30: consts.CARDS_CEL30, // 24/12/2026: faltava; o Dashboard soma cel30 e a Evolução do Patrimônio não
   sv1: consts.CARDS_SV1,
   sv2: consts.CARDS_SV2,
   sv3: consts.CARDS_SV3,
@@ -159,6 +160,7 @@ const RARA_HOLO_UNICA_LEGADA = [
 function getSlotsForSnapshot(c, setId) {
   const r = c.rare || '';
   if (!c.base) return [{ ver: 'SP', price: c.price }];
+  if (setId === 'cel30') return [{ ver: 'F', price: c.price }]; // set todo foil, igual getSlots() do app.js
   if (r.includes('Dupla') || r.includes('RR')) return [{ ver: 'F', price: c.price }];
   const isLegacySet = LEGACY_SET_IDS.has(setId);
   if ((r === 'Rara' && !isLegacySet) || r === 'Rara Holo' || r === 'Rara Brilhante' || r === 'Rara Ilustrada' || r === 'Rara Ilustrada Especial') {
