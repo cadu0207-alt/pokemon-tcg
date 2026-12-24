@@ -1995,6 +1995,20 @@
     if (choosing) wpToastRaw('wind', 'O Pokémon foi embora antes da bola. Sua bola não foi gasta.', false);
   }
 
+  // 24/12/2026 (André, print do celular): o seletor e o cartão do anel abrem ACIMA do Pokémon. No canto de cima
+  // (wp-tl, top 90px) não cabia: o cartão do anel (~230px) ficava com o anel fora da tela e só a dica aparecia.
+  // Depois de pôr na tela, se passar do topo vai para baixo do Pokémon; se passar das bordas, encosta a 8px.
+  function wpFitBox(box, rect) {
+    let r = box.getBoundingClientRect();
+    if (r.top < 8) {
+      box.style.bottom = '';
+      box.style.top = `${Math.max(8, Math.min(window.innerHeight - r.height - 8, rect.bottom + 10))}px`;
+      r = box.getBoundingClientRect();
+    }
+    if (r.right > window.innerWidth - 8) { box.style.left = ''; box.style.right = '8px'; r = box.getBoundingClientRect(); }
+    if (r.left < 8) { box.style.right = ''; box.style.left = '8px'; }
+  }
+
   // ── Seletor de pokébola ─────────────────────────────────────
   function wpClosePicker() {
     if (!wpPicker) return;
@@ -2042,6 +2056,7 @@
       </div>`;
     }).join('');
     document.body.appendChild(picker);
+    wpFitBox(picker, rect);
 
     // clique fora fecha o seletor (e o relógio volta); clicar de novo no próprio Pokémon não fecha
     const onDoc = (e) => { if (!picker.contains(e.target) && !el.contains(e.target)) wpClosePicker(); };
@@ -2068,7 +2083,7 @@
       wpThrowBall(tier, mon, el, tier === 'masterball' ? 0 : WP_RING_REDUCED_SKILL);
       return;
     }
-    const pos = wpPicker ? { bottom: wpPicker.box.style.bottom, left: wpPicker.box.style.left, right: wpPicker.box.style.right } : null;
+    const pos = wpPicker ? { bottom: wpPicker.box.style.bottom, top: wpPicker.box.style.top, left: wpPicker.box.style.left, right: wpPicker.box.style.right } : null;
 
     const catcher = document.createElement('div');
     catcher.className = 'wp-aim-catch';
@@ -2085,16 +2100,17 @@
         <span class="wp-aim-ring"></span>
       </div>
       <div class="wp-aim-hint">${wpBallIconHtml(tier, 16)} Toque com o anel no centro</div>`;
+    const elRect = el.getBoundingClientRect();
     if (pos) {
-      card.style.bottom = pos.bottom;
+      if (pos.top) card.style.top = pos.top; else card.style.bottom = pos.bottom;
       if (pos.left) card.style.left = pos.left; else card.style.right = pos.right;
     } else {
-      const rect = el.getBoundingClientRect();
-      card.style.bottom = `${window.innerHeight - rect.top + 10}px`;
-      card.style.left = `${Math.max(8, rect.left)}px`;
+      card.style.bottom = `${window.innerHeight - elRect.top + 10}px`;
+      card.style.left = `${Math.max(8, elRect.left)}px`;
     }
     document.body.appendChild(catcher);
     document.body.appendChild(card);
+    wpFitBox(card, elRect); // o cartão é mais alto que o seletor: confere de novo
 
     const ring = card.querySelector('.wp-aim-ring');
     const t0 = performance.now();
