@@ -3312,6 +3312,17 @@ function openCbBatchAdd(bid) {
   }
 
   batchRefreshFn = function () { refreshBatchPreview(); };
+  // 24/12/2026: Enter na busca (nome do Pokémon ou coleção) = "Adicionar cartas em lote"
+  ['#fn-batch-pk-q', '#fn-batch-set-q'].forEach(function (sel) {
+    var inp = $(sel); if (!inp) return;
+    inp.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      var go = $('#fn-batch-go');
+      if (sel === '#fn-batch-set-q' && !batchSelectedSetId) { var first = $('#fn-batch-set-list [data-batchset], #fn-batch-set-list button'); if (first) first.click(); }
+      if (go && !go.disabled) runCbBatchAdd();
+    });
+  });
   function refreshBatchPreview() {
     var curBinder = cbById(cbPickBid);
     var prevEl = $('#fn-batch-preview');
