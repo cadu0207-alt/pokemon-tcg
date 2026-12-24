@@ -168,7 +168,7 @@ function _authResendOffer(email,text,type){
     const{error}=await sbClient.auth.resend({type:'signup',email:em,options:{emailRedirectTo:window.location.href.split('?')[0].split('#')[0]}});
     if(error){
       const m=/after (\d+) seconds/.exec(error.message||'');
-      _authResendOffer(em,m?('Aguarde '+m[1]+' segundos para pedir outro email.'):'Não foi possível reenviar agora. Tente de novo em instantes.','error');
+      _authResendOffer(em,m?('Aguarde '+m[1]+' segundos para pedir outro email.'):/rate limit/i.test(error.message||'')?'O envio de emails está pausado por alguns minutos (muitos pedidos agora há pouco). Tente de novo mais tarde.':'Não foi possível reenviar agora. Tente de novo em instantes.','error');
       return;
     }
     _authMsg('Enviamos um novo email de confirmação para '+em+'. Use o link desse email mais recente — os anteriores deixam de valer.','success');
@@ -236,6 +236,11 @@ async function doSignUpEmail(){
   });
   if(btn){btn.disabled=false;btn.textContent='🐾 Cadastrar';}
   if(error){
+    // 24/12/2026: limite de envio de emails do Supabase (o serviço de email padrão manda poucos por hora)
+    if(error.code==='over_email_send_rate_limit'||/rate limit/i.test(error.message||'')){
+      _authMsg('Muitos emails de confirmação foram enviados agora há pouco e o envio está pausado por alguns minutos. Sua conta pode já ter sido criada: tente de novo mais tarde em “Entrar” e peça o email de confirmação por lá.','error');
+      return;
+    }
     _authMsg(error.message.includes('already registered')||error.message.includes('already exists')?'Esse email já tem uma conta cadastrada.':error.message,'error');
     return;
   }
