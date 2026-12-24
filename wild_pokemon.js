@@ -464,6 +464,18 @@
   // é só o que a última resposta da RPC informou (ou o default acima
   // antes da 1ª captura/consulta).
   let wpCandies = 0; // 23/12/2026 (item 13): saldo de doces (servidor manda)
+  // 24/12/2026: espécies com shiny liberado (wild_shiny_species, leitura pública). Começa com o Charizard.
+  let wpShinyReleased = wpLoadJSON('wp_shiny_released_v1', ['charizard']);
+  async function wpFetchShinyReleased() {
+    if (!wpHasClient()) return;
+    try {
+      const { data, error } = await sbClient.from('wild_shiny_species').select('slug,released_at');
+      if (error || !Array.isArray(data)) return;
+      const now = Date.now();
+      wpShinyReleased = data.filter(r => Date.parse(r.released_at) <= now).map(r => r.slug);
+      wpSaveJSON('wp_shiny_released_v1', wpShinyReleased);
+    } catch (e) {}
+  }
   let wpBackpack = []; // [{ id, pokemon_slug, dex, rarity, hp, atk, def, spd, crit, exceptional, nickname, caught_at }]
   let wpBackpackCap = WP_BACKPACK_CAP_DEFAULT;
   let wpBackpackLoaded = false;
@@ -568,6 +580,7 @@
   // vazio, e apagaria o progresso local se sobrescrevesse). Sem
   // login, continua 100% localStorage (modo visitante).
   async function wpSyncFromCloud() {
+    wpFetchShinyReleased();
     if (!wpHasClient() || !wpUid()) return; // visitante — só localStorage mesmo
     try {
       wpKeepGuestCatches(wpUid());
@@ -978,6 +991,7 @@
   }
   function wpBelowMin(entry) {
     const min = wpMinAvg();
+    if (entry && entry.shiny) return false; // 24/12/2026: shiny nunca é solto pela média mínima
     return min !== null && wpStatAvg(entry) < min;
   }
   function wpEntryById(id) { return wpBackpack.find(b => b.id === id) || null; }
@@ -1156,8 +1170,10 @@
     .wp-sparkles-shiny span { background: #fff; box-shadow: 0 0 8px 3px rgba(190, 230, 255, .9); width: 5px; height: 5px; }
     .wp-spawn-shiny { filter: drop-shadow(0 0 10px rgba(200, 235, 255, .85)) drop-shadow(0 4px 14px rgba(0,0,0,.5)); }
     .wp-shiny-tag { position: absolute; top: 2px; left: 4px; z-index: 4; display: inline-flex; align-items: center; gap: 1px; font-size: 10px; font-weight: 700; color: #c08bff; }
+    .wp-dex-no { position: absolute; top: 3px; left: 5px; font-size: 10px; font-weight: 700; color: #b483ff; }
     .wp-shiny-tag-bp { left: auto; right: 4px; }
     .wp-bp-exceptional .wp-shiny-tag-bp { right: 20px; }
+    .wp-modal .wp-cell { position: relative; }
     .wp-dex-shiny { position: relative; border-color: color-mix(in srgb, #b43cff 45%, transparent) !important; }
     .wp-shiny-banner { background: linear-gradient(100deg, color-mix(in srgb, #ff3cac 14%, transparent), color-mix(in srgb, #3cc8ff 14%, transparent)); }
     @media (prefers-reduced-motion: reduce) { .wp-foil::after, .wp-foil > .wp-foil-glint, .wp-aura-shiny, .wp-ring-shiny { animation: none; } }
@@ -2385,7 +2401,7 @@
       if (result.backpack_pending) {
         wpSetPending(result.backpack_pending);
         const pAvg = wpStatAvg(result.backpack_pending);
-        if (wpMinAvg() !== null && pAvg < wpMinAvg()) wpPendingAutoDiscard(mon.n, pAvg);
+        if (wpMinAvg() !== null && pAvg < wpMinAvg() && !result.backpack_pending.shiny) wpPendingAutoDiscard(mon.n, pAvg);
         else setTimeout(() => wpOpenPendingChooser(), 1300);
       } else if (result.backpack_skipped) {
         setTimeout(() => wpToastRaw('bag', `Mochila cheia (${result.backpack_count}/${result.backpack_cap}): ${mon.n} entrou na Pokédex, mas não coube na mochila. Libere algum para guardar os próximos.`, false), 1600);
@@ -2662,7 +2678,7 @@
       <ul>
         <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
-        <li>Shiny: 1 em cada 250 aparições vem shiny, com cor rara e brilho de foil, e fica 10 s a mais na tela. Por enquanto só o Charizard tem shiny; outros vão entrar aos poucos. A captura usa a chance normal, dá 1 doce garantido e o selo de shiny na mochila e na Pokédex. Os atributos são os mesmos de um Pokémon normal.</li>
+        <li>Shiny: 1 em cada 250 aparições vem shiny, com cor rara e brilho de foil, e fica 10 s a mais na tela. Por enquanto só o Charizard tem shiny; outros vão entrar aos poucos. A captura usa a chance normal, dá 1 doce garantido e o selo de shiny na mochila. Na Pokédex, o shiny tem entrada própria logo depois da espécie (Charizard shiny é o #6S). A média mínima nunca solta um shiny. Os atributos são os mesmos de um Pokémon normal.</li>
         <li>Espécime Perfeito: nasceu com a sorte entre as 5% melhores nos 5 atributos, em qualquer raridade. É a sorte da captura: treino e evolução não tiram nem dão o selo.</li><li>Mochila cheia (20/20): ao capturar, você escolhe quem sai para o novo entrar, ou abre mão dele. Ele espera 10 minutos.</li>
         <li>Doces: ao liberar um Pokémon, ou capturar com a mochila cheia, às vezes vem 1 doce. A chance é de 10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro.</li>
         <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
@@ -2790,13 +2806,20 @@
     const dexHtml = WP_KANTO151.map(mon => {
       const got = !!wpCatches[mon.s];
       const meta = WP_RARITY_META[mon.r];
-      const sh = got ? (wpCatches[mon.s].shiny || 0) : 0; // 23/12/2026: shinies capturados desta espécie
-      return `<div class="wp-cell ${got ? 'wp-got' : ''} ${sh ? 'wp-dex-shiny' : ''}">
-        ${sh ? `<span class="wp-shiny-tag" title="Shiny capturado: ${sh}">${wpIco('sparkle', 11)}${sh > 1 ? sh : ''}</span>` : ''}
+      // 24/12/2026 (pedido do Eduardo): o shiny é uma entrada própria logo depois da espécie, com o número e S (#6S)
+      const sh = got ? (wpCatches[mon.s].shiny || 0) : 0;
+      const shinyCell = wpShinyReleased.includes(mon.s) ? `<div class="wp-cell ${sh ? 'wp-got wp-dex-shiny' : ''}">
+        <span class="wp-dex-no">#${mon.d}S</span>
+        ${sh > 1 ? `<span class="wp-shiny-tag" title="Shinies capturados: ${sh}">${wpIco('sparkle', 11)}${sh}</span>` : ''}
         ${wpMonImg(mon.d, sh > 0, 'alt="" loading="lazy" decoding="async"')}
+        <div class="wp-n">${sh ? `${mon.n} Shiny` : '???'}</div>
+        <div class="wp-r" style="color:${sh ? '#b483ff' : 'transparent'}">${sh ? 'Shiny' : ''}</div>
+      </div>` : '';
+      return `<div class="wp-cell ${got ? 'wp-got' : ''}">
+        <img src="${wpSpriteUrl(mon.d)}" alt="" loading="lazy" decoding="async">
         <div class="wp-n">${got ? mon.n : '???'}</div>
         <div class="wp-r" style="color:${got ? meta.color : 'transparent'}">${got ? meta.label : ''}</div>
-      </div>`;
+      </div>${shinyCell}`;
     }).join('');
 
     backdrop.innerHTML = `<div class="wp-modal">
