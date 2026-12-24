@@ -3206,6 +3206,7 @@ async function cbBatchAddRefs(bid, candidateRefs) {
 
 var batchSelectedSetId = '';
 var batchSelectedLang = 'pt';
+var batchRefreshFn = null;
 
 function openCbBatchAdd(bid) {
   var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
@@ -3310,6 +3311,7 @@ function openCbBatchAdd(bid) {
     return batchCardsBySet(batchSelectedSetId, batchSelectedLang);
   }
 
+  batchRefreshFn = function () { refreshBatchPreview(); };
   function refreshBatchPreview() {
     var curBinder = cbById(cbPickBid);
     var prevEl = $('#fn-batch-preview');
@@ -3384,7 +3386,9 @@ async function runCbBatchAdd() {
 
   var res = await cbBatchAddRefs(b.id, list);
   if (res) {
-    closeSheet();
+    // 24/12/2026: a janela continua aberta para adicionar outro lote em seguida (o aviso mostra o que ainda falta)
+    if (goBtn) { goBtn.disabled = false; goBtn.textContent = 'Adicionar cartas em lote'; }
+    try { if (batchRefreshFn) batchRefreshFn(); } catch (e) { }
     if ($('#fn-cp')) renderCbAdd((($('#fn-cp-q') || {}).value || ''));
   } else if (goBtn) {
     goBtn.disabled = false;
