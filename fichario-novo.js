@@ -2420,9 +2420,12 @@ function cbTreeHtml() {
         '<span class="pc' + (p.pct ? '' : ' z') + '">' + p.pct + '%</span></button>';
     }
     var hasCoop = coopCb.length + coopPk.length > 0;
-    var rows = (hasCoop ? '<div class="fn-tree-sub">Meus</div>' : '') + mineCb.map(cbRow).join('') + minePk.map(pkRow).join('');
+    var ord = homeGeraisSorted(), rowOf = function (it) { return it.kind === 'pk' ? pkRow(it.b) : cbRow(it.b); };
+    var mineRows = ord.filter(function (it) { return !isCoopOther(it.b); }).map(rowOf).join('');
+    var coopRows = ord.filter(function (it) { return isCoopOther(it.b); }).map(rowOf).join('');
+    var rows = (hasCoop ? '<div class="fn-tree-sub">Meus</div>' : '') + mineRows;
     rows += '<button type="button" class="fn-set" data-act="cbnew" data-find="novo fichario personalizado criar"><span class="em">' + MD_ICO('plus', { size: 18 }) + '</span><span class="tx"><b>Novo fichário</b><small>Escolher cartas</small></span></button>';
-    if (hasCoop) rows += '<div class="fn-tree-sub">Cooperando</div>' + coopCb.map(cbRow).join('') + coopPk.map(pkRow).join('');
+    if (hasCoop) rows += '<div class="fn-tree-sub">Cooperando</div>' + coopRows;
     var totCount = bs.length + pks.length;
     return '<section class="fn-blk' + (isOpen ? ' is-open' : '') + '" data-blk-id="__cb">' +
       '<button type="button" class="fn-blk-h" data-blk="__cb" aria-expanded="' + isOpen + '">' +
@@ -2432,7 +2435,7 @@ function cbTreeHtml() {
   }
 
   function artTreeHtml() {
-    var bs = artBinders();
+    var bs = sortHomeBinders(artBinders(), st.homeSort, function (b) { return cbProg(b).cards; }, function (b) { return cbProg(b).pct; }, false);
     var isCurArt = isCb(st.set) && cur.binder && cbType(cur.binder) === 'artist';
     var isOpen = openBlocks().indexOf('__art') >= 0 || isCurArt;
     var rows = bs.map(function (b) {
@@ -2549,11 +2552,8 @@ function cbTreeHtml() {
     });
   }
 
-  function renderHome() {
-    var out = '';
-    if (!SHARE && !loggedIn() && !DEMO) return '<div class="fn-empty">Entre no MyDeck para ver e montar os seus fichários. <a href="./">Entrar</a></div>';
-
-    // 1. Sub-aba Gerais (mistura fichários personalizados + fichários de Pokémon e ordena juntos)
+  // 24/12/2026: a mesma ordem da tela inicial (seletor “Ordenar”) vale para o menu lateral
+  function homeGeraisSorted() {
     var geraisItems = [];
     cbOnlyBinders().forEach(function (b) {
       var p = cbProg(b);
@@ -2564,7 +2564,7 @@ function cbTreeHtml() {
       geraisItems.push({ kind: 'pk', b: b, p: p, count: p.filled, pct: p.pct });
     });
 
-    var sortedGerais = geraisItems.slice().sort(function (ia, ib) {
+    return geraisItems.slice().sort(function (ia, ib) {
       var a = ia.b, b = ib.b;
       var fa = (ia.kind === 'cb' && cbIsFav(a)) ? 1 : 0;
       var fb = (ib.kind === 'cb' && cbIsFav(b)) ? 1 : 0;
@@ -2583,6 +2583,14 @@ function cbTreeHtml() {
       if (sortMode === 'created-asc') return (ta - tb) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
       return (tb - ta) || na.localeCompare(nb, 'pt', { sensitivity: 'base' });
     });
+  }
+
+  function renderHome() {
+    var out = '';
+    if (!SHARE && !loggedIn() && !DEMO) return '<div class="fn-empty">Entre no MyDeck para ver e montar os seus fichários. <a href="./">Entrar</a></div>';
+
+    // 1. Sub-aba Gerais (mistura fichários personalizados + fichários de Pokémon e ordena juntos)
+    var sortedGerais = homeGeraisSorted();
 
     // "Meus": os que eu criei. "Cooperando": os de outras pessoas em que eu coopero.
     var geraisTiles = '', coopTiles = '', fav = favBinder(), geraisCount = 0, coopCount = 0;
