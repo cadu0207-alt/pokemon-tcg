@@ -6839,7 +6839,54 @@ function openBlocks() {
     applySideCollapsed();
   }
 
-  function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar coleção…" autocomplete="off" aria-label="Buscar coleção"><div class="fn-tree">' + treeHtml() + '</div>'; }
+  function sideHtml() { return '<input class="fn-tsearch" type="search" placeholder="Buscar coleção ou carta…" autocomplete="off" aria-label="Buscar coleção ou carta"><div class="fn-tcards" hidden></div><div class="fn-tree">' + treeHtml() + '</div>'; }
+  // 23/12/2026: a busca do menu também procura cartas em todas as coleções (abre a coleção já com a carta aberta)
+  var tcIdx = null;
+  function tcIndex() {
+    if (tcIdx) return tcIdx;
+    var ok = {}; SET_CATALOG.forEach(function (x) { ok[x.id] = 1; });
+    tcIdx = [];
+    Object.keys(SET_CARDS_MAP).forEach(function (sid) {
+      if (!ok[sid]) return;
+      var arr = []; try { arr = SET_CARDS_MAP[sid]() || []; } catch (e) { }
+      arr.forEach(function (c) { tcIdx.push({ c: c, sid: sid, t: normTxt(i18n(Object.assign({ _set: sid }, c), sid).name + ' ' + (c.nameEn || '')), n: String(c.n).toLowerCase().replace(/^0+/, '') }); });
+    });
+    return tcIdx;
+  }
+  function normTxt(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function tcOwned(c, sid) {
+    try { return (getSlots(c, sid) || []).some(function (s) { return collected.has(slotKey(sid + ':', c.n, s.ver)); }); } catch (e) { return false; }
+  }
+  function renderTreeCards(root, q) {
+    var box = $('.fn-tcards', root); if (!box) return;
+    if (q.length < 2) { box.hidden = true; box.innerHTML = ''; return; }
+    var words = normTxt(q).split(/\s+/).filter(Boolean), num = /^\d+[a-z]*$/i.test(q) ? q.toLowerCase().replace(/^0+/, '') : null, hits = [];
+    var idx = tcIndex();
+    for (var i = 0; i < idx.length && hits.length < 200; i++) {
+      var x = idx[i];
+      if (words.every(function (w) { return x.t.indexOf(w) >= 0; }) || (num && x.n === num)) hits.push(x);
+    }
+    if (!hits.length) { box.hidden = true; box.innerHTML = ''; return; }
+    var nq = normTxt(q);
+    hits.forEach(function (x) { x.own = tcOwned(x.c, x.sid); });
+    hits.sort(function (a, b) { return (b.own ? 1 : 0) - (a.own ? 1 : 0) || (a.t.indexOf(nq) === 0 ? 0 : 1) - (b.t.indexOf(nq) === 0 ? 0 : 1) || (Number(b.c.price) || 0) - (Number(a.c.price) || 0); });
+    var show = hits.slice(0, 12);
+    box.innerHTML = '<div class="fn-tc-h">Cartas <span>' + (hits.length >= 200 ? '200+' : hits.length) + '</span></div>' + show.map(function (x) {
+      var c = Object.assign({ _set: x.sid }, x.c), own = x.own, lbl = setLabelOf(x.sid).split('—');
+      return '<button type="button" class="fn-tc" data-tcset="' + esc(x.sid) + '" data-tcn="' + esc(x.c.n) + '"><img loading="lazy" decoding="async" alt="" src="' + esc(imgSrc(null, '', c)) + '" onerror="this.style.visibility=\'hidden\'">' +
+        '<span class="tx"><b>' + esc(i18n(c, x.sid).name) + '</b><small>' + esc((lbl[1] || lbl[0]).trim()) + ' · ' + esc(cardNumFmt(c)) + '</small></span>' + (own ? '<span class="own" title="Você tem">✓</span>' : '') + '</button>';
+    }).join('') + (hits.length > 12 ? '<div class="fn-tc-more">Mostrando 12. Escreva mais do nome ou o número para achar a carta.</div>' : '');
+    box.hidden = false;
+  }
+  function openCardFromTree(sid, n) {
+    pickSet(sid);
+    var tries = 0;
+    (function go() {
+      var c = (cur.cards || []).filter(function (x) { return String(x.n) === String(n); })[0];
+      if (c) { openDetail(ck(c)); return; }
+      if (++tries < 30) setTimeout(go, 150);
+    })();
+  }
   function renderSide() {
     applySideCollapsed();
     var side = $('#fn-side'); if (!side) return;
@@ -6850,6 +6897,7 @@ function openBlocks() {
   }
   function applyTreeFilter(root) {
     if (!root) return; var inp = $('.fn-tsearch', root); if (!inp) return; var q = inp.value.trim().toLowerCase();
+    try { renderTreeCards(root, inp.value.trim()); } catch (e) { }
     $$('.fn-blk', root).forEach(function (b) {
       var any = false;
       $$('.fn-set', b).forEach(function (r) { var ok = !q || r.dataset.find.indexOf(q) >= 0; r.hidden = !ok; if (ok) any = true; });
@@ -7012,6 +7060,13 @@ function openBlocks() {
     });
     window.addEventListener('resize', applyFocus);
     $('#fn-artist').addEventListener('change', function (e) { st.artist = e.target.value; st.bpage = 0; renderBody(); });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-tcset]'); if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      var root = b.closest('.fn-drawer') || $('#fn-side'), inp = root && $('.fn-tsearch', root);
+      if (inp) { inp.value = ''; applyTreeFilter(root); }
+      openCardFromTree(b.dataset.tcset, b.dataset.tcn);
+    }, true);
     $('#fn-origin').addEventListener('change', function (e) { st.origin = e.target.value; st.bpage = 0; $('#fn-origin-wrap').classList.toggle('is-on', !!st.origin); renderBody(); });
     $('#fn-theme').addEventListener('click', function () {
       var n = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';

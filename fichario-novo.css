@@ -2088,3 +2088,14 @@ body.fn-table-focus .fn-fab {
   .sl-bar .fn-bar-right>.fn-sel:not([id]){grid-column:1/-1}
   .sl-bar .fn-bar-right>.fn-gear{grid-column:2;align-self:end}
 }
+/* 23/12/2026 · cartas na busca do menu */
+.fn-tcards{display:flex;flex-direction:column;gap:4px;margin:8px 0 10px;padding:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.fn-tc-h{display:flex;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:2px 4px 4px}
+.fn-tc{display:flex;align-items:center;gap:10px;width:100%;padding:5px 6px;border:0;border-radius:10px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.fn-tc:hover,.fn-tc:focus-visible{background:var(--surface2);outline:none}
+.fn-tc img{width:32px;height:44px;object-fit:contain;border-radius:3px;flex:none;background:var(--surface2)}
+.fn-tc .tx{min-width:0;flex:1;display:flex;flex-direction:column}
+.fn-tc .tx b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-tc .tx small{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn-tc .own{flex:none;width:20px;height:20px;border-radius:999px;display:grid;place-items:center;background:var(--teal,#14a37f);color:#fff;font-size:12px;font-weight:700}
+.fn-tc-more{font-size:11.5px;color:var(--muted);padding:4px}
