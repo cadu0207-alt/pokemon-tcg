@@ -83,21 +83,8 @@ async function fetchCatalogPreview(catalogIdOrLink) {
 }
 
 // ── CONFIG: lojas parceiras ─────────────────────────────────────
-const STORES = [
-  // 15/10/2026: só a TOYBOX fica na lista (as demais lojas indicadas foram retiradas a pedido do Eduardo).
-  // shop:true = a loja tem vitrine própria dentro do MyDeck (aba "Loja Toybox", mk_store.js).
-  {
-    name: 'TOYBOX Artes 3D',
-    city: 'José Bonifácio · SP',
-    logo: 'https://toyboxtcg.netlify.app/assets/logo.jpeg',
-    tiktok: 'https://www.tiktok.com/@toyboxtcg',
-    instagram: 'https://www.instagram.com/toybox_colecionaveis/',
-    whatsapp: 'https://wa.me/5517991620996',
-    color: '#0e7898',
-    tag: '⭐ Loja parceira',
-    shop: true
-  }
-];
+// 28/12/2026: a Toybox saiu do site; sem lojas parceiras na lista por enquanto.
+const STORES = [];
 
 function mlSearchUrl(term) {
   return 'https://lista.mercadolivre.com.br/' + encodeURIComponent(term).replace(/%20/g, '-');
@@ -994,7 +981,7 @@ async function renderLojas() {
   wrap.innerHTML =
     '<div class="sec-title" style="margin:0 0 4px">🛍️ Lojas Recomendadas</div>' +
     '<div class="affiliate-disclosure">🔗 Esta aba contém links de afiliado do Mercado Livre — ao comprar por eles, o MyDeck pode receber uma pequena comissão, sem custo adicional para você.</div>' +
-    '<div class="stores-grid">' + storesHtml + '</div>' +
+    (storesHtml ? '<div class="stores-grid">' + storesHtml + '</div>' : '') +
     '<div id="lojas-showcase"></div>' +
     renderCouponsBlock(coupons);
 

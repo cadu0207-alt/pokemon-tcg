@@ -42,7 +42,6 @@ Quase tudo fica na raiz, sem subpastas por módulo.
 | `supabase/functions/` | Edge functions do Supabase (código que roda no servidor). |
 | `.github/workflows/` | Rotinas automáticas: atualizar preços, snapshots diários de preço e de valor da coleção, publicar o changelog e checar a sintaxe dos `.js`. |
 | `changelog/` | Uma nota por atualização do site. |
-| `atacado_toybox/` | Catálogo e imagens do atacado da loja Toybox. |
 
 ## Comentários com nomes antigos
 

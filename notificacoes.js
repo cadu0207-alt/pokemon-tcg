@@ -28,7 +28,7 @@ let notifMinigameBusy=false;
 
 const NOTIF_LIMIT=30;
 // 18/12/2026: ícones desenhados do site (sem emojis)
-const NOTIF_ICON_NAME={auction_outbid:'bell',auction_closed:'check',auction_won:'trophy',auction_ending:'bell',site_update:'megaphone',news:'news',new_auction:'coins',new_raffle:'coins',mk_order_new:'box',mk_consign:'box',mk_order_update:'box',wild_event:'bolt',wild_event_info:'bolt'};
+const NOTIF_ICON_NAME={auction_outbid:'bell',auction_closed:'check',auction_won:'trophy',auction_ending:'bell',site_update:'megaphone',news:'news',new_auction:'coins',new_raffle:'coins',wild_event:'bolt',wild_event_info:'bolt'};
 function notifIco(type,size){
   const n=NOTIF_ICON_NAME[type]||'bell';
   try{if(typeof MD_ICO==='function')return MD_ICO(n,{size:size||18});}catch(e){}
@@ -173,24 +173,6 @@ function notifRoute(n){
   }
   if(d.raffle_id){
     if(typeof goToTab==='function')goToTab('rifas');
-    return;
-  }
-  if(d.mk_consignment_id){   // consignação (23/10/2026): a equipe cai na aba Consignação do painel, o dono na Compra/Venda
-    if(d.panel==='consignacao'){
-      if(typeof goToTab==='function')goToTab('mk');
-      setTimeout(async()=>{try{if(typeof mkLoadAll==='function')await mkLoadAll(false);if(typeof mkGoPanel==='function'&&mk.isMember)mkGoPanel('consignacao');}catch(e){}},300);
-    }else if(typeof goToTab==='function')goToTab('cartas');
-    return;
-  }
-  if(d.mk_order_id){   // pedidos da Loja Toybox: lojista cai na aba Pedidos, comprador em "Meus pedidos"
-    if(typeof goToTab==='function')goToTab('mk');
-    setTimeout(async()=>{
-      try{
-        if(typeof mkLoadAll==='function')await mkLoadAll(false);
-        if(n.type==='mk_order_new'&&typeof mkGoPanel==='function'&&mk.isMember)mkGoPanel('pedidos');
-        else if(typeof mkOpenMyOrders==='function')mkOpenMyOrders();
-      }catch(e){}
-    },300);
     return;
   }
   if(d.news_id){

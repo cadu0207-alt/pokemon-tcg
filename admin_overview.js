@@ -1,7 +1,7 @@
 // ================================================================
 // MyDeck — Painel Admin: Visão Geral (admin_overview.js, 17/10/2026)
 // Três blocos num lugar só, alimentados por UMA chamada (RPC admin_overview, só equipe):
-//   • Pendências de todos os módulos (mensagens sem resposta, pagamentos de leilão vencidos, pedidos da Toybox…)
+//   • Pendências de todos os módulos (mensagens sem resposta, pagamentos de leilão vencidos…)
 //   • Atividade REAL (quem abriu o site hoje / 7 / 30 dias — antes o cartão "Usuários ativos" contava quem tem ≥1 carta no
 //     fichário, o que dava 55 quando só 43 pessoas tinham aberto o site no mês)
 //   • Saúde do sistema (jobs do cron, frescor dos preços do ML, push, minigame)

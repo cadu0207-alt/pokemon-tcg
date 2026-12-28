@@ -46,14 +46,11 @@ export function buildEmail(n: EmailSource): { subject: string; html: string; tex
   const link = SITE_URL + path;
   const prefsLink = SITE_URL + '/?notif=prefs';
   const subject = card ? `${n.title} — ${card}` : n.title;
-  // 17/10/2026: pedidos da Loja Toybox (mk_order_new → equipe da loja) usam o mesmo modelo, com outra marca/rodapé
-  const isMk = n.type === 'mk_order_new';
-  const cta = isMk ? 'Abrir pedidos da loja'
-    : n.type === 'auction_outbid' ? 'Dar um novo lance'
+  const cta = n.type === 'auction_outbid' ? 'Dar um novo lance'
     : n.type === 'auction_won' ? 'Ver meu pedido e pagar'
     : 'Ver o leilão';
-  const brand = isMk ? 'MyDeck &middot; Loja Toybox' : 'MyDeck &middot; Leilão';
-  const why = isMk ? 'faz parte da equipe da Loja Toybox no MyDeck' : 'participou de um leilão no MyDeck';
+  const brand = 'MyDeck &middot; Leilão';
+  const why = 'participou de um leilão no MyDeck';
   const body = n.body ?? '';
 
   const html = `<!doctype html>

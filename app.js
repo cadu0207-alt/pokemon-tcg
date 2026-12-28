@@ -1390,9 +1390,8 @@ function go(id,el){
 // Dashboard não levava a lugar nenhum visualmente. Qualquer onclick que
 // combine switchSet(...) com uma coleção/fichário agora chama goToTab
 // primeiro.
-// 17/10/2026: Lojas Confiáveis e Cadastro Positivo saíram do menu (decisão do Eduardo, foco na Loja Toybox);
-// links antigos caem na Loja Toybox. Painéis, código e dados continuam no repo/banco, só sem entrada.
-// 18/11/2026: Loja Toybox, Preço Justo também saíram — qualquer link/notificação antiga cai na Início (ou no Dashboard).
+// Abas que saíram do menu (Lojas Confiáveis, Cadastro Positivo, a antiga loja, Preço Justo): links e notificações
+// antigas caem na Início (ou no Dashboard).
 const RETIRED_TABS={mercado:'inicio',positivo:'inicio',mk:'inicio',preco:'dash',
   // 18/11/2026: Gastos, Venda de Produtos (cartas) e Rifas ficam ESCONDIDOS (sem botão de menu); código e dados preservados — ver _ocultos/LEIAME.md
   gastos:'dash',cartas:'dash',rifas:'inicio',

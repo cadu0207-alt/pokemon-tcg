@@ -262,7 +262,7 @@ async function renderInicio() {
 // o resultado de uma chamada mais nova quando o app.js chama renderInicio()
 // mais de uma vez em sequência (ex.: INITIAL_SESSION + SIGNED_IN no login).
 // ── BOAS-VINDAS (17/10/2026) — só pra visitante sem login ───────────
-// Quem chega por link (TikTok, WhatsApp, Toybox) não via o que o MyDeck é. Faixa curta com 3 benefícios reais
+// Quem chega por link (TikTok, WhatsApp) não via o que o MyDeck é. Faixa curta com 3 benefícios reais
 // (abas que existem hoje) e o caminho pra criar conta/entrar; some ao logar e pode ser dispensada por 7 dias.
 const INICIO_WELCOME_KEY = 'mydeck_welcome_dismiss';
 function inicioWelcomeDismissed() {
