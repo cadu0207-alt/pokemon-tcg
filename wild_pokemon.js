@@ -1769,16 +1769,16 @@
     .wp-inv-row { max-width: 420px; margin-left: auto; margin-right: auto; }
     .wp-inv-row .wp-inv-label { text-align: left; }
     .wp-help { max-width: 520px; margin: 0 auto; }
-    /* 29/12/2026: janela principal maior no computador */
+    /* 29/12/2026: janela principal maior no computador, com tudo (texto, ícones, cartões) na mesma proporção.
+       zoom aumenta a janela inteira por igual; a largura e a altura máximas já descontam o zoom. */
     @media (min-width: 1000px) {
-      .wp-modal.wp-main-modal { max-width: 960px; max-height: 90vh; padding: 28px 34px; }
-      .wp-main-modal .wp-help { max-width: 820px; font-size: 15px; }
-      .wp-main-modal .wp-help table { font-size: 14px; }
-      .wp-main-modal .wp-help li, .wp-main-modal .wp-help p { font-size: 15px; line-height: 1.55; }
-      .wp-main-modal .wp-help h4 { font-size: 19px; }
-      .wp-main-modal .wp-help .wp-ball-icon { width: 24px !important; height: 24px !important; vertical-align: middle; }
-      .wp-main-modal .wp-grid > .wp-cell { flex-basis: calc((100% - 70px) / 8); }
-      .wp-main-modal .wp-bp-detail-head, .wp-main-modal .wp-train-box, .wp-main-modal .wp-bp-avg-card, .wp-main-modal .wp-statbar-row { max-width: 760px; margin-left: auto; margin-right: auto; }
+      .wp-modal.wp-main-modal { zoom: 1.18; max-width: 820px; max-height: calc(90vh / 1.18); padding: 24px 28px; }
+      .wp-main-modal .wp-help { max-width: 720px; }
+      .wp-main-modal .wp-grid > .wp-cell { flex-basis: calc((100% - 60px) / 7); }
+      .wp-main-modal .wp-bp-detail-head, .wp-main-modal .wp-train-box, .wp-main-modal .wp-bp-avg-card, .wp-main-modal .wp-statbar-row { max-width: 640px; margin-left: auto; margin-right: auto; }
+    }
+    @media (min-width: 1500px) and (min-height: 850px) {
+      .wp-modal.wp-main-modal { zoom: 1.3; max-height: calc(90vh / 1.3); }
     }
     .wp-help h4 { text-align: center; }
     .wp-help ul { text-align: left; }
