@@ -557,6 +557,50 @@
     } catch (e) { /* medição nunca atrapalha */ }
   }
 
+  // ── Dia a dia (28/12/2026, lote 2): Agenda, Fichário de Kanto e Quem é ficam em wild_kanto.js ──
+  // Carregado depois da página. Se o banco ainda não tiver o lote 2, as abas novas não aparecem e o resto segue igual.
+  let wpDailyOn = !!wpLoadJSON('wp_agenda_v1', null); // a Agenda existe no servidor (última resposta conhecida)
+  let wpKantoWait = [];
+  function wpLoadKanto() {
+    if (window.wpKanto) return Promise.resolve(true);
+    return new Promise(ok => {
+      wpKantoWait.push(ok);
+      if (wpKantoWait.length > 1) return;
+      const e = document.createElement('script');
+      e.src = 'wild_kanto.js';
+      e.onerror = () => { e.remove(); wpKantoWait.splice(0).forEach(f => f(false)); };
+      document.body.appendChild(e);
+    });
+  }
+  async function wpKantoBoot() {
+    if (!(await wpLoadKanto())) return;
+    wpDailyOn = await window.wpKanto.available();
+    // novidade do dia: um desafio novo, uma vez por dia, só para quem já joga
+    if (wpDailyOn && wpUid() && !wpIsNewcomer() && wpLoadJSON('wp_day_seen_v1', null) !== window.wpKanto.brDay()) wpSetNews('dia');
+  }
+  // Área do site, para o habitat (o servidor confere: área desconhecida não muda nada)
+  function wpArea() {
+    const p = location.pathname;
+    return /fichario/.test(p) ? 'fichario' : /sleeves/.test(p) ? 'sleeves' : /moedas/.test(p) ? 'moedas' : /decks/.test(p) ? 'decks' : 'inicio';
+  }
+  let wpAreaOk = true; // o wild_spawn deste banco aceita p_area
+  async function wpRpcSpawn() {
+    if (wpAreaOk) {
+      const res = await sbClient.rpc('wild_spawn', { p_area: wpArea() });
+      if (!res.error || res.error.code !== 'PGRST202') return res;
+      wpAreaOk = false; // banco sem o lote 2
+    }
+    return sbClient.rpc('wild_spawn');
+  }
+  window.wpCore = {
+    species: WP_KANTO151, catches: () => wpCatches, lures: () => Object.keys(wpLures).filter(wpLureOf), // 29/12/2026: espécies atraídas com doce
+    shiny: () => wpShinyReleased, spriteUrl: wpSpriteUrl, ico: wpIco, esc: s => esc(s),
+    uid: wpUid, hasClient: wpHasClient, rpc: async (n, a) => await sbClient.rpc(n, a), area: wpArea,
+    toast: (i, m, ok) => wpToastRaw(i, m, ok), cardsLink: (m, txt) => wpCardsLinkHtml(m, txt), rewardText: g => wpMissionRewardText(g),
+    setBalls: b => { wpBalls = b; wpSaveBalls(); wpUpdateBadge(); }, touch: () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } },
+    ready: () => wpKantoWait.splice(0).forEach(f => f(true)),
+  };
+
   // ── Novidade no botão dos jogos (28/12/2026, lote 1) ─────────────
   // A bolinha só acende com algo novo (missão paga, Pokémon esperando vaga) e apaga ao abrir o jogo. Fica no aparelho
   // para continuar acesa ao trocar de página.
@@ -1505,6 +1549,7 @@
     /* 18/12/2026: aviso no rodapé (não cobre os botões da Início); no celular fica acima da barra de baixo */
     @media (max-width: 900px) { .wp-toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 96px); } }
     body:has(#auth-overlay[style*="block"]) :is(.wp-intro, .wp-spawn, .wp-ballpicker, .wp-aim, .wp-aim-catch, .wp-launcher, .wp-toast, .wp-thrown-ball) { display: none !important; }
+    .wp-toast-cards { display: block; margin-top: 2px; font-size: 13px; color: var(--wp-tx2); } .wp-toast-cards .wp-cards-link { min-height: 32px; font-size: 13px; }
     .wp-toast img { width: 34px; height: 34px; object-fit: contain; }
     .wp-toast b { font-family: 'Fraunces', Georgia, serif; letter-spacing: .5px; }
     .wp-toast.wp-fail { border-color: color-mix(in srgb, var(--wp-acc) 40%, transparent); }
@@ -1790,10 +1835,11 @@
     .wp-act.wp-act-on { color: var(--wp-ok); border-color: color-mix(in srgb, var(--wp-ok) 45%, var(--wp-bd)); }
     .ws-open { display: flex !important; align-items: center; justify-content: center; gap: 8px; background: var(--wp-s1) !important; border: 1px solid var(--wp-bd) !important; color: var(--wp-tx) !important; }
     .ws-open:hover { border-color: var(--wp-acc) !important; }
-    .wp-tabs { gap: 6px; padding: 4px; background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 999px; width: fit-content; max-width: 100%; }
-    .wp-tab { border: 0; background: transparent; border-radius: 999px; padding: 7px 14px; color: var(--wp-tx2); font-weight: 600; }
+    .wp-tabs { gap: 2px; padding: 4px; background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 999px; width: fit-content; max-width: 100%; }
+    .wp-tab { border: 0; background: transparent; border-radius: 999px; padding: 7px 10px; color: var(--wp-tx2); font-weight: 600; }
     .wp-tab:hover { color: var(--wp-tx); }
     .wp-tab.wp-tab-active { background: var(--wp-acc); color: #fff; }
+    .wp-tab[hidden] { display: none; }
     .wp-cell { background: var(--wp-s1); border: 1px solid var(--wp-bd); border-radius: 12px; }
     .wp-cell .wp-n { color: var(--wp-mu); font-weight: 600; }
     .wp-cell.wp-got { background: var(--wp-bg); }
@@ -1891,6 +1937,17 @@
       .wp-stat b { font-size: 19px; }
       .wp-stat-rank b { font-size: 16px; }
       .wp-act { flex: 1 1 auto; justify-content: center; }
+      /* 28/12/2026 (lote 2): topo compacto, para o conteúdo da aba aparecer sem rolar */
+      .wp-modal > .wp-intro-sub { display: none; }
+      .wp-modal > .wp-stats { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; }
+      .wp-modal > .wp-stats .wp-stat { padding: 6px 4px; min-width: 0; }
+      .wp-modal > .wp-stats .wp-stat b { font-size: 16px; } .wp-modal > .wp-stats .wp-stat-rank b { font-size: 13px; line-height: 1.5; }
+      .wp-modal > .wp-stats .wp-stat span { font-size: 10.5px; line-height: 1.25; }
+      .wp-modal > .wp-actions { flex-wrap: nowrap; margin-bottom: 8px; }
+      .wp-act-sound, .wp-act-power { flex: 0 0 48px; padding: 0; }
+      .wp-act-sound span, .wp-act-power span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .wp-modal > .ws-open { margin-bottom: 8px; padding: 8px 12px; }
+      .wp-tabs { margin-bottom: 10px; }
     }
 `;
   document.head.appendChild(wpStyle);
@@ -1935,6 +1992,8 @@
       if (roll < w) { rarity = r; break; }
       roll -= w;
     }
+    const today = window.wpKanto && rarity !== 'ultra_rara' ? window.wpKanto.pickGuest(rarity) : null; // lote 2: os 20 do dia
+    if (today) return today;
     const pool = WP_KANTO151.filter(m => m.r === rarity);
     return pool.length ? pool[Math.floor(Math.random() * pool.length)] : WP_KANTO151[0];
   }
@@ -2031,7 +2090,7 @@
     if (wpHasClient() && wpUid()) {
       wpSpawnPending = true;
       try {
-        const { data, error } = await sbClient.rpc('wild_spawn');
+        const { data, error } = await wpRpcSpawn();
         // avaliação 23/12/2026: o servidor exige 90 s entre aparições. Se uma troca de aba pedir antes disso, a aparição
         // não se perde: fica guardada e sai quando o servidor deixar (retry_in). Teto do dia ou erro: não aparece.
         if (!error && data && !data.ok && data.reason === 'muito_cedo' && data.retry_in) { wpDeferSpawn(data.retry_in); return 'cedo:' + data.retry_in; }
@@ -2633,13 +2692,16 @@
       // só aparece quando o backpack_entry veio junto (sempre vem numa
       // captura normal; guard aqui é só defensivo).
       const avgHtml = entry ? ` <span class="wp-toast-avg">Média ${wpStatAvg(entry)}</span>` : '';
-      el.innerHTML = `${wpMonImg(mon.d, mon.shiny)}<span>${isNew ? 'Você pegou!!!' : 'De novo!'} <b style="color:${meta.color}">${mon.n}</b> · ${meta.label}${avgHtml}</span>`;
+      el.innerHTML = `${wpMonImg(mon.d, mon.shiny)}<span>${isNew ? 'Você pegou!!!' : 'De novo!'} <b style="color:${meta.color}">${mon.n}</b> · ${meta.label}${avgHtml}<span class="wp-toast-cards">${window.wpKanto ? window.wpKanto.cardsLine(mon) : wpCardsLinkHtml(mon)}</span></span>`;
+      el.classList.add('wp-toast-link');
     } else {
       el.innerHTML = `${wpMonImg(mon.d, mon.shiny)}<span><b>${mon.n}</b>${mon.shiny ? ' shiny' : ''} fugiu com a ${WP_BALL_META[tier].label}! Foi por pouco.</span>`;
     }
     document.body.appendChild(el);
     requestAnimationFrame(() => el.classList.add('wp-show'));
-    setTimeout(() => { el.classList.remove('wp-show'); setTimeout(() => el.remove(), 350); }, 3600);
+    // com link, fica um pouco mais para dar tempo de tocar; o mouse em cima segura
+    const end = () => { if (el.matches(':hover, :focus-within')) { setTimeout(end, 1500); return; } el.classList.remove('wp-show'); setTimeout(() => el.remove(), 350); };
+    setTimeout(end, success ? 6500 : 3600);
   }
 
   // Kit do evento (E2): o servidor dá na primeira aparição de cada evento, uma vez por conta.
@@ -2841,6 +2903,12 @@
         <li>Depois da bola, um anel encolhe em volta do Pokémon: toque (ou aperte Espaço) com ele no centro para um Ótimo! (chance 25% maior) ou na faixa do meio para um Bom (12% maior). Não vale para a Master Ball. Com "reduzir movimento" ligado no aparelho, não há anel e todo arremesso sai como Bom.</li>
         <li>A bola é gasta acertando ou não.</li>
       </ul>
+      ${wpDailyOn ? `<h4>Agenda, áreas e desafio</h4>
+      <ul>
+        <li>Todo dia a Agenda traz 20 Pokémon, iguais para todos: 10 comuns, 7 raros e 3 especiais. Eles voltam em cerca de uma semana. Os ultra-raros podem surgir em qualquer dia, e o Pokémon que você atraiu com doce também aparece, mesmo fora dos 20.</li>
+        <li>Cada área do site atrai alguns tipos: entre os do dia, eles têm o dobro de chance ali. De noite (18h às 6h), Fantasma também.</li>
+        <li>Quem é esse Pokémon?: um desafio por dia, com 3 tentativas. De primeira, 1 Great Ball; na 2ª ou na 3ª, 1 Poké Ball; com 5 acertos na semana, 1 Ultra Ball.</li>
+      </ul>` : ''}
       <h4>Chance de captura</h4>
       <table>
         <thead><tr><td></td>${rarities.map(r => `<th scope="col" style="color:${WP_RARITY_META[r].color}">${WP_RARITY_META[r].label}</th>`).join('')}</tr></thead>
@@ -2850,7 +2918,7 @@
       <ul>
         <li>1 Great Ball no primeiro acesso do dia.</li>
         <li>Até 10 Poké Balls por dia, de vez em quando, enquanto você usa o site. Se um Pokémon aparecer e você estiver sem nenhuma bola, ele já vem com 1 Poké Ball (conta nas 10).</li>
-        <li>Com conta: missões na aba Missões. 3 diárias (2 Poké Balls e 1 doce cada, e 1 Great Ball ao fazer as 3) e 2 semanais (1 Great Ball, 3 Poké Balls e 3 doces cada). O prêmio cai na conta na hora. Missão de batalha só aparece para quem tem time, e as vitórias do modo solo também contam.</li>
+        <li>Com conta: missões na aba Missões. 3 diárias (1 ou 2 Poké Balls e 1 doce cada, e 1 Great Ball ao fazer as 3) e 2 semanais (1 Great Ball, 3 Poké Balls e 3 doces cada). O prêmio cai na conta na hora. Missão de batalha só aparece para quem tem time, e as vitórias do modo solo também contam.</li>
         <li>Com conta: modo solo no mapa de Kanto. A primeira vitória em cada ginásio e contra o campeão dá bolas (veja abaixo).</li>
         <li>Com conta: Pokédex com 10, 25, 50, 75, 100, 125 e 151 espécies, a primeira ultra-rara, todas as ultra-raras, a primeira vitória e 10 vitórias na Arena dão bolas.</li>
         <li>Com conta: em cada evento, 2 Great Balls na sua primeira aparição.</li>
@@ -2862,7 +2930,7 @@
         <li>A mochila não tem limite: todo Pokémon capturado fica guardado. Se quiser, defina uma média mínima, e quem nascer abaixo dela volta pra natureza na hora (a captura conta na Pokédex).</li>
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
         <li>Espécime Perfeito: nasceu com a sorte entre as 5% melhores nos 5 atributos, em qualquer raridade. É a sorte da captura: treino e evolução não tiram nem dão o selo.</li>
-        <li>Shiny: 1 em cada 250 aparições vem shiny, com cor rara e brilho de foil, e fica 10 s a mais na tela. Por enquanto só o Charizard tem shiny; outros vão entrar aos poucos. A captura usa a chance normal, dá 1 doce e o selo de shiny. Na Pokédex, o shiny tem entrada própria logo depois da espécie (Charizard shiny é o #6S). A média mínima nunca solta um shiny.</li>
+        <li>Shiny: 1 em cada 250 aparições vem shiny, com cor rara e brilho de foil, e fica 10 s a mais na tela. Por enquanto só o Charizard tem shiny; outros vão entrar aos poucos. A captura usa a chance normal, dá 1 doce e o selo de shiny. No Fichário, o shiny aparece junto da espécie (o Charizard shiny é o nº 6S). A média mínima nunca solta um shiny.</li>
       </ul>
       <h4>Doces</h4>
       <ul>
@@ -3018,18 +3086,19 @@
   });
   function wpRenderSpecies(panel, mon) {
     const c = wpCatches[mon.s], meta = WP_RARITY_META[mon.r];
-    if (!c) return;
     const box = document.createElement('div');
     box.className = 'wp-sp-card';
-    const sh = c.shiny || 0;
-    box.innerHTML = `${wpMonImg(mon.d, false, 'alt="" decoding="async"')}${sh ? wpMonImg(mon.d, true, 'alt="" decoding="async"') : ''}
+    const sh = c ? (c.shiny || 0) : 0, hasShiny = wpShinyReleased.includes(mon.s);
+    box.innerHTML = `${wpMonImg(mon.d, false, `alt="" decoding="async" ${c ? '' : 'style="filter:grayscale(1);opacity:.45"'}`)}${sh ? wpMonImg(mon.d, true, 'alt="" decoding="async"') : ''}
       <div class="wp-sp-name" tabindex="-1">${esc(mon.n)}</div>
-      <div class="wp-sub"><span style="color:${meta.color}">${meta.label}</span> · nº ${mon.d} · ${c.count || 1} ${(c.count || 1) === 1 ? 'captura' : 'capturas'}${sh ? ` · ${sh} shiny` : ''}${c.firstCaughtAt ? `<br>Primeira vez em ${new Date(c.firstCaughtAt).toLocaleDateString('pt-BR')}` : ''}</div>
-      <div class="wp-sp-cards">${wpCardsLinkHtml(mon)}</div>
+      <div class="wp-sub"><span style="color:${meta.color}">${meta.label}</span> · nº ${mon.d} · ${c ? `${c.count || 1} ${(c.count || 1) === 1 ? 'captura' : 'capturas'}${c.firstCaughtAt ? `<br>Primeira vez em ${new Date(c.firstCaughtAt).toLocaleDateString('pt-BR')}` : ''}` : 'falta capturar'}${hasShiny ? `<br>nº ${mon.d}S, shiny: ${sh ? `${sh} ${sh === 1 ? 'captura' : 'capturas'}` : 'ainda não apareceu para você'}` : ''}</div>
+      <div class="wp-sp-info"></div>
+      <div class="wp-sp-cards">${c ? wpCardsLinkHtml(mon) : ''}</div>
       <div class="wp-bp-actions"><button type="button" class="wp-bp-btn wp-bp-btn-back" data-act="back">${wpIco('back', 14)} Voltar</button></div>`;
     const kids = [...panel.children];
     kids.forEach(k => { k.dataset.wpHide = k.style.display || ''; k.style.display = 'none'; });
     panel.appendChild(box);
+    if (window.wpKanto) window.wpKanto.speciesExtra(box, mon);
     const modal = panel.closest('.wp-modal'), top = modal ? modal.scrollTop : 0;
     box.querySelector('.wp-sp-name').focus({ preventScroll: true });
     if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
@@ -3046,6 +3115,7 @@
     wpCloseIntro();
     wpNews = null; wpSaveJSON(WP_STORAGE_NEWS, null); wpSyncLauncher(); // abriu: a bolinha apaga
     wpMetric('abriu');
+    if (window.wpKanto) wpSaveJSON('wp_day_seen_v1', window.wpKanto.brDay());
     const backdrop = document.createElement('div');
     backdrop.className = 'wp-modal-backdrop';
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) wpCloseModal(backdrop); });
@@ -3061,29 +3131,11 @@
       </div>`;
     }).join('');
 
-    const dexHtml = WP_KANTO151.map(mon => {
-      const got = !!wpCatches[mon.s];
-      const meta = WP_RARITY_META[mon.r];
-      // 24/12/2026 (pedido do Eduardo): o shiny é uma entrada própria logo depois da espécie, com o número e S (#6S)
-      const sh = got ? (wpCatches[mon.s].shiny || 0) : 0;
-      const shinyCell = wpShinyReleased.includes(mon.s) ? `<div class="wp-cell ${sh ? 'wp-got wp-dex-shiny' : ''}">
-        <span class="wp-dex-no">#${mon.d}S</span>
-        ${sh > 1 ? `<span class="wp-shiny-tag" title="Shinies capturados: ${sh}">${wpIco('sparkle', 11)}${sh}</span>` : ''}
-        ${wpMonImg(mon.d, sh > 0, 'alt="" loading="lazy" decoding="async"')}
-        <div class="wp-n">${sh ? `${mon.n} Shiny` : '???'}</div>
-        <div class="wp-r" style="color:${sh ? '#b483ff' : 'transparent'}">${sh ? 'Shiny' : ''}</div>
-      </div>` : '';
-      return `<${got ? `button type="button" data-sp="${mon.s}"` : 'div'} class="wp-cell ${got ? 'wp-got' : ''}">
-        <img src="${wpSpriteUrl(mon.d)}" alt="" loading="lazy" decoding="async">
-        <div class="wp-n">${got ? mon.n : '???'}</div>
-        <div class="wp-r" style="color:${got ? meta.color : 'transparent'}">${got ? meta.label : ''}</div>
-      </${got ? 'button' : 'div'}>${shinyCell}`;
-    }).join('');
 
     backdrop.innerHTML = `<div class="wp-modal wp-main-modal">
       <button class="wp-close" aria-label="Fechar">${wpIco('x', 18)}</button>
       <h3>Pokémon Escondidos</h3>
-      <div class="wp-sub">Flagre os Pokémon que aparecem espiando pelo site e monte sua Pokédex de Kanto.</div>
+      <div class="wp-sub wp-intro-sub">Flagre os Pokémon que aparecem espiando pelo site e complete o seu Fichário de Kanto.</div>
       <div class="wp-stats">
         <div class="wp-stat"><b>${totalCaught}<small>/${WP_KANTO151.length}</small></b><span>capturados</span></div>
         <div class="wp-stat wp-stat-balls"><b>${WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0)}</b><span>pokébolas</span></div>
@@ -3099,15 +3151,19 @@
       ${window.wsSolo && window.wsSolo.enabled() ? `<button type="button" class="ws-open">${wpIco('map', 18)} Modo solo: Kanto (teste)</button>` : ''}
       <div class="wp-ev-modal-banner" style="margin-top:10px">${wpEventBannerHtml()}</div>
       <div class="wp-tabs">
-        <div class="wp-tab" data-tab="dex">Pokédex</div>
-        <div class="wp-tab" data-tab="mochila">Mochila</div>
-        <div class="wp-tab" data-tab="inv">Inventário</div>
-        <div class="wp-tab" data-tab="missoes">Missões</div>
+        <div class="wp-tab" data-tab="dex" role="button" tabindex="0" data-wp-kb="1">Fichário</div>
+        <div class="wp-tab" data-tab="agenda" role="button" tabindex="0" data-wp-kb="1" ${wpDailyOn ? '' : 'hidden'}>Agenda</div>
+        <div class="wp-tab" data-tab="quem" role="button" tabindex="0" data-wp-kb="1" ${wpDailyOn ? '' : 'hidden'}>Quem é?</div>
+        <div class="wp-tab" data-tab="mochila" role="button" tabindex="0" data-wp-kb="1">Mochila</div>
+        <div class="wp-tab" data-tab="inv" role="button" tabindex="0" data-wp-kb="1">Inventário</div>
+        <div class="wp-tab" data-tab="missoes" role="button" tabindex="0" data-wp-kb="1">Missões</div>
         <div class="wp-tab" data-tab="help" role="button" tabindex="0" data-wp-kb="1">Como jogar</div>
-        ${wpEventIsAdmin() ? '<div class="wp-tab" data-tab="ev">Eventos</div>' : ''}
+        ${wpEventIsAdmin() ? '<div class="wp-tab" data-tab="ev" role="button" tabindex="0" data-wp-kb="1">Eventos</div>' : ''}
       </div>
       <div class="wp-panel-ev" style="display:${tab === 'ev' ? 'block' : 'none'}"></div>
-      <div class="wp-panel-dex wp-grid" style="display:${tab === 'dex' ? 'flex' : 'none'}">${dexHtml}</div>
+      <div class="wp-panel-dex" style="display:${tab === 'dex' ? 'block' : 'none'}"><div class="wp-bp-empty">Abrindo o fichário…</div></div>
+      <div class="wp-panel-agenda" style="display:${tab === 'agenda' ? 'block' : 'none'}"></div>
+      <div class="wp-panel-quem" style="display:${tab === 'quem' ? 'block' : 'none'}"></div>
       <div class="wp-panel-mochila" style="display:${tab === 'mochila' ? 'block' : 'none'}"></div>
       <div class="wp-panel-inv" style="display:${tab === 'inv' ? 'block' : 'none'}">${invHtml}<div class="wp-sub" style="margin-top:12px">Poké Ball: use o site (até 10 por dia) · Great Ball: primeiro acesso do dia · Great, Ultra e Master Ball também vêm de conquistas (coleção, master set e minigame).</div></div>
       <div class="wp-panel-missoes" style="display:${tab === 'missoes' ? 'block' : 'none'}"></div>
@@ -3124,9 +3180,19 @@
     wpWireModalActions(backdrop);
     const firstBtn = backdrop.querySelector('.wp-first-btn');
     if (firstBtn) firstBtn.addEventListener('click', () => wpCallFirst(backdrop));
-    backdrop.querySelector('.wp-panel-dex').addEventListener('click', (e) => {
+    ['.wp-panel-dex', '.wp-panel-agenda'].forEach(sel => backdrop.querySelector(sel).addEventListener('click', (e) => {
       const cell = e.target.closest('[data-sp]');
-      if (cell) wpRenderSpecies(backdrop.querySelector('.wp-panel-dex'), WP_KANTO151.find(m => m.s === cell.dataset.sp));
+      if (cell) wpRenderSpecies(backdrop.querySelector(sel), WP_KANTO151.find(m => m.s === cell.dataset.sp));
+    }));
+    const showDaily = async (name) => {
+      const ok = await wpLoadKanto();
+      if (!backdrop.isConnected) return;
+      const box = backdrop.querySelector('.wp-panel-' + name);
+      if (!ok) { box.innerHTML = '<div class="wp-bp-empty">Não deu para carregar agora. Confira a conexão e abra de novo.</div>'; return; }
+      if (name === 'dex') window.wpKanto.renderBinder(box); else if (name === 'agenda') window.wpKanto.renderAgenda(box); else window.wpKanto.renderQuiz(box);
+    };
+    wpLoadKanto().then(ok => ok && window.wpKanto.available()).then(on => { // primeira vez neste aparelho: as abas entram quando o servidor responde
+      wpDailyOn = !!on; if (backdrop.isConnected) backdrop.querySelectorAll('.wp-tab[data-tab="agenda"], .wp-tab[data-tab="quem"]').forEach(x => { x.hidden = !on; });
     });
     const soloBtn = backdrop.querySelector('.ws-open');
     if (soloBtn) soloBtn.addEventListener('click', () => { wpCloseModal(backdrop); window.wsSolo.open(); });
@@ -3135,7 +3201,10 @@
       t.addEventListener('click', () => {
         backdrop.querySelectorAll('.wp-tab').forEach(x => x.classList.remove('wp-tab-active'));
         t.classList.add('wp-tab-active');
-        backdrop.querySelector('.wp-panel-dex').style.display = t.dataset.tab === 'dex' ? 'flex' : 'none';
+        backdrop.querySelector('.wp-panel-dex').style.display = t.dataset.tab === 'dex' ? 'block' : 'none';
+        backdrop.querySelector('.wp-panel-agenda').style.display = t.dataset.tab === 'agenda' ? 'block' : 'none';
+        backdrop.querySelector('.wp-panel-quem').style.display = t.dataset.tab === 'quem' ? 'block' : 'none';
+        if (['dex', 'agenda', 'quem'].includes(t.dataset.tab)) showDaily(t.dataset.tab);
         backdrop.querySelector('.wp-panel-mochila').style.display = t.dataset.tab === 'mochila' ? 'block' : 'none';
         backdrop.querySelector('.wp-panel-inv').style.display = t.dataset.tab === 'inv' ? 'block' : 'none';
         backdrop.querySelector('.wp-panel-help').style.display = t.dataset.tab === 'help' ? 'block' : 'none';
@@ -3147,6 +3216,7 @@
       });
     });
 
+    if (['dex', 'agenda', 'quem'].includes(tab)) showDaily(tab);
     if (tab === 'mochila') wpRenderMochilaGrid(mochilaPanel);
     if (tab === 'missoes') wpRenderMissions(backdrop.querySelector('.wp-panel-missoes'));
     if (tab === 'ev') wpRenderEventAdmin(backdrop.querySelector('.wp-panel-ev'));
@@ -4102,6 +4172,7 @@
     wpScheduleBase(wpResumeDelayMs());
     // 17/10/2026 (pacote D): banner/cadência dos eventos de aparição — consulta no boot, a cada 60 s e ao voltar pra aba
     setTimeout(wpEventRefresh, 1200);
+    setTimeout(wpKantoBoot, 2500);
     setInterval(() => { if (!document.hidden) wpEventRefresh(); }, 60000);
     setInterval(wpEventTickUI, 1000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) wpEventRefresh(); });
