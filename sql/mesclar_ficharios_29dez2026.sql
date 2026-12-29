@@ -4,3 +4,4 @@
 -- "mcb:<destino>:") e, se pedido, exclui o fichário de origem (só o dono). SECURITY INVOKER: o RLS de
 -- custom_binders decide quem pode ler/alterar (dono ou cooperante). As duas linhas são travadas em ordem fixa.
 -- Aplicada pelo MCP como migration "cb_merge_apply". Anon sem acesso; authenticated com execute.
+-- 29/12/2026 (2): número de carta pode ter espaço ("MEE 009", promos da Celebrações): regex de n passou a ^[A-Za-z0-9][A-Za-z0-9 _./+-]{0,19}$ (migration cb_merge_apply_numero_com_espaco).
