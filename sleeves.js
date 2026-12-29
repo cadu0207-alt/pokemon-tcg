@@ -369,9 +369,14 @@
   function treeHtml() {
     var html = row('home', I('home'), 'Meus fichários', 'Visão geral', null, ' fn-home-row', '', 'meus fichários visão geral início');
     var pa = prog(approvedList, mineOwned);
+    // 29/12/2026: doces do Pokémon Escondidos por marcos de progresso (o servidor decide e paga uma vez)
+    var candy = function (ref, p) { if (loaded && loggedIn() && !SHARE_TOK && p && window.mdCandyProgress) window.mdCandyProgress('sleeves', ref, p.have, p.total); };
+    var candyRef = function (n) { return String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '_'); };
+    candy('all', pa);
     html += row('all', I('box'), 'Todas as sleeves', approvedList.length + ' no catálogo', loggedIn() ? pa : null, ' fn-home-row', '', 'todas as sleeves catálogo completo');
     function brow(b) {
       var p = prog(binderList(b), bOwned(b));
+      if (!isCoopOther(b)) candy('b:' + b.id, p);
       return row(bKey(b), bIco(b), b.name, plural(p.total, 'sleeve') + (isFavB(b) ? ' · fixo' : '') + coopTag(b), p, bCls(b), bColors(b), b.name + (isFavB(b) ? ' favoritos estrela' : '') + ' fichario personalizado');
     }
     var allB = loggedIn() ? bList() : [], mineB = allB.filter(function (b) { return !isCoopOther(b); }), coopB = allB.filter(isCoopOther);
@@ -384,6 +389,7 @@
       var got = 0, tot = 0;
       var rows = names.map(function (n) {
         var m = seriesMap[n], p = prog(m.list, mineOwned); got += p.have; tot += p.total;
+        candy('s:' + candyRef(n), p);
         return row('s:' + n, I(g.ico), n, plural(p.total, 'sleeve') + (yearsTxt(m) ? ' · ' + yearsTxt(m) : '') + (goals[n] ? ' · seguindo' : ''), loggedIn() ? p : null, '', '', n + ' ' + g.title);
       }).join('');
       html += block(g.id, g.title, rows, names.length, tot ? Math.round(got * 100 / tot) : 0);

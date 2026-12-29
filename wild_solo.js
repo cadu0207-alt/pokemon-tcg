@@ -444,6 +444,10 @@
     .ws-ico { vertical-align: -3px; }
 `;
   document.head.appendChild(style);  style.textContent += `
+    .ws-xp { display: grid; gap: 6px; margin: 10px auto; max-width: 360px; text-align: left; }
+    .ws-xp-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--wp-s1, rgba(127,127,127,.12)); font-size: 13px; }
+    .ws-xp-row b { color: var(--wp-gold); }
+    .ws-xp-row small { grid-column: 1 / -1; opacity: .75; font-size: 11px; }
     .ws-reward { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: var(--wp-gold); }
     .ws-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--wp-gold); background: color-mix(in srgb, var(--wp-gold) 10%, transparent); font-size: 13px; }
     .ws-banner .ws-grow { flex: 1; }
@@ -784,10 +788,19 @@
     const won = r.winner === 'p', city = res.city;
     if (r.balls && api() && typeof api().setBalls === 'function') api().setBalls(r.balls);
     const prize = r.first && rewardText(r.reward);
+    // 29/12/2026: XP para cada Pokémon da mochila que lutou (vitória 30, derrota lutada 10)
+    const xpList = Array.isArray(r.xp) ? r.xp : [];
+    if (xpList.length && api() && typeof api().setXp === 'function') api().setXp(xpList);
+    const xpHtml = xpList.length ? `<div class="ws-xp">${xpList.map(x => {
+      const sp = (api().species().find(m => m.s === x.slug) || { n: x.slug });
+      const ready = x.need && x.xp >= x.need;
+      return `<div class="ws-xp-row"><span>${esc(sp.n)}</span><b>+${Number(x.gained) || 0} XP</b><small>${x.need ? (ready ? 'pronto para evoluir na mochila!' : `${x.xp}/${x.need} para evoluir`) : `${x.xp} XP`}</small></div>`;
+    }).join('')}</div>` : '';
     screen(won ? 'Vitória' : 'Derrota', `<div class="ws-result">
       <h4>${won ? (r.champion ? 'Campeão de Kanto!' : r.badge ? 'Ginásio vencido!' : 'Você venceu!') : 'Não foi dessa vez'}</h4>
       ${won && r.badge ? `${badgeSvg(r.badge)}<p><b>Insígnia de ${esc(CITIES[r.badge - 1].name)}</b> conquistada. Seu inicial ficou mais forte (+2 em tudo).</p>` : ''}
       ${prize ? `<p class="ws-reward" style="font-size:14px;justify-content:center">${ico.gift} ${esc(prize)} na sua conta</p>` : ''}
+      ${xpHtml}
       <p class="ws-note">${won ? (r.badge && r.badge < 8 ? `${esc(CITIES[r.badge].name)} está aberta no mapa.` : r.badge === 8 ? 'A Liga de Kanto está aberta no mapa.' : stage.kind === 'trail' && r.first ? 'O próximo combate está liberado.' : '') : 'Dicas: veja o tipo dos rivais e leve quem tem vantagem. Quando o rival tem 3 de energia, o forte dele ameaça: defender na hora certa segura 60% do dano. Quem acabou de se defender não pode repetir — é a hora do seu forte. Pokémon com média maior, capturados e treinados no minigame, batem mais forte.'}</p>
       <button type="button" class="ws-btn ws-primary" data-go="next">${won ? 'Continuar' : 'Mudar o time e tentar de novo'}</button></div>`);
     const btn = body.querySelector('[data-go="next"]');

@@ -223,6 +223,8 @@
           (logged ? (n.miss ? 'Faltam <b>' + n.miss + '</b> carta(s) na sua coleção (' + money(n.missPrice) + ')' : 'Você tem todas as cartas') : '<a href="./">Entre</a> para ver o que falta na sua coleção') + '</div>' : '') +
         '<ul class="dk-msgs">' + (probs.length ? probs.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') : '<li class="is-ok">✓ Deck válido no ' + (deck.format === 'standard' ? 'Standard' : 'Expanded') + '.</li>') + '</ul>';
     }
+    // 29/12/2026: deck salvo, válido e com todas as cartas na coleção dá 2 doces no Pokémon Escondidos (uma vez por deck)
+    if (logged && !VIEW && deck.id && !dirty && t === 60 && !n.miss && !probs.length && window.mdCandyProgress) window.mdCandyProgress('deck', 'deck:' + deck.id, 60, 60);
     var missLeft = Object.assign({}, logged ? n.byKey : {});
     $('#dk-deck').innerHTML = [['P', 'Pokémon'], ['T', 'Treinador'], ['E', 'Energia']].map(function (g) {
       var list = entries().filter(function (x) { return x.c.group === g[0]; });

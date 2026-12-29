@@ -337,7 +337,7 @@
   // nem edita stat nenhum.
   const WP_STAT_ORDER = ['hp', 'atk', 'def', 'spd', 'crit'];
   const WP_STAT_LABELS = { hp: 'HP', atk: 'Ataque', def: 'Defesa', spd: 'Agilidade', crit: 'Crítico' };
-  const WP_BACKPACK_CAP_DEFAULT = 20; // só o valor inicial de exibição antes da 1ª resposta da RPC/consulta
+  const WP_BACKPACK_CAP_DEFAULT = 1000000; // 29/12/2026: mochila sem limite (era 20) // só o valor inicial de exibição antes da 1ª resposta da RPC/consulta
 
   // Média dos 5 stats (04/09/2026, pedido do Eduardo) — soma os 5 e divide
   // por 5, um número só (0-100, mesma escala de cada stat individual) pra
@@ -636,7 +636,7 @@
     if (!wpHasClient() || !wpUid()) { wpBackpack = []; wpBackpackLoaded = true; return; }
     const { data, error } = await sbClient
       .from('wild_backpack')
-      .select('id,pokemon_slug,dex,rarity,hp,atk,def,spd,crit,t_hp,t_atk,t_def,t_spd,t_crit,exceptional,shiny,nickname,caught_at')
+      .select('id,pokemon_slug,dex,rarity,hp,atk,def,spd,crit,t_hp,t_atk,t_def,t_spd,t_crit,exceptional,shiny,nickname,caught_at,xp')
       .eq('user_id', wpUid())
       .order('caught_at', { ascending: false });
     if (error) { console.warn('[wp] falha ao buscar mochila:', error.message); return; }
@@ -644,9 +644,21 @@
     wpBackpackLoaded = true;
     wpUpdateBadge();
     wpFetchCandies();
+    wpFetchLures();
     if (!wpPendingChecked) wpFetchPending(true); // 23/12/2026: reabre a escolha se um Pokémon ainda espera vaga
   }
 
+  // 29/12/2026: atração por espécie (doce dado a um Pokémon), lida da tabela wild_lures (cada um só vê as suas)
+  let wpLures = {};
+  function wpLureOf(slug) { const l = wpLures[slug]; return (l && new Date(l.expires_at).getTime() > Date.now()) ? l : null; }
+  function wpSpeciesName(slug) { const m = WP_KANTO151.find(x => x.s === slug); return m ? m.n : slug; }
+  async function wpFetchLures() {
+    if (!wpHasClient() || !wpUid()) { wpLures = {}; return; }
+    try {
+      const { data, error } = await sbClient.from('wild_lures').select('slug,candies,expires_at').eq('user_id', wpUid()).gt('expires_at', new Date().toISOString());
+      if (!error && Array.isArray(data)) { wpLures = {}; data.forEach(l => { wpLures[l.slug] = l; }); }
+    } catch (e) { /* sem a tabela ainda: só não mostra a atração */ }
+  }
   // 23/12/2026 (item 13): doces
   async function wpFetchCandies() {
     if (!wpHasClient() || !wpUid()) { wpCandies = 0; return 0; }
@@ -656,7 +668,7 @@
   }
   function wpTrainedTotal(e) { return (e.t_hp || 0) + (e.t_atk || 0) + (e.t_def || 0) + (e.t_spd || 0) + (e.t_crit || 0); }
   function wpCandyGainedToast(n) {
-    if (n > 0) setTimeout(() => wpToastRaw('candy', `Você ganhou 1 doce! Agora tem ${wpCandies}. Use na mochila para treinar um Pokémon.`, true), 2600);
+    if (n > 0) setTimeout(() => wpToastRaw('candy', `Você ganhou 1 doce! Agora tem ${wpCandies}. Use na mochila para dar XP, treinar ou atrair um Pokémon.`, true), 2600);
   }
 
   async function wpReleaseBackpack(id) {
@@ -950,7 +962,9 @@
       } else {
         if (data.balls) { wpBalls = data.balls; wpSaveBalls(); wpUpdateBadge(); }
         if (data.missions) wpMissions = data.missions;
-        wpToastRaw('gift', `Missão resgatada: ${wpMissionRewardText(data.reward)}`, true);
+        if (typeof data.candies === 'number') wpCandies = data.candies;
+        const cnd = data.reward && data.reward.candies ? ` + ${data.reward.candies} ${data.reward.candies === 1 ? 'doce' : 'doces'}` : '';
+        wpToastRaw('gift', `Missão resgatada: ${wpMissionRewardText(data.reward)}${cnd}`, true);
         document.querySelectorAll('.wp-modal-backdrop .wp-stat-balls b').forEach(el => { el.textContent = WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0); });
       }
     } catch (e) {
@@ -2539,7 +2553,7 @@
     const totalCaught = Object.keys(wpCatches).length;
     const totalBalls = WP_BALL_ORDER.reduce((s, t) => s + (wpBalls[t] || 0), 0);
     wpApplyMinimized();
-    const bagPart = wpBackpackLoaded ? ` · Mochila ${wpBackpack.length}/${wpBackpackCap}` : '';
+    const bagPart = wpBackpackLoaded ? ` · Mochila ${wpBackpack.length}${wpBackpackCap < 1000 ? '/' + wpBackpackCap : ''}` : '';
     // Não existe emoji de pokébola de verdade no Unicode — reaproveita o
     // mesmo ícone (imagem) já usado no seletor de bola/inventário, só que
     // pequeno, em vez de usar um emoji genérico (bola de basebol) no lugar.
@@ -2692,13 +2706,13 @@
       </ul>
       <h4>Mochila e batalha</h4>
       <ul>
-        <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base. A mochila guarda até 20; cheia, a captura conta na Pokédex mas não fica guardada.</li>
+        <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base. A mochila não tem limite: todo Pokémon capturado fica guardado.</li>
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
         <li>Shiny: 1 em cada 250 aparições vem shiny, com cor rara e brilho de foil, e fica 10 s a mais na tela. Por enquanto só o Charizard tem shiny; outros vão entrar aos poucos. A captura usa a chance normal, dá 1 doce garantido e o selo de shiny na mochila. Na Pokédex, o shiny tem entrada própria logo depois da espécie (Charizard shiny é o #6S). A média mínima nunca solta um shiny. Os atributos são os mesmos de um Pokémon normal.</li>
-        <li>Espécime Perfeito: nasceu com a sorte entre as 5% melhores nos 5 atributos, em qualquer raridade. É a sorte da captura: treino e evolução não tiram nem dão o selo.</li><li>Mochila cheia (20/20): ao capturar, você escolhe quem sai para o novo entrar, ou abre mão dele. Ele espera 10 minutos.</li>
-        <li>Doces: ao liberar um Pokémon, ou capturar com a mochila cheia, às vezes vem 1 doce. A chance é de 10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro.</li>
+        <li>Espécime Perfeito: nasceu com a sorte entre as 5% melhores nos 5 atributos, em qualquer raridade. É a sorte da captura: treino e evolução não tiram nem dão o selo.</li>
+        <li>Doces pelo progresso: cada 10% de um fichário, da coleção de sleeves ou da de moedas dá 1 doce, e completar dá 3 (só coleções de 20 itens ou mais). Um deck completo dá 2. Cada marco paga uma vez só, até 20 doces por dia; o que passar disso entra nos dias seguintes.</li><li>Doces das missões: 1 por missão diária e 3 por missão semanal, além das bolas. Liberar um Pokémon às vezes também dá 1 doce (10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro), e capturar um shiny dá 1.</li><li>Dar doce: na mochila, cada doce dá 50 XP ao Pokémon e deixa a espécie dele mais fácil de aparecer para você por 24 horas (por doce, +3% no comum, +2% no raro, +1% no especial e +0,5% no ultra-raro; até 10 doces por espécie e 40% no total).</li>
         <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
-        <li>Evolução: na mochila, um Pokémon pode evoluir para a próxima forma (Eevee escolhe entre três). Custa 2 doces para virar comum, 3 para rara, 5 para especial e 10 para ultra-rara (só Dragonite). Ele guarda a sorte da captura e o treino, nenhum atributo diminui e a forma nova entra na Pokédex.</li>
+        <li>XP do Pokémon: cada luta no mapa de Kanto dá XP a cada Pokémon da mochila que foi para a luta: vitória 30, derrota lutada até o fim 10 (desistir ou deixar o tempo acabar não dá). Cada doce dado também dá 50 XP.</li><li>Evolução: com XP suficiente, o Pokémon pode evoluir para a próxima forma (Eevee escolhe entre três): 300 XP no primeiro estágio e 900 XP no segundo (o XP é acumulado). Não gasta doce. Ele guarda a sorte da captura, o treino e o XP, nenhum atributo diminui e a forma nova entra na Pokédex.</li>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. Você vê a equipe do rival antes: no 1x1, escolhe quem entra (o Principal ou um da Equipe); no 3x3, a ordem da sua equipe.</li>
         <li>A luta é por turnos. Cada Pokémon começa com 2 de energia (até 5) e ganha 1 por rodada. A cada rodada escolha: golpe fraco (poder 20, não gasta energia), médio (poder 45, gasta 2) ou forte (poder 72, gasta 3); defender (leva só 40% do dano e ganha 1 de energia extra, mas não dá para defender duas rodadas seguidas); ou trocar de Pokémon (gasta a rodada). Quem derruba um rival recupera 20% da vida.</li>
@@ -2845,7 +2859,7 @@
       <div class="wp-stats">
         <div class="wp-stat"><b>${totalCaught}<small>/${WP_KANTO151.length}</small></b><span>capturados</span></div>
         <div class="wp-stat wp-stat-balls"><b>${WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0)}</b><span>pokébolas</span></div>
-        ${wpBackpackLoaded ? `<div class="wp-stat"><b>${wpBackpack.length}<small>/${wpBackpackCap}</small></b><span>na mochila</span></div>` : ''}
+        ${wpBackpackLoaded ? `<div class="wp-stat"><b>${wpBackpack.length}${wpBackpackCap < 1000 ? `<small>/${wpBackpackCap}</small>` : ''}</b><span>na mochila</span></div>` : ''}
         ${wpHasClient() && wpUid() ? '<div class="wp-stat wp-stat-rank" style="display:none"></div>' : ''}
       </div>
       <div class="wp-actions">
@@ -2941,7 +2955,7 @@
     ${bad.length ? `<div class="wp-bp-full-banner">${bad.length === 1 ? '1 Pokémon do seu time está' : bad.length + ' Pokémon do seu time estão'} abaixo do mínimo (${bad.map(e => `${esc(wpBackpackDisplayName(e))} ${wpStatAvg(e)}`).join(', ')}). Troque quando quiser — a batalha continua liberada.</div>` : ''}`;
 
     // 23/12/2026 (item 13): saldo de doces no topo da mochila
-    const candyBar = `<div class="wp-sub wp-candy-bar">${wpIco('candy', 14)} Doces: <b>${wpCandies}</b> · abra um Pokémon para treinar ou evoluir</div>`;
+    const candyBar = `<div class="wp-sub wp-candy-bar">${wpIco('candy', 14)} Doces: <b>${wpCandies}</b> · abra um Pokémon para dar XP, treinar ou evoluir</div>`;
     container.innerHTML = pendBanner + fullBanner + candyBar + capBar + `<div class="wp-grid">${wpBackpack.map(entry => {
       const meta = WP_RARITY_META[entry.rarity];
       const isPrincipal = wpLoadout.principal_id === entry.id;
@@ -3011,7 +3025,10 @@
       return;
     }
     const avgNow = wpStatAvg(entry);
-    box.innerHTML = `<div class="wp-train-head">${wpIco('evolve', 15)} <b>Evoluir</b> <span class="wp-sub" style="margin:0">Doces: ${wpCandies}</span></div>
+    const xpNow = Number(data.xp != null ? data.xp : entry.xp) || 0, need = Number(data.need) || 0;
+    entry.xp = xpNow;
+    const ready = opts.some(o => o.can);
+    box.innerHTML = `<div class="wp-train-head">${wpIco('evolve', 15)} <b>Evoluir</b> <span class="wp-sub" style="margin:0">XP ${xpNow}/${need}</span></div>
       ${opts.map(o => {
         const meta = WP_RARITY_META[o.rarity] || WP_RARITY_META.comum;
         const after = Object.assign({}, entry, o.stats || {});
@@ -3019,18 +3036,18 @@
         return `<div class="wp-evo-opt">
           <img src="${wpSpriteUrl(o.dex)}" alt="" loading="lazy" decoding="async">
           <div class="wp-evo-info"><b>${esc(o.name)}</b> · <span style="color:${meta.color}">${meta.label}</span><br>
-            Média ${avgNow} → <span class="${avgNew > avgNow ? 'wp-evo-up' : ''}">${avgNew}</span> · custa ${o.cost} ${o.cost === 1 ? 'doce' : 'doces'}</div>
-          <button type="button" class="wp-bp-btn wp-evo-btn" data-to="${esc(o.slug)}" data-cost="${o.cost}" ${o.can ? '' : 'disabled'}>Evoluir</button>
+            Média ${avgNow} → <span class="${avgNew > avgNow ? 'wp-evo-up' : ''}">${avgNew}</span> · precisa de ${o.need} XP</div>
+          <button type="button" class="wp-bp-btn wp-evo-btn" data-to="${esc(o.slug)}" ${o.can ? '' : 'disabled'}>Evoluir</button>
         </div>`;
       }).join('')}
-      <div class="wp-sub wp-train-note" style="margin:4px 0 0">${opts.some(o => o.can) ? 'Ele vira a nova espécie, guarda a sorte da captura e o treino, e nenhum atributo diminui. A forma nova entra na Pokédex. Não tem volta.' : `Faltam doces: a evolução custa ${Math.min(...opts.map(o => o.cost))} e você tem ${wpCandies}.`}</div>`;
+      <div class="wp-sub wp-train-note" style="margin:4px 0 0">${ready ? 'Ele vira a nova espécie, guarda a sorte da captura, o treino e o XP, e nenhum atributo diminui. A forma nova entra na Pokédex. Não tem volta.' : `Faltam ${Math.max(0, need - xpNow)} XP. Ganhe XP lutando no mapa de Kanto ou dando doces a ele.`}</div>`;
     box.querySelectorAll('.wp-evo-btn').forEach(btn => btn.addEventListener('click', async () => {
-      const to = btn.dataset.to, cost = Number(btn.dataset.cost);
+      const to = btn.dataset.to;
       const opt = opts.find(o => o.slug === to) || {};
       if (!btn.classList.contains('wp-bp-confirm')) {
         box.querySelectorAll('.wp-evo-btn.wp-bp-confirm').forEach(b => { b.classList.remove('wp-bp-confirm'); b.textContent = 'Evoluir'; });
         btn.classList.add('wp-bp-confirm');
-        btn.textContent = `Usar ${cost} doces? Não tem volta`;
+        btn.textContent = 'Evoluir agora? Não tem volta';
         return;
       }
       box.querySelectorAll('.wp-evo-btn').forEach(b => { b.disabled = true; });
@@ -3070,7 +3087,17 @@
     const trainHtml = `<div class="wp-train-box">
       <div class="wp-train-head">${wpIco('candy', 15)} <b>Treinar</b> <span class="wp-sub" style="margin:0">Doces: ${wpCandies} · Treino deste Pokémon: +${trained}/15</span></div>
       <div class="wp-train-row">${trainBtns}</div>
-      <div class="wp-sub wp-train-note" style="margin:4px 0 0">${trained >= 15 ? 'Este Pokémon chegou ao limite de treino.' : wpCandies < 1 ? 'Sem doces. Liberar um Pokémon, ou capturar com a mochila cheia, às vezes dá 1 doce.' : 'Cada doce dá de +1 a +3 no atributo escolhido. O doce usado não volta.'}</div>
+      <div class="wp-sub wp-train-note" style="margin:4px 0 0">${trained >= 15 ? 'Este Pokémon chegou ao limite de treino.' : wpCandies < 1 ? 'Sem doces. Você ganha doces com o progresso nos fichários, sleeves, moedas e decks, e com as missões.' : 'Cada doce dá de +1 a +3 no atributo escolhido. O doce usado não volta.'}</div>
+    </div>`;
+    // 29/12/2026: XP do Pokémon e doces (cada doce = 50 XP e atrai a espécie por 24 h)
+    const lure = wpLureOf(entry.pokemon_slug);
+    const feedHtml = `<div class="wp-train-box wp-xp-box">
+      <div class="wp-train-head">${wpIco('candy', 15)} <b>XP e doces</b> <span class="wp-sub" style="margin:0">XP ${entry.xp || 0} · Doces: ${wpCandies}</span></div>
+      <div class="wp-train-row">
+        <button type="button" class="wp-bp-btn wp-feed-btn" data-qty="1" ${wpCandies < 1 ? 'disabled' : ''}>Dar 1 doce (+50 XP)</button>
+        <button type="button" class="wp-bp-btn wp-feed-btn" data-qty="5" ${wpCandies < 5 ? 'disabled' : ''}>Dar 5 (+250 XP)</button>
+      </div>
+      <div class="wp-sub wp-train-note" style="margin:4px 0 0">${lure ? `Atraindo ${esc(wpSpeciesName(entry.pokemon_slug))}: mais chance de aparecer até ${new Date(lure.expires_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} (${lure.candies}/10 doces).` : 'Cada doce dá 50 XP e deixa esta espécie mais fácil de aparecer para você por 24 horas.'}</div>
     </div>`;
     const caughtDate = new Date(entry.caught_at).toLocaleDateString('pt-BR');
     // Média geral (04/09/2026, pedido do Eduardo) — mesmo número do toast
@@ -3094,6 +3121,7 @@
         <span class="wp-bp-avg-val">${avg}</span>
       </div>
       ${statsHtml}
+      ${feedHtml}
       ${trainHtml}
       <div class="wp-train-box wp-evo-box" data-evo-box></div>
       ${wpBelowMin(entry) ? `<div class="wp-bp-full-banner">Média ${avg} — abaixo do seu mínimo de ${wpMinAvg()}. ${(wpLoadout.principal_id === entry.id || (wpLoadout.team_ids || []).includes(entry.id)) ? 'Ele ainda está no time; tire e libere quando quiser.' : 'Não dá pra colocar no time.'}</div>` : ''}
@@ -3147,6 +3175,30 @@
         if (rec && rec !== entry) Object.assign(rec, data.entry);
         wpToastRaw('candy', `+${data.gain} em ${WP_STAT_LABELS[k]}! ${esc(wpBackpackDisplayName(entry))} agora tem ${entry[k]}.`, true);
         wpMissionsAfterAction();
+      }
+      wpRenderBackpackDetail(container, entry);
+    }));
+
+    container.querySelectorAll('.wp-feed-btn').forEach(btn => btn.addEventListener('click', async () => {
+      const qty = Number(btn.dataset.qty) || 1;
+      if (!btn.classList.contains('wp-bp-confirm')) {
+        container.querySelectorAll('.wp-feed-btn.wp-bp-confirm').forEach(b => { b.classList.remove('wp-bp-confirm'); b.textContent = b.dataset.qty === '1' ? 'Dar 1 doce (+50 XP)' : 'Dar 5 (+250 XP)'; });
+        btn.classList.add('wp-bp-confirm');
+        btn.textContent = `Usar ${qty} ${qty === 1 ? 'doce' : 'doces'}?`;
+        return;
+      }
+      container.querySelectorAll('.wp-feed-btn').forEach(b => { b.disabled = true; });
+      btn.textContent = 'Dando…';
+      const { data, error } = await sbClient.rpc('wild_candy_feed', { p_backpack_id: entry.id, p_qty: qty });
+      if (error || !data || !data.ok) {
+        wpToastRaw('alert', (error && error.message) ? esc(error.message) : 'Não deu pra dar o doce agora, tenta de novo.', false);
+        await wpFetchCandies();
+      } else {
+        wpCandies = data.candies; entry.xp = data.xp;
+        const rec = wpBackpack.find(b => b.id === entry.id); if (rec && rec !== entry) rec.xp = data.xp;
+        if (data.lure) wpLures[data.lure.slug] = data.lure;
+        const ready = data.need && data.xp >= data.need;
+        wpToastRaw('candy', `+${data.gained} XP para ${esc(wpBackpackDisplayName(entry))}${data.need ? ` (${data.xp}/${data.need})` : ''}. A espécie vai aparecer mais por 24 h.${ready ? ' Já pode evoluir!' : ''}`, true);
       }
       wpRenderBackpackDetail(container, entry);
     }));
@@ -3831,6 +3883,10 @@
       if (!wpHasClient() || !wpUid()) return [];
       if (!wpBackpackLoaded) await wpFetchBackpack();
       return wpBackpack;
+    },
+    // 29/12/2026: XP que a luta deu (o servidor já gravou); só atualiza a mochila em memória
+    setXp: list => {
+      (list || []).forEach(x => { const rec = wpBackpack.find(b => b.id === x.id); if (rec) rec.xp = x.xp; });
     },
     // 23/12/2026 (item 18): o modo solo paga bolas no servidor; aqui só mostra o saldo que o servidor devolveu
     setBalls: b => {

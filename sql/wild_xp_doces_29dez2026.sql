@@ -1,0 +1,23 @@
+-- =====================================================================
+-- 29/12/2026 — Pokémon Escondidos: novas regras (pedido da Alice). Aplicado pelo MCP em 3 migrations:
+--   wild_xp_doces_parte1_tabelas, wild_xp_doces_parte2_patches, wild_xp_doces_parte3_rpcs
+--
+-- 1) Mochila sem limite: catch_wild_pokemon e wild_backpack_pending_resolve passam o teto de 20 para 1.000.000
+--    (na prática sem limite; a vaga pendente da "mochila cheia" deixa de acontecer).
+-- 2) XP por Pokémon: wild_backpack.xp (0..1.000.000).
+--    Luta no mapa de Kanto (modo solo): cada Pokémon da MOCHILA que foi para a luta ganha
+--    vitória 30 XP · derrota lutada até o fim 10 XP · desistir/tempo 0 (wp_solo_finish; solo_turn marca
+--    'wild.solo_fought'). O inicial do modo solo não é da mochila e não ganha XP. O resultado traz 'xp' e 'xp_gained'.
+-- 3) Evolução só por XP (wild_evolve / wild_evolution_options): 300 XP no 1º estágio, 900 XP se o Pokémon já é
+--    forma do meio (wp_evolve_xp_need). Não gasta doce; o XP é acumulado e fica com ele. O treino com doce continua.
+-- 4) Doce num Pokémon (wild_candy_feed, 1 a 20 por vez): +50 XP cada (wp_xp_per_candy) e atração da espécie dele
+--    por 24 h em wild_lures (até 10 doces por espécie). No wild_spawn, antes do sorteio de raridade, a chance de
+--    vir uma espécie atraída é a soma de doces × (comum 3%, rara 2%, especial 1%, ultra 0,5%), teto de 40%.
+-- 5) Doces por progresso (wild_progress_candies, chamado pelo doces_progresso.js nas páginas):
+--    fichários, sleeves, moedas: 1 doce a cada 10% (marcos 10..90) e 3 ao completar, só coleções com 20+ itens;
+--    deck salvo, válido e com todas as cartas na coleção: 2. Cada marco paga uma vez (wild_candy_grants).
+--    Teto: 20 doces por dia (Brasília) vindos de progresso; o resto fica para os dias seguintes.
+--    Os números de progresso vêm do navegador (o catálogo de cartas fica no site), por isso o teto diário.
+-- 6) Missões: wild_mission_claim dá também 1 doce (diária) ou 3 (semanal), registrado em wild_candy_grants.
+-- RLS: wild_lures e wild_candy_grants só leitura do próprio dono; escrita só pelas funções.
+-- =====================================================================

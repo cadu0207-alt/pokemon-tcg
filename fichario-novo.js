@@ -1453,6 +1453,8 @@ var DEX_GEN_FALLBACK = [
   function r2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
   function recordProg(kind, b, got, tot, pct, extra, A) {
     if (SHARE || DEMO || !b || !/^[0-9a-f-]{36}$/i.test(String(b.id)) || !loggedIn()) return;
+    // 29/12/2026: doces do Pokémon Escondidos por marcos de progresso (só fichários meus; o servidor paga uma vez)
+    if (window.mdCandyProgress && !isCoopOther(b)) window.mdCandyProgress('fichario', kind + ':' + b.id, got, tot);
     var nm = String(plainName(b.name) || (b.filter_config && b.filter_config.artist) || 'Sem nome').replace(/[<>]/g, '').trim().slice(0, 120) || 'Sem nome';
     var row = { binder_id: String(b.id), kind: kind, name: nm, got: got | 0, tot: tot | 0, pct: Math.max(0, Math.min(100, pct | 0)), extra: extra == null ? null : extra | 0,
       val: r2(A && A.v), falta: r2(A && A.f), items: A && A.iso ? A.it : null };
@@ -7006,6 +7008,7 @@ lastBulkCond = failed ? items.filter(function (it) { return !restored.some(funct
     } else {
       d.cards.forEach(function (c) { slotsOf(id, c).forEach(function (x) { tot++; if (has(keyOf(id, c, x.ver))) got++; }); });
     }
+    if (tot && !SHARE && !DEMO && window.mdCandyProgress && loggedIn()) window.mdCandyProgress('fichario', 'set:' + id, got, tot);
     return (progCache[cacheKey] = tot ? { got: got, tot: tot, pct: Math.round(got / tot * 100) } : null);
   }
   function seriesOrder() {
