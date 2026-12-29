@@ -160,7 +160,11 @@ function _authResendOffer(email,text,type){
   _authMsg(text,type||'error');
   const el=document.getElementById('auth-msg'); if(!el) return;
   const wrap=document.createElement('div'); wrap.className='auth-resend';
-  const inp=document.createElement('input'); inp.type='email'; inp.placeholder='Seu email'; inp.value=email||''; inp.autocomplete='email'; inp.setAttribute('aria-label','Email para reenviar a confirmação');
+  // 29/12/2026: com o email já conhecido (cadastro ou tentativa de entrar), ele fica fixo — sem campo para trocar.
+  // O campo só aparece quando não sabemos o email (link expirado). O Supabase só reenvia para quem tem cadastro
+  // pendente com aquele email, então digitar outro email não confirma a conta de ninguém.
+  const inp=document.createElement('input'); inp.type='email'; inp.placeholder='Email do cadastro'; inp.value=email||''; inp.autocomplete='email'; inp.setAttribute('aria-label','Email usado no cadastro');
+  if(email){ inp.type='hidden'; }
   const b=document.createElement('button'); b.type='button'; b.textContent='Reenviar email de confirmação';
   b.onclick=async()=>{
     const em=(inp.value||'').trim(); if(!em){inp.focus();return;}
