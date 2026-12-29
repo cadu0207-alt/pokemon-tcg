@@ -1606,6 +1606,12 @@
       border: 1px solid color-mix(in srgb, var(--wp-tx) 8%, transparent); background: var(--wp-s1); color: var(--wp-mu);
     }
     .wp-bp-tag-btn.wp-bp-tag-active { border-color: color-mix(in srgb, var(--wp-gold) 67%, transparent); color: var(--wp-gold); background: color-mix(in srgb, var(--wp-gold) 8%, transparent); }
+    .wp-xpbar { display: grid; gap: 4px; margin: 2px 0 10px; }
+    .wp-xpbar-track { display: block; height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--wp-tx) 12%, transparent); overflow: hidden; }
+    .wp-xpbar-fill { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f6c445, #e9a514); transition: width .4s ease; }
+    .wp-xpbar.is-ready .wp-xpbar-fill { background: linear-gradient(90deg, #34c77b, #1fa463); }
+    .wp-xpbar.is-final .wp-xpbar-fill { background: color-mix(in srgb, var(--wp-tx) 30%, transparent); }
+    .wp-xpbar-lbl { font-size: 12px; font-weight: 700; color: var(--wp-tx); opacity: .85; }
     .wp-train-box { margin: 10px 0 6px; padding: 10px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--wp-tx) 10%, transparent); background: var(--wp-s1); }
     .wp-train-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--wp-tx); margin-bottom: 8px; }
     .wp-train-row { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -3020,6 +3026,10 @@
     if (error || !data) { box.innerHTML = ''; return; } // servidor ainda sem o item 19: não mostra nada
     if (typeof data.candies === 'number') wpCandies = data.candies;
     const opts = data.options || [];
+    entry.xp = Number(data.xp != null ? data.xp : entry.xp) || 0;
+    entry._xpNeed = opts.length ? Number(data.need) || null : null;
+    entry._xpFinal = !opts.length;
+    wpPaintXpBar(container, entry);
     if (!opts.length) {
       box.innerHTML = `<div class="wp-sub" style="margin:0">${wpIco('evolve', 14)} Este Pokémon não tem evolução em Kanto.</div>`;
       return;
@@ -3060,6 +3070,7 @@
       } else {
         wpCandies = r.candies;
         Object.assign(entry, r.entry);
+        entry._xpNeed = r.entry && r.entry.xp_need ? Number(r.entry.xp_need) : null; entry._xpFinal = !entry._xpNeed;
         const rec = wpBackpack.find(b => b.id === entry.id);
         if (rec && rec !== entry) Object.assign(rec, r.entry);
         if (r.new_in_dex && !wpCatches[r.to]) { wpCatches[r.to] = { count: 1, firstCaughtAt: Date.now() }; wpSaveCatches(); }
@@ -3070,6 +3081,20 @@
     }));
   }
 
+  // 29/12/2026: barra de XP. A meta vem do servidor (wild_evolution_options): 300 no 1º estágio, 900 no 2º.
+  function wpXpBarHtml(entry) {
+    const xp = Number(entry.xp) || 0, need = entry._xpNeed, final = entry._xpFinal;
+    const pct = need ? Math.min(100, Math.round(xp * 100 / need)) : final ? 100 : 0;
+    const label = need ? (xp >= need ? `XP ${xp}/${need} · pronto para evoluir!` : `XP ${xp}/${need} · faltam ${need - xp} para evoluir`)
+      : final ? `XP ${xp} · não evolui em Kanto` : `XP ${xp}`;
+    return `<div class="wp-xpbar${need && xp >= need ? ' is-ready' : ''}${final ? ' is-final' : ''}" data-xpbar role="progressbar" aria-valuemin="0" aria-valuemax="${need || 100}" aria-valuenow="${need ? Math.min(xp, need) : pct}" aria-label="XP do Pokémon">
+      <span class="wp-xpbar-track"><span class="wp-xpbar-fill" style="width:${pct}%"></span></span>
+      <span class="wp-xpbar-lbl">${label}</span></div>`;
+  }
+  function wpPaintXpBar(container, entry) {
+    const el = container.querySelector('[data-xpbar]');
+    if (el) el.outerHTML = wpXpBarHtml(entry);
+  }
   function wpRenderBackpackDetail(container, entry) {
     const meta = WP_RARITY_META[entry.rarity];
     const statsHtml = WP_STAT_ORDER.map(k => `<div class="wp-statbar-row">
@@ -3092,7 +3117,8 @@
     // 29/12/2026: XP do Pokémon e doces (cada doce = 50 XP e atrai a espécie por 24 h)
     const lure = wpLureOf(entry.pokemon_slug);
     const feedHtml = `<div class="wp-train-box wp-xp-box">
-      <div class="wp-train-head">${wpIco('candy', 15)} <b>XP e doces</b> <span class="wp-sub" style="margin:0">XP ${entry.xp || 0} · Doces: ${wpCandies}</span></div>
+      <div class="wp-train-head">${wpIco('candy', 15)} <b>XP e doces</b> <span class="wp-sub" style="margin:0">Doces: ${wpCandies}</span></div>
+      ${wpXpBarHtml(entry)}
       <div class="wp-train-row">
         <button type="button" class="wp-bp-btn wp-feed-btn" data-qty="1" ${wpCandies < 1 ? 'disabled' : ''}>Dar 1 doce (+50 XP)</button>
         <button type="button" class="wp-bp-btn wp-feed-btn" data-qty="5" ${wpCandies < 5 ? 'disabled' : ''}>Dar 5 (+250 XP)</button>
@@ -3194,7 +3220,7 @@
         wpToastRaw('alert', (error && error.message) ? esc(error.message) : 'Não deu pra dar o doce agora, tenta de novo.', false);
         await wpFetchCandies();
       } else {
-        wpCandies = data.candies; entry.xp = data.xp;
+        wpCandies = data.candies; entry.xp = data.xp; if (data.need) entry._xpNeed = Number(data.need);
         const rec = wpBackpack.find(b => b.id === entry.id); if (rec && rec !== entry) rec.xp = data.xp;
         if (data.lure) wpLures[data.lure.slug] = data.lure;
         const ready = data.need && data.xp >= data.need;
@@ -3884,6 +3910,9 @@
       if (!wpBackpackLoaded) await wpFetchBackpack();
       return wpBackpack;
     },
+    // 29/12/2026: saldo de doces (o inicial do modo solo também recebe doces)
+    candies: () => wpCandies,
+    setCandies: n => { if (typeof n === 'number') wpCandies = n; },
     // 29/12/2026: XP que a luta deu (o servidor já gravou); só atualiza a mochila em memória
     setXp: list => {
       (list || []).forEach(x => { const rec = wpBackpack.find(b => b.id === x.id); if (rec) rec.xp = x.xp; });

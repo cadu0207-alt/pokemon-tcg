@@ -21,3 +21,9 @@
 -- 6) Missões: wild_mission_claim dá também 1 doce (diária) ou 3 (semanal), registrado em wild_candy_grants.
 -- RLS: wild_lures e wild_candy_grants só leitura do próprio dono; escrita só pelas funções.
 -- =====================================================================
+-- 29/12/2026 (2) — inicial do modo solo também evolui (migration wild_solo_inicial_xp_evolucao):
+--   wild_solo_progress.starter_xp / starter_stage (0..2). Ganha XP nas lutas do mapa como os da mochila
+--   (wp_solo_finish), doce dá +50 XP e atrai a forma atual (solo_starter_feed), evolui com 300 e depois 900 XP
+--   (solo_starter_evolve, sem gastar doce; a forma nova entra na Pokédex). Cada evolução dá +5 em todos os
+--   atributos (wp_solo_starter_evo_bonus), além do +2 por insígnia. solo_state devolve a forma atual em 'starter'
+--   e a original em 'starter_base'; o rival "ace" continua contando pela escolha original.

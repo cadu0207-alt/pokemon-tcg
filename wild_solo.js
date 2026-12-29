@@ -444,6 +444,13 @@
     .ws-ico { vertical-align: -3px; }
 `;
   document.head.appendChild(style);  style.textContent += `
+    .ws-starter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; background: var(--wp-s1, rgba(127,127,127,.12)); }
+    .ws-starter img { width: 52px; height: 52px; object-fit: contain; }
+    .ws-starter-info { flex: 1; min-width: 180px; display: grid; gap: 3px; font-size: 13px; }
+    .ws-starter-info span { font-size: 12px; opacity: .8; }
+    .ws-xpbar { display: block; height: 6px; border-radius: 99px; background: color-mix(in srgb, currentColor 15%, transparent); overflow: hidden; opacity: 1 !important; }
+    .ws-xpbar i { display: block; height: 100%; background: var(--wp-gold, #e0a100); }
+    .ws-starter-acts { display: flex; gap: 6px; flex-wrap: wrap; }
     .ws-xp { display: grid; gap: 6px; margin: 10px auto; max-width: 360px; text-align: left; }
     .ws-xp-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--wp-s1, rgba(127,127,127,.12)); font-size: 13px; }
     .ws-xp-row b { color: var(--wp-gold); }
@@ -601,6 +608,44 @@
     return saved && saved.length === 3 && saved.every(x => t.includes(x)) ? saved.slice() : defaultSlots(item.dex);
   }
 
+  // 29/12/2026: o inicial ganha XP nas lutas e com doces e evolui (300 XP, depois 900), com +5 em tudo por evolução
+  function starterPanel() {
+    const pr = progress(); if (!pr.starter) return '';
+    const xp = Number(pr.starter_xp) || 0, need = pr.starter_need, candies = (api() && api().candies && api().candies()) || 0;
+    const nextDex = need ? Number(pr.starter) + 1 : null, ready = need && xp >= need;
+    return `<div class="ws-starter">
+      <img src="${sprite(pr.starter)}" alt="">
+      <div class="ws-starter-info"><b>Seu inicial: ${esc(species(pr.starter).n)}</b>
+        <span>${need ? `XP ${xp}/${need} para virar ${esc(species(nextDex).n)}` : `Forma final · XP ${xp}`} · ${st.starter_stat} em cada atributo</span>
+        ${need ? `<span class="ws-xpbar"><i style="width:${Math.min(100, Math.round(xp * 100 / need))}%"></i></span>` : ''}</div>
+      <div class="ws-starter-acts">
+        <button type="button" class="ws-btn" data-starter="feed" ${candies < 1 ? 'disabled' : ''} title="Você tem ${candies} ${candies === 1 ? 'doce' : 'doces'}">Dar 1 doce (+50 XP)</button>
+        ${need ? `<button type="button" class="ws-btn ${ready ? 'ws-primary' : ''}" data-starter="evolve" ${ready ? '' : 'disabled'}>Evoluir</button>` : ''}
+      </div></div>`;
+  }
+  function bindStarterPanel(redraw) {
+    const feed = body.querySelector('[data-starter="feed"]'), evo = body.querySelector('[data-starter="evolve"]');
+    if (feed) feed.addEventListener('click', async () => {
+      if (feed.dataset.confirm !== '1') { feed.dataset.confirm = '1'; feed.textContent = 'Usar 1 doce?'; return; }
+      feed.disabled = true;
+      try {
+        const r = await rpc('solo_starter_feed', { p_qty: 1 });
+        if (api() && api().setCandies) api().setCandies(r.candies);
+        st.progress.starter_xp = r.xp;
+      } catch (e) { alert(e.message || 'Não deu para dar o doce agora.'); }
+      redraw();
+    });
+    if (evo) evo.addEventListener('click', async () => {
+      if (evo.dataset.confirm !== '1') { evo.dataset.confirm = '1'; evo.textContent = 'Evoluir agora? Não tem volta'; return; }
+      evo.disabled = true;
+      try {
+        await rpc('solo_starter_evolve');
+        st = await rpc('solo_state');
+      } catch (e) { alert(e.message || 'Não deu para evoluir agora.'); }
+      redraw();
+    });
+  }
+
   async function showTeam(city, stageNo) {
     screen('Seu time', '<p class="ws-note">Carregando a mochila…</p>');
     const mine = token;
@@ -619,6 +664,7 @@
     const chosen = prefs.team.map(id => all.find(r => r.id === id));
     screen('Seu time', `<div class="ws-team-layout">
       <section class="ws-team-pick">
+        ${starterPanel()}
         <div class="ws-sec-head"><h4>Seus Pokémon</h4><span>${sorted.length} disponíveis · toque para colocar ou tirar</span></div>
         ${owned.length ? '' : '<p class="ws-note">Capture Pokémon no minigame para ter mais opções.</p>'}
         <div class="ws-roster">${sorted.map(r => {
@@ -640,6 +686,7 @@
       </aside>
     </div>`);
     body.scrollTop = keep;
+    bindStarterPanel(() => renderTeam(city, stageNo));
     body.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => {
       const id = b.dataset.id, pos = prefs.team.indexOf(id);
       if (pos >= 0) { if (prefs.team.length > 1) prefs.team.splice(pos, 1); }
@@ -792,9 +839,9 @@
     const xpList = Array.isArray(r.xp) ? r.xp : [];
     if (xpList.length && api() && typeof api().setXp === 'function') api().setXp(xpList);
     const xpHtml = xpList.length ? `<div class="ws-xp">${xpList.map(x => {
-      const sp = (api().species().find(m => m.s === x.slug) || { n: x.slug });
+      const sp = x.id === 'starter' ? species(x.dex) : (api().species().find(m => m.s === x.slug) || { n: x.slug });
       const ready = x.need && x.xp >= x.need;
-      return `<div class="ws-xp-row"><span>${esc(sp.n)}</span><b>+${Number(x.gained) || 0} XP</b><small>${x.need ? (ready ? 'pronto para evoluir na mochila!' : `${x.xp}/${x.need} para evoluir`) : `${x.xp} XP`}</small></div>`;
+      return `<div class="ws-xp-row"><span>${esc(sp.n)}</span><b>+${Number(x.gained) || 0} XP</b><small>${x.need ? (ready ? (x.id === 'starter' ? 'pronto para evoluir: escolha o time e toque em Evoluir' : 'pronto para evoluir na mochila!') : `${x.xp}/${x.need} para evoluir`) : `${x.xp} XP`}</small></div>`;
     }).join('')}</div>` : '';
     screen(won ? 'Vitória' : 'Derrota', `<div class="ws-result">
       <h4>${won ? (r.champion ? 'Campeão de Kanto!' : r.badge ? 'Ginásio vencido!' : 'Você venceu!') : 'Não foi dessa vez'}</h4>
