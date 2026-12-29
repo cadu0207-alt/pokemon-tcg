@@ -2133,3 +2133,18 @@ body.fn-table-focus .fn-fab {
 .fn-merge #fn-merge-info:empty{display:none}
 .fn-merge .fn-merge-sum{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.4}
 .fn-merge .fn-btn.is-danger{background:var(--accent);color:#fff}
+/* janela de mesclar maior no computador */
+@media (min-width:1000px){
+  .fn-sheet.is-merge{max-width:820px}
+  .fn-sheet.is-merge .fn-sheet-b{padding:22px 28px 26px}
+  .fn-sheet.is-merge .fn-merge{gap:16px;font-size:16px}
+  .fn-sheet.is-merge .fn-merge .fn-note{font-size:15px;line-height:1.5}
+  .fn-sheet.is-merge .fn-merge select{height:48px;font-size:16px}
+  .fn-sheet.is-merge .fn-merge .fn-merge-mode{grid-template-columns:1fr 1fr;padding:14px 16px}
+  .fn-sheet.is-merge .fn-merge .fn-merge-mode legend{font-size:14px}
+  .fn-sheet.is-merge .fn-merge-sum{font-size:16px;gap:10px}
+  .fn-sheet.is-merge .fn-btn{height:50px;font-size:16px}
+  .fn-sheet.is-merge .fn-sheet-h h3{font-size:22px}
+  .fn-sheet.is-merge .fn-merge label{font-size:16px}
+  .fn-sheet.is-merge .fn-merge .fn-merge-mode input,.fn-sheet.is-merge .fn-merge .fn-merge-del input{width:18px;height:18px}
+}

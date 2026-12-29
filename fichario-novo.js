@@ -3020,6 +3020,7 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
       '</div>',
       'Mesclar fichários',
       function (ov) {
+        var sh0 = ov.querySelector('.fn-sheet'); if (sh0) sh0.classList.add('is-merge');
         var sel = ov.querySelector('#fn-merge-src');
         // "Voltar" da confirmação: reabre com o que já tinha sido escolhido
         var pend = (typeof mergePending !== 'undefined' && mergePending && String(mergePending.tid) === String(b.id)) ? mergePending : null;
@@ -3120,7 +3121,8 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
             '<button type="button" class="fn-btn' + (del ? ' is-danger' : '') + '" data-act="cbmergeok">' + (del ? 'Juntar e excluir ' + sn : 'Confirmar') + '</button>' +
             '<button type="button" class="fn-btn is-alt" data-act="cbmerge">Voltar</button>' +
           '</div>',
-          'Confirmar mesclagem'
+          'Confirmar mesclagem',
+          function (ov) { var sh1 = ov.querySelector('.fn-sheet'); if (sh1) sh1.classList.add('is-merge'); }
         );
         return;
       }
