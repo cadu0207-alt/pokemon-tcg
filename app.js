@@ -74,6 +74,7 @@ const shareMode=false;
 // mesma acabou de ler (senão pushState empilharia de novo em loop).
 let _routingFromHash=false;
 let _visitorRouted=false; // ver onAuthStateChange: rota do link para quem chega sem conta
+let _mdDomReady=false; document.addEventListener('DOMContentLoaded',()=>{ _mdDomReady=true; },{once:true});
 function routeFromHash(){
   if(shareMode) return; // link público (?share=) tem seu próprio fluxo — ver loadSharedBinder()
   const h=(location.hash||'').replace(/^#/,'');
@@ -431,9 +432,10 @@ if(sbClient){
         _visitorRouted=true;
         const _tab=(location.hash||'').replace(/^#/,'').split('/')[0];
         if(_tab&&_tab!=='inicio'&&PUBLIC_TABS.has(_tab)){
-          // a sessão pode responder antes da página terminar de montar (conexão rápida): espera o DOM
-          if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>{ if(!uid()) routeFromHash(); },{once:true});
-          else routeFromHash();
+          // A sessão costuma responder enquanto os outros scripts (perfil.js etc.) ainda carregam: aí a aba abria vazia.
+          // Espera o DOMContentLoaded (que só vem depois de todos os scripts) e sai do callback do Supabase.
+          const _go=()=>setTimeout(()=>{ if(!uid()) routeFromHash(); },0);
+          if(_mdDomReady) _go(); else document.addEventListener('DOMContentLoaded',_go,{once:true});
         }
       }
       const activePane=document.querySelector('.pane.active');
