@@ -2128,8 +2128,8 @@ body.fn-table-focus .fn-fab {
 .fn-merge .fn-merge-mode{border:1px solid var(--fn-line, rgba(127,127,127,.25));border-radius:12px;padding:10px 12px;margin:0;display:grid;gap:8px}
 .fn-merge .fn-merge-mode legend{padding:0 6px;font-size:.85em;font-weight:700;opacity:.8}
 .fn-merge .fn-merge-mode label,.fn-merge .fn-merge-del{display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer}
-.fn-merge .fn-merge-mode input,.fn-merge .fn-merge-del input{width:auto;margin:0;accent-color:var(--fn-accent, #e63946)}
+.fn-merge .fn-merge-mode input,.fn-merge .fn-merge-del input{width:auto;margin:0;accent-color:var(--accent)}
 .fn-merge .fn-merge-del[hidden]{display:none}
 .fn-merge #fn-merge-info:empty{display:none}
 .fn-merge .fn-merge-sum{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.4}
-.fn-merge .fn-btn.is-danger{background:#c62828;border-color:#c62828;color:#fff}
+.fn-merge .fn-btn.is-danger{background:var(--accent);color:#fff}
