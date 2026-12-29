@@ -1,0 +1,9 @@
+-- 29/12/2026 — pokébolas devidas pelas coleções (pedido da Alice). Aplicado pelo MCP: wild_bolas_retroativas_colecao.
+-- A) Conquistas de coleção que a conta já cumpria e não tinha: set completo e master set (pelo card_catalog, mesma
+--    regra do fn_award_card_xp), primeiro set completo, primeiro fichário personalizado (sem contar Favoritos),
+--    primeiro master set e 3/5/10 master sets. Entraram em user_achievements com unlocked_at = 2026-12-29 19:30 UTC;
+--    o gatilho wild_reward_balls pagou as bolas e o XP da conquista entrou em xp_events (nível recalculado).
+-- B) Conquistas de coleção liberadas antes das recompensas em bolas existirem (pacote C, 2026-10-16 15:19 UTC) e
+--    nunca pagas: pagas uma vez, registradas em wild_ball_grants (kind 'retro', ref = código, created_at igual).
+--    Leilão, loja e batalha ficaram de fora (não são coleção).
+-- Resultado: 59 contas, 121 recompensas: 99 Great Balls, 28 Ultra Balls e 4 Master Balls.
