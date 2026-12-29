@@ -2928,6 +2928,7 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
         cbColorRowHtml(c1, c2, isDefault) +
         (cbIsFav(b) ? '<p class="fn-note">⭐ Favoritos junta as favoritas de todas as coleções. Você pode renomear à vontade.</p>' : '') +
         '<button type="button" class="fn-btn" data-act="cbsave">Salvar</button>' +
+        (cbType(b) === 'manual' && isCb(st.set) && !SHARE && cbMergeSources(b).length ? '<button type="button" class="fn-btn is-alt" data-act="cbmerge">' + I('layers', 14) + ' Mesclar com outro fichário</button>' : '') +
         '<button type="button" class="fn-btn is-alt" data-act="cbaskdelete">' + I('trash', 14) + ' Excluir fichário</button>' +
       '</div>',
       'Editar fichário'
@@ -2986,6 +2987,134 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
       }
       closeSheet(); dropMultiProg(); toast('Fichário excluído.'); pickSet('home');
     } finally { cbBusy = false; }
+  }
+
+  // ── mesclar fichários personalizados (29/12/2026) ──
+  // Traz para o fichário aberto (destino) as cartas e marcações de outro fichário personalizado (origem).
+  // Carta que já está no destino não ganha outro bolso; marcações iguais somam (ou ficam as do destino).
+  // A gravação é uma única operação no banco (cb_merge_apply): nada fica pela metade.
+  function cbMergeSources(b) {
+    return cbOnlyBinders().filter(function (x) { return x && String(x.id) !== String(b.id) && cbType(x) === 'manual'; });
+  }
+  function openCbMerge() {
+    var b = cur.binder; if (!b || cbType(b) !== 'manual') return;
+    if (SHARE) { toast('Somente leitura: este link só mostra a coleção.'); return; }
+    if (!DEMO && !loggedIn()) { toast('Entre no MyDeck para mesclar fichários.'); return; }
+    var list = cbMergeSources(b);
+    if (!list.length) { toast('Você não tem outro fichário personalizado para juntar a este.'); return; }
+    var opts = list.map(function (x) {
+      var n = Array.isArray(x.card_ids) ? x.card_ids.length : 0;
+      return '<option value="' + esc(x.id) + '">' + esc(plainName(x.name) || 'Sem nome') + ' — ' + n + ' carta' + (n === 1 ? '' : 's') + (isCoopOther(x) ? ' (cooperativo)' : '') + '</option>';
+    }).join('');
+    openSheet(
+      '<div class="fn-form fn-merge">' +
+        '<p class="fn-note">As cartas do fichário escolhido entram em <b>' + esc(plainName(b.name) || 'este fichário') + '</b>, com as marcações (quantidade, qualidade, origem). Cartas que já estão aqui não são repetidas.</p>' +
+        '<label>Juntar as cartas de<select id="fn-merge-src">' + opts + '</select></label>' +
+        '<fieldset class="fn-merge-mode"><legend>Carta marcada nos dois fichários</legend>' +
+          '<label><input type="radio" name="fn-merge-mode" value="sum" checked> Somar as cópias</label>' +
+          '<label><input type="radio" name="fn-merge-mode" value="keep"> Manter a marcação deste fichário</label>' +
+        '</fieldset>' +
+        '<label class="fn-merge-del" id="fn-merge-del-w"><input type="checkbox" id="fn-merge-del"> <span>Excluir o fichário de origem depois de juntar</span></label>' +
+        '<p class="fn-note" id="fn-merge-info"></p>' +
+        '<button type="button" class="fn-btn" data-act="cbmergego">Juntar neste fichário</button>' +
+      '</div>',
+      'Mesclar fichários',
+      function (ov) {
+        var sel = ov.querySelector('#fn-merge-src');
+        var upd = function () {
+          var src = cbById(sel.value); var can = !!src && !isCoopOther(src) && !cbIsFav(src);
+          var w = ov.querySelector('#fn-merge-del-w'), cb = ov.querySelector('#fn-merge-del');
+          w.hidden = !can; if (!can) cb.checked = false;
+          var info = ov.querySelector('#fn-merge-info');
+          info.textContent = !src ? '' : isCoopOther(src) ? 'Esse fichário é de outra pessoa: as cartas são copiadas e ele continua como está.' : cbIsFav(src) ? 'Favoritos continua existindo depois de juntar.' : '';
+        };
+        sel.addEventListener('change', upd); upd();
+      }
+    );
+  }
+  function mergeOwnedEntry(tE, sE, mode) {
+    if (!tE) return sE;
+    if (mode !== 'sum') return tE;
+    var tq = Math.max(1, Number(tE.qty) || 1), sq = Math.max(1, Number(sE.qty) || 1);
+    var tm = parseOriginsMeta(tE.origins), sm = parseOriginsMeta(sE.origins);
+    var sLots = sm.lots.reduce(function (a, l) { return a + (Number(l.qty) || 0); }, 0);
+    var lots = tm.lots.concat(sm.lots);
+    // as cópias "soltas" da origem viram um lote, para não perder a qualidade/graduação/variação delas
+    var sBase = Math.max(0, sq - sLots);
+    if (sBase > 0) lots.push({ qty: sBase, cond: sm.cond, grade: sm.grade, variant: sm.variant, origins: sm.plain });
+    return Object.assign({}, tE, { qty: tq + sq, origins: buildOriginsMeta(tm.plain, tm.cond, lots, tm) });
+  }
+  function cbMergePlan(t, s, mode) {
+    var tIds = Array.isArray(t.card_ids) ? t.card_ids : [], sIds = Array.isArray(s.card_ids) ? s.card_ids : [];
+    var pk = function (r) { var lg = normCardLang(r.set, r.lang); return r.set + ':' + String(r.n) + (lg !== 'pt' ? '@' + lg : ''); };
+    var tCount = {}; tIds.forEach(function (r) { if (r && r.set && r.n != null) { var k = pk(r); tCount[k] = (tCount[k] || 0) + 1; } });
+    var sSeen = {}, add = [];
+    sIds.forEach(function (r) {
+      if (!r || !r.set || r.n == null) return;
+      var k = pk(r), i = sSeen[k] || 0; sSeen[k] = i + 1;
+      // a i-ésima cópia da origem vira a i-ésima do destino; só cria bolso novo se o destino tiver menos cópias
+      if (i >= (tCount[k] || 0)) { var ref = { set: r.set, n: String(r.n) }; var lg = normCardLang(r.set, r.lang); if (lg !== 'pt') ref.lang = lg; add.push(ref); }
+    });
+    var tMap = ((t.filter_config || {}).manual_owned) || {}, sMap = ((s.filter_config || {}).manual_owned) || {};
+    var sPre = 'mcb:' + String(s.id) + ':', tPre = 'mcb:' + String(t.id) + ':';
+    var set = {}, both = 0, fresh = 0;
+    Object.keys(sMap).forEach(function (k) {
+      if (k.indexOf(sPre) !== 0 || !sMap[k]) return;
+      var nk = tPre + k.slice(sPre.length);
+      if (tMap[nk]) { both++; if (mode === 'sum') set[nk] = mergeOwnedEntry(tMap[nk], sMap[k], mode); }
+      else { fresh++; set[nk] = sMap[k]; }
+    });
+    return { add: add, set: set, both: both, fresh: fresh };
+  }
+  async function cbMergeGo() {
+    var t0 = cur.binder; if (!t0 || cbBusy) return;
+    var src = cbById((($('#fn-merge-src') || {}).value) || ''); if (!src) { toast('Escolha o fichário.'); return; }
+    var mode = (($('#fn-overlay input[name="fn-merge-mode"]:checked') || {}).value) === 'keep' ? 'keep' : 'sum';
+    var del = !!(($('#fn-merge-del') || {}).checked) && !isCoopOther(src) && !cbIsFav(src);
+    var busyQ = [t0.id, src.id].some(function (id) { var q = manualSaveQueues[String(id)]; return q && (q.inFlight || q.dirty); });
+    if (busyQ) { toast('Aguarde as últimas marcações salvarem e tente de novo.'); return; }
+    var btn = $('#fn-overlay [data-act="cbmergego"]'); if (btn) { btn.disabled = true; btn.textContent = 'Juntando…'; }
+    cbBusy = true;
+    try {
+      var t = t0, s = src;
+      if (!DEMO) {
+        // versão atual do banco (outra pessoa pode ter mudado um dos dois)
+        var r = await sbClient.from('custom_binders').select('*').in('id', [t0.id, src.id]);
+        if (r.error || !r.data || r.data.length < 2) { toast('Não foi possível ler os fichários. Tente de novo.'); return; }
+        t = r.data.filter(function (x) { return String(x.id) === String(t0.id); })[0];
+        s = r.data.filter(function (x) { return String(x.id) === String(src.id); })[0];
+      }
+      var plan = cbMergePlan(t, s, mode);
+      if (!plan.add.length && !Object.keys(plan.set).length && !del) { toast('Nada novo para juntar: tudo já está neste fichário.'); return; }
+      var saved;
+      if (DEMO) {
+        saved = Object.assign({}, t, { card_ids: (t.card_ids || []).concat(plan.add), filter_config: Object.assign({}, t.filter_config || {}, { manual_owned: Object.assign({}, (t.filter_config || {}).manual_owned || {}, plan.set) }) });
+        var di = demoCb.findIndex(function (x) { return x.id === t.id; }); if (di >= 0) demoCb[di] = saved;
+        if (del) demoCb = demoCb.filter(function (x) { return x.id !== s.id; });
+      } else {
+        var res = await sbClient.rpc('cb_merge_apply', { p_target: t.id, p_source: s.id, p_add: plan.add, p_set: plan.set, p_delete: del });
+        if (res.error) { toast((res.error.message && /fichário|mesclar|carta|marca|dono|permiss|grande/i.test(res.error.message)) ? res.error.message : 'Não foi possível juntar os fichários. Tente de novo.'); return; }
+        saved = Array.isArray(res.data) ? res.data[0] : res.data;
+        if (!saved) { toast('Não foi possível juntar os fichários. Tente de novo.'); return; }
+        var ti = customBinders.findIndex(function (x) { return String(x.id) === String(t.id); }); if (ti >= 0) customBinders[ti] = saved;
+        if (del) {
+          var si = customBinders.findIndex(function (x) { return String(x.id) === String(s.id); }); if (si >= 0) customBinders.splice(si, 1);
+          try { var pi = pinnedBinders.indexOf(String(s.id)); if (pi >= 0) { pinnedBinders.splice(pi, 1); savePinnedBinders(); } } catch (e) { }
+        }
+      }
+      var tid = String(t.id);
+      delete manualOwnedMemory[tid];
+      if (manualSaveQueues[tid]) manualSaveQueues[tid].lastConfirmedMap = Object.assign({}, ((saved.filter_config || {}).manual_owned) || {});
+      cur.binder = saved;
+      closeSheet(); dropMultiProg(); refreshAfterCb();
+      var parts = [];
+      parts.push(plan.add.length ? plan.add.length + ' carta' + (plan.add.length === 1 ? ' nova' : 's novas') : 'nenhuma carta nova');
+      if (plan.both) parts.push(plan.both + ' marcaç' + (plan.both === 1 ? 'ão' : 'ões') + (mode === 'sum' ? ' somada' + (plan.both === 1 ? '' : 's') : ' mantida' + (plan.both === 1 ? '' : 's') + ' como estava' + (plan.both === 1 ? '' : 'm')));
+      toast('Fichários juntados: ' + parts.join(', ') + '.' + (del ? ' O fichário de origem foi excluído.' : ''));
+    } finally {
+      cbBusy = false;
+      var b2 = $('#fn-overlay [data-act="cbmergego"]'); if (b2) { b2.disabled = false; b2.textContent = 'Juntar neste fichário'; }
+    }
   }
 
   // ── adicionar cartas (busca no catálogo inteiro) ──
@@ -5218,6 +5347,7 @@ return (s.st === 'have' ? '✅' : s.st === 'part' ? '🟡' : '❌') + ' ' + (ico
     openSheet('<div class="fn-acts">' +
       batchAddToolBtn +
       batchRemToolBtn +
+      (isManualCbTool && cbMergeSources(cur.binder).length ? '<button type="button" class="fn-act" data-act="cbmerge"><span class="em">' + I('layers', 20) + '</span><span><b>Mesclar com outro fichário</b><small>Junta neste as cartas e marcações de outro fichário personalizado</small></span></button>' : '') +
       (isManualCbTool && !DEMO ? '<button type="button" class="fn-act" data-act="coop"><span class="em">' + I('share', 20) + '</span><span><b>' + (coopC[cur.binder.id] ? 'Fichário cooperativo' : 'Cooperar com outra pessoa') + '</b><small>' + (coopC[cur.binder.id] ? 'Ver as pessoas, gerar o link de convite ou sair' : 'Gera um link para até 4 pessoas marcarem e editarem este fichário com você') + '</small></span></button>' : '') +
       '<button type="button" class="fn-act" data-act="share"><span class="em">' + I('link', 20) + '</span><span><b>Compartilhar fichário</b><small>Gera um link (e QR code) só para ver, sem precisar de login</small></span></button>' +
       '<button type="button" class="fn-act" data-act="copy"><span class="em">' + I('clipboard', 20) + '</span><span><b>Copiar lista (texto)</b><small>' + n + ' carta' + (n === 1 ? '' : 's') + ' como estão na tela, pronto para colar no WhatsApp</small></span></button>' +
@@ -7515,6 +7645,8 @@ function openBlocks() {
         }
         else if (a === 'cbsave') cbSaveEdit();
         else if (a === 'cbaskdelete') askCbDelete();
+        else if (a === 'cbmerge') openCbMerge();
+        else if (a === 'cbmergego') cbMergeGo();
         else if (a === 'cbdelete') cbDelete();
         else if (a === 'cbadd') openCbAdd();
         else if (a === 'cbaddlang') {

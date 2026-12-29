@@ -2123,3 +2123,11 @@ body.fn-table-focus .fn-fab {
   .fn-detnav-b:hover:not(:disabled),.fn-detnav-b:focus-visible{transform:scale(1.06)}
   .fn-detnav-c{display:none}
 }
+
+/* 29/12/2026 — mesclar fichários */
+.fn-merge .fn-merge-mode{border:1px solid var(--fn-line, rgba(127,127,127,.25));border-radius:12px;padding:10px 12px;margin:0;display:grid;gap:8px}
+.fn-merge .fn-merge-mode legend{padding:0 6px;font-size:.85em;font-weight:700;opacity:.8}
+.fn-merge .fn-merge-mode label,.fn-merge .fn-merge-del{display:flex;align-items:center;gap:8px;font-weight:500;cursor:pointer}
+.fn-merge .fn-merge-mode input,.fn-merge .fn-merge-del input{width:auto;margin:0;accent-color:var(--fn-accent, #e63946)}
+.fn-merge .fn-merge-del[hidden]{display:none}
+.fn-merge #fn-merge-info:empty{display:none}

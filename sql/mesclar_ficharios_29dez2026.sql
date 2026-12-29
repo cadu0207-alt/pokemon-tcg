@@ -1,0 +1,6 @@
+-- 29/12/2026 — mesclar fichários personalizados
+-- cb_merge_apply(p_target, p_source, p_add, p_set, p_delete): numa única transação, acrescenta ao fichário
+-- de destino as cartas novas (p_add: só set/n/lang, formato conferido), junta as marcações (p_set: só chaves
+-- "mcb:<destino>:") e, se pedido, exclui o fichário de origem (só o dono). SECURITY INVOKER: o RLS de
+-- custom_binders decide quem pode ler/alterar (dono ou cooperante). As duas linhas são travadas em ordem fixa.
+-- Aplicada pelo MCP como migration "cb_merge_apply". Anon sem acesso; authenticated com execute.
