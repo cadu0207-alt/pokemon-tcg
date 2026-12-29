@@ -349,14 +349,13 @@
     return Math.round(sum / WP_STAT_ORDER.length);
   }
 
-  // Pokébolas: 23/12/2026 (item 21): arte própria do MyDeck em SVG (assets/wild/esfera-<tier>.svg, ~1 KB cada,
-  // geradas por scripts/build_wild_esferas.py) no lugar dos PNGs oficiais da PokeAPI. Vetor: nítidas de 13 a 28 px.
-  // Arquivos locais, sem reserva externa. Nomes novos de propósito: o sw.js guarda assets/wild/ em cache-first.
+  // Pokébolas: PNG de pixel art 30×30 em assets/wild/ball-*.png. 29/12/2026 (pedido da Alice): voltam as pokébolas
+  // originais no lugar das esferas SVG do item 21. .wp-ball-icon usa image-rendering: pixelated (nítida em 13–28 px).
   // 17/10/2026: sprites servidos pelo próprio site (assets/wild/, gerados por scripts/build_wild_sprites.py): WebP de
   // 160 px (~7 KB) em vez do artwork de 475 px (~118 KB) do raw.githubusercontent.com — que alguns provedores bloqueiam.
   // Se o arquivo local falhar, o listener de erro abaixo cai no PokeAPI (raw -> jsDelivr -> pokemondb) como antes.
   function wpBallSpriteUrl(tier) {
-    return `assets/wild/esfera-${tier}.svg`;
+    return `assets/wild/ball-${tier}.png`;
   }
   function wpBallIconHtml(tier, size) {
     size = size || 26;
@@ -1354,7 +1353,7 @@
     .wp-ball-btn .wp-ball-pct { font-size: 14px; font-weight: 700; line-height: 1.1; color: var(--wp-gold); }
     @media (max-width: 420px) { .wp-ballpicker { gap: 5px; padding: 8px; } .wp-ball-btn { min-width: 56px; padding: 6px 6px; } .wp-ball-btn .wp-ball-name { font-size: 9px; } }
     .wp-ball-disabled { opacity: .3; cursor: not-allowed; }
-    .wp-ball-icon { object-fit: contain; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+    .wp-ball-icon { object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
     .wp-badge .wp-ball-icon { vertical-align: -3px; }
     .wp-thrown-ball {
       position: fixed; z-index: 9999; pointer-events: none;
@@ -2705,28 +2704,54 @@
       <ul>
         <li>1 Great Ball no primeiro acesso do dia.</li>
         <li>Até 10 Poké Balls por dia, de vez em quando, enquanto você usa o site. Se um Pokémon aparecer e você estiver sem nenhuma bola, ele já vem com 1 Poké Ball (conta nas 10).</li>
-        <li>Com conta: 10, 25, 50, 75, 100 e 125 espécies, a primeira ultra-rara e a primeira vitória dão bolas.</li>
+        <li>Com conta: missões na aba Missões. 3 diárias (2 Poké Balls e 1 doce cada, e 1 Great Ball ao fazer as 3) e 2 semanais (1 Great Ball, 3 Poké Balls e 3 doces cada).</li>
+        <li>Com conta: modo solo no mapa de Kanto. A primeira vitória em cada ginásio e contra o campeão dá bolas (veja abaixo).</li>
+        <li>Com conta: Pokédex com 10, 25, 50, 75, 100, 125 e 151 espécies, a primeira ultra-rara, todas as ultra-raras, a primeira vitória e 10 vitórias na Arena dão bolas.</li>
         <li>Com conta: em cada evento, 2 Great Balls na sua primeira aparição.</li>
-        <li>Algumas conquistas de coleção e master set também dão bolas.</li>
-        <li>Com conta: missões na aba Missões. 3 diárias (2 Poké Balls cada, e 1 Great Ball ao fazer as 3) e 2 semanais (1 Great Ball e 3 Poké Balls cada).</li>
+        <li>Conquistas da coleção também dão bolas: primeira carta, 100, 500, 1.000 e 2.500 cartas, primeiro fichário personalizado, set completo (Ultra Ball) e master set (Master Ball).</li>
       </ul>
-      <h4>Mochila e batalha</h4>
+      <h4>Mochila</h4>
       <ul>
-        <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base. A mochila não tem limite: todo Pokémon capturado fica guardado.</li>
+        <li>Cada captura vira um Pokémon seu, com 5 atributos. A espécie define a base (Pikachu é rápido, Snorlax tem muito HP, Caterpie é fraco) e a sorte decide se ele nasce de 40% abaixo a 40% acima dessa base.</li>
+        <li>A mochila não tem limite: todo Pokémon capturado fica guardado. Se quiser, defina uma média mínima, e quem nascer abaixo dela volta pra natureza na hora (a captura conta na Pokédex).</li>
         <li>A raridade dá bônus em cada atributo: rara +5 pontos e +5%, especial +10 e +10%, ultra-rara +18 e +20% (até 100).</li>
-        <li>Shiny: 1 em cada 250 aparições vem shiny, com cor rara e brilho de foil, e fica 10 s a mais na tela. Por enquanto só o Charizard tem shiny; outros vão entrar aos poucos. A captura usa a chance normal, dá 1 doce garantido e o selo de shiny na mochila. Na Pokédex, o shiny tem entrada própria logo depois da espécie (Charizard shiny é o #6S). A média mínima nunca solta um shiny. Os atributos são os mesmos de um Pokémon normal.</li>
         <li>Espécime Perfeito: nasceu com a sorte entre as 5% melhores nos 5 atributos, em qualquer raridade. É a sorte da captura: treino e evolução não tiram nem dão o selo.</li>
-        <li>Doces pelo progresso: cada 10% de um fichário, da coleção de sleeves ou da de moedas dá 1 doce, e completar dá 3 (só coleções de 20 itens ou mais). Um deck completo dá 2. Cada marco paga uma vez só, até 20 doces por dia; o que passar disso entra nos dias seguintes.</li><li>Doces das missões: 1 por missão diária e 3 por missão semanal, além das bolas. Liberar um Pokémon às vezes também dá 1 doce (10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro), e capturar um shiny dá 1.</li><li>Dar doce: na mochila, cada doce dá 50 XP ao Pokémon e deixa a espécie dele mais fácil de aparecer para você por 24 horas (por doce, +3% no comum, +2% no raro, +1% no especial e +0,5% no ultra-raro; até 10 doces por espécie e 40% no total).</li>
-        <li>Treino: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. O doce usado não volta, e quem libera um Pokémon treinado perde o treino dele.</li>
-        <li>XP do Pokémon: cada luta no mapa de Kanto dá XP a cada Pokémon da mochila que foi para a luta: vitória 30, derrota lutada até o fim 10 (desistir ou deixar o tempo acabar não dá). Cada doce dado também dá 50 XP.</li><li>Evolução: com XP suficiente, o Pokémon pode evoluir para a próxima forma (Eevee escolhe entre três): 300 XP no primeiro estágio e 900 XP no segundo (o XP é acumulado). Não gasta doce. Ele guarda a sorte da captura, o treino e o XP, nenhum atributo diminui e a forma nova entra na Pokédex.</li>
+        <li>Shiny: 1 em cada 250 aparições vem shiny, com cor rara e brilho de foil, e fica 10 s a mais na tela. Por enquanto só o Charizard tem shiny; outros vão entrar aos poucos. A captura usa a chance normal, dá 1 doce e o selo de shiny. Na Pokédex, o shiny tem entrada própria logo depois da espécie (Charizard shiny é o #6S). A média mínima nunca solta um shiny.</li>
+      </ul>
+      <h4>Doces</h4>
+      <ul>
+        <li>Progresso nas coleções: cada 10% de um fichário, da coleção de sleeves ou da de moedas dá 1 doce, e completar dá 3 (só coleções com 20 itens ou mais). Um deck salvo, válido e com todas as cartas na sua coleção dá 2. Cada marco paga uma vez só, até 20 doces por dia; o que passar disso entra nos dias seguintes.</li>
+        <li>Missões: 1 doce por missão diária e 3 por semanal, além das bolas.</li>
+        <li>Também dão doce: capturar um shiny (1) e liberar um Pokémon (chance de 10% no comum, 25% no raro, 50% no especial e 100% no ultra-raro).</li>
+        <li>Dar doce: na mochila (ou no seu inicial, na tela do time do modo solo), cada doce dá 50 XP e deixa aquela espécie mais fácil de aparecer para você por 24 horas: +3% por doce no comum, +2% no raro, +1% no especial e +0,5% no ultra-raro, até 10 doces por espécie e 40% no total.</li>
+        <li>Treinar: na mochila, cada doce dá de +1 a +3 no atributo que você escolher. Cada Pokémon aceita até +15 no total e até +5 por atributo. Quem libera um Pokémon treinado perde o treino dele.</li>
+        <li>O doce usado não volta.</li>
+      </ul>
+      <h4>XP e evolução</h4>
+      <ul>
+        <li>Cada luta no mapa de Kanto dá XP a cada Pokémon do seu time: vitória 30, derrota lutada até o fim 10. Desistir ou deixar o tempo acabar não dá XP. Cada doce dado também dá 50 XP.</li>
+        <li>Com XP suficiente, o Pokémon evolui para a próxima forma: 300 XP no primeiro estágio e 900 XP no segundo (o XP é acumulado). Eevee escolhe entre Vaporeon, Jolteon e Flareon. Evoluir não gasta doce e não tem volta.</li>
+        <li>Na mochila, a barra de XP mostra quanto falta. Ao evoluir, ele guarda a sorte da captura, o treino e o XP, nenhum atributo diminui e a forma nova entra na Pokédex. Quem não tem próxima forma em Kanto (Onix, Lapras, lendários, formas finais) não evolui.</li>
+        <li>O seu inicial do modo solo também ganha XP e evolui (por exemplo, Charmander vira Charmeleon com 300 XP e Charizard com 900), ganhando +5 em todos os atributos a cada evolução.</li>
+      </ul>
+      <h4>Modo solo: mapa de Kanto</h4>
+      <ul>
+        <li>Escolha um inicial (Bulbasaur, Charmander ou Squirtle). Ele começa com 60 em cada atributo e ganha +2 em tudo a cada insígnia, além do bônus de evolução.</li>
+        <li>O mapa tem 8 cidades de ginásio, em ordem: Pewter, Cerulean, Vermilion, Celadon, Fuchsia, Saffron, Cinnabar e Viridian. Cada cidade tem combates na trilha (10 em Pewter, 6 nas outras) e o ginásio, que dá a insígnia e abre a próxima cidade. Com as 8 insígnias, abre a Liga: 4 da Elite e o campeão.</li>
+        <li>Leve até 3 Pokémon: o inicial e/ou os da mochila. Você escolhe o golpe de cada espaço entre os tipos do próprio Pokémon.</li>
+        <li>Prêmio na primeira vitória de cada ginásio: Pewter e Cerulean 3 Poké Balls e 1 Great Ball; Vermilion e Celadon 4 Poké Balls e 1 Great Ball; Fuchsia e Saffron 2 Great Balls; Cinnabar, Viridian e o campeão 2 Great Balls e 1 Ultra Ball.</li>
+        <li>Até 100 combates solo por dia. Eles não contam nas missões nem no rank da Arena.</li>
+      </ul>
+      <h4>Arena (batalha entre treinadores)</h4>
+      <ul>
         <li>Pra batalhar, escolha na mochila 1 Principal e uma Equipe de 3.</li>
         <li>O site sorteia duelo 1x1 ou 3x3 e um rival de força parecida. Você vê a equipe do rival antes: no 1x1, escolhe quem entra (o Principal ou um da Equipe); no 3x3, a ordem da sua equipe.</li>
-        <li>A luta é por turnos. Cada Pokémon começa com 2 de energia (até 5) e ganha 1 por rodada. A cada rodada escolha: golpe fraco (poder 20, não gasta energia), médio (poder 45, gasta 2) ou forte (poder 72, gasta 3); defender (leva só 40% do dano e ganha 1 de energia extra, mas não dá para defender duas rodadas seguidas); ou trocar de Pokémon (gasta a rodada). Quem derruba um rival recupera 20% da vida.</li>
+        <li>A luta é por turnos (a mesma do modo solo). Cada Pokémon começa com 2 de energia (até 5) e ganha 1 por rodada. A cada rodada escolha: golpe fraco (poder 20, não gasta energia), médio (poder 45, gasta 2) ou forte (poder 72, gasta 3); defender (leva só 40% do dano e ganha 1 de energia extra, mas não dá para defender duas rodadas seguidas); ou trocar de Pokémon (gasta a rodada). Quem derruba um rival recupera 20% da vida. A luta acaba em até 60 rodadas.</li>
         <li>Dica: o rival vê a sua energia e você vê a dele. Com 3 de energia, o forte ameaça — e quem se defende na hora certa leva pouco. Quem acabou de se defender não pode se defender de novo: é a hora do forte.</li>
-        <li>Os golpes fraco e forte são do 1º tipo do Pokémon, e o médio é do 2º tipo (ou do 1º, se ele só tem um). Contra quem é fraco ao tipo do golpe, ele vale 50% a mais; contra quem resiste, 33% a menos (tabela de tipos do modo solo).</li>
+        <li>Golpe do tipo a que o rival é fraco vale 50% a mais; contra quem resiste, 33% a menos.</li>
         <li>Mais Agilidade tende a atacar primeiro. Ataque aumenta o dano, Defesa diminui o que você leva, e a vida é 150 + 0,4 × HP. Crítico dá chance de bater 50% mais forte (Crítico 100 = 40% de chance). Atributo maior ajuda, mas não decide sozinho: a escolha de cada rodada pesa.</li>
-        <li>Até 60 batalhas por dia. A batalha tem um rank próprio, separado do seu nível de colecionador: vitória dá de 15 a 40 XP de batalha, conforme a força do rival (rival do seu nível dá 25), nas 15 primeiras vitórias do dia; derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar conta como derrota e tira 10 XP da temporada, sem cair de patente.</li>
-        <li>Ranks da Arena: Iniciante, Treinador (250 XP), Veterano (1.000), Ás (2.500) e Mestre (6.000). Quem já batalhava começou com 25 XP por vitória e 5 por derrota do histórico.</li>
+        <li>Até 60 batalhas por dia. A Arena tem um rank próprio, separado do seu nível de colecionador e do XP dos Pokémon: vitória dá de 15 a 40 XP de batalha, conforme a força do rival (rival do seu nível dá 25), nas 15 primeiras vitórias do dia; derrota lutada até o fim dá 5. Desistir, fechar a janela ou deixar o tempo acabar conta como derrota e tira 10 XP da temporada, sem cair de patente.</li>
+        <li>Patentes: Iniciante, Treinador (250 XP), Veterano (1.000), Ás (2.500) e Mestre (6.000).</li>
         <li>Temporadas: a patente vale para o mês (horário de Brasília). Na virada, a patente final fica no seu histórico e o XP do mês recomeça; quem terminou como Mestre começa o mês seguinte como Veterano, e quem terminou como Ás começa como Treinador. O XP de carreira continua somando.</li>
       </ul>
       <h4>Ranking e eventos</h4>
