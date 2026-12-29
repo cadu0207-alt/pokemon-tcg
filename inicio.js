@@ -369,11 +369,14 @@ async function loadInicioUpdates() {
   inicioCacheSet('updates', rows.map(function (u) { return { title: u.title, message: u.message, created_at: u.created_at }; }));
   inicioDrawUpdates(holder, rows);
 }
+// 29/12/2026: os cartões das Novidades abrem a novidade inteira (antes não eram clicáveis e o texto ficava cortado em 2 linhas).
+let INICIO_UPDATES_ROWS = [];
 function inicioDrawUpdates(holder, rows) {
-  holder.innerHTML = '<div class="inicio-shelf">' + rows.map(function (u) {
+  INICIO_UPDATES_ROWS = rows.slice();
+  holder.innerHTML = '<div class="inicio-shelf">' + rows.map(function (u, i) {
     const dt = inicioDateLabel(u.created_at);
     return (
-      '<div class="inicio-update-card">' +
+      '<div class="inicio-update-card" role="button" tabindex="0" data-upd="' + i + '" aria-label="Abrir novidade: ' + inicioEsc(inicioClean(u.title)) + '">' +
         '<div class="inicio-update-title">' + inicioEsc(inicioClean(u.title)) + '</div>' +
         (u.message ? '<div class="inicio-update-msg">' + inicioEsc(inicioClean(u.message)) + '</div>' : '') +
         '<div class="inicio-update-date">' + dt + '</div>' +
@@ -381,6 +384,35 @@ function inicioDrawUpdates(holder, rows) {
     );
   }).join('') + '</div>';
 }
+
+function openInicioUpdate(i) {
+  const u = INICIO_UPDATES_ROWS[i];
+  const modal = document.getElementById('inicio-article-modal');
+  if (!u || !modal) return;
+  const dt = u.created_at ? new Date(u.created_at).toLocaleDateString('pt-BR') : '';
+  modal.innerHTML =
+    '<div class="inicio-modal-backdrop" onclick="closeInicioArticle()"></div>' +
+    '<div class="inicio-modal-card" role="dialog" aria-modal="true" aria-labelledby="inicio-upd-title">' +
+      '<button type="button" class="inicio-modal-close" onclick="closeInicioArticle()" title="Fechar" aria-label="Fechar">✕</button>' +
+      '<div class="inicio-article-tag-row">Novidades do MyDeck' + (dt ? ' · ' + dt : '') + '</div>' +
+      '<h2 class="inicio-article-full-title" id="inicio-upd-title">' + inicioEsc(inicioClean(u.title) || 'Novidade') + '</h2>' +
+      (u.message ? '<div class="inicio-article-full-body">' + inicioRichBody(inicioClean(u.message)) + '</div>' : '') +
+    '</div>';
+  modal.style.display = '';
+  document.body.classList.add('inicio-modal-open');
+  document.addEventListener('keydown', inicioModalEscHandler);
+  const c = modal.querySelector('.inicio-modal-close'); if (c) c.focus();
+}
+window.openInicioUpdate = openInicioUpdate;
+document.addEventListener('click', function (e) {
+  const card = e.target.closest && e.target.closest('#inicio-updates-wrap .inicio-update-card[data-upd]');
+  if (card) openInicioUpdate(+card.dataset.upd);
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const card = e.target.closest && e.target.closest('#inicio-updates-wrap .inicio-update-card[data-upd]');
+  if (card) { e.preventDefault(); openInicioUpdate(+card.dataset.upd); }
+});
 
 // ── FEED ÚNICO — 24/08/2026 (pedido do Eduardo) ─────────────────────
 // Antes eram 4 seções separadas (Notícias / Vídeos / Links / Revista),
