@@ -2131,3 +2131,5 @@ body.fn-table-focus .fn-fab {
 .fn-merge .fn-merge-mode input,.fn-merge .fn-merge-del input{width:auto;margin:0;accent-color:var(--fn-accent, #e63946)}
 .fn-merge .fn-merge-del[hidden]{display:none}
 .fn-merge #fn-merge-info:empty{display:none}
+.fn-merge .fn-merge-sum{margin:0;padding-left:18px;display:grid;gap:6px;line-height:1.4}
+.fn-merge .fn-btn.is-danger{background:#c62828;border-color:#c62828;color:#fff}

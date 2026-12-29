@@ -3021,6 +3021,12 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
       'Mesclar fichários',
       function (ov) {
         var sel = ov.querySelector('#fn-merge-src');
+        // "Voltar" da confirmação: reabre com o que já tinha sido escolhido
+        var pend = (typeof mergePending !== 'undefined' && mergePending && String(mergePending.tid) === String(b.id)) ? mergePending : null;
+        if (pend) {
+          if (sel.querySelector('option[value="' + String(pend.sid).replace(/"/g, '') + '"]')) sel.value = String(pend.sid);
+          var rk = ov.querySelector('input[name="fn-merge-mode"][value="' + (pend.mode === 'keep' ? 'keep' : 'sum') + '"]'); if (rk) rk.checked = true;
+        }
         var upd = function () {
           var src = cbById(sel.value); var can = !!src && !isCoopOther(src) && !cbIsFav(src);
           var w = ov.querySelector('#fn-merge-del-w'), cb = ov.querySelector('#fn-merge-del');
@@ -3029,6 +3035,7 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
           info.textContent = !src ? '' : isCoopOther(src) ? 'Esse fichário é de outra pessoa: as cartas são copiadas e ele continua como está.' : cbIsFav(src) ? 'Favoritos continua existindo depois de juntar.' : '';
         };
         sel.addEventListener('change', upd); upd();
+        if (pend && pend.del && !ov.querySelector('#fn-merge-del-w').hidden) ov.querySelector('#fn-merge-del').checked = true;
       }
     );
   }
@@ -3066,14 +3073,25 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
     });
     return { add: add, set: set, both: both, fresh: fresh };
   }
-  async function cbMergeGo() {
+  // 29/12/2026: depois de escolher, mostra um resumo para confirmar (confirmed=false); só grava no "Confirmar".
+  var mergePending = null;
+  async function cbMergeGo(confirmed) {
     var t0 = cur.binder; if (!t0 || cbBusy) return;
-    var src = cbById((($('#fn-merge-src') || {}).value) || ''); if (!src) { toast('Escolha o fichário.'); return; }
-    var mode = (($('#fn-overlay input[name="fn-merge-mode"]:checked') || {}).value) === 'keep' ? 'keep' : 'sum';
-    var del = !!(($('#fn-merge-del') || {}).checked) && !isCoopOther(src) && !cbIsFav(src);
+    var src, mode, del;
+    if (confirmed) {
+      if (!mergePending || String(mergePending.tid) !== String(t0.id)) { openCbMerge(); return; }
+      src = cbById(mergePending.sid); mode = mergePending.mode; del = mergePending.del;
+      if (!src) { toast('Esse fichário não está mais disponível.'); openCbMerge(); return; }
+    } else {
+      src = cbById((($('#fn-merge-src') || {}).value) || ''); if (!src) { toast('Escolha o fichário.'); return; }
+      mode = (($('#fn-overlay input[name="fn-merge-mode"]:checked') || {}).value) === 'keep' ? 'keep' : 'sum';
+      del = !!(($('#fn-merge-del') || {}).checked) && !isCoopOther(src) && !cbIsFav(src);
+    }
+    del = del && !isCoopOther(src) && !cbIsFav(src);
     var busyQ = [t0.id, src.id].some(function (id) { var q = manualSaveQueues[String(id)]; return q && (q.inFlight || q.dirty); });
     if (busyQ) { toast('Aguarde as últimas marcações salvarem e tente de novo.'); return; }
-    var btn = $('#fn-overlay [data-act="cbmergego"]'); if (btn) { btn.disabled = true; btn.textContent = 'Juntando…'; }
+    var btn = $('#fn-overlay [data-act="cbmergego"]'); if (btn) { btn.disabled = true; btn.textContent = 'Conferindo…'; }
+    var btnOk = $('#fn-overlay [data-act="cbmergeok"]'); if (btnOk) { btnOk.disabled = true; btnOk.textContent = 'Juntando…'; }
     cbBusy = true;
     try {
       var t = t0, s = src;
@@ -3086,6 +3104,27 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
       }
       var plan = cbMergePlan(t, s, mode);
       if (!plan.add.length && !Object.keys(plan.set).length && !del) { toast('Nada novo para juntar: tudo já está neste fichário.'); return; }
+      if (!confirmed) {
+        mergePending = { tid: t.id, sid: s.id, mode: mode, del: del };
+        var tn = esc(plainName(t.name) || 'este fichário'), sn = esc(plainName(s.name) || 'Sem nome');
+        var nNew = plan.add.length, nFresh = plan.fresh, nBoth = plan.both;
+        var li = [];
+        li.push('<li><b>' + nNew + '</b> carta' + (nNew === 1 ? ' nova entra' : 's novas entram') + ' em ' + tn + '</li>');
+        if (nFresh) li.push('<li><b>' + nFresh + '</b> marcaç' + (nFresh === 1 ? 'ão vem' : 'ões vêm') + ' junto</li>');
+        if (nBoth) li.push('<li><b>' + nBoth + '</b> carta' + (nBoth === 1 ? '' : 's') + ' marcada' + (nBoth === 1 ? '' : 's') + ' nos dois: ' + (mode === 'sum' ? 'as cópias serão somadas' : 'fica a marcação de ' + tn) + '</li>');
+        li.push('<li>' + (del ? '<b>' + sn + ' será excluído</b> depois de juntar. Isso não dá para desfazer.' : sn + ' continua como está.') + '</li>');
+        openSheet(
+          '<div class="fn-form fn-merge">' +
+            '<p class="fn-note">Juntar <b>' + sn + '</b> em <b>' + tn + '</b>?</p>' +
+            '<ul class="fn-merge-sum">' + li.join('') + '</ul>' +
+            '<button type="button" class="fn-btn' + (del ? ' is-danger' : '') + '" data-act="cbmergeok">' + (del ? 'Juntar e excluir ' + sn : 'Confirmar') + '</button>' +
+            '<button type="button" class="fn-btn is-alt" data-act="cbmerge">Voltar</button>' +
+          '</div>',
+          'Confirmar mesclagem'
+        );
+        return;
+      }
+      mergePending = null;
       var saved;
       if (DEMO) {
         saved = Object.assign({}, t, { card_ids: (t.card_ids || []).concat(plan.add), filter_config: Object.assign({}, t.filter_config || {}, { manual_owned: Object.assign({}, (t.filter_config || {}).manual_owned || {}, plan.set) }) });
@@ -3114,6 +3153,7 @@ openSheet('<p class="fn-note">' + esc(i18n(c, st.set).name) + ' · ' + esc(cardN
     } finally {
       cbBusy = false;
       var b2 = $('#fn-overlay [data-act="cbmergego"]'); if (b2) { b2.disabled = false; b2.textContent = 'Juntar neste fichário'; }
+      var b3 = $('#fn-overlay [data-act="cbmergeok"]'); if (b3) b3.disabled = false;
     }
   }
 
@@ -7646,7 +7686,8 @@ function openBlocks() {
         else if (a === 'cbsave') cbSaveEdit();
         else if (a === 'cbaskdelete') askCbDelete();
         else if (a === 'cbmerge') openCbMerge();
-        else if (a === 'cbmergego') cbMergeGo();
+        else if (a === 'cbmergego') cbMergeGo(false);
+        else if (a === 'cbmergeok') cbMergeGo(true);
         else if (a === 'cbdelete') cbDelete();
         else if (a === 'cbadd') openCbAdd();
         else if (a === 'cbaddlang') {
