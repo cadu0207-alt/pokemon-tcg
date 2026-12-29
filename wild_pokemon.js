@@ -1769,6 +1769,17 @@
     .wp-inv-row { max-width: 420px; margin-left: auto; margin-right: auto; }
     .wp-inv-row .wp-inv-label { text-align: left; }
     .wp-help { max-width: 520px; margin: 0 auto; }
+    /* 29/12/2026: janela principal maior no computador */
+    @media (min-width: 1000px) {
+      .wp-modal.wp-main-modal { max-width: 960px; max-height: 90vh; padding: 28px 34px; }
+      .wp-main-modal .wp-help { max-width: 820px; font-size: 15px; }
+      .wp-main-modal .wp-help table { font-size: 14px; }
+      .wp-main-modal .wp-help li, .wp-main-modal .wp-help p { font-size: 15px; line-height: 1.55; }
+      .wp-main-modal .wp-help h4 { font-size: 19px; }
+      .wp-main-modal .wp-help .wp-ball-icon { width: 24px !important; height: 24px !important; vertical-align: middle; }
+      .wp-main-modal .wp-grid > .wp-cell { flex-basis: calc((100% - 70px) / 8); }
+      .wp-main-modal .wp-bp-detail-head, .wp-main-modal .wp-train-box, .wp-main-modal .wp-bp-avg-card, .wp-main-modal .wp-statbar-row { max-width: 760px; margin-left: auto; margin-right: auto; }
+    }
     .wp-help h4 { text-align: center; }
     .wp-help ul { text-align: left; }
     .wp-bp-detail-head { flex-direction: column; text-align: center; }
@@ -2883,7 +2894,7 @@
       </div>${shinyCell}`;
     }).join('');
 
-    backdrop.innerHTML = `<div class="wp-modal">
+    backdrop.innerHTML = `<div class="wp-modal wp-main-modal">
       <button class="wp-close" aria-label="Fechar">${wpIco('x', 18)}</button>
       <h3>Pokémon Escondidos</h3>
       <div class="wp-sub">Flagre os Pokémon que aparecem espiando pelo site e monte sua Pokédex de Kanto.</div>
