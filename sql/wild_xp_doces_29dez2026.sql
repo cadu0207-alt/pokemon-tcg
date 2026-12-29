@@ -27,3 +27,10 @@
 --   (solo_starter_evolve, sem gastar doce; a forma nova entra na Pokédex). Cada evolução dá +5 em todos os
 --   atributos (wp_solo_starter_evo_bonus), além do +2 por insígnia. solo_state devolve a forma atual em 'starter'
 --   e a original em 'starter_base'; o rival "ace" continua contando pela escolha original.
+-- 29/12/2026 (3) — doces retroativos (migrations wild_doces_retroativos_calculo e wild_doces_retroativos_aplicar):
+--   uma função temporária calculou, para todas as contas, os marcos já alcançados com as MESMAS chaves que o site usa
+--   (set:<id> pela coleção, com o idioma de mais marcações; cb:/dex:<id> por binder_progress, só fichários próprios;
+--   sleeves/moedas: all, s:<série normalizada como no JS>, b:<id>), coleções com 20+ itens, 1 doce a cada 10% e 3 ao
+--   completar. Inseridos em wild_candy_grants com created_at = 2026-12-28 12:00 -03 (não gasta o teto de hoje) e somados
+--   em wild_candies. Resultado: 37 contas, 686 marcos, 710 doces (todos de fichários; ninguém tinha 10% de sleeves/moedas).
+--   Decks não entram no retroativo: pagam quando a pessoa abre o deck completo. A função temporária foi apagada.
