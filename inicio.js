@@ -295,6 +295,7 @@ function renderInicioWelcome(me) {
       '<ul class="iw2-grid">' +
         feats.map(f => '<li class="iw2-item"><span class="iw2-ic">' + f[0] + '</span><b>' + f[1] + '</b><span class="iw2-txt">' + f[2] + '</span></li>').join('') +
       '</ul>' +
+      '<p class="iw2-sub" style="margin:-10px auto 20px;font-size:13.5px"><b>E tem um jogo:</b> Pokémon de Kanto se escondem pelos cantos do site. Toque quando um aparecer para capturar.</p>' +
       '<div class="inicio-welcome-actions">' +
         '<button type="button" class="inicio-welcome-cta" onclick="inicioWelcomeAuth(\'signup\')">Criar minha conta</button>' +
         '<button type="button" class="inicio-welcome-sec" onclick="inicioWelcomeAuth(\'login\')">Já tenho conta</button>' +

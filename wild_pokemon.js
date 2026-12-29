@@ -84,6 +84,12 @@
   const WP_MIN_RESUME_MS = 3000;    // ao fechar o seletor, volta com pelo menos isto
   // Quem ainda não capturou nenhum vê o primeiro Pokémon logo (a cadência normal podia passar de 5 min).
   const WP_STORAGE_INTRO = 'wp_intro_v1'; // cartão de apresentação já mostrado neste aparelho
+  // 28/12/2026 (lote 1): a primeira captura é garantida (o servidor decide: wild_spawn devolve first=true). O Pokémon fica
+  // 45 s na tela e qualquer bola captura. O servidor aceita esse arremesso por 120 s.
+  const WP_FIRST_LIFETIME_MS = 45000;
+  const WP_FIRST_MAX_VISIBLE_MS = 100000;
+  const WP_FIRST_AIM_SAFE_MS = 112000;
+  const WP_FIRST_SLUGS = ['pikachu', 'bulbasaur', 'charmander', 'squirtle', 'eevee', 'jigglypuff', 'meowth', 'psyduck']; // mesma lista do servidor
   const WP_NEWCOMER_DELAY_MIN_MS = 30000;
   const WP_NEWCOMER_DELAY_MAX_MS = 55000;
 
@@ -541,6 +547,36 @@
   // pra tabela wild_daily.
   // (wpDbSaveDaily removida no pacote B — teto diário e bônus de login agora vivem em wild_daily, no servidor)
 
+  // ── Medição (28/12/2026, lote 1) ─────────────────────────────────
+  // Só soma +1 no total do dia (wild_metrics): nenhum dado da pessoa vai junto. Falhou ou o banco ainda não tem: ignora.
+  let wpMetricOff = false;
+  function wpMetric(name) {
+    if (wpMetricOff || !wpHasClient()) return;
+    try {
+      sbClient.rpc('wild_metric', { p_metric: name }).then(r => { if (r && r.error) wpMetricOff = true; }, () => {});
+    } catch (e) { /* medição nunca atrapalha */ }
+  }
+
+  // ── Novidade no botão dos jogos (28/12/2026, lote 1) ─────────────
+  // A bolinha só acende com algo novo (missão paga, Pokémon esperando vaga) e apaga ao abrir o jogo. Fica no aparelho
+  // para continuar acesa ao trocar de página.
+  const WP_STORAGE_NEWS = 'wp_news_v1';
+  let wpNews = wpLoadJSON(WP_STORAGE_NEWS, null);
+  function wpSetNews(key) {
+    if (document.querySelector('.wp-modal-backdrop .wp-tabs')) return; // já está com o jogo aberto
+    wpNews = key || null;
+    wpSaveJSON(WP_STORAGE_NEWS, wpNews);
+    wpSyncLauncher();
+  }
+  function wpTotalCaptures() { return Object.values(wpCatches).reduce((n, c) => n + (c.count || 1), 0); }
+  function wpSyncLauncher() {
+    if (!wpLauncherEl) return;
+    const dot = wpLauncherEl.querySelector('.wp-dot'), name = wpLauncherEl.querySelector('.wp-launcher-name');
+    if (dot) dot.hidden = !(wpNews && wpEnabled);
+    if (name) name.hidden = !(wpEnabled && wpTotalCaptures() < 3);
+    wpLauncherEl.setAttribute('aria-label', 'Abrir o jogo Pokémon Escondidos' + (wpNews && wpEnabled ? ' (há novidade)' : ''));
+  }
+
   // ── Capturas do visitante (E2, 27/11/2026) ──────────────────────
   // Quem jogou sem login e depois cria a conta leva até 10 Pokémon comuns. Quem decide é o servidor
   // (wild_import_guest: conta nova, sem capturas, uma única vez). A lista é separada ANTES de a nuvem sobrescrever o
@@ -718,6 +754,7 @@
       if (typeof data.candies === 'number') wpCandies = data.candies;
       if (data.expired) wpToastRaw('bag', `O tempo para escolher quem saía da mochila acabou: o Pokémon que esperava voltou pra natureza.${data.candy_gained ? ` Você ganhou 1 doce (agora tem ${wpCandies}).` : ''}`, false);
       wpSetPending(data.pending);
+      if (wpPending && !openIfAny) wpSetNews('vaga');
       if (wpPending && openIfAny) wpOpenPendingChooser();
       return wpPending;
     } catch (e) { console.warn('[wp] vaga pendente — falha de conexão:', e); return null; }
@@ -875,9 +912,32 @@
       const { data, error } = await sbClient.rpc('wild_missions');
       if (error) { console.warn('[wp] missões:', error.message); return null; }
       wpMissions = data || null;
+      wpMissionsNotice(wpMissions);
     } catch (e) { console.warn('[wp] missões — falha de conexão:', e); return null; }
     return wpMissions;
   }
+  // 28/12/2026 (lote 1): o servidor paga a missão na hora em que ela é concluída (auto_pay). Aqui só se avisa, uma vez, o
+  // que foi pago desde a última vez que este aparelho olhou, mesmo que a pessoa tenha trocado de página antes do aviso.
+  const WP_STORAGE_MS_SEEN = 'wp_ms_seen_v1'; // { uid, keys }
+  function wpMissionsNotice(m, silent) {
+    if (!m) return;
+    if (typeof m.candies === 'number' && !wpThrowing) wpCandies = m.candies;
+    if (m.balls && !wpThrowing) { wpBalls = m.balls; wpSaveBalls(); wpUpdateBadge(); }
+    const paid = wpMissionList(m).filter(x => x.claimed).map(x => ({ key: `${x.period}:${x.period === 'day' ? m.day : m.week_start}:${x.code}`, title: x.title, reward: x.reward }));
+    if (m.bonus && m.bonus.claimed) paid.push({ key: `day:${m.day}:__bonus`, title: 'Bônus das missões do dia', reward: m.bonus.reward });
+    const seen = wpLoadJSON(WP_STORAGE_MS_SEEN, null);
+    wpSaveJSON(WP_STORAGE_MS_SEEN, { uid: wpUid(), keys: paid.map(p => p.key) });
+    if (silent || !m.auto_pay || !seen || seen.uid !== wpUid()) return; // primeira leitura neste aparelho: só guarda
+    const fresh = paid.filter(p => !(seen.keys || []).includes(p.key));
+    if (!fresh.length) return;
+    const sum = {};
+    fresh.forEach(p => WP_BALL_ORDER.concat('candies').forEach(t => { sum[t] = (sum[t] || 0) + ((p.reward && p.reward[t]) || 0); }));
+    const what = fresh.length === 1 ? `Missão concluída: ${esc(fresh[0].title)}.` : `${fresh.length} missões concluídas.`;
+    wpToastRaw('target', `${what} Você ganhou ${wpMissionRewardText(sum)}.`, true);
+    wpSetNews('missao');
+  }
+  // Prêmio de missão que veio junto com a captura: tem aviso próprio, então não entra no aviso de "Bolas novas"
+  function wpMissionBalls(list, tier) { return (list || []).reduce((n, x) => n + ((x.reward && x.reward[tier]) || 0), 0); }
   function wpMissionList(m) { return m ? [...(m.daily || []), ...(m.weekly || [])] : []; }
   // Depois de capturar, batalhar, liberar ou treinar: relê as missões e avisa as que acabaram de ser concluídas.
   function wpMissionsAfterAction() {
@@ -890,13 +950,15 @@
       if (!now) return;
       if (hadBefore) {
         wpMissionList(now).filter(x => x.completed && !x.claimed && !before.has(x.code)).forEach((x, i) =>
-          setTimeout(() => wpToastRaw('target', `Missão concluída: ${esc(x.title)}. Resgate na aba Missões.`, true), 3600 + i * 3600));
+          setTimeout(() => wpToastRaw('target', `Missão concluída: ${esc(x.title)}. Receba o prêmio na aba Missões.`, true), 3600 + i * 3600));
       }
       document.querySelectorAll('.wp-modal-backdrop .wp-panel-missoes').forEach(p => { if (p.style.display !== 'none') wpRenderMissions(p, true); });
     }, 1500);
   }
   function wpMissionRewardText(r) {
-    return WP_BALL_ORDER.filter(t => r && r[t] > 0).map(t => `+${r[t]} ${WP_BALL_META[t].label}${r[t] > 1 ? 's' : ''}`).join(' e ');
+    const parts = WP_BALL_ORDER.filter(t => r && r[t] > 0).map(t => `+${r[t]} ${WP_BALL_META[t].label}${r[t] > 1 ? 's' : ''}`);
+    if (r && r.candies > 0) parts.push(`+${r.candies} ${r.candies === 1 ? 'doce' : 'doces'}`); // 29/12/2026: missão também dá doce
+    return parts.length > 2 ? parts.slice(0, -1).join(', ') + ' e ' + parts[parts.length - 1] : parts.join(' e ');
   }
   function wpMissionResetText(iso) {
     const ms = new Date(iso).getTime() - Date.now();
@@ -908,9 +970,10 @@
   }
   function wpMissionRowHtml(x) {
     const pct = Math.round(100 * Math.min(x.progress, x.target) / x.target);
-    const btn = x.claimed
-      ? `<button type="button" class="wp-bp-btn wp-ms-btn" disabled>${wpIco('check', 14)} Resgatado</button>`
-      : `<button type="button" class="wp-bp-btn wp-ms-btn ${x.completed ? 'wp-ms-ready' : ''}" data-code="${esc(x.code)}" ${x.completed ? '' : 'disabled'}>Resgatar</button>`;
+    // botão de receber só sobra para missão concluída antes de o servidor passar a pagar sozinho
+    const btn = x.claimed ? `<span class="wp-ms-paid">${wpIco('check', 14)} Recebido</span>`
+      : x.completed ? `<button type="button" class="wp-bp-btn wp-ms-btn wp-ms-ready" data-code="${esc(x.code)}">Receber</button>`
+      : x.kind === 'view_cards' ? '<button type="button" class="wp-bp-btn wp-ms-btn" data-go-dex>Escolher</button>' : '';
     return `<div class="wp-ms-row ${x.claimed ? 'wp-ms-claimed' : ''}">
       <div class="wp-ms-main">
         <div class="wp-ms-title">${esc(x.title)}</div>
@@ -932,9 +995,8 @@
     const m = wpMissions;
     if (!m) { container.innerHTML = `<div class="wp-bp-empty">Não deu pra carregar as missões agora. Tente de novo daqui a pouco.</div>`; return; }
     const b = m.bonus || {};
-    const bonusBtn = b.claimed
-      ? `<button type="button" class="wp-bp-btn wp-ms-btn" disabled>${wpIco('check', 14)} Resgatado</button>`
-      : `<button type="button" class="wp-bp-btn wp-ms-btn ${b.need && b.done >= b.need ? 'wp-ms-ready' : ''}" data-code="__bonus" ${b.need && b.done >= b.need ? '' : 'disabled'}>Resgatar</button>`;
+    const bonusBtn = b.claimed ? `<span class="wp-ms-paid">${wpIco('check', 14)} Recebido</span>`
+      : b.need && b.done >= b.need ? '<button type="button" class="wp-bp-btn wp-ms-btn wp-ms-ready" data-code="__bonus">Receber</button>' : '';
     container.innerHTML = `
       <div class="wp-ms-head"><h4>${wpIco('target', 16)} Diárias</h4><span class="wp-ms-reset">${wpMissionResetText(m.day_ends_at)}</span></div>
       ${(m.daily || []).map(wpMissionRowHtml).join('')}
@@ -947,27 +1009,30 @@
       </div>
       <div class="wp-ms-head"><h4>${wpIco('star', 16)} Semanais</h4><span class="wp-ms-reset">${wpMissionResetText(m.week_ends_at)}</span></div>
       ${(m.weekly || []).map(wpMissionRowHtml).join('')}
-      <div class="wp-sub" style="margin-top:10px">O progresso conta sozinho. Resgate antes de renovar: missão não resgatada some na virada (meia-noite de Brasília; as semanais, na segunda-feira).</div>`;
+      <div class="wp-sub" style="margin-top:10px">${m.auto_pay ? 'O progresso conta sozinho e o prêmio cai na sua conta na hora em que a missão termina.' : 'O progresso conta sozinho. Receba o prêmio antes de a missão renovar.'} As diárias renovam à meia-noite de Brasília; as semanais, na segunda-feira.</div>`;
+    container.querySelectorAll('[data-go-dex]').forEach(btn => btn.addEventListener('click', () => {
+      const t = container.closest('.wp-modal').querySelector('.wp-tab[data-tab="dex"]'); if (t) t.click();
+      if (!wpIsNewcomer()) wpToastRaw('paw', 'Toque em um Pokémon que você capturou e depois em "Ver cartas".', true);
+    }));
     container.querySelectorAll('.wp-ms-btn[data-code]').forEach(btn => btn.addEventListener('click', () => wpClaimMission(btn.dataset.code, btn, container)));
   }
   async function wpClaimMission(code, btn, container) {
     if (!wpHasClient() || !wpUid() || btn.disabled) return;
-    btn.disabled = true; btn.textContent = 'Resgatando…';
+    btn.disabled = true; btn.textContent = 'Recebendo…';
     try {
       const { data, error } = await sbClient.rpc('wild_mission_claim', { p_code: code });
       if (error || !data || !data.ok) {
-        wpToastRaw('alert', (error && error.message) ? esc(error.message) : 'Não deu pra resgatar agora, tente de novo.', false);
+        wpToastRaw('alert', (error && error.message) ? esc(error.message) : 'Não deu para receber agora. Tente de novo.', false);
         await wpFetchMissions();
       } else {
         if (data.balls) { wpBalls = data.balls; wpSaveBalls(); wpUpdateBadge(); }
-        if (data.missions) wpMissions = data.missions;
         if (typeof data.candies === 'number') wpCandies = data.candies;
-        const cnd = data.reward && data.reward.candies ? ` + ${data.reward.candies} ${data.reward.candies === 1 ? 'doce' : 'doces'}` : '';
-        wpToastRaw('gift', `Missão resgatada: ${wpMissionRewardText(data.reward)}${cnd}`, true);
+        if (data.missions) { wpMissions = data.missions; wpMissionsNotice(wpMissions, true); }
+        wpToastRaw('gift', `Prêmio da missão: ${wpMissionRewardText(data.reward)}`, true);
         document.querySelectorAll('.wp-modal-backdrop .wp-stat-balls b').forEach(el => { el.textContent = WP_BALL_ORDER.reduce((n, t) => n + (wpBalls[t] || 0), 0); });
       }
     } catch (e) {
-      wpToastRaw('alert', 'Não deu pra resgatar agora, tente de novo.', false);
+      wpToastRaw('alert', 'Não deu para receber agora. Tente de novo.', false);
     }
     wpRenderMissions(container, true);
   }
@@ -1360,6 +1425,27 @@
       transition: left .4s cubic-bezier(.3,.6,.4,1), top .4s cubic-bezier(.3,.6,.4,1);
     }
     .wp-thrown-ball.wp-wobble { animation: wpWobble .35s ease-in-out; }
+    @media (prefers-reduced-motion: reduce) {
+      .wp-thrown-ball { transition: none; } .wp-thrown-ball.wp-wobble { animation: none; }
+    }
+    /* 28/12/2026 (lote 1): nome ao lado do botão até a 3ª captura */
+    .wp-launcher-name { position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); white-space: nowrap; pointer-events: none;
+      font: 600 12.5px 'DM Sans', system-ui, sans-serif; color: var(--wp-tx); background: var(--wp-bg); border: 1px solid var(--wp-bd); border-radius: 999px; padding: 6px 12px; box-shadow: var(--wp-shadow); }
+    .wp-launcher .wp-dot[hidden], .wp-launcher-name[hidden] { display: none; }
+    .wp-first { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0 0 14px; padding: 14px; border: 1px solid var(--wp-bd); border-radius: 14px; background: var(--wp-s1); }
+    .wp-first .wp-act { min-height: 44px; }
+    .wp-first .wp-sub { margin: 0; }
+    button.wp-cell { font: inherit; color: inherit; cursor: pointer; }
+    button.wp-cell:hover, button.wp-cell:focus-visible { border-color: var(--wp-acc); outline: none; }
+    .wp-sp-card { max-width: 420px; margin: 0 auto; }
+    .wp-sp-card > img, .wp-sp-card > .wp-foil > img { width: 132px; height: 132px; object-fit: contain; }
+    .wp-sp-name { font: 700 22px 'Fraunces', Georgia, serif; margin: 6px 0 2px; }
+    .wp-sp-name:focus { outline: none; }
+    .wp-cards-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; color: var(--wp-acc); font-weight: 700; font-size: 14px; }
+    .wp-ms-paid { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: var(--wp-ok); }
+    .wp-mt { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+    .wp-mt th, .wp-mt td { padding: 5px 4px; border-bottom: 1px solid var(--wp-bd); text-align: right; background: none; color: inherit; text-transform: none; letter-spacing: 0; }
+    .wp-mt th:first-child, .wp-mt td:first-child { text-align: left; }
     /* 23/12/2026 (item 15): anel da captura */
     .wp-aim-catch { position: fixed; inset: 0; z-index: 9999; background: transparent; cursor: crosshair; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     .wp-aim {
@@ -1798,7 +1884,7 @@
       .wp-modal-backdrop { padding: 12px; }
       .wp-modal { padding: 18px 14px; max-height: 88vh; }
       .wp-modal h3 { font-size: 22px; }
-      .wp-tabs { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+      .wp-tabs { width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; } /* 28/12/2026: centralizada, a 1ª aba ficava cortada */
       .wp-tab { flex: 1 0 auto; text-align: center; padding: 7px 8px; font-size: 12.5px; white-space: nowrap; }
       .wp-stats { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
       .wp-stat { padding: 8px 10px; }
@@ -1910,17 +1996,36 @@
   function wpAuthOpen() { const ov = document.getElementById('auth-overlay'); return !!(ov && ov.style.display && ov.style.display !== 'none'); }
   // 23/12/2026 (celular): janela própria das páginas separadas (folha, zoom) aberta. Mesmo seletor de wild_paginas.js.
   function wpPageOverlayOpen() { return !!document.querySelector('.fn-overlay:not([hidden]), #fn-zoom, #sl-zoom, .dk-pr-zoom'); }
+  // 28/12/2026 (lote 1): com folha ou zoom aberto a aparição não se perde. Fica guardada (uma só) e sai pouco depois de a
+  // janela fechar; o servidor só é chamado nessa hora. Se a janela abre com um Pokémon na tela, o relógio dele para.
+  let wpHeldSpawn = false;
+  let wpOverlayTimer = null;
+  function wpWatchOverlay() {
+    if (wpOverlayTimer) return;
+    wpOverlayTimer = setInterval(() => {
+      const open = wpPageOverlayOpen();
+      if (wpActiveEl) wpSyncClock();
+      if (open) return;
+      if (wpHeldSpawn) { wpHeldSpawn = false; setTimeout(() => wpSpawn(1), 1200); }
+      if (!wpActiveEl) { clearInterval(wpOverlayTimer); wpOverlayTimer = null; }
+    }, 500);
+  }
+  // Devolve o que aconteceu ('ok', 'cedo', 'guardado'...): só o botão "Chamar meu primeiro Pokémon" usa.
   async function wpSpawn(chance) {
-    if (!wpEnabled) return; // minigame desligado pelo usuário
-    if (wpAuthOpen()) return; // tela de login aberta
-    if (wpPageOverlayOpen()) return; // folha/zoom aberto no Fichário, Sleeves, Moedas ou Decks
-    if (wpActiveEl || wpSpawnPending) return; // só 1 por vez na tela
+    if (!wpEnabled) return 'desligado'; // minigame desligado pelo usuário
+    if (wpAuthOpen()) return 'login'; // tela de login aberta
+    if (wpActiveEl || wpSpawnPending) return 'na_tela'; // só 1 por vez na tela
+    if (wpPageOverlayOpen()) { // folha/zoom aberto no Fichário, Sleeves, Moedas ou Decks
+      if (Math.random() > chance) return 'nada';
+      wpHeldSpawn = true; wpWatchOverlay();
+      return 'guardado';
+    }
     // 15/10/2026: aba em segundo plano (PC com o site aberto em outra aba)
     // — antes o Pokémon nascia e sumia em 8s sem ninguém ver. Guarda o
     // spawn pra quando a pessoa voltar pra aba.
     if (document.hidden) { wpPendingSpawn = true; return; }
-    if (document.querySelector('.ws-backdrop')) return; // modo solo aberto por cima: ninguém veria a aparição
-    if (Math.random() > chance) return;
+    if (document.querySelector('.ws-backdrop')) return 'solo'; // modo solo aberto por cima: ninguém veria a aparição
+    if (Math.random() > chance) return 'nada';
 
     let mon, spawnId = null;
     if (wpHasClient() && wpUid()) {
@@ -1929,27 +2034,32 @@
         const { data, error } = await sbClient.rpc('wild_spawn');
         // avaliação 23/12/2026: o servidor exige 90 s entre aparições. Se uma troca de aba pedir antes disso, a aparição
         // não se perde: fica guardada e sai quando o servidor deixar (retry_in). Teto do dia ou erro: não aparece.
-        if (!error && data && !data.ok && data.reason === 'muito_cedo' && data.retry_in) { wpDeferSpawn(data.retry_in); return; }
-        if (error || !data || !data.ok) return;
+        if (!error && data && !data.ok && data.reason === 'muito_cedo' && data.retry_in) { wpDeferSpawn(data.retry_in); return 'cedo:' + data.retry_in; }
+        if (error || !data || !data.ok) return 'erro';
         if (data.event_gift) wpReceiveEventGift(data.event_gift); // vale mesmo se o Pokémon não chegar a ser mostrado
         if (data.spare_ball) wpReceiveSpareBall(data.spare_ball); // 23/12/2026 (R2): estava sem nenhuma bola
         mon = WP_KANTO151.find(m => m.s === data.slug);
         if (mon && data.shiny) mon = { ...mon, shiny: true }; // 23/12/2026: cópia, para não marcar a espécie inteira
+        if (mon && data.first) mon = { ...mon, first: true }; // lote 1: primeira captura garantida
         spawnId = data.spawn_id;
-      } catch (e) { return; }
+      } catch (e) { return 'erro'; }
       finally { wpSpawnPending = false; }
-      if (!mon || !wpEnabled || wpActiveEl || document.hidden) return; // a tela mudou enquanto esperava: o spawn vence sozinho
+      if (!mon || !wpEnabled || wpActiveEl || document.hidden) return 'erro'; // a tela mudou enquanto esperava: o spawn vence sozinho
     } else {
       mon = wpPickMon();
+      // lote 1: visitante que nunca capturou também tem a primeira garantida (só neste aparelho)
+      const firstSlug = WP_FIRST_SLUGS[Math.floor(Math.random() * WP_FIRST_SLUGS.length)];
+      if (wpIsNewcomer()) mon = { ...WP_KANTO151.find(m => m.s === firstSlug), first: true };
+      wpMetric('apareceu');
       // 23/12/2026 (R2): visitante sem nenhuma bola ganha 1 Poké Ball junto com a aparição (mesmo teto diário)
       const total = WP_BALL_ORDER.reduce((s, t) => s + (wpBalls[t] || 0), 0);
-      if (total === 0 && wpDailyBallsCount() < WP_DAILY_BALL_CAP) {
+      if (total === 0 && (mon.first || wpDailyBallsCount() < WP_DAILY_BALL_CAP)) {
         wpGrantLocalBall('pokeball', 1, 'para não ficar sem bola');
         wpDailyBallsIncrement();
       }
     }
     wpActiveSpawnId = spawnId;
-    const corner = WP_CORNERS[Math.floor(Math.random() * WP_CORNERS.length)];
+    const corner = mon.first ? 'wp-bl' : WP_CORNERS[Math.floor(Math.random() * WP_CORNERS.length)]; // o primeiro fica longe do botão do jogo
 
     const el = document.createElement('div');
     el.className = `wp-spawn ${corner}${mon.shiny ? ' wp-spawn-shiny' : ''}`;
@@ -1976,7 +2086,7 @@
 
     wpSpawnedAt = Date.now();
     wpTimeLeftMs = null;
-    wpArmDespawn(el, wpLifetimeMs() + (mon.shiny ? WP_SHINY_EXTRA_MS : 0));
+    wpArmDespawn(el, mon.first ? WP_FIRST_LIFETIME_MS : wpLifetimeMs() + (mon.shiny ? WP_SHINY_EXTRA_MS : 0));
     wpSyncClock(); // se uma janela do jogo está aberta por cima, o relógio já nasce parado
     if (mon.shiny) wpToastRaw('sparkle', 'Um Pokémon <b>shiny</b> apareceu! Ele brilha e fica um pouco mais na tela.', true);
     wpMaybeShowIntro();
@@ -1984,12 +2094,26 @@
     el.addEventListener('click', (ev) => {
       wpOpenBallPicker(ev, mon, el);
     });
+    wpWatchOverlay();
+    return 'ok';
+  }
+
+  // Botão "Chamar meu primeiro Pokémon" (lote 1): chama na hora, sem esperar o relógio
+  async function wpCallFirst(backdrop) {
+    if (!wpEnabled) wpSetEnabled(true);
+    if (backdrop) wpCloseModal(backdrop);
+    const r = String(await wpSpawn(1) || '');
+    if (r === 'ok') return;
+    if (r === 'na_tela') wpToastRaw('paw', wpActiveEl ? 'Já tem um Pokémon na tela. Toque nele!' : 'Ele já está chegando.', true);
+    else if (r.startsWith('cedo:')) wpToastRaw('paw', `Quase! Ele chega em ${r.slice(5)} segundos.`, true);
+    else if (r === 'guardado') wpToastRaw('paw', 'Ele aparece assim que você fechar a janela aberta.', true);
+    else wpToastRaw('alert', 'Não deu para chamar agora. Tente de novo daqui a pouco.', false);
   }
 
   // ── Relógio da aparição ─────────────────────────────────────
   function wpArmDespawn(el, ms) {
     clearTimeout(wpActiveTimeoutId);
-    const wait = Math.max(0, Math.min(ms, wpSpawnedAt + WP_MAX_VISIBLE_MS - Date.now()));
+    const wait = Math.max(0, Math.min(ms, wpSpawnedAt + (wpActiveMon && wpActiveMon.first ? WP_FIRST_MAX_VISIBLE_MS : WP_MAX_VISIBLE_MS) - Date.now()));
     wpDeadline = Date.now() + wait;
     wpActiveTimeoutId = setTimeout(() => wpDespawn(el), wait);
   }
@@ -2000,10 +2124,11 @@
     const el = wpActiveEl;
     if (!el) return;
     if (wpAim) return; // item 15: com o anel na tela o relógio normal fica parado (o anel tem o próprio prazo)
-    const busy = !!(wpPicker || document.querySelector('.wp-modal-backdrop'));
+    const overlay = wpPageOverlayOpen();
+    const busy = !!(wpPicker || overlay || document.querySelector('.wp-modal-backdrop'));
     if (busy && wpTimeLeftMs === null) {
       wpTimeLeftMs = wpDeadline - Date.now();
-      wpArmDespawn(el, WP_PICK_MS);
+      wpArmDespawn(el, overlay ? WP_FIRST_MAX_VISIBLE_MS : WP_PICK_MS); // janela da página por cima: espera até o teto
     } else if (!busy && wpTimeLeftMs !== null) {
       const left = wpTimeLeftMs;
       wpTimeLeftMs = null;
@@ -2014,6 +2139,7 @@
   function wpDespawn(el) {
     if (!el || el !== wpActiveEl) return;
     const choosing = !!(wpPicker || wpAim);
+    if (wpPageOverlayOpen()) { wpHeldSpawn = true; wpWatchOverlay(); } // venceu escondido atrás de uma janela: guarda outro
     clearTimeout(wpActiveTimeoutId);
     el.classList.remove('wp-in', 'wp-peek', 'wp-shy');
     setTimeout(() => { el.remove(); }, 400);
@@ -2059,6 +2185,7 @@
       return;
     }
 
+    if (!mon._tocou) { mon._tocou = true; wpMetric('tocou'); }
     const rect = el.getBoundingClientRect();
     const picker = document.createElement('div');
     picker.className = 'wp-ballpicker';
@@ -2077,7 +2204,7 @@
       const qty = wpBalls[tier] || 0;
       const disabled = qty <= 0;
       // 23/12/2026 (R3): nome e chance contra a raridade deste Pokémon (a aura já mostra a raridade)
-      const pct = Math.round(((WP_CATCH_RATES[tier] || {})[mon.r] || 0) * 100);
+      const pct = mon.first ? 100 : Math.round(((WP_CATCH_RATES[tier] || {})[mon.r] || 0) * 100);
       return `<div class="wp-ball-btn ${disabled ? 'wp-ball-disabled' : ''}" data-tier="${tier}" role="button" tabindex="${disabled ? '-1' : '0'}" data-wp-kb="1" aria-disabled="${disabled}" aria-label="${WP_BALL_META[tier].label}: ${pct}% de chance, você tem ${qty}">
         ${wpBallIconHtml(tier, 24)}
         <span class="wp-ball-name">${WP_BALL_META[tier].label}</span>
@@ -2129,7 +2256,7 @@
         ${wpMonImg(mon.d, mon.shiny, 'alt="" decoding="async"')}
         <span class="wp-aim-ring"></span>
       </div>
-      <div class="wp-aim-hint">${wpBallIconHtml(tier, 16)} Toque com o anel no centro</div>`;
+      <div class="wp-aim-hint">${wpBallIconHtml(tier, 16)} ${mon.first ? 'Toque para lançar!' : 'Toque com o anel no centro'}</div>`;
     const elRect = el.getBoundingClientRect();
     if (pos) {
       if (pos.top) card.style.top = pos.top; else card.style.bottom = pos.bottom;
@@ -2163,7 +2290,7 @@
       const skill = wpRingSkillFor(sizeAt(now));
       wpAim.done = true;
       wpCloseAim();
-      wpSkillPop(el, skill);
+      if (!mon.first) wpSkillPop(el, skill); // na captura garantida o bônus não muda nada
       wpThrowBall(tier, mon, el, skill);
     };
     const cancel = () => {
@@ -2186,7 +2313,7 @@
 
     // o anel tem prazo próprio: sem toque, o Pokémon vai embora e a bola não é gasta (nunca passa do prazo do servidor)
     clearTimeout(wpActiveTimeoutId);
-    const aimMs = Math.max(3000, Math.min(WP_AIM_MS, wpSpawnedAt + WP_AIM_SAFE_MS - Date.now()));
+    const aimMs = Math.max(3000, Math.min(WP_AIM_MS, wpSpawnedAt + (mon.first ? WP_FIRST_AIM_SAFE_MS : WP_AIM_SAFE_MS) - Date.now()));
     const timer = setTimeout(() => { if (wpAim && wpAim.card === card && !wpAim.done) wpDespawn(el); }, aimMs);
 
     wpAim = { catcher, card, raf: 0, timer, onKey, done: false };
@@ -2234,6 +2361,7 @@
   // animação de suspense (bola tremendo) — o resultado que ela revela
   // no fim já veio pronto do banco. A RPC também é quem debita a
   // pokébola agora (não mais escrita direta em wild_balls daqui).
+  let wpThrowing = false; // bola no ar: o saldo que chega de outra consulta não pisa no desconto da tela
   function wpThrowBall(tier, mon, el, skill) {
     if (el !== wpActiveEl || mon !== wpActiveMon) return; // já sumiu/mudou
     skill = (tier !== 'masterball' && (skill === 1 || skill === 2)) ? skill : 0; // item 15: 0 normal, 1 Bom, 2 Ótimo
@@ -2243,6 +2371,7 @@
 
     // Feedback visual otimista (bola sumindo do inventário) — o saldo
     // real e definitivo vem no retorno da RPC, mais abaixo.
+    wpThrowing = true;
     wpBalls[tier] = Math.max(0, (wpBalls[tier] || 0) - 1);
     wpUpdateBadge();
     wpSoundBall();
@@ -2250,15 +2379,16 @@
     const rect = el.getBoundingClientRect();
     const ballEl = document.createElement('div');
     ballEl.className = 'wp-thrown-ball';
+    // 28/12/2026 (lote 1): a bola vem girando do lado de dentro da tela até o Pokémon ("reduzir movimento": já nasce nele)
     ballEl.innerHTML = wpBallIconHtml(tier, 28);
-    ballEl.style.left = `${rect.left + rect.width / 2 - 15}px`;
-    ballEl.style.top = `${rect.top + rect.height / 2 - 15}px`;
+    const toX = rect.left + rect.width / 2 - 16, toY = rect.top + rect.height / 2 - 8;
+    const still = wpReducedMotion();
+    ballEl.style.left = `${still ? toX : toX + (toX < window.innerWidth / 2 ? 150 : -150)}px`;
+    ballEl.style.top = `${still ? toY : Math.min(window.innerHeight - 40, toY + 60)}px`;
     document.body.appendChild(ballEl);
-
-    requestAnimationFrame(() => {
-      ballEl.style.left = `${rect.left + rect.width / 2 - 15}px`;
-      ballEl.style.top = `${rect.top + rect.height / 2 - 8}px`;
-    });
+    void ballEl.offsetWidth; // fixa o ponto de partida antes de mover
+    ballEl.style.left = `${toX}px`;
+    ballEl.style.top = `${toY}px`;
 
     // Dispara a RPC já de cara (em paralelo com a animação de
     // suspense) — na maioria das vezes a resposta já está pronta
@@ -2283,8 +2413,10 @@
         return { error: 'conexão' };
       });
     } else {
-      const chance = wpSkillChance(tier, mon.r, skill);
-      resultPromise = Promise.resolve({ success: Math.random() < chance, balls: null });
+      const chance = mon.first ? 1 : wpSkillChance(tier, mon.r, skill);
+      const success = Math.random() < chance;
+      wpMetric('arremessou'); if (success) wpMetric('capturou');
+      resultPromise = Promise.resolve({ success, balls: null });
     }
 
     const wobbles = tier === 'masterball' ? 1 : WP_BALL_META[tier].wobbles;
@@ -2359,6 +2491,7 @@
 
   function wpResolveCatch(result, mon, el, ballEl, tier) {
     ballEl.remove();
+    wpThrowing = false;
 
     if (result.error) {
       // 27/11/2026: o Pokémon sai da tela. Antes ficava parado, sem responder: este arremesso já era a vez dele.
@@ -2385,7 +2518,7 @@
     // Saldo real de bolas, direto do servidor (substitui o otimista).
     if (result.balls) {
       // 27/11/2026: se o saldo veio maior, foi uma conquista desta captura que pagou bola — avisa (depois do toast dela)
-      const gains = WP_BALL_ORDER.map(t => [t, (result.balls[t] || 0) - (wpBalls[t] || 0)]).filter(x => x[1] > 0);
+      const gains = WP_BALL_ORDER.map(t => [t, (result.balls[t] || 0) - (wpBalls[t] || 0) - wpMissionBalls(result.missions_done, t)]).filter(x => x[1] > 0);
       wpBalls = result.balls;
       wpSaveBalls();
       if (gains.length) setTimeout(() => wpToastRaw('gift', `Bolas novas: ${gains.map(([t, n]) => `+${n} ${WP_BALL_META[t].label}`).join(', ')}`, true), 2400);
@@ -2569,6 +2702,7 @@
     const totalCaught = Object.keys(wpCatches).length;
     const totalBalls = WP_BALL_ORDER.reduce((s, t) => s + (wpBalls[t] || 0), 0);
     wpApplyMinimized();
+    wpSyncLauncher();
     const bagPart = wpBackpackLoaded ? ` · Mochila ${wpBackpack.length}${wpBackpackCap < 1000 ? '/' + wpBackpackCap : ''}` : '';
     // Não existe emoji de pokébola de verdade no Unicode — reaproveita o
     // mesmo ícone (imagem) já usado no seletor de bola/inventário, só que
@@ -2610,7 +2744,7 @@
     wpLauncherEl.title = 'Jogos do MyDeck';
     wpLauncherEl.setAttribute('aria-label', 'Abrir a Pokédex do minigame');
     wpLauncherEl.setAttribute('aria-haspopup', 'dialog');
-    wpLauncherEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.8 3.6a2.3 2.3 0 0 1-3.9 1.1L14.3 15.5h-4.6l-2.4 2.2a2.3 2.3 0 0 1-3.9-1.1L2.6 13A5 5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="12.5" r=".6" fill="currentColor"/></svg>';
+    wpLauncherEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.8 3.6a2.3 2.3 0 0 1-3.9 1.1L14.3 15.5h-4.6l-2.4 2.2a2.3 2.3 0 0 1-3.9-1.1L2.6 13A5 5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="12.5" r=".6" fill="currentColor"/></svg><span class="wp-launcher-name" hidden>Pokémon Escondidos</span><span class="wp-dot" hidden></span>';
     wpPanelEl = document.createElement('div');
     wpPanelEl.className = 'wp-panel';
     wpPanelEl.hidden = true;
@@ -2678,8 +2812,8 @@
     wpIntroEl = document.createElement('div');
     wpIntroEl.className = 'wp-intro';
     wpIntroEl.setAttribute('role', 'status');
-    wpIntroEl.innerHTML = `<b>Pokémon escondidos</b>
-      Eles espiam pelos cantos da tela. Clique (ou toque) no Pokémon e escolha uma bola pra capturar.
+    wpIntroEl.innerHTML = `<b>Pokémon Escondidos</b>
+      ${wpActiveMon && wpActiveMon.first ? 'Um Pokémon apareceu no canto da tela! Toque nele e escolha qualquer bola: o primeiro é garantido.' : 'Eles espiam pelos cantos da tela. Clique (ou toque) no Pokémon e escolha uma bola pra capturar.'}
       <div class="wp-intro-actions">
         <button type="button" class="wp-bp-btn" data-act="help">Como jogar</button>
         <button type="button" class="wp-bp-btn" data-act="ok">Entendi</button>
@@ -2701,7 +2835,8 @@
       ${guest ? `<div class="wp-bp-full-banner">Sem conta, as capturas ficam só neste aparelho.${wpDeviceNeverSynced() ? ' Ao criar sua conta aqui, até 10 Pokémon comuns vão junto.' : ''} Mochila, batalha e missões precisam de login.</div>` : ''}
       <h4>Capturar</h4>
       <ul>
-        <li>Com o site aberto, um Pokémon de Kanto espia de um canto de vez em quando.</li>
+        <li>Com o site aberto, um Pokémon de Kanto espia de um canto de vez em quando. Se você estiver com uma carta ou janela aberta, ele espera você fechar.</li>
+        <li>O primeiro é garantido: fica ${secs(WP_FIRST_LIFETIME_MS)} segundos na tela e qualquer bola captura.</li>
         <li>Você tem ${secs(wpLifetimeMs())} segundos pra clicar nele e mais ${secs(WP_PICK_MS)} pra escolher a bola.</li>
         <li>Depois da bola, um anel encolhe em volta do Pokémon: toque (ou aperte Espaço) com ele no centro para um Ótimo! (chance 25% maior) ou na faixa do meio para um Bom (12% maior). Não vale para a Master Ball. Com "reduzir movimento" ligado no aparelho, não há anel e todo arremesso sai como Bom.</li>
         <li>A bola é gasta acertando ou não.</li>
@@ -2715,7 +2850,7 @@
       <ul>
         <li>1 Great Ball no primeiro acesso do dia.</li>
         <li>Até 10 Poké Balls por dia, de vez em quando, enquanto você usa o site. Se um Pokémon aparecer e você estiver sem nenhuma bola, ele já vem com 1 Poké Ball (conta nas 10).</li>
-        <li>Com conta: missões na aba Missões. 3 diárias (2 Poké Balls e 1 doce cada, e 1 Great Ball ao fazer as 3) e 2 semanais (1 Great Ball, 3 Poké Balls e 3 doces cada).</li>
+        <li>Com conta: missões na aba Missões. 3 diárias (2 Poké Balls e 1 doce cada, e 1 Great Ball ao fazer as 3) e 2 semanais (1 Great Ball, 3 Poké Balls e 3 doces cada). O prêmio cai na conta na hora. Missão de batalha só aparece para quem tem time, e as vitórias do modo solo também contam.</li>
         <li>Com conta: modo solo no mapa de Kanto. A primeira vitória em cada ginásio e contra o campeão dá bolas (veja abaixo).</li>
         <li>Com conta: Pokédex com 10, 25, 50, 75, 100, 125 e 151 espécies, a primeira ultra-rara, todas as ultra-raras, a primeira vitória e 10 vitórias na Arena dão bolas.</li>
         <li>Com conta: em cada evento, 2 Great Balls na sua primeira aparição.</li>
@@ -2751,7 +2886,7 @@
         <li>O mapa tem 8 cidades de ginásio, em ordem: Pewter, Cerulean, Vermilion, Celadon, Fuchsia, Saffron, Cinnabar e Viridian. Cada cidade tem combates na trilha (10 em Pewter, 6 nas outras) e o ginásio, que dá a insígnia e abre a próxima cidade. Com as 8 insígnias, abre a Liga: 4 da Elite e o campeão.</li>
         <li>Leve até 3 Pokémon: o inicial e/ou os da mochila. Você escolhe o golpe de cada espaço entre os tipos do próprio Pokémon.</li>
         <li>Prêmio na primeira vitória de cada ginásio: Pewter e Cerulean 3 Poké Balls e 1 Great Ball; Vermilion e Celadon 4 Poké Balls e 1 Great Ball; Fuchsia e Saffron 2 Great Balls; Cinnabar, Viridian e o campeão 2 Great Balls e 1 Ultra Ball.</li>
-        <li>Até 100 combates solo por dia. Eles não contam nas missões nem no rank da Arena.</li>
+        <li>Até 100 combates solo por dia. Contam nas missões de batalha, mas não no rank da Arena.</li>
       </ul>
       <h4>Arena (batalha entre treinadores)</h4>
       <ul>
@@ -2857,9 +2992,60 @@
     wpSyncModalActions();
   }
 
+  // ── Da captura para as cartas (28/12/2026) ───────────────────────
+  // Link comum para o Fichário, com a busca já preenchida (as cartas que a pessoa tem vêm primeiro). Visitar conta para a
+  // missão do dia; marcar ou adicionar carta nunca dá prêmio.
+  function wpCardsHref(mon) { return `fichario-novo.html?cartas=${encodeURIComponent(mon.n.replace(/[♀♂]/g, '').trim())}`; }
+  function wpCardsLinkHtml(mon, text) { return `<a class="wp-cards-link" data-cards="${mon.s}" href="${wpCardsHref(mon)}">${text || `Ver cartas de ${esc(mon.n)}`}</a>`; }
+  document.addEventListener('click', async (e) => {
+    const a = e.target.closest && e.target.closest('a[data-cards]');
+    if (!a) return;
+    const mon = WP_KANTO151.find(m => m.s === a.dataset.cards);
+    wpMetric('cartas');
+    const visit = (mon && wpCatches[mon.s] && wpHasClient() && wpUid())
+      ? Promise.resolve(sbClient.rpc('wild_mission_visit', { p_slug: mon.s })).catch(() => null) : Promise.resolve();
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) { visit.then(() => wpMissionsAfterAction()); return; } // nova aba: o navegador cuida
+    e.preventDefault();
+    await Promise.race([visit, new Promise(ok => setTimeout(ok, 900))]); // deixa a visita ser contada antes de sair da página
+    const u = new URL(a.href);
+    if (typeof window.fnBuscarCartas === 'function') {
+      document.querySelectorAll('.wp-modal-backdrop').forEach(wpCloseModal);
+      wpMissionsAfterAction();
+      window.fnBuscarCartas(u.searchParams.get('abrir'), u.searchParams.get('busca') || u.searchParams.get('cartas'));
+      return;
+    }
+    location.href = u.href;
+  });
+  function wpRenderSpecies(panel, mon) {
+    const c = wpCatches[mon.s], meta = WP_RARITY_META[mon.r];
+    if (!c) return;
+    const box = document.createElement('div');
+    box.className = 'wp-sp-card';
+    const sh = c.shiny || 0;
+    box.innerHTML = `${wpMonImg(mon.d, false, 'alt="" decoding="async"')}${sh ? wpMonImg(mon.d, true, 'alt="" decoding="async"') : ''}
+      <div class="wp-sp-name" tabindex="-1">${esc(mon.n)}</div>
+      <div class="wp-sub"><span style="color:${meta.color}">${meta.label}</span> · nº ${mon.d} · ${c.count || 1} ${(c.count || 1) === 1 ? 'captura' : 'capturas'}${sh ? ` · ${sh} shiny` : ''}${c.firstCaughtAt ? `<br>Primeira vez em ${new Date(c.firstCaughtAt).toLocaleDateString('pt-BR')}` : ''}</div>
+      <div class="wp-sp-cards">${wpCardsLinkHtml(mon)}</div>
+      <div class="wp-bp-actions"><button type="button" class="wp-bp-btn wp-bp-btn-back" data-act="back">${wpIco('back', 14)} Voltar</button></div>`;
+    const kids = [...panel.children];
+    kids.forEach(k => { k.dataset.wpHide = k.style.display || ''; k.style.display = 'none'; });
+    panel.appendChild(box);
+    const modal = panel.closest('.wp-modal'), top = modal ? modal.scrollTop : 0;
+    box.querySelector('.wp-sp-name').focus({ preventScroll: true });
+    if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
+    box.querySelector('[data-act="back"]').addEventListener('click', () => {
+      box.remove();
+      kids.forEach(k => { k.style.display = k.dataset.wpHide; delete k.dataset.wpHide; });
+      if (modal) modal.scrollTop = top;
+      const cell = panel.querySelector(`[data-sp="${mon.s}"]`); if (cell) cell.focus({ preventScroll: true });
+    });
+  }
+
   function wpOpenDex(tab) {
     tab = tab || 'dex';
     wpCloseIntro();
+    wpNews = null; wpSaveJSON(WP_STORAGE_NEWS, null); wpSyncLauncher(); // abriu: a bolinha apaga
+    wpMetric('abriu');
     const backdrop = document.createElement('div');
     backdrop.className = 'wp-modal-backdrop';
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) wpCloseModal(backdrop); });
@@ -2887,11 +3073,11 @@
         <div class="wp-n">${sh ? `${mon.n} Shiny` : '???'}</div>
         <div class="wp-r" style="color:${sh ? '#b483ff' : 'transparent'}">${sh ? 'Shiny' : ''}</div>
       </div>` : '';
-      return `<div class="wp-cell ${got ? 'wp-got' : ''}">
+      return `<${got ? `button type="button" data-sp="${mon.s}"` : 'div'} class="wp-cell ${got ? 'wp-got' : ''}">
         <img src="${wpSpriteUrl(mon.d)}" alt="" loading="lazy" decoding="async">
         <div class="wp-n">${got ? mon.n : '???'}</div>
         <div class="wp-r" style="color:${got ? meta.color : 'transparent'}">${got ? meta.label : ''}</div>
-      </div>${shinyCell}`;
+      </${got ? 'button' : 'div'}>${shinyCell}`;
     }).join('');
 
     backdrop.innerHTML = `<div class="wp-modal wp-main-modal">
@@ -2904,6 +3090,7 @@
         ${wpBackpackLoaded ? `<div class="wp-stat"><b>${wpBackpack.length}${wpBackpackCap < 1000 ? `<small>/${wpBackpackCap}</small>` : ''}</b><span>na mochila</span></div>` : ''}
         ${wpHasClient() && wpUid() ? '<div class="wp-stat wp-stat-rank" style="display:none"></div>' : ''}
       </div>
+      ${wpIsNewcomer() ? `<div class="wp-first"><button type="button" class="wp-act wp-act-main wp-first-btn">${wpIco('paw', 17)} Chamar meu primeiro Pokémon</button><div class="wp-sub">Ele aparece no canto da tela. Toque nele e escolha uma bola.</div></div>` : ''}
       <div class="wp-actions">
         <button type="button" class="wp-act wp-act-battle"></button>
         <button type="button" class="wp-act wp-act-sound"></button>
@@ -2935,6 +3122,12 @@
     backdrop.querySelector('.wp-close').addEventListener('click', () => wpCloseModal(backdrop));
     wpMakeDialog(backdrop, () => wpCloseModal(backdrop));
     wpWireModalActions(backdrop);
+    const firstBtn = backdrop.querySelector('.wp-first-btn');
+    if (firstBtn) firstBtn.addEventListener('click', () => wpCallFirst(backdrop));
+    backdrop.querySelector('.wp-panel-dex').addEventListener('click', (e) => {
+      const cell = e.target.closest('[data-sp]');
+      if (cell) wpRenderSpecies(backdrop.querySelector('.wp-panel-dex'), WP_KANTO151.find(m => m.s === cell.dataset.sp));
+    });
     const soloBtn = backdrop.querySelector('.ws-open');
     if (soloBtn) soloBtn.addEventListener('click', () => { wpCloseModal(backdrop); window.wsSolo.open(); });
     backdrop.querySelectorAll('.wp-tab').forEach(t => {
@@ -3772,7 +3965,10 @@
         <button type="button" class="wp-bp-btn" id="wp-ev-go">Agendar</button>
         <button type="button" class="wp-bp-btn" id="wp-ev-now">Começar agora</button>
       </div>
-      <div id="wp-ev-list" class="wp-sub">Carregando…</div>`;
+      <div id="wp-ev-list" class="wp-sub">Carregando…</div>
+      <div class="wp-ms-head"><h4>Medição dos últimos 14 dias</h4></div>
+      <div id="wp-metrics" class="wp-sub">Carregando…</div>`;
+    wpRenderMetrics(container.querySelector('#wp-metrics'));
     const kindSel = container.querySelector('#wp-ev-kind');
     kindSel.addEventListener('change', () => { container.querySelector('#wp-ev-sp-wrap').style.display = kindSel.value === 'species' ? '' : 'none'; });
 
@@ -3816,6 +4012,18 @@
     loadList();
   }
 
+  // Totais por dia (lote 1): com conta + visitantes. Só contagens.
+  async function wpRenderMetrics(box) {
+    const { data, error } = await sbClient.rpc('wild_metrics_report', { p_days: 14 });
+    if (!box.isConnected) return;
+    if (error) { box.textContent = 'A medição ainda não está ligada no banco.'; return; }
+    if (!data || !data.length) { box.textContent = 'Ainda não há números.'; return; }
+    const cols = [['apareceu', 'Apareceu'], ['tocou', 'Tocou'], ['arremessou', 'Lançou'], ['capturou', 'Capturou'], ['abriu', 'Abriu'], ['cartas', 'Cartas']];
+    const days = {};
+    data.forEach(r => { const d = days[r.day] = days[r.day] || {}; const c = d[r.metric] = d[r.metric] || [0, 0]; c[r.guest ? 1 : 0] += Number(r.total); });
+    box.innerHTML = `Com conta + visitantes.<table class="wp-mt"><thead><tr><th>Dia</th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${Object.keys(days).sort().reverse().map(d => `<tr><td>${d.slice(8)}/${d.slice(5, 7)}</td>${cols.map(c => { const v = days[d][c[0]] || [0, 0]; return `<td>${wpNum(v[0])} + ${wpNum(v[1])}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+  }
+
   // ── Timer base ───────────────────────────────────────────────
   // Intervalo médio derivado direto da cadência diária (384 aparições/dia
   // no total, distribuídas por raridade em wpPickMon). No modo teste, o
@@ -3834,19 +4042,24 @@
   });
 
   let wpBaseTimer = null;
+  let wpNextAt = 0; // hora marcada da próxima aparição
   function wpScheduleBase(firstDelayMs) {
     clearTimeout(wpBaseTimer);
     const jitter = 0.5 + Math.random(); // 0.5x–1.5x pra não ficar num ritmo mecânico
     // 17/10/2026 (pacote D): durante um evento de aparição o intervalo cai pra ~90 s
     const intervalMs = firstDelayMs != null ? firstDelayMs : (wpEventCurrent() ? WP_EVENT_INTERVAL_MS : WP_AVG_INTERVAL_MS) * jitter;
-    try { localStorage.setItem(WP_STORAGE_NEXT_SPAWN, String(Date.now() + intervalMs)); } catch (e) {}
+    wpNextAt = Date.now() + intervalMs;
+    try { localStorage.setItem(WP_STORAGE_NEXT_SPAWN, String(wpNextAt)); } catch (e) {}
     wpBaseTimer = setTimeout(() => {
       wpSpawn(1);
       if (!wpEventCurrent()) wpMaybeGrantBallFromUsage(WP_TEST_MODE ? 0.03 : 0.40); // 23/12/2026 (R2): 6% → 40%. No evento o intervalo é curto: sem chance extra de bola
       wpScheduleBase();
     }, intervalMs);
   }
-  function wpRescheduleBase(delayMs) { wpScheduleBase(delayMs); }
+  function wpRescheduleBase(delayMs) {
+    if (wpIsNewcomer() && wpNextAt > Date.now() && Date.now() + delayMs > wpNextAt) return; // o primeiro nunca é adiado
+    wpScheduleBase(delayMs);
+  }
 
   // 23/12/2026 (celular): Fichário, Sleeves, Moedas e Decks são páginas separadas, e cada troca recarrega o jogo.
   // Sem isto o relógio da próxima aparição recomeçava do zero a cada página e quem navegava entre elas quase nunca
@@ -3912,7 +4125,9 @@
     wpBootedUid = bootUid;
     await wpSyncFromCloud();
     // 27/11/2026: quem nunca capturou vê o primeiro Pokémon entre 30 e 55 s (depois segue a cadência normal)
-    if (wpIsNewcomer()) wpScheduleBase(WP_NEWCOMER_DELAY_MIN_MS + Math.random() * (WP_NEWCOMER_DELAY_MAX_MS - WP_NEWCOMER_DELAY_MIN_MS));
+    // 28/12/2026 (lote 1): só marca se ainda não havia hora próxima. Antes remarcava a cada página, e quem trocava de página
+    // antes de 30 a 55 s nunca via o primeiro.
+    if (wpIsNewcomer() && !(wpNextAt > Date.now() && wpNextAt - Date.now() <= WP_NEWCOMER_DELAY_MAX_MS)) wpScheduleBase(WP_NEWCOMER_DELAY_MIN_MS + Math.random() * (WP_NEWCOMER_DELAY_MAX_MS - WP_NEWCOMER_DELAY_MIN_MS));
     wpCheckDailyLoginBonus();
     wpFetchBackpack(); // não bloqueia o boot — só pra badge/mochila já vir preenchida
     wpFetchLoadout();  // idem, pro botão de Batalhar já vir com o rótulo certo
@@ -3959,6 +4174,7 @@
       wpBalls = { pokeball: b.pokeball || 0, greatball: b.greatball || 0, ultraball: b.ultraball || 0, masterball: b.masterball || 0 };
       wpSaveBalls();
       wpUpdateBadge();
+      wpMissionsAfterAction(); // lote 1: vitória no modo solo conta para as missões de batalha
     },
   };
 

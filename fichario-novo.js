@@ -8273,6 +8273,38 @@ function hasAnySlotQueueBusy() {
       if (++tries < 60) setTimeout(attempt, 150); else cardLinkDone = true;
     })();
   }
+  // 28/12/2026 (minigame): "Ver cartas" de um Pokémon. Sem coleção, abre a busca do menu com o nome (as que a pessoa tem vêm
+  // primeiro); com coleção, abre a coleção já filtrada. Só navega: não marca nada.
+  function buscarCartas(sid, nome) {
+    nome = String(nome || '').slice(0, 60);
+    if (sid && SET_CATALOG.some(function (s) { return s.id === setKey(sid); })) {
+      pickSet(sid);
+      if (nome) { st.q = nome; $('#fn-q').value = nome; renderBody(); }
+      return;
+    }
+    if (!nome) return;
+    closeSheet(); openDrawer();
+    // as coleções antigas carregam depois: refaz a busca quando chegarem
+    if (typeof _lazySetsLoaded !== 'undefined' && !_lazySetsLoaded && typeof loadLazySets === 'function') {
+      document.addEventListener('lazy-sets-loaded', function () {
+        tcIdx = null;
+        var i2 = $('.fn-drawer .fn-tsearch'); if (i2 && i2.value === nome) applyTreeFilter($('.fn-drawer'));
+      }, { once: true });
+      loadLazySets();
+    }
+    var inp = $('.fn-drawer .fn-tsearch'); if (!inp) return;
+    inp.value = nome; applyTreeFilter($('.fn-drawer'));
+    var h = $('.fn-drawer .fn-sheet-h h3'); if (h) h.textContent = 'Cartas de ' + nome;
+    var bx = $('.fn-drawer .fn-sheet-b'); if (bx) bx.scrollTop = 0;
+  }
+  window.fnBuscarCartas = buscarCartas;
+  function buscaDoLink() {
+    var qs = new URLSearchParams(location.search), sid = qs.get('abrir'), nome = qs.get('busca') || qs.get('cartas');
+    if (!sid && !nome) return;
+    qs.delete('abrir'); qs.delete('busca'); qs.delete('cartas');
+    try { history.replaceState(history.state, '', location.pathname + (qs.toString() ? '?' + qs.toString() : '') + location.hash); } catch (e) { }
+    buscarCartas(sid, nome);
+  }
   function boot() {
     if (!engineReady()) { setTimeout(boot, 50); return; }
     if (!oldOff) { neutralizeOldRenderers(); oldOff = true; }
@@ -8301,6 +8333,7 @@ function hasAnySlotQueueBusy() {
     coopBootC();
     openArtistFromLink();
     openCardFromLink();
+    buscaDoLink();
 
     // 2. Garante o carregamento dos fichários personalizados (via motor ou direto do Supabase)
     var bindersFetchedForUid = null;
