@@ -73,6 +73,7 @@ const shareMode=false;
 // _routingFromHash evita que routeFromHash() reescreva o hash que ela
 // mesma acabou de ler (senão pushState empilharia de novo em loop).
 let _routingFromHash=false;
+let _visitorRouted=false; // ver onAuthStateChange: rota do link para quem chega sem conta
 function routeFromHash(){
   if(shareMode) return; // link público (?share=) tem seu próprio fluxo — ver loadSharedBinder()
   const h=(location.hash||'').replace(/^#/,'');
@@ -424,6 +425,17 @@ if(sbClient){
       // conta cai direto na Início, sem tela de login) quanto um logout
       // acontecendo enquanto a pessoa estava numa aba pessoal (aí sim
       // pede login, sem trocar de aba escondido).
+      // 29/12/2026: visitante que chega por link (#perfil/<token>) caía na Início — o roteamento pelo hash só rodava
+      // depois do login (loadAll). Na primeira resposta sem sessão, abre a aba pública pedida no link.
+      if(!_visitorRouted){
+        _visitorRouted=true;
+        const _tab=(location.hash||'').replace(/^#/,'').split('/')[0];
+        if(_tab&&_tab!=='inicio'&&PUBLIC_TABS.has(_tab)){
+          // a sessão pode responder antes da página terminar de montar (conexão rápida): espera o DOM
+          if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>{ if(!uid()) routeFromHash(); },{once:true});
+          else routeFromHash();
+        }
+      }
       const activePane=document.querySelector('.pane.active');
       const activeId=activePane?activePane.id:'inicio';
       _showAuth(tabRequiresAuth(activeId));
