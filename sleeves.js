@@ -1302,12 +1302,16 @@
   }
   function renderCoop(d) {
     var b = coopCur, people = 1 + (d.members || []).length, inv = d.invite;
+    // 30/12/2026: quem tem perfil público ganha o botão "Ver perfil" (abre o perfil em outra aba)
+    var perfilBtn = function (tok, me) {
+      return (tok && !me && /^[A-Za-z0-9_-]{20,40}$/.test(tok)) ? '<a class="fn-chip sl-coop-perfil" href="./#perfil/' + encodeURIComponent(tok) + '" target="_blank" rel="noopener">Ver perfil</a>' : '';
+    };
     var who = function (name, tag, me, kick) {
       return '<div class="sl-coop-p"><span class="sl-coop-av">' + esc((name || '?').charAt(0).toUpperCase()) + '</span><span class="sl-coop-n"><b>' + esc(name) + (me ? ' (você)' : '') + '</b><small>' + tag + '</small></span>' + (kick || '') + '</div>';
     };
-    var list = who(d.owner.name, 'Dono', d.owner.is_me) + (d.members || []).map(function (m) {
+    var list = who(d.owner.name, 'Dono', d.owner.is_me, perfilBtn(d.owner.perfil, d.owner.is_me)) + (d.members || []).map(function (m) {
       return who(m.name, 'Participa desde ' + new Date(m.joined_at).toLocaleDateString('pt-BR'), m.is_me,
-        d.is_owner && m.user_id ? '<button type="button" class="fn-chip sl-coop-kick" data-act="coopkick" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">Tirar</button>' : '');
+        perfilBtn(m.perfil, m.is_me) + (d.is_owner && m.user_id ? '<button type="button" class="fn-chip sl-coop-kick" data-act="coopkick" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">Tirar</button>' : ''));
     }).join('');
     var full = people >= (d.max || 5);
     if (inv) coopUrl = coopLinkOf(inv.token);

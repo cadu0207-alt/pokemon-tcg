@@ -141,3 +141,7 @@ html[data-theme="dark"] .sl .sl-favbtn.is-on{color:#f5c84a}
 .fn-cond.sl-c-NOV{background:#0d9488}
 .fn-cond.sl-c-BOM{background:#2563eb}
 .fn-cond.sl-c-GAS{background:#d97706}
+
+/* 30/12/2026: link para o perfil público de quem coopera */
+.sl .sl-coop-perfil{text-decoration:none;white-space:nowrap}
+.sl .sl-coop-p .fn-chip + .fn-chip{margin-left:4px}

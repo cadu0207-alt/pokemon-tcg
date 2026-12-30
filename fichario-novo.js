@@ -8122,12 +8122,16 @@ function hasAnySlotQueueBusy() {
   }
   function renderCoopC(d) {
     var b = coopCurC, people = 1 + (d.members || []).length, inv = d.invite, max = d.max || 5;
+    // 30/12/2026: quem tem perfil público ganha o botão "Ver perfil" (abre o perfil em outra aba)
+    var perfilBtn = function (tok, me) {
+      return (tok && !me && /^[A-Za-z0-9_-]{20,40}$/.test(tok)) ? '<a class="fn-chip fn-coop-perfil" href="./#perfil/' + encodeURIComponent(tok) + '" target="_blank" rel="noopener">Ver perfil</a>' : '';
+    };
     var who = function (name, tag, me, kick) {
       return '<div class="fn-coop-p"><span class="fn-coop-av">' + esc((name || '?').charAt(0).toUpperCase()) + '</span><span class="fn-coop-n"><b>' + esc(name) + (me ? ' (você)' : '') + '</b><small>' + tag + '</small></span>' + (kick || '') + '</div>';
     };
-    var list = who(d.owner.name, 'Dono', d.owner.is_me) + (d.members || []).map(function (m) {
+    var list = who(d.owner.name, 'Dono', d.owner.is_me, perfilBtn(d.owner.perfil, d.owner.is_me)) + (d.members || []).map(function (m) {
       return who(m.name, 'Participa desde ' + new Date(m.joined_at).toLocaleDateString('pt-BR'), m.is_me,
-        d.is_owner && m.user_id ? '<button type="button" class="fn-chip" data-act="coopkick" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">Tirar</button>' : '');
+        perfilBtn(m.perfil, m.is_me) + (d.is_owner && m.user_id ? '<button type="button" class="fn-chip" data-act="coopkick" data-u="' + esc(m.user_id) + '" data-n="' + esc(m.name) + '">Tirar</button>' : ''));
     }).join('');
     if (inv) coopUrlC = coopLinkC(inv.token);
     openSheet('<div class="fn-form">' +

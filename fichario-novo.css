@@ -2148,3 +2148,7 @@ body.fn-table-focus .fn-fab {
   .fn-sheet.is-merge .fn-merge label{font-size:16px}
   .fn-sheet.is-merge .fn-merge .fn-merge-mode input,.fn-sheet.is-merge .fn-merge .fn-merge-del input{width:18px;height:18px}
 }
+
+/* 30/12/2026: link para o perfil público de quem coopera */
+.fn-coop-perfil{text-decoration:none;white-space:nowrap}
+.fn-coop-p .fn-chip + .fn-chip{margin-left:4px}

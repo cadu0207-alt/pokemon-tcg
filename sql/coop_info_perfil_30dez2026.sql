@@ -1,0 +1,3 @@
+-- 30/12/2026 — coop_info devolve 'perfil' (token do link público) do dono e de cada participante, só quando o
+-- perfil é público (profile_settings.is_public). Perfil privado: null. Migration coop_info_perfil_publico.
+-- O site mostra "Ver perfil" na lista de pessoas do fichário cooperativo (cartas, sleeves e moedas).
