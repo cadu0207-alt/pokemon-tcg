@@ -1,0 +1,5 @@
+-- 30/12/2026 — perfil público dava "Perfil não encontrado" para visitantes (migration perfil_listas_dex_rapido).
+-- Causa: profile_public levava ~3,2 s e o papel anon tem statement_timeout = 3 s → erro 500 no navegador.
+-- O lento era perfil_listas → 'dex_tem' (Pokédex): para cada espécie (~1.025) fazia uma busca LIKE na coleção.
+-- Agora as cartas marcadas em cada Pokédex são lidas uma vez (v_dex: {"dex-<id>": {"set:n": true}}) e a contagem usa
+-- o operador ?, com o mesmo resultado (conferido: 599 = 599). profile_public caiu de ~3.200 ms para ~55 ms.
