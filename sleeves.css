@@ -143,5 +143,6 @@ html[data-theme="dark"] .sl .sl-favbtn.is-on{color:#f5c84a}
 .fn-cond.sl-c-GAS{background:#d97706}
 
 /* 30/12/2026: link para o perfil público de quem coopera */
-.sl .sl-coop-perfil{text-decoration:none;white-space:nowrap}
+.sl .sl-coop-perfil{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 14px;line-height:1;text-decoration:none;white-space:nowrap;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 8%,transparent);transition:background .15s,border-color .15s}
+.sl .sl-coop-perfil:hover,.sl .sl-coop-perfil:focus-visible{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:var(--accent)}
 .sl .sl-coop-p .fn-chip + .fn-chip{margin-left:4px}
