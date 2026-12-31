@@ -3588,6 +3588,23 @@ async function runCbBatchAdd() {
   }
 }
 
+// 31/12/2026: a barra de filtros (busca, mostrar, ver, idioma, ordenar) é fixa no topo e, em janelas menores, ocupa
+// boa parte da tela. Ao rolar para baixo ela sobe e some; ao rolar para cima (ou voltar ao topo) ela volta.
+(function () {
+  var bar = null, lastY = 0, ticking = false;
+  function onScroll() {
+    ticking = false;
+    bar = bar || document.getElementById('fn-bar'); if (!bar) return;
+    var y = window.scrollY || document.documentElement.scrollTop || 0, dy = y - lastY;
+    if (Math.abs(dy) < 6) return;
+    var past = y > bar.offsetHeight + 160;
+    // não esconde com algo aberto dentro da barra (campo de busca focado, lista do "Ordenar")
+    var busy = bar.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+    bar.classList.toggle('is-away', dy > 0 && past && !busy);
+    lastY = y;
+  }
+  window.addEventListener('scroll', function () { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+})();
 var batchRemSelectedSetId = '';
 var batchRemSub = -1; // 31/12/2026: subdivisão da coleção (-1 = coleção inteira)
 

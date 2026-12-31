@@ -2162,3 +2162,6 @@ body.fn-table-focus .fn-fab {
 .fn-batchrem-subs .fn-chip small{font-size:11.5px;opacity:.7;font-weight:700}
 .fn-batchrem-subs .fn-chip.is-on{background:var(--accent);border-color:var(--accent);color:#fff}
 .fn-batchrem-subs .fn-chip.is-on small{opacity:.9}
+
+/* 31/12/2026: barra de filtros sobe ao rolar para baixo e volta ao rolar para cima */
+.fn-bar.is-away{transform:translateY(calc(-100% - var(--top-h)));pointer-events:none}
