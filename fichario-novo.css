@@ -2154,3 +2154,11 @@ body.fn-table-focus .fn-fab {
 .fn-coop-perfil:hover,.fn-coop-perfil:focus-visible{background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:var(--accent)}
 .fn-coop-perfil svg{flex:0 0 auto}
 .fn-coop-p .fn-chip + .fn-chip{margin-left:4px}
+
+/* 31/12/2026: remover em lote — partes da coleção (ex.: Coleção Clássica) */
+.fn-batchrem-subs{display:grid;gap:8px;margin-top:10px}
+.fn-batchrem-subs-row{display:flex;flex-wrap:wrap;gap:8px}
+.fn-batchrem-subs .fn-chip{display:inline-flex;align-items:center;gap:6px}
+.fn-batchrem-subs .fn-chip small{font-size:11.5px;opacity:.7;font-weight:700}
+.fn-batchrem-subs .fn-chip.is-on{background:var(--accent);border-color:var(--accent);color:#fff}
+.fn-batchrem-subs .fn-chip.is-on small{opacity:.9}

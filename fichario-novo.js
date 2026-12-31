@@ -3589,6 +3589,7 @@ async function runCbBatchAdd() {
 }
 
 var batchRemSelectedSetId = '';
+var batchRemSub = -1; // 31/12/2026: subdivisão da coleção (-1 = coleção inteira)
 
 function openCbBatchRemove(bid) {
   var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
@@ -3632,6 +3633,7 @@ function openCbBatchRemove(bid) {
       '</div>' +
       '<div id="fn-batchrem-set-box">' +
         '<div class="fn-batch-set-grid" id="fn-batchrem-set-list" role="listbox" aria-label="Coleções no fichário"></div>' +
+        '<div class="fn-batchrem-subs" id="fn-batchrem-subs" hidden></div>' +
       '</div>' +
       '<div id="fn-batchrem-pk-box" hidden>' +
         '<label>Nome do Pokémon' +
@@ -3649,6 +3651,54 @@ function openCbBatchRemove(bid) {
     var sh = ov.querySelector('.fn-sheet');
     if (sh) sh.classList.add('fn-sheet-wide');
   });
+
+  // 31/12/2026: subdivisões da coleção escolhida (as mesmas seções do fichário da coleção, ex.: Coleção Clássica)
+  var remMemo = {};
+  function remCardOf(r) {
+    if (!(r.set in remMemo)) {
+      var m = {};
+      try { (SET_CARDS_MAP[r.set]() || []).forEach(function (x) { m[String(x.n)] = x; }); } catch (e) { }
+      remMemo[r.set] = m;
+    }
+    return remMemo[r.set][String(r.n)] || null;
+  }
+  function remSetRefs() {
+    var rawIds = Array.isArray(b.card_ids) ? b.card_ids : [], out = [];
+    for (var j = 0; j < rawIds.length; j++) {
+      var r = rawIds[j];
+      if (r && r.set && (r.set + ':' + normCardLang(r.set, r.lang)) === batchRemSelectedSetId) out.push(j);
+    }
+    return out;
+  }
+  function remSecFilterOk(sec, c) { try { return !!sec.filter(c); } catch (e) { return false; } }
+  // seções com pelo menos uma carta do fichário: [{ i, lbl, count }]
+  function remSubsList() {
+    var sel = presentSets.filter(function (x) { return x.id === batchRemSelectedSetId; })[0];
+    if (!sel) return [];
+    var sd = null; try { sd = setData(sel.sid); } catch (e) { }
+    var secs = (sd && Array.isArray(sd.sections)) ? sd.sections : [];
+    if (secs.length < 2) return [];
+    var rawIds = Array.isArray(b.card_ids) ? b.card_ids : [], refs = remSetRefs();
+    var out = secs.map(function (sec, i) {
+      var n = 0;
+      refs.forEach(function (j) { var c = remCardOf(rawIds[j]); if (c && remSecFilterOk(sec, c)) n++; });
+      return { i: i, lbl: secKey(sec.lbl) || sec.lbl, count: n, sec: sec };
+    }).filter(function (x) { return x.count > 0; });
+    return out.length > 1 ? out : [];
+  }
+  function renderBatchRemSubs() {
+    var box = $('#fn-batchrem-subs'); if (!box) return;
+    var subs = remSubsList();
+    if (!subs.some(function (x) { return x.i === batchRemSub; })) batchRemSub = -1;
+    if (!subs.length) { box.hidden = true; box.innerHTML = ''; return; }
+    var total = remSetRefs().length;
+    box.hidden = false;
+    box.innerHTML = '<span class="fn-lbl">Parte da coleção</span><div class="fn-batchrem-subs-row" role="group" aria-label="Parte da coleção">' +
+      '<button type="button" class="fn-chip' + (batchRemSub === -1 ? ' is-on' : '') + '" data-rem-sub="-1" aria-pressed="' + (batchRemSub === -1) + '">Coleção inteira <small>' + total + '</small></button>' +
+      subs.map(function (x) {
+        return '<button type="button" class="fn-chip' + (batchRemSub === x.i ? ' is-on' : '') + '" data-rem-sub="' + x.i + '" aria-pressed="' + (batchRemSub === x.i) + '">' + esc(x.lbl) + ' <small>' + x.count + '</small></button>';
+      }).join('') + '</div>';
+  }
 
   function renderBatchRemSetList() {
     var listEl = $('#fn-batchrem-set-list');
@@ -3683,13 +3733,11 @@ function openCbBatchRemove(bid) {
     }
 
     if (mode === 'set') {
-      for (var j = 0; j < rawIds.length; j++) {
-        var rItem = rawIds[j];
-        if (!rItem || !rItem.set) continue;
-        var rKey = rItem.set + ':' + normCardLang(rItem.set, rItem.lang);
-        if (rKey === batchRemSelectedSetId) idxs.push(j);
-      }
-      return idxs;
+      var refs = remSetRefs();
+      if (batchRemSub < 0) return refs;
+      var sub = remSubsList().filter(function (x) { return x.i === batchRemSub; })[0];
+      if (!sub) return refs;
+      return refs.filter(function (j) { var c = remCardOf(rawIds[j]); return c && remSecFilterOk(sub.sec, c); });
     }
 
     var qNorm = normTxt((($('#fn-batchrem-pk-q') || {}).value || '')).trim();
@@ -3725,8 +3773,13 @@ function openCbBatchRemove(bid) {
       goBtn.disabled = true;
       return;
     }
+    var subTxt = '';
+    if (((($('#fn-batchrem-mode-seg button.is-on') || {}).dataset || {}).remmode || 'set') === 'set' && batchRemSub >= 0) {
+      var sb = remSubsList().filter(function (x) { return x.i === batchRemSub; })[0];
+      if (sb) subTxt = ' (só <b>' + esc(sb.lbl) + '</b>)';
+    }
     prevEl.innerHTML =
-      'Serão removidas <b>' + matches.length + '</b> carta' + (matches.length === 1 ? '' : 's') +
+      'Serão removidas <b>' + matches.length + '</b> carta' + (matches.length === 1 ? '' : 's') + subTxt +
       ' de <b>' + esc(plainName(b.name)) + '</b> (suas marcações na coleção principal não são afetadas).';
     goBtn.disabled = false;
   }
@@ -3744,8 +3797,18 @@ function openCbBatchRemove(bid) {
   $('#fn-batchrem-set-list').addEventListener('click', function (e) {
     var card = e.target.closest('[data-rem-setid]');
     if (!card) return;
+    if (batchRemSelectedSetId !== card.dataset.remSetid) batchRemSub = -1;
     batchRemSelectedSetId = card.dataset.remSetid;
     renderBatchRemSetList();
+    renderBatchRemSubs();
+    refreshRemPreview();
+  });
+
+  $('#fn-batchrem-subs').addEventListener('click', function (e) {
+    var bt = e.target.closest('[data-rem-sub]');
+    if (!bt) return;
+    batchRemSub = Number(bt.dataset.remSub);
+    renderBatchRemSubs();
     refreshRemPreview();
   });
 
@@ -3753,6 +3816,7 @@ function openCbBatchRemove(bid) {
 
   window.__fnBatchRemIndexes = currentRemIndexes;
   renderBatchRemSetList();
+  renderBatchRemSubs();
   refreshRemPreview();
 }
 
