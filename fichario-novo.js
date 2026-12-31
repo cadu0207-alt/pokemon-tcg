@@ -3388,6 +3388,8 @@ async function cbBatchAddRefs(bid, candidateRefs) {
 var batchSelectedSetId = '';
 var batchSelectedLang = 'pt';
 var batchRefreshFn = null;
+var batchAddSub = -1; // 31/12/2026: subdivisão da coleção no lote (-1 = coleção inteira)
+var batchCandFn = null;
 
 function openCbBatchAdd(bid) {
   var targetBid = bid || cbPickBid || (cur.binder && cur.binder.id);
@@ -3418,6 +3420,7 @@ function openCbBatchAdd(bid) {
           '<input id="fn-batch-set-q" type="search" placeholder="Digite o nome ou sigla (ex.: SV10, Fogo, 30 Anos)…" autocomplete="off">' +
         '</label>' +
         '<div class="fn-batch-set-grid" id="fn-batch-set-list" role="listbox" aria-label="Coleções disponíveis"></div>' +
+        '<div class="fn-batchrem-subs" id="fn-batch-subs" hidden></div>' +
       '</div>' +
       '<div id="fn-batch-pk-box" hidden>' +
         '<label>Nome do Pokémon' +
@@ -3482,6 +3485,39 @@ function openCbBatchAdd(bid) {
     }).join('');
   }
 
+  // 31/12/2026: subdivisões da coleção escolhida (as mesmas seções do fichário da coleção, ex.: Coleção Clássica)
+  function addSecOk(sec, c) { try { return !!sec.filter(c); } catch (e) { return false; } }
+  function addSubsList() {
+    var all = batchCardsBySet(batchSelectedSetId, batchSelectedLang);
+    if (!all.length) return [];
+    var sd = null; try { sd = setData(all[0].set); } catch (e) { }
+    var secs = (sd && Array.isArray(sd.sections)) ? sd.sections : [];
+    if (secs.length < 2) return [];
+    var out = secs.map(function (sec, i) {
+      var n = 0; all.forEach(function (it) { if (addSecOk(sec, it.c)) n++; });
+      return { i: i, lbl: secKey(sec.lbl) || sec.lbl, count: n, sec: sec };
+    }).filter(function (x) { return x.count > 0; });
+    return out.length > 1 ? out : [];
+  }
+  function renderBatchAddSubs() {
+    var box = $('#fn-batch-subs'); if (!box) return;
+    var subs = addSubsList();
+    if (!subs.some(function (x) { return x.i === batchAddSub; })) batchAddSub = -1;
+    if (!subs.length) { box.hidden = true; box.innerHTML = ''; return; }
+    var total = batchCardsBySet(batchSelectedSetId, batchSelectedLang).length;
+    box.hidden = false;
+    box.innerHTML = '<span class="fn-lbl">Parte da coleção</span><div class="fn-batchrem-subs-row" role="group" aria-label="Parte da coleção">' +
+      '<button type="button" class="fn-chip' + (batchAddSub === -1 ? ' is-on' : '') + '" data-add-sub="-1" aria-pressed="' + (batchAddSub === -1) + '">Coleção inteira <small>' + total + '</small></button>' +
+      subs.map(function (x) {
+        return '<button type="button" class="fn-chip' + (batchAddSub === x.i ? ' is-on' : '') + '" data-add-sub="' + x.i + '" aria-pressed="' + (batchAddSub === x.i) + '">' + esc(x.lbl) + ' <small>' + x.count + '</small></button>';
+      }).join('') + '</div>';
+  }
+  function currentSubLabel() {
+    if (batchAddSub < 0) return '';
+    var sb = addSubsList().filter(function (x) { return x.i === batchAddSub; })[0];
+    return sb ? sb.lbl : '';
+  }
+
   function currentBatchCandidates() {
     var activeBtn = $('#fn-batch-mode-seg button.is-on');
     var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
@@ -3489,8 +3525,13 @@ function openCbBatchAdd(bid) {
       var qVal = (($('#fn-batch-pk-q') || {}).value || '').trim();
       return batchCardsByPokemonName(qVal, batchSelectedLang);
     }
-    return batchCardsBySet(batchSelectedSetId, batchSelectedLang);
+    var all = batchCardsBySet(batchSelectedSetId, batchSelectedLang);
+    if (batchAddSub < 0) return all;
+    var sub = addSubsList().filter(function (x) { return x.i === batchAddSub; })[0];
+    if (!sub) return all;
+    return all.filter(function (it) { return addSecOk(sub.sec, it.c); });
   }
+  batchCandFn = currentBatchCandidates;
 
   batchRefreshFn = function () { refreshBatchPreview(); };
   // 24/12/2026: Enter na busca (nome do Pokémon ou coleção) = "Adicionar cartas em lote"
@@ -3521,8 +3562,10 @@ function openCbBatchAdd(bid) {
       return;
     }
 
+    var subLbl = (((($('#fn-batch-mode-seg button.is-on') || {}).dataset || {}).batchmode || 'set') === 'set') ? currentSubLabel() : '';
     prevEl.innerHTML =
       'Encontradas <b>' + list.length + '</b> carta' + (list.length === 1 ? '' : 's') +
+      (subLbl ? ' de <b>' + esc(subLbl) + '</b>' : '') +
       ' em <b>' + esc(LANG_LABELS[batchSelectedLang]) + '</b> (<b>' + newCount + '</b> nova' + (newCount === 1 ? '' : 's') + ' para adicionar a <b>' + esc(plainName(curBinder.name)) + '</b>).';
     goBtn.disabled = newCount === 0;
   }
@@ -3533,6 +3576,7 @@ function openCbBatchAdd(bid) {
     batchSelectedLang = btn.dataset.batchlang;
     $$('#fn-batch-lang-seg button').forEach(function (bBtn) { bBtn.classList.toggle('is-on', bBtn === btn); });
     renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
+    renderBatchAddSubs();
     refreshBatchPreview();
   });
 
@@ -3549,8 +3593,18 @@ function openCbBatchAdd(bid) {
   $('#fn-batch-set-list').addEventListener('click', function (e) {
     var card = e.target.closest('[data-batch-setid]');
     if (!card) return;
+    if (batchSelectedSetId !== card.dataset.batchSetid) batchAddSub = -1;
     batchSelectedSetId = card.dataset.batchSetid;
     renderBatchSetList((($('#fn-batch-set-q') || {}).value || ''));
+    renderBatchAddSubs();
+    refreshBatchPreview();
+  });
+
+  $('#fn-batch-subs').addEventListener('click', function (e) {
+    var bt = e.target.closest('[data-add-sub]');
+    if (!bt) return;
+    batchAddSub = Number(bt.dataset.addSub);
+    renderBatchAddSubs();
     refreshBatchPreview();
   });
 
@@ -3560,7 +3614,9 @@ function openCbBatchAdd(bid) {
 
   $('#fn-batch-pk-q').addEventListener('input', refreshBatchPreview);
 
+  batchAddSub = -1;
   renderBatchSetList('');
+  renderBatchAddSubs();
   refreshBatchPreview();
 }
 
@@ -3569,9 +3625,9 @@ async function runCbBatchAdd() {
   if (!b) return;
   var activeBtn = $('#fn-batch-mode-seg button.is-on');
   var mode = (activeBtn && activeBtn.dataset.batchmode) || 'set';
-  var list = mode === 'pokemon'
+  var list = batchCandFn ? batchCandFn() : (mode === 'pokemon'
     ? batchCardsByPokemonName((($('#fn-batch-pk-q') || {}).value || '').trim(), batchSelectedLang)
-    : batchCardsBySet(batchSelectedSetId, batchSelectedLang);
+    : batchCardsBySet(batchSelectedSetId, batchSelectedLang));
 
   var goBtn = $('#fn-batch-go');
   if (goBtn) { goBtn.disabled = true; goBtn.textContent = 'Adicionando…'; }
