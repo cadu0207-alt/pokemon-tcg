@@ -1336,3 +1336,7 @@
 #perfil .pf-vis.is-priv:hover, #perfil .pf-vis.is-priv:focus-visible { color: var(--n-text); background: color-mix(in srgb, var(--n-accent) 10%, var(--n-surface2)); }
 #perfil .pf-itw.is-priv > .pf-it { opacity: .62; }
 #perfil .pf-itw.is-priv > .pf-it:hover { opacity: .85; }
+
+/* 31/12/2026: sprites de Pokémon sem quadro de fundo e sem cortes */
+#perfil .pf-it-ico:has(.pf-spr), #perfil .pf-it.has-c .pf-it-ico:has(.pf-spr) { background: transparent; overflow: visible; border-radius: 0; }
+#perfil .pf-it-ico .pf-spr { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
