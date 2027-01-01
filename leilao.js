@@ -1152,15 +1152,13 @@ async function aucPollActive(){
   const ids=new Set(data.map(r=>r.id));
   if(aucAuctions.some(a=>a.status==='ativo'&&!ids.has(a.id)))aucReloadLive();   // sumiu dos ativos = encerrou
 }
+// 01/01/2027: o tempo real (Realtime) dos leilões foi desligado no banco para aliviar o plano (era o que mais
+// consumia). A tela segue atualizando pela consulta leve dos leilões ativos: a cada 8 s com a aba visível e na
+// hora em que a pessoa volta para a aba.
 function aucSubscribeRealtime(){
-  if(aucChannel||!sbClient||!uid())return;
-  aucChannel=sbClient.channel('auctions-live')
-    .on('postgres_changes',{event:'*',schema:'public',table:'auctions'},aucOnAuctionChange)
-    .subscribe(status=>{
-      aucRtOk=(status==='SUBSCRIBED');
-      if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('[leilao] realtime',status);
-    });
-  if(!aucPollTimer)aucPollTimer=setInterval(aucPollActive,20000);
+  if(aucPollTimer||!sbClient||!uid())return;
+  aucPollTimer=setInterval(aucPollActive,8000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)aucPollActive();});
 }
 
 // Incremento mínimo por faixa (regra do leiloeiro, 12/08/2026): até R$10 →
