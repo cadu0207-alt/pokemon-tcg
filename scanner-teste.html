@@ -56,7 +56,7 @@
     <div class="sc-start" id="sc-start">
       <div class="sc-start-ico"><svg class="ico" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div>
       <h2>Escaneie suas cartas</h2>
-      <p>Encaixe uma carta por vez no retângulo, com o <b>número</b> (ex.: 025/182) dentro da faixa tracejada de baixo. A carta entra na fila sozinha.</p>
+      <p>Encaixe uma carta por vez no retângulo, com o <b>número</b> (ex.: 025/182) dentro da faixa tracejada de baixo. A carta entra na fila sozinha. Sem número legível, o MyDeck tenta reconhecer pela arte.</p>
       <div class="sc-start-btns">
         <button type="button" class="sc-btn sc-btn-main" id="sc-on"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg> Ligar câmera</button>
         <label class="sc-btn sc-btn-ghost" for="sc-file"><svg class="ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg> Usar uma foto</label>
@@ -123,6 +123,7 @@
 <script defer src="app.js"></script>
 <script defer src="set_totais.js"></script>
 <script defer src="vendor/tesseract-5.1.1/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
+<script defer src="scanner-hash.js"></script>
 <script defer src="scanner-teste.js"></script>
 </body>
 </html>

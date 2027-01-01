@@ -1,0 +1,62 @@
+name: Indice de imagens das cartas (escanear)
+
+# 01/01/2027: gera data/indice_cartas.json, a "impressao digital" da arte de cada carta, usada pela pagina de
+# teste scanner-teste.html para reconhecer a carta pela imagem. As imagens sao baixadas so para a maquina
+# temporaria do GitHub e descartadas no fim; so o indice e gravado no repositorio.
+# Roda sozinho quando o script muda e pode ser rodado a mao (Actions > este fluxo > Run workflow),
+# por exemplo depois de entrar coleção nova. E incremental: so baixa de novo o que mudou.
+on:
+  push:
+    branches: [Rotower]
+    paths:
+      - 'scripts/indice_cartas_gerar.mjs'
+      - 'scanner-hash.js'
+      - '.github/workflows/indice_cartas.yml'
+  workflow_dispatch:
+    inputs:
+      series:
+        description: 'Series do catalogo (ME,SV = colecoes recentes; TODAS = catalogo inteiro)'
+        type: choice
+        options: ['ME,SV', 'TODAS']
+        default: 'ME,SV'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: indice-cartas
+  cancel-in-progress: false
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: Rotower
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar ferramentas (fora do repositorio)
+        run: |
+          mkdir -p "$RUNNER_TEMP/ferramentas" && cd "$RUNNER_TEMP/ferramentas"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund sharp@0.33.5 playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Gerar indice
+        env:
+          NODE_PATH: ${{ runner.temp }}/ferramentas/node_modules
+          SERIES: ${{ inputs.series || 'ME,SV' }}
+        run: |
+          ln -s "$NODE_PATH" node_modules
+          node scripts/indice_cartas_gerar.mjs
+          rm node_modules
+      - name: Salvar indice
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/indice_cartas.json data/indice_cartas_urls.json
+          git diff --cached --quiet || git commit -m "data: indice de imagens das cartas (escanear) [skip ci]"
+          git pull --rebase origin Rotower
+          git push origin HEAD:Rotower

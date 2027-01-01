@@ -178,18 +178,101 @@
   }
 
   // lê uma imagem (quadro da câmera ou foto) e devolve a carta mais provável + alternativas
+  // ── índice de imagens (data/indice_cartas.json, gerado pela automação do GitHub) ──
+  var IDX = null, idxLoading = null;
+  function loadIndex() {
+    if (IDX || idxLoading) return idxLoading || Promise.resolve(IDX);
+    idxLoading = fetch('data/indice_cartas.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !Array.isArray(j.k) || !j.k.length || typeof mdCardHash === 'undefined') return null;
+      var n = j.k.length, bin = atob(j.c), cols = new Uint8Array(bin.length), nib = new Uint8Array(n * 16), pos = {};
+      for (var i = 0; i < bin.length; i++) cols[i] = bin.charCodeAt(i);
+      for (i = 0; i < n * 16; i++) nib[i] = parseInt(j.p[i], 16);
+      j.k.forEach(function (k, i2) { pos[k] = i2; });
+      IDX = { keys: j.k, nib: nib, cols: cols, pos: pos, art: j.art || mdCardHash.ART, n: n };
+      return IDX;
+    }).catch(function () { return null; });
+    return idxLoading;
+  }
+  var POP4 = [0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4];
+  function idxDist(f, fn, i) {
+    var h = 0, c = 0, o = i * 16, q = i * 32, k;
+    for (k = 0; k < 16; k++) h += POP4[fn[k] ^ IDX.nib[o + k]];
+    for (k = 0; k < 32; k++) c += Math.abs(f.c[k] - IDX.cols[q + k]);
+    return h / 64 + 0.35 * Math.min(1, c / (32 * 60));
+  }
+  // impressão digital da arte da carta que está no retângulo. A carta quase nunca fica exatamente encaixada, então
+  // calcula também para o retângulo um pouco deslocado e um pouco maior/menor, e usa a variação que mais combinar.
+  var VARIANTES = (function () {
+    var out = [];
+    [1, 0.94, 1.06].forEach(function (s) { [-0.05, 0, 0.05].forEach(function (dx) { [-0.05, 0, 0.05].forEach(function (dy) { out.push([s, dx, dy]); }); }); });
+    return out;
+  })();
+  function frameFeatures(src, box) {
+    if (!IDX) return null;
+    var a = IDX.art, N = mdCardHash.N, cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+    var g = cv.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+    return VARIANTES.map(function (v) {
+      var w = box.w * v[0], h = box.h * v[0];
+      var b = { x: box.x + (box.w - w) / 2 + box.w * v[1], y: box.y + (box.h - h) / 2 + box.h * v[2], w: w, h: h };
+      g.drawImage(src, b.x + b.w * a.x, b.y + b.h * a.y, b.w * a.w, b.h * a.h, 0, 0, N, N);
+      var f = mdCardHash.features(g.getImageData(0, 0, N, N).data, 4), fn = [];
+      for (var i = 0; i < 16; i++) fn.push(parseInt(f.p[i], 16));
+      f.nib = fn;
+      return f;
+    });
+  }
+  function featDist(feats, i) {
+    var m = 9; for (var k = 0; k < feats.length; k++) { var d = idxDist(feats[k], feats[k].nib, i); if (d < m) m = d; }
+    return m;
+  }
+  function cardByKey(key) {
+    var p = key.indexOf('|'), sid = key.slice(0, p), n = key.slice(p + 1);
+    var c = cardsOf(sid).filter(function (x) { return String(x.n) === n; })[0];
+    return c ? { sid: sid, c: c } : null;
+  }
+  // procura no catálogo inteiro as artes mais parecidas
+  function imageSearch(f, limit) {
+    var best = [], i, d;
+    for (i = 0; i < IDX.n; i++) {
+      d = featDist(f, i);
+      if (best.length < limit || d < best[best.length - 1].d) {
+        best.push({ i: i, d: d }); best.sort(function (x, y) { return x.d - y.d; }); if (best.length > limit) best.pop();
+      }
+    }
+    return best.map(function (b) { var x = cardByKey(IDX.keys[b.i]); return x ? { sid: x.sid, c: x.c, d: b.d } : null; }).filter(Boolean);
+  }
+  var IMG_OK = 0.27, IMG_SURE = 0.2;
+
   async function identify(src, box, wholeImage) {
+    var feat = wholeImage ? null : frameFeatures(src, box);
     var numText = wholeImage
       ? await ocr(crop(src, box, 0, 0.55, 1, 0.45, 1400), true)
       : await ocr(crop(src, box, 0, 0.885, 1, 0.105, 1200), true);
     var nums = parseNumbers(numText), cands = [];
     nums.forEach(function (p) { candidatesFor(p.n, p.total).forEach(function (x) { cands.push(x); }); });
-    if (!cands.length) return { nums: nums };
+    if (!cands.length) {
+      // sem número: tenta só pela imagem (promos, números com letras, reflexo em cima do número)
+      if (feat) {
+        var hits = imageSearch(feat, 6);
+        if (hits.length && hits[0].d < IMG_OK && (!hits[1] || hits[1].d - hits[0].d > 0.03 || hits[1].c.name === hits[0].c.name)) {
+          return { nums: nums, best: hits[0], alts: hits.slice(1, 6), unsure: hits[0].d > IMG_SURE, how: 'imagem' };
+        }
+      }
+      return { nums: nums };
+    }
     var nameText = wholeImage
       ? await ocr(crop(src, box, 0, 0, 1, 0.5, 1400), false)
       : await ocr(crop(src, box, 0.02, 0.02, 0.8, 0.11, 1000), false);
     var ranked = rankByName(cands, nameText, state.lang);
-    return { nums: nums, best: ranked[0], alts: ranked.slice(1, 6), unsure: ranked.length > 1 && ranked[0].score < 0.5 && ranked[0].score - ranked[1].score < 0.2 };
+    if (feat && ranked.length > 1) {
+      // número aponta mais de uma carta: a imagem decide (o nome só desempata se a imagem não ajudar)
+      ranked.forEach(function (x) { var i = IDX.pos[x.sid + '|' + x.c.n]; x.d = i == null ? 1 : featDist(feat, i); });
+      ranked.sort(function (a, b) { return (a.d - b.d) || (b.score - a.score); });
+      var clear = ranked[0].d < IMG_OK && ranked[1].d - ranked[0].d > 0.05;
+      if (clear) return { nums: nums, best: ranked[0], alts: ranked.slice(1, 6), unsure: false, how: 'número + imagem' };
+      ranked.sort(function (a, b) { return (b.score - a.score) || (a.d - b.d); });
+    }
+    return { nums: nums, best: ranked[0], alts: ranked.slice(1, 6), unsure: ranked.length > 1 && ranked[0].score < 0.5 && ranked[0].score - ranked[1].score < 0.2, how: 'número' };
   }
 
   // ── câmera ───────────────────────────────────────────────────
@@ -257,7 +340,7 @@
       if (manual || key === state.lastKey) {
         addItem(res.best, res.alts, res.unsure);
         state.lastAddedKey = key; state.lastKey = '';
-        status('✓ ' + cardName(res.best.c, state.lang) + ' (' + res.best.c.n + ') entrou na fila.');
+        status('✓ ' + cardName(res.best.c, state.lang) + ' (' + res.best.c.n + ')' + (res.how === 'imagem' ? ' reconhecida pela imagem' : ' entrou na fila') + '.');
         try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) { }
         var cam = $('#sc-cam'); cam.classList.add('is-hit'); setTimeout(function () { cam.classList.remove('is-hit'); }, 700);
       } else {
@@ -487,6 +570,7 @@
   window.addEventListener('pagehide', function () { if (state.stream) stopCamera(); });
 
   var catalogPromise = loadCatalog();
+  loadIndex();
   render();
   session().then(async function (s) {
     if (s) {
@@ -496,5 +580,5 @@
     }
     else $('#sc-user').innerHTML = '<a href="./">Entrar</a>';
   });
-  window.__scanner = { state: state, identify: identify, candidatesFor: candidatesFor, manualSearch: manualSearch, addItem: addItem, catalog: function () { return catalogPromise; } };
+  window.__scanner = { state: state, identify: identify, loadIndex: loadIndex, imageSearch: imageSearch, frameFeatures: frameFeatures, candidatesFor: candidatesFor, manualSearch: manualSearch, addItem: addItem, catalog: function () { return catalogPromise; } };
 })();
