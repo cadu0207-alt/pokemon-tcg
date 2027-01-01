@@ -189,7 +189,7 @@
       ? await ocr(crop(src, box, 0, 0, 1, 0.5, 1400), false)
       : await ocr(crop(src, box, 0.02, 0.02, 0.8, 0.11, 1000), false);
     var ranked = rankByName(cands, nameText, state.lang);
-    return { nums: nums, best: ranked[0], alts: ranked.slice(1, 6), unsure: ranked.length > 1 && ranked[0].score < 0.5 };
+    return { nums: nums, best: ranked[0], alts: ranked.slice(1, 6), unsure: ranked.length > 1 && ranked[0].score < 0.5 && ranked[0].score - ranked[1].score < 0.2 };
   }
 
   // ── câmera ───────────────────────────────────────────────────
@@ -219,6 +219,11 @@
     try { await v.play(); } catch (e) { }
     $('#sc-start').hidden = true; $('#sc-cam').classList.add('is-on');
     $('#sc-off').hidden = false; $('#sc-snap').disabled = false;
+    try {
+      var tr = state.stream.getVideoTracks()[0], caps = tr && tr.getCapabilities ? tr.getCapabilities() : {};
+      $('#sc-torch').hidden = !caps.torch;
+    } catch (e) { $('#sc-torch').hidden = true; }
+    status('Encaixe a carta no retângulo.');
     state.running = true;
     loop();
   }
@@ -227,7 +232,8 @@
     if (state.stream) state.stream.getTracks().forEach(function (t) { t.stop(); });
     state.stream = null; $('#sc-video').srcObject = null;
     $('#sc-start').hidden = false; $('#sc-cam').classList.remove('is-on');
-    $('#sc-off').hidden = true; $('#sc-snap').disabled = true;
+    $('#sc-off').hidden = true; $('#sc-snap').disabled = true; $('#sc-torch').hidden = true;
+    $('#sc-torch').setAttribute('aria-pressed', 'false');
     status('Câmera desligada.');
   }
 
@@ -253,6 +259,7 @@
         state.lastAddedKey = key; state.lastKey = '';
         status('✓ ' + cardName(res.best.c, state.lang) + ' (' + res.best.c.n + ') entrou na fila.');
         try { if (navigator.vibrate) navigator.vibrate(40); } catch (e) { }
+        var cam = $('#sc-cam'); cam.classList.add('is-hit'); setTimeout(function () { cam.classList.remove('is-hit'); }, 700);
       } else {
         state.lastKey = key;
         status('Lendo ' + cardName(res.best.c, state.lang) + '…');
@@ -292,6 +299,7 @@
     var key = best.sid + ':' + best.c.n + ':' + state.lang;
     var ex = state.items.filter(function (it) { return it.sid + ':' + it.c.n + ':' + it.lang === key; })[0];
     if (ex) { ex.qty++; render(); return; }
+    state.newId = state.seq + 1;
     state.items.unshift({
       id: ++state.seq, sid: best.sid, c: best.c, lang: state.lang,
       ver: slotsOf(best.c, best.sid)[0].ver, qty: 1,
@@ -308,13 +316,15 @@
     $('#sc-total').textContent = brl(total());
     $('#sc-total2').textContent = brl(total());
     $('#sc-review').disabled = !n;
+    $('#sc-review').textContent = n ? 'Revisar e salvar ' + n + (n === 1 ? ' carta' : ' cartas') : 'Revisar e salvar';
     $('#sc-strip').innerHTML = state.items.map(function (it) {
-      return '<button type="button" class="sc-thumb' + (it.unsure ? ' is-unsure' : '') + '" data-open="' + it.id + '" title="' + esc(cardName(it.c, it.lang)) + '">' +
+      return '<button type="button" class="sc-thumb' + (it.unsure ? ' is-unsure' : '') + (it.id === state.newId ? ' is-new' : '') + '" data-open="' + it.id + '" title="' + esc(cardName(it.c, it.lang)) + '">' +
         '<img src="' + esc(imgOf(it.c, it.sid, it.lang)) + '" alt="" loading="lazy">' +
         (it.qty > 1 ? '<span class="sc-q">' + it.qty + '</span>' : '') + '</button>';
     }).join('') || '<p class="sc-empty">As cartas lidas aparecem aqui.</p>';
     renderList();
     updateSave();
+    state.newId = 0;
   }
 
   function renderList() {
@@ -400,12 +410,30 @@
   }
 
   // ── eventos ──────────────────────────────────────────────────
-  function openSheet() { $('#sc-sheet-bg').hidden = false; $('#sc-save-msg').textContent = ''; renderList(); loadBinders(); }
-  function closeSheet() { $('#sc-sheet-bg').hidden = true; }
+  function openSheet() {
+    if ($('#sc-sheet-bg').hidden) { try { history.pushState({ scSheet: 1 }, ''); } catch (e) { } }
+    document.body.style.overflow = 'hidden';
+    $('#sc-sheet-bg').hidden = false; $('#sc-save-msg').textContent = ''; renderList(); loadBinders(); }
+  function closeSheet(fromPop) {
+    if ($('#sc-sheet-bg').hidden) return;
+    $('#sc-sheet-bg').hidden = true; document.body.style.overflow = '';
+    if (!fromPop && history.state && history.state.scSheet) { try { history.back(); } catch (e) { } }
+  }
+  window.addEventListener('popstate', function () { closeSheet(true); });
 
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button,[data-open]'); if (!t) return;
     if (t.id === 'sc-on') return startCamera();
+    if (t.id === 'sc-theme') {
+      var nt = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', nt); try { localStorage.setItem('mydeck-theme', nt); } catch (e) { }
+      return;
+    }
+    if (t.id === 'sc-torch') {
+      var on = t.getAttribute('aria-pressed') !== 'true', trk = state.stream && state.stream.getVideoTracks()[0];
+      if (trk) trk.applyConstraints({ advanced: [{ torch: on }] }).then(function () { t.setAttribute('aria-pressed', String(on)); }).catch(function () { });
+      return;
+    }
     if (t.id === 'sc-off') return stopCamera();
     if (t.id === 'sc-snap') return scanOnce(true);
     if (t.id === 'sc-review' || t.dataset.open) return openSheet();
@@ -460,8 +488,12 @@
 
   var catalogPromise = loadCatalog();
   render();
-  session().then(function (s) {
-    if (s) { var u = $('#sc-user'); u.textContent = ''; }
+  session().then(async function (s) {
+    if (s) {
+      var u = $('#sc-user'), nm = '';
+      try { var pr = await sbClient.from('profiles').select('display_name').eq('user_id', s.user.id).maybeSingle(); nm = (pr.data && pr.data.display_name) || ''; } catch (e) { }
+      u.textContent = nm;
+    }
     else $('#sc-user').innerHTML = '<a href="./">Entrar</a>';
   });
   window.__scanner = { state: state, identify: identify, candidatesFor: candidatesFor, manualSearch: manualSearch, addItem: addItem, catalog: function () { return catalogPromise; } };
