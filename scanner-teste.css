@@ -102,3 +102,4 @@ button{font:inherit;color:inherit}
 .sc-save-to select{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);padding:0 12px;font:inherit}
 .sc-save-msg{width:100%;margin:0;font-size:14px}
 .sc-save-msg:empty{display:none}
+.sc-btn[hidden]{display:none}
