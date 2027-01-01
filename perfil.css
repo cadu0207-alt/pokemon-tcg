@@ -1319,3 +1319,20 @@
 .pf-del-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .pf-btn-danger{background:var(--n-accent)!important;border-color:var(--n-accent)!important;color:#fff!important}
 .pf-btn-danger:disabled{opacity:.45;cursor:not-allowed}
+
+/* ══ 31/12/2026 — cada item público ou privado no perfil ══ */
+#perfil .pf-vis-hint { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; color: var(--n-muted); margin: 14px 0 0; }
+#perfil .pf-itw { display: flex; flex-direction: column; min-width: 0; }
+#perfil .pf-itw > .pf-it { border-bottom-left-radius: 0; border-bottom-right-radius: 0; flex: 1; }
+#perfil .pf-itw > .pf-it:hover { transform: none; }
+#perfil .pf-vis {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; cursor: pointer;
+  font: 700 12px var(--n-body); color: var(--n-teal); background: color-mix(in srgb, var(--n-teal) 8%, var(--n-surface));
+  border: 1px solid var(--n-border); border-top: 0; border-radius: 0 0 var(--n-r-md) var(--n-r-md); padding: 7px 10px;
+  transition: background .15s ease, color .15s ease;
+}
+#perfil .pf-vis:hover, #perfil .pf-vis:focus-visible { background: color-mix(in srgb, var(--n-teal) 16%, var(--n-surface)); outline: none; }
+#perfil .pf-vis.is-priv { color: var(--n-muted); background: var(--n-surface2); }
+#perfil .pf-vis.is-priv:hover, #perfil .pf-vis.is-priv:focus-visible { color: var(--n-text); background: color-mix(in srgb, var(--n-accent) 10%, var(--n-surface2)); }
+#perfil .pf-itw.is-priv > .pf-it { opacity: .62; }
+#perfil .pf-itw.is-priv > .pf-it:hover { opacity: .85; }

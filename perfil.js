@@ -157,7 +157,21 @@
   // ── seções com cada coleção, fichário, deck e série (clicáveis) ──
   const SHOW_MAX = 12;
   const openAll = {};
-  function itemHtml(x) {
+  // 31/12/2026: cada item pode ser público (aparece no perfil) ou privado (só o dono vê)
+  const VIS_CAT = { set: 'colecao', cb: 'colecao', deck: 'decks', series: 'sleeves', sb: 'sleeves' };
+  const visKey = (x) => x.kind + ':' + x.ref;
+  function visHtml(x) {
+    const cat = VIS_CAT[x.kind]; if (!cat || !st) return '';
+    const secOff = (Object.assign({}, DEFAULT_SHOW, st.show || {}))[cat] === false;
+    const priv = (st.hidden || []).indexOf(visKey(x)) >= 0;
+    if (secOff) return `<button type="button" class="pf-vis is-priv is-sec" data-act="priv" title="Essa seção inteira está oculta em Privacidade">${ico('lock', 13)}<span>Seção oculta no perfil</span></button>`;
+    return `<button type="button" class="pf-vis${priv ? ' is-priv' : ''}" data-vis="${E(visKey(x))}" aria-pressed="${priv}" title="${priv ? 'Só você vê. Toque para mostrar no perfil.' : 'Aparece no seu perfil. Toque para deixar privado.'}">${ico(priv ? 'lock' : 'globe', 13)}<span>${priv ? 'Privado' : 'Público'}</span></button>`;
+  }
+  function itemHtml(x, own) {
+    if (own && VIS_CAT[x.kind]) {
+      const priv = st && (st.hidden || []).indexOf(visKey(x)) >= 0;
+      return `<div class="pf-itw${priv ? ' is-priv' : ''}">${itemHtml(x, false)}${visHtml(x)}</div>`;
+    }
     const hex = (c) => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '';
     const c1 = hex(x.cor), c2 = hex(x.cor2) || c1;
     const style = c1 || c2 ? ` style="${c1 ? '--pf-c1:' + c1 + ';' : ''}${c2 ? '--pf-c2:' + c2 : ''}"` : '';
@@ -171,20 +185,20 @@
     if (x.noOpen) return `<div class="${cls} pf-it-off" title="Esse tipo de fichário só pode ser visto pelo dono"${style}>${inner}</div>`;
     return `<button type="button" class="${cls}" data-open="${x.kind}" data-ref="${E(x.ref)}"${style}>${inner}</button>`;
   }
-  function sectionHtml(id, ic, title, list, emptyMsg) {
+  function sectionHtml(id, ic, title, list, emptyMsg, own) {
     if (!list) return '';
     const all = openAll[id] || list.length <= SHOW_MAX;
-    const items = (all ? list : list.slice(0, SHOW_MAX)).map(itemHtml).join('');
+    const items = (all ? list : list.slice(0, SHOW_MAX)).map(x => itemHtml(x, own)).join('');
     return `<section class="pf-sect" id="pf-${id}"><h3 class="pf-sec">${ico(ic, 16)} ${title} <span class="pf-cnt">${n0(list.length)}</span></h3>
       ${list.length ? `<div class="pf-items">${items}</div>${all ? '' : `<button type="button" class="pf-btn pf-more" data-more="${id}">Ver tod${id === 's-decks' || id === 's-ficharios' || id === 's-fsleeves' ? 'os' : 'as'} (${n0(list.length)})</button>`}` : `<p class="pf-empty">${emptyMsg}</p>`}
     </section>`;
   }
   function sectionsHtml(R, own) {
-    return sectionHtml('s-colecoes', 'layers', 'Coleções', R.colecoes, own ? 'Você ainda não marcou cartas em nenhuma coleção.' : 'Nenhuma coleção ainda.')
-      + sectionHtml('s-ficharios', 'book', 'Fichários personalizados', R.ficharios, own ? 'Nenhum fichário personalizado ainda.' : 'Nenhum fichário ainda.')
-      + sectionHtml('s-decks', 'box', 'Decks', R.decks, own ? 'Nenhum deck salvo ainda.' : 'Nenhum deck ainda.')
-      + sectionHtml('s-series', 'folder', 'Séries de sleeves', R.series, own ? 'Você ainda não marcou sleeves em nenhuma série.' : 'Nenhuma série ainda.')
-      + sectionHtml('s-fsleeves', 'folder', 'Fichários de sleeves', R.fsleeves, own ? 'Nenhum fichário de sleeves ainda.' : 'Nenhum fichário de sleeves ainda.');
+    return sectionHtml('s-colecoes', 'layers', 'Coleções', R.colecoes, own ? 'Você ainda não marcou cartas em nenhuma coleção.' : 'Nenhuma coleção ainda.', own)
+      + sectionHtml('s-ficharios', 'book', 'Fichários personalizados', R.ficharios, own ? 'Nenhum fichário personalizado ainda.' : 'Nenhum fichário ainda.', own)
+      + sectionHtml('s-decks', 'box', 'Decks', R.decks, own ? 'Nenhum deck salvo ainda.' : 'Nenhum deck ainda.', own)
+      + sectionHtml('s-series', 'folder', 'Séries de sleeves', R.series, own ? 'Você ainda não marcou sleeves em nenhuma série.' : 'Nenhuma série ainda.', own)
+      + sectionHtml('s-fsleeves', 'folder', 'Fichários de sleeves', R.fsleeves, own ? 'Nenhum fichário de sleeves ainda.' : 'Nenhum fichário de sleeves ainda.', own);
   }
 
   // conquistas agrupadas pelo que existe hoje no site (leilão e loja estão parados: só aparecem se já desbloqueadas)
@@ -342,6 +356,7 @@
       ${checklistHtml(d)}
       <h3 class="pf-sec">${ico('chart', 16)} Resumo</h3>
       <div class="pf-tiles">${tiles(d, true, R)}</div>
+      <p class="pf-vis-hint">${ico('globe', 14)} Em cada coleção, fichário e deck você escolhe: <b>Público</b> aparece no seu perfil, <b>Privado</b> só você vê.</p>
       ${sectionsHtml(R, true)}
       <div class="pf-ach-wrap">${conquistasHtml(d)}</div>`;
   }
@@ -667,6 +682,7 @@
   async function onAct(a, el) {
     if (a === 'edit') return openEdit('perfil');
     if (a === 'avatar') return openEdit('avatar');
+    if (a === 'priv') return openEdit('priv');
     if (a === 'login' || a === 'signup') { if (typeof _showAuth === 'function') { _showAuth(true); if (a === 'signup' && typeof authSwitchTab === 'function') authSwitchTab('signup'); } return; }
     if (a === 'copy') return copy(publicUrl(st.public_token));
     if (a === 'share') return openShare();
@@ -686,9 +702,31 @@
     if (a === 'som') { if (typeof xpToggleMute === 'function') xpToggleMute(); else localStorage.setItem('xp_muted', localStorage.getItem('xp_muted') === '1' ? '0' : '1'); refreshEdPanes(); return; }
   }
 
+  const visBusy = {};
+  async function toggleVis(ref, btn) {
+    if (!st || visBusy[ref]) return;
+    const prev = (st.hidden || []).slice(), hide = prev.indexOf(ref) < 0;
+    visBusy[ref] = true;
+    st.hidden = hide ? prev.concat([ref]) : prev.filter(x => x !== ref);
+    renderOwn();
+    try {
+      const { data, error } = await sbClient.rpc('profile_set_hidden', { p_ref: ref, p_hidden: hide });
+      if (error || !Array.isArray(data)) throw error || new Error('sem resposta');
+      st.hidden = data;
+      say(hide ? 'Agora é privado: não aparece no seu perfil.' : 'Agora é público: aparece no seu perfil.');
+    } catch (err) {
+      st.hidden = prev;
+      say('Não foi possível mudar agora. Tente de novo.', 'error');
+    } finally {
+      visBusy[ref] = false;
+      if (!tokenFromHash()) renderOwn();
+    }
+  }
+
   document.addEventListener('click', (e) => {
     const r = root(); if (!r || !r.contains(e.target)) return;
-    const b = e.target.closest('[data-act],[data-go],[data-open],[data-more]'); if (!b) return;
+    const b = e.target.closest('[data-vis],[data-act],[data-go],[data-open],[data-more]'); if (!b) return;
+    if (b.dataset.vis) { toggleVis(b.dataset.vis, b); return; }
     if (b.dataset.open) { openItem(b.dataset.open, b.dataset.ref); return; }
     if (b.dataset.more) { openAll[b.dataset.more] = true; rerender(); return; }
     if (b.dataset.act) onAct(b.dataset.act, b); else goTo(b.dataset.go);
