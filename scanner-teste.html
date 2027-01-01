@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- 01/01/2027: página de TESTE do escaneamento de cartas pela câmera. Fora do menu do site e fora do Google. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https: wss://dvkiodmhtzlkvmyyzelx.supabase.co; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Escanear cartas (teste) — MyDeck</title>
+<link rel="icon" href="logo-mydeck.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600;9..144,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="scanner-teste.css">
+<script>
+  try {
+    var t = localStorage.getItem('mydeck-theme');
+    if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+</script>
+</head>
+<body>
+<div id="app-hidden" hidden></div>
+
+<header class="sc-top">
+  <a class="sc-back" href="./" aria-label="Voltar ao MyDeck">‹ MyDeck</a>
+  <h1>Escanear cartas <span class="sc-beta">teste</span></h1>
+  <span class="sc-user" id="sc-user"></span>
+</header>
+
+<main class="sc-main">
+  <section class="sc-cam" id="sc-cam" aria-label="Câmera">
+    <video id="sc-video" playsinline muted></video>
+    <div class="sc-guide" id="sc-guide" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="sc-guide-num"></span></div>
+    <div class="sc-status" id="sc-status" role="status" aria-live="polite">Toque em “Ligar câmera” para começar.</div>
+    <div class="sc-start" id="sc-start">
+      <p>Aponte a câmera para uma carta por vez, encaixando-a no retângulo, com o número dentro da faixa tracejada de baixo. O MyDeck lê o <b>número da carta</b> (ex.: 025/182) e o nome, e coloca a carta na fila abaixo.</p>
+      <div class="sc-start-btns">
+        <button type="button" class="sc-btn sc-btn-main" id="sc-on">Ligar câmera</button>
+        <label class="sc-btn sc-btn-ghost" for="sc-file">Usar uma foto</label>
+        <input type="file" id="sc-file" accept="image/*" capture="environment" hidden>
+      </div>
+      <p class="sc-note">Na primeira vez baixamos o leitor de texto (cerca de 7 MB). Tudo é lido no seu aparelho: a imagem da câmera não é enviada para lugar nenhum.</p>
+    </div>
+  </section>
+
+  <div class="sc-controls">
+    <div class="sc-seg" role="group" aria-label="Idioma das cartas">
+      <button type="button" data-lang="pt" class="is-on" aria-pressed="true">PT</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+    <button type="button" class="sc-btn sc-btn-ghost" id="sc-snap" disabled>Ler agora</button>
+    <button type="button" class="sc-btn sc-btn-ghost" id="sc-off" hidden>Desligar</button>
+  </div>
+
+  <section class="sc-tray" aria-label="Cartas lidas">
+    <div class="sc-tray-head">
+      <b id="sc-count">0 cartas</b>
+      <span id="sc-total">R$ 0,00</span>
+    </div>
+    <div class="sc-strip" id="sc-strip"></div>
+    <button type="button" class="sc-btn sc-btn-main sc-review-btn" id="sc-review" disabled>Revisar e salvar</button>
+  </section>
+</main>
+
+<div class="sc-sheet-bg" id="sc-sheet-bg" hidden>
+  <div class="sc-sheet" role="dialog" aria-modal="true" aria-labelledby="sc-sheet-title">
+    <div class="sc-sheet-head">
+      <h2 id="sc-sheet-title">Revisar cartas</h2>
+      <button type="button" class="sc-x" id="sc-close" aria-label="Fechar">×</button>
+    </div>
+    <div class="sc-sheet-body">
+      <div class="sc-list" id="sc-list"></div>
+      <details class="sc-manual">
+        <summary>Faltou alguma? Adicionar pelo nome ou número</summary>
+        <input type="search" id="sc-q" placeholder="Ex.: Pikachu, 025/182 ou 025" autocomplete="off" maxlength="60">
+        <div class="sc-results" id="sc-results"></div>
+      </details>
+    </div>
+    <div class="sc-sheet-foot">
+      <div class="sc-foot-total">Total <b id="sc-total2">R$ 0,00</b></div>
+      <label class="sc-save-to">Salvar em
+        <select id="sc-binder"><option value="">Carregando fichários…</option></select>
+      </label>
+      <button type="button" class="sc-btn sc-btn-main" id="sc-save" disabled>Salvar</button>
+      <p class="sc-save-msg" id="sc-save-msg" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+
+<script>/* o motor (app.js) chama renderBinder(), que mora no fichário; aqui não há fichário para desenhar */ window.renderBinder = function () {};</script>
+<script defer src="vendor/supabase-js-2.120.0.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script defer src="cards/cards_cel30.js"></script>
+<script defer src="cards/cards_cel30_jp.js"></script>
+<script defer src="cards/cards_cel30_cn.js"></script>
+<script defer src="cards/cards_me06.js"></script>
+<script defer src="cards/cards_me2pt5.js"></script>
+<script defer src="cards/cards_me05.js"></script>
+<script defer src="cards/cards_me04.js"></script>
+<script defer src="cards/cards_me03.js"></script>
+<script defer src="cards/cards_me02.js"></script>
+<script defer src="cards/cards_meg.js"></script>
+<script defer src="cards/cards_mep.js"></script>
+<script defer src="price_updated_at.js"></script>
+<script defer src="prices_en.js"></script>
+<script defer src="img_cel30.js"></script>
+<script defer src="app.js"></script>
+<script defer src="set_totais.js"></script>
+<script defer src="vendor/tesseract-5.1.1/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
+<script defer src="scanner-teste.js"></script>
+</body>
+</html>
