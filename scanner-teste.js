@@ -243,8 +243,30 @@
   }
   var IMG_OK = 0.27, IMG_SURE = 0.2;
 
+  // cartas cujo nome aparece no texto lido (usado quando o número não dá para ler)
+  var NAME_LIST = null;
+  function cardsByNameText(text) {
+    if (!NAME_LIST) {
+      var m = {};
+      setIds().forEach(function (sid) { cardsOf(sid).forEach(function (c) {
+        [c.name, c.nameEn].forEach(function (nm) { var k = norm(nm); if (k.length >= 4) (m[k] = m[k] || []).push({ sid: sid, c: c }); });
+      }); });
+      NAME_LIST = Object.keys(m).map(function (k) { return { k: k, list: m[k] }; });
+    }
+    var t = norm(text).replace(/ /g, ''); if (t.length < 4) return { score: 0, list: [] };
+    var best = 0, hits = [];
+    NAME_LIST.forEach(function (e) {
+      var sc = nameScore(e.k, t);
+      if (sc > best + 0.001) { best = sc; hits = e.list.slice(); }
+      else if (Math.abs(sc - best) <= 0.001) hits = hits.concat(e.list);
+    });
+    return { score: best, list: hits };
+  }
+  // foto: se a imagem é praticamente só a carta (proporção de carta), dá para comparar a arte também
+  function photoIsCard(box) { var r = box.w / box.h; return r > 0.64 && r < 0.8; }
+
   async function identify(src, box, wholeImage) {
-    var feat = wholeImage ? null : frameFeatures(src, box);
+    var feat = (!wholeImage || photoIsCard(box)) ? frameFeatures(src, box) : null;
     var numText = wholeImage
       ? await ocr(crop(src, box, 0, 0.55, 1, 0.45, 1400), true)
       : await ocr(crop(src, box, 0, 0.885, 1, 0.105, 1200), true);
@@ -257,6 +279,18 @@
         if (hits.length && hits[0].d < IMG_OK && (!hits[1] || hits[1].d - hits[0].d > 0.03 || hits[1].c.name === hits[0].c.name)) {
           return { nums: nums, best: hits[0], alts: hits.slice(1, 6), unsure: hits[0].d > IMG_SURE, how: 'imagem' };
         }
+      }
+      // nem número nem imagem: lê o NOME e mostra as cartas com esse nome (a imagem ordena, se der)
+      var nt = wholeImage
+        ? await ocr(crop(src, box, 0, 0, 1, photoIsCard(box) ? 0.12 : 0.5, 1400), false)
+        : await ocr(crop(src, box, 0.02, 0.02, 0.8, 0.11, 1000), false);
+      var byName = cardsByNameText(nt);
+      if (byName.score >= 0.8 && byName.list.length) {
+        var lst = byName.list.slice();
+        if (feat) lst.forEach(function (x) { var i = IDX.pos[x.sid + '|' + x.c.n]; x.d = i == null ? 1 : featDist(feat, i); });
+        lst.sort(function (a, b) { return ((a.d == null ? 1 : a.d) - (b.d == null ? 1 : b.d)) || (setOrder(a.sid) - setOrder(b.sid)); });
+        var sure = feat && lst[0].d < IMG_OK && (!lst[1] || lst[1].d - lst[0].d > 0.04);
+        return { nums: nums, best: lst[0], alts: lst.slice(1, 12), unsure: !sure, how: sure ? 'nome + imagem' : 'nome' };
       }
       return { nums: nums };
     }
@@ -369,7 +403,10 @@
       try {
         await catalogPromise;
         var res = await identify(img, { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight }, true);
-        if (res.best) { addItem(res.best, res.alts, res.unsure); status('✓ ' + cardName(res.best.c, state.lang) + ' (' + res.best.c.n + ') entrou na fila.'); }
+        if (res.best) {
+          addItem(res.best, res.alts, res.unsure);
+          status('✓ ' + cardName(res.best.c, state.lang) + ' (' + res.best.c.n + ') entrou na fila' + (res.unsure ? ' — confira a coleção na revisão.' : '.'));
+        }
         else status(res.nums.length ? 'Li ' + res.nums[0].n + '/' + res.nums[0].total + ', mas não achei essa carta no catálogo.' : 'Não achei o número da carta na foto. Tire mais de perto, sem reflexo.');
       } catch (e) { console.error('[scanner]', e); status('Não consegui ler a foto.'); }
     };
