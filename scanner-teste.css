@@ -172,3 +172,8 @@ button,select,input{font:inherit;color:inherit}
   .sc-grip{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* foto: arrastar e ampliar até a carta encaixar no retângulo */
+.sc-photo{position:absolute;left:0;top:0;max-width:none;transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.sc-photo[hidden]{display:none}
+.sc-cam.is-photo{touch-action:none;cursor:grab}
+.sc-cam.is-photo:active{cursor:grabbing}
