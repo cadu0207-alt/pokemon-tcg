@@ -256,7 +256,9 @@
     var t = norm(text).replace(/ /g, ''); if (t.length < 4) return { score: 0, list: [] };
     var best = 0, hits = [];
     NAME_LIST.forEach(function (e) {
-      var sc = nameScore(e.k, t);
+      // nomes curtos só valem se aparecerem inteiros (senão "Nessa" aparece em qualquer texto embaralhado)
+      var sc = nameScore(e.k, t), L = e.k.replace(/ /g, '').length;
+      if (L < 8 ? sc < 1 : sc < 0.85) return;
       if (sc > best + 0.001) { best = sc; hits = e.list.slice(); }
       else if (Math.abs(sc - best) <= 0.001) hits = hits.concat(e.list);
     });
@@ -340,14 +342,7 @@
     var nums = parseNumbers(numText), cands = [];
     nums.forEach(function (p) { candidatesFor(p.n, p.total).forEach(function (x) { cands.push(x); }); });
     if (!cands.length) {
-      // sem número: tenta só pela imagem (promos, números com letras, reflexo em cima do número)
-      if (feat) {
-        var hits = imageSearch(feat, 6);
-        if (hits.length && hits[0].d < IMG_OK && (!hits[1] || hits[1].d - hits[0].d > 0.03 || hits[1].c.name === hits[0].c.name)) {
-          return { nums: nums, best: hits[0], alts: hits.slice(1, 6), unsure: hits[0].d > IMG_SURE, how: 'imagem' };
-        }
-      }
-      // nem número nem imagem: lê o NOME e mostra as cartas com esse nome (a imagem ordena, se der)
+      // sem número: primeiro o NOME (é grande e costuma dar para ler); a arte escolhe entre as cartas com esse nome
       var nt = wholeImage
         ? await ocr(crop(src, box, 0, 0, 1, photoIsCard(box) ? 0.12 : 0.5, 1400), false)
         : await ocr(crop(src, box, 0.02, 0.02, 0.8, 0.11, 1000), false);
@@ -358,6 +353,15 @@
         lst.sort(function (a, b) { return ((a.d == null ? 1 : a.d) - (b.d == null ? 1 : b.d)) || (setOrder(a.sid) - setOrder(b.sid)); });
         var sure = feat && lst[0].d < IMG_OK && (!lst[1] || lst[1].d - lst[0].d > 0.04);
         return { nums: nums, best: lst[0], alts: lst.slice(1, 12), unsure: !sure, how: sure ? 'nome + imagem' : 'nome' };
+      }
+      // nem número nem nome: só pela arte, com exigência maior (no catálogo inteiro há artes parecidas por acaso)
+      if (feat) {
+        var hits = imageSearch(feat, 6);
+        if (hits.length && hits[0].d < IMG_OK) {
+          var claro = hits[0].d < 0.22 && (!hits[1] || hits[1].d - hits[0].d > 0.05 || hits[1].c.name === hits[0].c.name);
+          // sem certeza: entra marcada para conferir, com as outras parecidas em "Não é essa?"
+          return { nums: nums, best: hits[0], alts: hits.slice(1, 6), unsure: !claro || hits[0].d > 0.15, how: 'imagem' };
+        }
       }
       return { nums: nums };
     }
