@@ -709,6 +709,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest('button,[data-open]'); if (!t) return;
     if (t.id === 'sc-on') return startCamera();
+    if (t.id === 'sc-paste') return pasteFromButton();
     if (t.id === 'sc-theme') {
       var nt = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', nt); try { localStorage.setItem('mydeck-theme', nt); } catch (e) { }
@@ -766,6 +767,36 @@
         return '<button type="button" data-pick="' + i + '"><img src="' + esc(imgOf(r.c, r.sid, state.lang)) + '" alt="" loading="lazy"><span><b>' + esc(cardName(r.c, state.lang)) + '</b><small>' + esc(setLabel(r.sid)) + ' · ' + esc(r.c.n) + '</small></span></button>';
       }).join('') || (e.target.value.trim().length >= 2 ? '<p class="sc-empty">Nada encontrado.</p>' : '');
     }, 250);
+  });
+  // colar (Ctrl+V / menu Colar) e arrastar uma imagem para a página, sem precisar salvar o arquivo antes
+  function imageFromItems(items) {
+    for (var i = 0; i < (items || []).length; i++) { var it = items[i]; if (it.kind === 'file' && /^image\//.test(it.type)) return it.getAsFile(); }
+    return null;
+  }
+  document.addEventListener('paste', function (e) {
+    if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'file') return;
+    var f = imageFromItems(e.clipboardData && e.clipboardData.items);
+    if (f) { e.preventDefault(); if (!$('#sc-sheet-bg').hidden) closeSheet(); scanPhoto(f); }
+    else if (e.clipboardData && e.clipboardData.getData('text')) status('Copie a imagem da carta (não o link) e cole aqui.');
+  });
+  async function pasteFromButton() {
+    if (!navigator.clipboard || !navigator.clipboard.read) { status('Use Ctrl+V (ou segure e toque em Colar) para colar a imagem.'); return; }
+    try {
+      var list = await navigator.clipboard.read();
+      for (var i = 0; i < list.length; i++) {
+        var type = list[i].types.filter(function (t) { return /^image\//.test(t); })[0];
+        if (type) { var blob = await list[i].getType(type); return scanPhoto(new File([blob], 'colada', { type: type })); }
+      }
+      status('Não há imagem copiada. Copie a imagem da carta e tente de novo.');
+    } catch (e) { status('O navegador não deixou ler a área de transferência. Use Ctrl+V na página.'); }
+  }
+  var cam0 = document.getElementById('sc-cam');
+  ['dragenter', 'dragover'].forEach(function (ev) { cam0.addEventListener(ev, function (e) { e.preventDefault(); cam0.classList.add('is-drop'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { cam0.addEventListener(ev, function () { cam0.classList.remove('is-drop'); }); });
+  cam0.addEventListener('drop', function (e) {
+    e.preventDefault();
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f && /^image\//.test(f.type)) scanPhoto(f); else status('Solte uma imagem da carta aqui.');
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#sc-sheet-bg').hidden) closeSheet(); });
   $('#sc-sheet-bg').addEventListener('click', function (e) { if (e.target.id === 'sc-sheet-bg') closeSheet(); });
